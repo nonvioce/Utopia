@@ -280,7 +280,7 @@ namespace SimCore.Tests.Domain
                 RewriteSave(root, world => world.Remove("pinned_chunks"));
 
                 var b = SimEngine.Create(DataDir(), 20261120, root);
-                Assert.True(b.LoadGame(1));
+                Assert.True(b.LoadGame(1), b.LastLoadError + " | " + string.Join(" | ", SimLog.Recent(8)));
                 Assert.Equal(0, b.WorldCore.PinnedChunkCount);
                 Assert.False(b.WorldCore.IsChunkPinned(new ChunkPos(30, 30)));
             }
@@ -312,7 +312,7 @@ namespace SimCore.Tests.Domain
                 });
 
                 var b = SimEngine.Create(DataDir(), 20261120, root);
-                Assert.True(b.LoadGame(1));
+                Assert.True(b.LoadGame(1), b.LastLoadError + " | " + string.Join(" | ", SimLog.Recent(8)));
                 Assert.Equal(1, b.WorldCore.PinnedChunkCount);
                 Assert.True(b.WorldCore.IsChunkPinned(new ChunkPos(7, 7)));
                 Assert.False(b.WorldCore.IsChunkPinned(new ChunkPos(0, 0)));
