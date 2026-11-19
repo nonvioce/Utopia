@@ -33,6 +33,7 @@ namespace Utopia.Bridge
         // ==================== 内容 ID ====================
 
         public int item_id(string id) => _engine?.Content.ItemIdOf(id) ?? 0;
+        public int block_id(string id) => _engine?.Content.BlockIdOf(id) ?? 0;
         public int recipe_id(string id) => _engine?.Content.RecipeIdOf(id) ?? 0;
         public int knowledge_id(string id) => _engine?.Content.KnowledgeIdOf(id) ?? 0;
         public int skill_id(string id) => _engine?.Content.SkillIdOf(id) ?? 0;

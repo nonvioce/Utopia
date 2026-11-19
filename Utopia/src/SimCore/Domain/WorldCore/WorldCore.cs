@@ -40,6 +40,12 @@ namespace SimCore.Domain.WorldCore
         /// <summary>格所在区块是否已加载(M0 补充)。</summary>
         bool IsCellLoaded(Cell c);
 
+        /// <summary>
+        /// 格所在区块是否应继续模拟:玩家模拟半径内 ∪ 常加载集合。
+        /// 各域的距离剔除统一查询此入口,不再各自复制距离条件。
+        /// </summary>
+        bool IsCellSimulated(Cell c);
+
         /// <summary>当前天气采样(M1:天气/季节影响生存与农业)。</summary>
         WeatherSample Weather { get; }
 
@@ -232,6 +238,9 @@ namespace SimCore.Domain.WorldCore
         public void OnBlockChangeRequest(in SimEvent ev)
         {
             var payload = _arena.GetRef<BlockChangePayload>(ev.Payload);
+
+            // B1:失败理由只反映本次操作;放置/拆除入口统一重置,避免展示上一次的旧理由。
+            LastLoadMarkError = string.Empty;
 
             // ---- 校验(拒绝 = 丢弃 + 开发日志,不崩溃,01 §1.11) ----
             if (!ValidateBlockChange(in payload)) return;

@@ -79,7 +79,8 @@ namespace SimCore.Domain.AutoCore
     /// 组合环允许振荡但每 tick 有界。机器按 <c>machineId</c> 升序 + round-robin 游标处理,
     /// 超出预算延后到下一 tick。</para>
     ///
-    /// <para><b>模拟距离</b>:玩家所在区块 ±N 区块内的机器参与模拟;离场暂停、不补算。</para>
+    /// <para><b>模拟距离</b>:机器是否模拟统一查询 <c>WorldCore.IsCellSimulated</c>
+    /// (玩家模拟半径 ∪ 常加载区块);离场暂停、不补算。</para>
     /// </summary>
     public sealed partial class AutoCore : IAutoQuery, ISaveSource
     {
@@ -190,7 +191,7 @@ namespace SimCore.Domain.AutoCore
             _opsThisTick = 0;
         }
 
-        /// <summary>玩家实体(模拟距离中心;SimEngine 每 tick 前设置)。</summary>
+        /// <summary>玩家实体(自动收获等玩家技能的中心;模拟距离由 WorldCore 统一判定)。</summary>
         public void SetPlayer(EntityId player) => _player = player;
 
         // ==================== 请求处理 ====================
@@ -327,15 +328,8 @@ namespace SimCore.Domain.AutoCore
             TickAutoHarvest();
         }
 
-        /// <summary>机器是否在模拟距离内(玩家所在区块 ±N 区块)。</summary>
-        private bool InSimDistance(Cell cell)
-        {
-            if (!_player.IsValid || !_entityQuery.IsAlive(_player)) return true;
-            Cell playerCell = _entityQuery.Position(_player);
-            int chunks = Math.Max(1, _content.Automation.SimDistanceChunks);
-            int max = chunks * 32; // 区块 = 32×32 格
-            return Math.Max(Math.Abs(cell.X - playerCell.X), Math.Abs(cell.Y - playerCell.Y)) <= max;
-        }
+        /// <summary>机器是否继续模拟:统一查询 WorldCore(玩家模拟半径 ∪ 常加载区块)。</summary>
+        private bool InSimDistance(Cell cell) => _worldQuery.IsCellSimulated(cell);
 
         private void ProcessMachines()
         {

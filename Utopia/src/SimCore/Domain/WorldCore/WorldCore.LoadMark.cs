@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
+using SimCore.Components;
 using SimCore.Infra;
 using SimCore.Save;
 
@@ -7,7 +9,8 @@ namespace SimCore.Domain.WorldCore
 {
     /// <summary>
     /// B1 常加载区块 v0:玩家放置「加载标记」后,所在区块进入常加载集合,
-    /// 即使玩家走远也继续被模拟循环访问;集合只在放置/拆除/读档时变更。
+    /// 即使玩家走远也继续被模拟;集合只在放置/拆除/读档时变更。
+    /// 各域统一经 <see cref="IsCellSimulated"/> 判断是否继续模拟。
     ///
     /// <para>上限:每玩家 4 个、单存档 16 个(常量,超限拒绝并记录可读理由)。</para>
     /// <para>持久化:随世界分节保存;旧档无 <c>pinned_chunks</c> 字段按空集合处理。</para>
@@ -43,6 +46,21 @@ namespace SimCore.Domain.WorldCore
 
         /// <summary>指定区块是否常加载。</summary>
         public bool IsChunkPinned(ChunkPos cp) => _pinnedChunks.Contains(cp);
+
+        /// <summary>
+        /// 该格所在区块是否继续模拟 = 玩家模拟半径内 ∪ 常加载集合。
+        /// 半径口径与既有 AutoCore 一致:玩家格 ±<c>sim_distance_chunks</c>×32 格;
+        /// 无有效玩家时全图模拟(保留旧行为)。
+        /// </summary>
+        public bool IsCellSimulated(Cell c)
+        {
+            if (_pinnedChunks.Contains(c.ToChunk())) return true;
+            if (!_player.IsValid || !_world.Exists(_player)) return true;
+            Cell playerCell = _world.Get<CompPosition>(_player).Cell;
+            int chunks = Math.Max(1, _content.Automation.SimDistanceChunks);
+            int max = chunks * ChunkPos.Size;
+            return Math.Max(Math.Abs(c.X - playerCell.X), Math.Abs(c.Y - playerCell.Y)) <= max;
+        }
 
         /// <summary>指定区块最近被模拟循环访问的 tick(未常加载返回 0)。</summary>
         public ulong PinnedChunkLastTick(ChunkPos cp)
@@ -85,11 +103,15 @@ namespace SimCore.Domain.WorldCore
             }
             _pinnedChunks.Add(cp);
             _pinnedOwners[cp] = owner;
-            // 不在此写 _pinnedLastTick:0 是「尚未被 tick 访问」的哨兵,
-            // 由下一次 TickPinnedChunks 写入真实 tick(可正确区分 tick 0)。
+            // 不在此写 _pinnedLastTick:它只是「最近被 tick 访问」的自检计数,
+            // 首次访问前查询返回 0。若首次访问恰为 tick 0,0 与未访问不可区分;
+            // 该值不参与模拟判定,仅供观测/测试。
             _loadedChunks.Add(cp); // 立即进入已加载集,不再等距离队列
             return true;
         }
+
+        /// <summary>测试/调试入口:与放置走同一配额/重复校验。</summary>
+        public bool DebugPinChunk(Cell cell, EntityId owner) => TryPinChunk(cell, owner);
 
         /// <summary>拆除标记时把格所在区块移出常加载集合。</summary>
         private void UnpinChunk(Cell cell)
@@ -138,7 +160,10 @@ namespace SimCore.Domain.WorldCore
             section["pinned_chunks"] = arr;
         }
 
-        /// <summary>读回常加载区块集合;字段缺失或非法条目按空/跳过处理。</summary>
+        /// <summary>
+        /// 读回常加载区块集合;字段缺失按空集合。条目须 x/y/owner 均为合法数值,
+        /// 否则整条跳过(不把坏条目钉到 (0,0),也不占配额)。
+        /// </summary>
         private void LoadLoadMarkSave(JsonObject? section)
         {
             ClearLoadMarksForLoad();
@@ -147,12 +172,12 @@ namespace SimCore.Domain.WorldCore
             {
                 if (node is not JsonObject o) continue;
                 if (_pinnedChunks.Count >= LoadMarkPerSaveMax) break;
-                int x = o["x"]?.GetValue<int>() ?? 0;
-                int y = o["y"]?.GetValue<int>() ?? 0;
-                int owner = o["owner"]?.GetValue<int>() ?? 0;
+                if (o["x"] is not JsonValue xv || !xv.TryGetValue(out int x)) continue;
+                if (o["y"] is not JsonValue yv || !yv.TryGetValue(out int y)) continue;
+                if (o["owner"] is not JsonValue ov || !ov.TryGetValue(out uint owner)) continue;
                 var cp = new ChunkPos(x, y);
-                _pinnedChunks.Add(cp);
-                if (owner != 0) _pinnedOwners[cp] = new EntityId((uint)owner);
+                if (!_pinnedChunks.Add(cp)) continue; // 重复条目跳过
+                _pinnedOwners[cp] = new EntityId(owner);
                 _loadedChunks.Add(cp);
             }
         }

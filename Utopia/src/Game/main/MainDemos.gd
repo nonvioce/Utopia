@@ -291,9 +291,10 @@ func _run_loadmark_demo() -> void:
 		return
 	var player: int = bridge.get_player_id()
 	var item: int = bridge.item_id("item:loadmark")
+	var block: int = bridge.block_id("block:loadmark")
 	bridge.grant_item(player, item, 2)
 	var cell: Vector2i = bridge.get_player_cell()
-	bridge.place_block(cell.x, cell.y, 93)
+	bridge.place_block(cell.x, cell.y, block)
 	await _wait(0.4)
 	var before := int(bridge.get_pinned_chunk_tick(cell.x, cell.y))
 	print("[LoadMarkDemo] 放置 cell=%s block=%d pinned=%d 区块常加载=%s tick=%d err=%s" % [

@@ -246,6 +246,8 @@ namespace SimCore.Domain.AICore
 
                 if (_world.Has<CompNpc>(id) && _world.Get<CompNpc>(id).Role != NpcRoles.None)
                 {
+                    // 离场 NPC 暂停(玩家模拟半径 ∪ 常加载区块);常加载让远方的农户/守卫继续工作。
+                    if (!_worldQuery.IsCellSimulated(_world.Get<CompPosition>(id).Cell)) continue;
                     TickNpc(id);
                     continue;
                 }

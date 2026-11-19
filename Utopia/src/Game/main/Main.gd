@@ -34,7 +34,11 @@ func _ready() -> void:
 		_apply_world_change(true)
 		_close_menu()
 	_world_version = bridge.get_world_version()
+	_dispatch_demo()
 
+
+## 演示/自检分派(从 _ready 拆出,控制单函数行数)。
+func _dispatch_demo() -> void:
 	if _rc_soak > 0:
 		_run_rc_soak(_rc_soak)
 	elif _rc_demo:
@@ -70,7 +74,10 @@ func _ready() -> void:
 	elif _input_demo:
 		_run_input_demo()
 	elif _m1_demo or _loadmark_demo:
-		_run_m1_demo() if _m1_demo else _run_loadmark_demo()
+		if _m1_demo:
+			_run_m1_demo()
+		else:
+			_run_loadmark_demo()
 	elif _demo:
 		_run_demo()
 	elif _shot_path != "":

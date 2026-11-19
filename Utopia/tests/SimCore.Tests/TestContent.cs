@@ -71,6 +71,7 @@ namespace SimCore.Tests
 
         public bool TryGetItem(ushort refId, out ItemDto dto) { dto = default; return false; }
         public ushort ItemIdOf(string id) => 0;
+        public ushort BlockIdOf(string id) => 0;
         public bool TryGetKnowledge(ushort refId, out KnowledgeDto dto) { dto = default; return false; }
         public ushort KnowledgeIdOf(string id) => 0;
         public int FusionsWithDir(byte dir, Span<FusionRuleDto> outRules) => 0;

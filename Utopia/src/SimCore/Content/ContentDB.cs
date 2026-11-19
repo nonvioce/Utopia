@@ -253,6 +253,8 @@ namespace SimCore.Content
         public bool TryGetItem(ushort refId, out ItemDto dto) => TryGet(_items, refId, out dto);
         public bool TryGetKnowledge(ushort refId, out KnowledgeDto dto) => TryGet(_knowledge, refId, out dto);
         public bool TryGetGatherable(ushort refId, out GatherableDto dto) => TryGet(_gatherables, refId, out dto);
+        public ushort BlockIdOf(string id) => _blockIdByName.TryGetValue(id, out ushort h) ? h : (ushort)0;
+
         public bool TryGetBlock(ushort blockId, out BlockDto dto)
         {
             if (blockId < _blocks.Length && _blocks[blockId].BlockId != 0)

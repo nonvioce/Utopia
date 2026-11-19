@@ -1,0 +1,22 @@
+{
+  "id": "recipe:loadmark",
+  "handle": 44,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 4
+    },
+    {
+      "item": "item:stone_ore",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:loadmark",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "tech"
+}

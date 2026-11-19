@@ -60,6 +60,7 @@ namespace SimCore.Tests.Mech
             public ushort DamageTagIdOf(string id) => 0;
             public bool TryGetItem(ushort refId, out ItemDto dto) => throw new NotSupportedException();
             public ushort ItemIdOf(string id) => throw new NotSupportedException();
+            public ushort BlockIdOf(string id) => throw new NotSupportedException();
             public bool TryGetKnowledge(ushort refId, out KnowledgeDto dto) => throw new NotSupportedException();
             public ushort KnowledgeIdOf(string id) => throw new NotSupportedException();
             public int FusionsWithDir(byte dir, Span<FusionRuleDto> outRules) => 0;

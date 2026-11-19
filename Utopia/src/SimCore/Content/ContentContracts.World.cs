@@ -341,6 +341,9 @@ namespace SimCore.Content
         /// <summary>按方块 ID 取硬度/工具要求(M5;未配置 = false,调用方回退默认)。</summary>
         bool TryGetBlock(ushort blockId, out BlockDto dto);
 
+        /// <summary>按字符串 ID 查方块句柄(0 = 不存在)。</summary>
+        ushort BlockIdOf(string id);
+
         /// <summary>按句柄取群系 DTO(M4)。</summary>
         bool TryGetBiome(ushort refId, out BiomeDto dto);
 
