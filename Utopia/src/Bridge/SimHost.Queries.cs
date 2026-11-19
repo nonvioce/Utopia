@@ -38,6 +38,39 @@ namespace Utopia.Bridge
         /// <summary>自然基底地形(忽略覆盖/采集物;1=草,2=石)。表现层 SDF 掩码与清除格回填用。</summary>
         public int natural_base(int x, int y) => _engine?.WorldCore.NaturalBase(new Cell(x, y)) ?? 0;
 
+        // ==================== B1:常加载区块 ====================
+
+        /// <summary>常加载区块数量。</summary>
+        public int get_pinned_chunk_count() => _engine?.WorldCore.PinnedChunkCount ?? 0;
+
+        /// <summary>格所在区块是否常加载。</summary>
+        public bool is_chunk_pinned(int x, int y)
+            => _engine?.WorldCore.IsChunkPinned(new Cell(x, y).ToChunk()) ?? false;
+
+        /// <summary>最近一次加载标记操作的可读失败理由(成功或未操作时为空串)。</summary>
+        public string get_loadmark_error() => _engine?.WorldCore.LastLoadMarkError ?? "";
+
+        /// <summary>常加载区块最近被模拟循环访问的 tick(未常加载返回 0)。</summary>
+        public long get_pinned_chunk_tick(int x, int y)
+            => (long)(_engine?.WorldCore.PinnedChunkLastTick(new Cell(x, y).ToChunk()) ?? 0);
+
+        /// <summary>常加载区块快照 JSON:[{x,y,tick}] (按 X/Y 排序)。</summary>
+        public string get_pinned_chunks_json()
+        {
+            if (_engine == null) return "[]";
+            var arr = new JsonArray();
+            foreach (ChunkPos cp in _engine.WorldCore.PinnedChunksSorted())
+            {
+                arr.Add(new JsonObject
+                {
+                    ["x"] = cp.X,
+                    ["y"] = cp.Y,
+                    ["tick"] = (long)_engine.WorldCore.PinnedChunkLastTick(cp),
+                });
+            }
+            return arr.ToJsonString();
+        }
+
 
         /// <summary>成就列表(M5):[{id,name,desc,category,hidden,unlocked,progress,target}]。</summary>
         public string get_achievements_json()

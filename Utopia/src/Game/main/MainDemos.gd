@@ -282,3 +282,49 @@ func _run_drop_demo() -> void:
 	get_tree().quit()
 
 
+## B1 常加载区块 v0:放置标记 → 走远 → 区块仍被 tick → 存档恢复 → 拆除。
+func _run_loadmark_demo() -> void:
+	await _wait(1.2)
+	if not bridge.is_ready():
+		push_error("[LoadMarkDemo] SimCore 未启动")
+		get_tree().quit(1)
+		return
+	var player: int = bridge.get_player_id()
+	var item: int = bridge.item_id("item:loadmark")
+	bridge.grant_item(player, item, 2)
+	var cell: Vector2i = bridge.get_player_cell()
+	bridge.place_block(cell.x, cell.y, 93)
+	await _wait(0.4)
+	var before := int(bridge.get_pinned_chunk_tick(cell.x, cell.y))
+	print("[LoadMarkDemo] 放置 cell=%s block=%d pinned=%d 区块常加载=%s tick=%d err=%s" % [
+		cell, int(bridge.get_block(cell.x, cell.y)), bridge.get_pinned_chunk_count(),
+		bridge.is_chunk_pinned(cell.x, cell.y), before, bridge.get_loadmark_error()])
+
+	# 走远到加载半径之外(6 区块 = 192 格),常加载区块仍应继续 tick。
+	var far := Vector2i(cell.x + 200, cell.y)
+	bridge.debug_teleport(far.x, far.y)
+	await _wait(1.0)
+	var after := int(bridge.get_pinned_chunk_tick(cell.x, cell.y))
+	print("[LoadMarkDemo] 走远 player=%s pinned=%d tick %d->%d 仍常加载=%s" % [
+		bridge.get_player_cell(), bridge.get_pinned_chunk_count(), before, after,
+		bridge.is_chunk_pinned(cell.x, cell.y)])
+
+	input_router.debug_key(KEY_F5)
+	await _wait(0.3)
+	input_router.debug_key(KEY_F9)
+	await _wait(0.8)
+	print("[LoadMarkDemo] 存读档后 pinned=%d 常加载=%s json=%s" % [
+		bridge.get_pinned_chunk_count(), bridge.is_chunk_pinned(cell.x, cell.y),
+		bridge.get_pinned_chunks_json()])
+
+	# 回到标记旁拆除,集合应清空。
+	bridge.debug_teleport(cell.x, cell.y)
+	await _wait(0.3)
+	bridge.remove_block(cell.x, cell.y, 0)
+	await _wait(0.4)
+	print("[LoadMarkDemo] 拆除 block=%d pinned=%d err=%s" % [
+		int(bridge.get_block(cell.x, cell.y)), bridge.get_pinned_chunk_count(),
+		bridge.get_loadmark_error()])
+	get_tree().quit()
+
+

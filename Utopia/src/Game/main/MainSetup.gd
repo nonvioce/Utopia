@@ -13,6 +13,8 @@ func _parse_args() -> void:
 			_death_demo = true
 		elif arg == "--m1-demo":
 			_m1_demo = true
+		elif arg == "--loadmark-demo":
+			_loadmark_demo = true
 		elif arg == "--m2-demo":
 			_m2_demo = true
 		elif arg == "--m3-demo":

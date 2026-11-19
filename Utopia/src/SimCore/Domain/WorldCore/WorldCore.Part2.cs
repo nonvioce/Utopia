@@ -578,6 +578,7 @@ namespace SimCore.Domain.WorldCore
             _loadedChunks.Clear();
             _loadQueue.Clear();
             _overrides.Clear();
+            ClearLoadMarksForLoad();
             _player = default;
             _lastPhase = -1;
             _lastSeason = -1;
@@ -741,6 +742,7 @@ namespace SimCore.Domain.WorldCore
             s["weather"] = weather;
             (ulong ws0, ulong ws1) = _weatherRng.State;
             s["weather_rng"] = new JsonObject { ["s0"] = ws0, ["s1"] = ws1 };
+            WriteLoadMarkSave(s); // B1:常加载区块集合
         }
 
         /// <summary>读回:重建区块差异表与天气状态(读档后随区块加载重算 SDF——衍生数据不入存档)。</summary>
@@ -754,6 +756,7 @@ namespace SimCore.Domain.WorldCore
             _lastSeason = -1;
             JsonObject? s = r.Section("world");
             if (s == null) return;
+            LoadLoadMarkSave(s); // B1:旧档缺字段 = 空集合
             if (s["region"] is JsonValue v)
             {
                 foreach (KeyValuePair<ChunkPos, Dictionary<long, ushort>> kv in RegionCodec.Decode(Convert.FromBase64String(v.GetValue<string>())))

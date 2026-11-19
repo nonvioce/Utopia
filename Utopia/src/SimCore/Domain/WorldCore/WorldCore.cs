@@ -259,6 +259,7 @@ namespace SimCore.Domain.WorldCore
         public void Tick(ulong tick)
         {
             _tick = tick;
+            TickPinnedChunks(tick); // B1:常加载区块优先于距离队列
             ProcessLoadQueue(tick);
             TickMovement(tick);
             TickCalendar(tick);

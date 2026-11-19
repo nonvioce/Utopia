@@ -1,0 +1,14 @@
+{
+  "id": "item:loadmark",
+  "handle": 139,
+  "name_key": "item.loadmark",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 93,
+  "knowledge_req": "",
+  "price_base": "4",
+  "capture_power": 0
+}

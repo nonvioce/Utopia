@@ -63,6 +63,9 @@ namespace SimCore.Domain.WorldCore
                     return false;
                 }
             }
+            // B1:加载标记先占常加载配额;失败不落块、不扣材料。
+            if (payload.BlockId == BlockIds.LoadMark && !TryPinChunk(payload.Cell, payload.Actor))
+                return false;
             SetOverride(payload.Cell, payload.BlockId);
             // 原子消耗(先校验后扣;0x160 同步结算,防同 tick 多次放置白嫖)
             if (material != 0)
@@ -88,6 +91,7 @@ namespace SimCore.Domain.WorldCore
                     return false;
                 }
                 RemoveOverride(payload.Cell);
+                if (oldId == BlockIds.LoadMark) UnpinChunk(payload.Cell);
                 return true;
             }
             else if (oldId != BlockIds.Air && oldId != BlockIds.Stone)
