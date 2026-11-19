@@ -1,0 +1,54 @@
+{
+  "id": "crop:carrot",
+  "handle": 9,
+  "name_key": "crop.carrot",
+  "gene_table": "genes:carrot",
+  "seed_item": "item:carrot_seed",
+  "growth_stages": [
+    {
+      "stage_days": 4,
+      "sprite_ref": "carrot_0"
+    },
+    {
+      "stage_days": 3,
+      "sprite_ref": "carrot_1"
+    },
+    {
+      "stage_days": 3,
+      "sprite_ref": "carrot_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:carrot",
+      "count_min": 2,
+      "count_max": 4
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "4",
+    "temp_max": "28",
+    "hum_min": "0.18",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.10",
+  "planting_terms": [
+    2,
+    3,
+    4
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 0,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0",
+  "harvest_max_increase_per_farming_level": "0",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "root"
+}

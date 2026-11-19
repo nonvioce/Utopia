@@ -1,0 +1,20 @@
+{
+  "id": "passive:human_last_stand",
+  "name_key": "passive.human.last_stand",
+  "source": "race:human",
+  "trigger": "on_damaged",
+  "priority": 50,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 30
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "8"
+    }
+  ],
+  "handle": 2
+}

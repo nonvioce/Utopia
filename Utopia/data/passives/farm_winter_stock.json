@@ -1,0 +1,24 @@
+{
+  "id": "passive:farm_winter_stock",
+  "handle": 66,
+  "name_key": "passive.farm_winter_stock",
+  "description": "冬季护甲 +0.5。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "season",
+      "value": 3
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "0.5",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "farm"
+}

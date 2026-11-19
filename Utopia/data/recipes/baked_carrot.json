@@ -1,0 +1,18 @@
+{
+  "id": "recipe:baked_carrot",
+  "handle": 30,
+  "inputs": [
+    {
+      "item": "item:carrot",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:baked_carrot",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "farm"
+}

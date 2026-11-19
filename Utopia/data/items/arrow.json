@@ -1,0 +1,13 @@
+{
+  "id": "item:arrow",
+  "handle": 129,
+  "name_key": "item.arrow",
+  "main_category": "consumable",
+  "direction": "combat",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "1",
+  "capture_power": 0
+}

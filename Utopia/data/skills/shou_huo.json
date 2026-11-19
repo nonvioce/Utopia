@@ -1,0 +1,30 @@
+{
+  "id": "skill:shou_huo",
+  "handle": 113,
+  "name_key": "skill.shou_huo",
+  "description": "收获之法：短时内自动收获附近成熟作物。",
+  "kind": "active",
+  "tier": "special",
+  "source": "class:farmer",
+  "direction": "farm",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 1800,
+  "mana_cost": "4",
+  "cast_time_ticks": 0,
+  "targeting": "self",
+  "range_cells": 0,
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "auto_harvest_radius",
+      "value": "2",
+      "duration_ticks": 1800
+    }
+  ],
+  "conditions": []
+}

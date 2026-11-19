@@ -1,0 +1,14 @@
+{
+  "id": "item:wood_floor",
+  "handle": 23,
+  "name_key": "item.wood_floor",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 5,
+  "knowledge_req": "",
+  "price_base": "2",
+  "capture_power": 0
+}

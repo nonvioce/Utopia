@@ -1,0 +1,22 @@
+{
+  "id": "passive:tech_focus",
+  "handle": 101,
+  "name_key": "passive.tech_focus",
+  "description": "最大法力 +15,技能蓝耗 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "mp_max",
+      "value": "15"
+    },
+    {
+      "primitive": "cost_mod",
+      "value": "0.95"
+    }
+  ],
+  "direction": "tech"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "passive:gather_field_ration",
+  "handle": 70,
+  "name_key": "passive.gather_field_ration",
+  "description": "进食时回复 1.5 点生命。",
+  "source": "talent:content",
+  "trigger": "on_eat",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "1.5"
+    }
+  ],
+  "direction": "gather"
+}

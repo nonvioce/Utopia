@@ -1,0 +1,21 @@
+{
+  "id": "item:wooden_sword",
+  "handle": 131,
+  "name_key": "item.wooden_sword",
+  "main_category": "equipment",
+  "direction": "combat",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "weapon",
+  "knowledge_req": "",
+  "price_base": "10",
+  "capture_power": 0,
+  "stat_contrib": [
+    {
+      "stat": "attack",
+      "add": "3"
+    }
+  ],
+  "material": "wood",
+  "durability": 120
+}

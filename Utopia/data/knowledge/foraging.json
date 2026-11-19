@@ -1,0 +1,15 @@
+{
+  "id": "knowledge:foraging",
+  "name_key": "knowledge.foraging",
+  "unlock_paths": [
+    {
+      "type": "proficiency",
+      "param": 100
+    }
+  ],
+  "directions": [
+    "gather"
+  ],
+  "recipes_unlocked": [],
+  "handle": 2
+}

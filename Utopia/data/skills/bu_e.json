@@ -1,0 +1,30 @@
+{
+  "id": "skill:bu_e",
+  "handle": 128,
+  "name_key": "skill.bu_e",
+  "description": "饥饿衰减降低;3 级完全免疫,4-6 级提高回血。",
+  "kind": "passive",
+  "tier": "special",
+  "source": "race:halfling",
+  "base_max_level": 6,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.5"
+  },
+  "trigger": "stat_mod",
+  "priority": 60,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hunger_immunity",
+      "value": "0.5"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_regen",
+      "value": "0.2"
+    }
+  ]
+}

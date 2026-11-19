@@ -1,0 +1,22 @@
+{
+  "id": "item:egg",
+  "handle": 56,
+  "name_key": "item.egg",
+  "main_category": "consumable",
+  "tags": [
+    "edible"
+  ],
+  "direction": "gather",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "6",
+  "capture_power": 0,
+  "use_effects": [
+    {
+      "primitive": "heal",
+      "value": "4"
+    }
+  ]
+}

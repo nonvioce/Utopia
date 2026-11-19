@@ -1,0 +1,57 @@
+{
+  "id": "biome:shroom",
+  "handle": 3,
+  "name_key": "biome.shroom",
+  "category": "special",
+  "terrain_weights": {
+    "grass": 90,
+    "stone": 5,
+    "water": 5
+  },
+  "climate": {
+    "temp": 1,
+    "humidity": 2
+  },
+  "ground": "shroom",
+  "spawn_rules": [
+    {
+      "race": "race:goblin",
+      "weight": 100,
+      "night_only": true,
+      "min_distance": 8,
+      "max_distance": 22
+    },
+    {
+      "race": "race:goblin",
+      "weight": 25,
+      "night_only": false,
+      "min_distance": 10,
+      "max_distance": 24
+    }
+  ],
+  "gatherable_scatter": [
+    { "id": "gatherable:giant_blue_mushroom", "weight": 8 },
+    { "id": "gatherable:giant_red_mushroom", "weight": 8 },
+    { "id": "gatherable:giant_brown_mushroom", "weight": 8 },
+    { "id": "gatherable:glow_mushroom", "weight": 22 },
+    { "id": "gatherable:violet_mushroom", "weight": 16 },
+    { "id": "gatherable:brown_mushroom", "weight": 18 },
+    { "id": "gatherable:red_mushroom", "weight": 12 },
+    { "id": "gatherable:truffle", "weight": 5 },
+    { "id": "gatherable:mushroom_log", "weight": 12 },
+    { "id": "gatherable:herb_patch", "weight": 12 },
+    { "id": "gatherable:lavender", "weight": 6 },
+    { "id": "gatherable:bush", "weight": 8 },
+    { "id": "gatherable:wild_eggplant", "weight": 6 },
+    { "id": "gatherable:wild_cucumber", "weight": 5 },
+    { "id": "gatherable:wild_broccoli", "weight": 5 },
+    { "id": "gatherable:rock_boulder", "weight": 45 },
+    { "id": "gatherable:shroom_crystal_vein", "weight": 22 },
+    { "id": "gatherable:crystal_vein", "weight": 8 },
+    { "id": "gatherable:amethyst_vein", "weight": 6 },
+    { "id": "gatherable:emerald_vein", "weight": 3 },
+    { "id": "gatherable:coal_deposit", "weight": 8 },
+    { "id": "gatherable:flint_node", "weight": 15 }
+  ],
+  "weight": 12
+}

@@ -1,0 +1,25 @@
+{
+  "id": "class:ranger",
+  "handle": 7,
+  "name_key": "class.ranger",
+  "description": "游走在边境的猎手，擅长一击致命。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "9",
+      "attack": "2"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:fei_shi",
+    "skill:cai_ji"
+  ],
+  "passives": [
+    "passive:combat_deadly_eye"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

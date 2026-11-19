@@ -1,0 +1,33 @@
+{
+  "id": "loot:birch_big",
+  "handle": 10,
+  "entries": [
+    {
+      "item_id": "item:wood",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 5,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:birch_bark",
+      "weight": 70,
+      "count_min": 1,
+      "count_max": 3,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:fiber",
+      "weight": 40,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

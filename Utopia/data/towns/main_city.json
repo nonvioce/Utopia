@@ -1,0 +1,35 @@
+{
+  "id": "town:main_city",
+  "handle": 2,
+  "name_key": "town.main_city",
+  "x": -64,
+  "y": 32,
+  "faction": "",
+  "stock": [
+    { "item": "item:bread", "count": 20 },
+    { "item": "item:bandage", "count": 10 },
+    { "item": "item:torch", "count": 20 },
+    { "item": "item:stone_pickaxe", "count": 5 },
+    { "item": "item:capture_net", "count": 5 }
+  ],
+  "produce": ["item:wheat", "item:carrot", "item:potato"],
+  "seeds": ["item:wheat_seed", "item:carrot_seed", "item:potato_seed"],
+  "supplies": ["item:bread", "item:bandage", "item:torch"],
+  "npcs": [
+    { "role": 2, "dx": 0, "dy": -2, "name": 0 },
+    { "role": 3, "dx": 0, "dy": 5, "name": 0 }
+  ],
+  "buildings": [
+    { "block": 5, "x": -10, "y": -7, "w": 21, "h": 15 },
+    { "block": 7, "x": -10, "y": -7, "w": 21, "h": 1 },
+    { "block": 7, "x": -10, "y": 7, "w": 9, "h": 1 },
+    { "block": 7, "x": 2, "y": 7, "w": 9, "h": 1 },
+    { "block": 7, "x": -10, "y": -7, "w": 1, "h": 15 },
+    { "block": 7, "x": 10, "y": -7, "w": 1, "h": 15 },
+    { "block": 6, "x": 0, "y": 0, "w": 1, "h": 1 },
+    { "block": 85, "x": -5, "y": -3, "w": 1, "h": 1 },
+    { "block": 85, "x": 5, "y": -3, "w": 1, "h": 1 },
+    { "block": 86, "x": 5, "y": 3, "w": 1, "h": 1 },
+    { "block": 89, "x": -6, "y": 5, "w": 1, "h": 1 }
+  ]
+}

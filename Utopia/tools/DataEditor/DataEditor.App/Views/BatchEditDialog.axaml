@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DataEditor.App.Views.BatchEditDialog"
+        Title="批量修改" Width="560" Height="300"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+    <StackPanel Grid.Row="0" Spacing="10">
+      <TextBlock x:Name="CountText" TextWrapping="Wrap"/>
+      <Grid ColumnDefinitions="120,*">
+        <TextBlock Text="字段" VerticalAlignment="Center"/>
+        <ComboBox x:Name="FieldBox" Grid.Column="1" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Display}"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </Grid>
+      <Grid ColumnDefinitions="120,*">
+        <TextBlock Text="值" VerticalAlignment="Center"/>
+        <TextBox x:Name="ValueBox" Grid.Column="1" Watermark="字符串直接输入；数组/对象用 JSON"/>
+      </Grid>
+      <TextBlock x:Name="ErrorText" Foreground="#B00020" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="取消" Click="OnCancel"/>
+      <Button Content="应用" Click="OnApply" IsDefault="True"/>
+    </StackPanel>
+  </Grid>
+</Window>

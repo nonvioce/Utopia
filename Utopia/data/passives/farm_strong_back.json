@@ -1,0 +1,27 @@
+{
+  "id": "passive:farm_strong_back",
+  "handle": 63,
+  "name_key": "passive.farm_strong_back",
+  "description": "最大生命 +18、攻击 +1,但攻速 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "18"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "1"
+    },
+    {
+      "primitive": "attack_speed_mod",
+      "value": "0.95"
+    }
+  ],
+  "direction": "farm"
+}

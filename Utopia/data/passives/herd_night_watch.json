@@ -1,0 +1,24 @@
+{
+  "id": "passive:herd_night_watch",
+  "handle": 93,
+  "name_key": "passive.herd_night_watch",
+  "description": "夜晚护甲 +0.5。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "time_of_day",
+      "value": 3
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "0.5",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "herd"
+}

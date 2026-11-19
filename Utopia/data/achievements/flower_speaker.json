@@ -1,0 +1,20 @@
+{
+  "id": "ach:flower_speaker",
+  "handle": 53,
+  "name": "花语者",
+  "description": "采集 5 株红花",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "gather",
+      "count": 5,
+      "target": "gatherable:red_flower"
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

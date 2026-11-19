@@ -1,0 +1,6 @@
+{
+  "id": "act:kill_npc",
+  "name_key": "act.kill_npc",
+  "act_type": 3,
+  "delta": -80
+}

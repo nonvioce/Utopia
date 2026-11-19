@@ -1,0 +1,7 @@
+{
+  "id": "damage_rule:magic_cold",
+  "handle": 2,
+  "damage_type": "magic",
+  "defender_tag": "damage_tag:cold",
+  "multiplier": "1.15"
+}

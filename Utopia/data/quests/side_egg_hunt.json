@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_egg_hunt",
+  "handle": 4,
+  "name_key": "quest.side_egg_hunt",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:egg",
+          "count": 3
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:capture_net"
+        ],
+        "exp": 40,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "farmer"
+}

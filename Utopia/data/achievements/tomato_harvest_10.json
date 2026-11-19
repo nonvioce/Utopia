@@ -1,0 +1,20 @@
+{
+  "id": "ach:tomato_harvest_10",
+  "handle": 22,
+  "name": "番茄初红",
+  "description": "累计收获 10 个番茄",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 10,
+      "target": "item:tomato"
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

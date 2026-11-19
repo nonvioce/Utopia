@@ -1,0 +1,16 @@
+{
+  "id": "item:coal",
+  "handle": 48,
+  "name_key": "item.coal",
+  "main_category": "consumable",
+  "tags": [
+    "fuel"
+  ],
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "8",
+  "capture_power": 0
+}

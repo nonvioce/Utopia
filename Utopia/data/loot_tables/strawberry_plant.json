@@ -1,0 +1,24 @@
+{
+  "id": "loot:strawberry_plant",
+  "handle": 44,
+  "entries": [
+    {
+      "item_id": "item:strawberry",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:strawberry_seed",
+      "weight": 15,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": true,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "passive:combat_bloodthirst",
+  "handle": 9,
+  "name_key": "passive.combat_bloodthirst",
+  "description": "伤害的 4% 转为生命,但体质更虚(最大生命 -10)。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "lifesteal",
+      "value": "0.04"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-10"
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "skill:bu_zhong_shu",
+  "handle": 131,
+  "name_key": "skill.bu_zhong_shu",
+  "description": "高温暴露降低;3 级完全免疫,4-6 级提高抗性。",
+  "kind": "passive",
+  "tier": "special",
+  "source": "race:dragonkin",
+  "base_max_level": 6,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.5"
+  },
+  "trigger": "stat_mod",
+  "priority": 60,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "heat_immunity",
+      "value": "0.5"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "resist",
+      "value": "1"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "passive:herd_herd_guard",
+  "handle": 91,
+  "name_key": "passive.herd_herd_guard",
+  "description": "受伤时 20% 概率护甲 +0.5(6 秒)。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.2",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "armor",
+          "value": "0.5",
+          "duration_ticks": 180
+        }
+      ]
+    }
+  ],
+  "direction": "herd"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "recipe:scarecrow",
+  "handle": 43,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 3
+    },
+    {
+      "item": "item:stone_block",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:scarecrow",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 100,
+  "direction": "farm"
+}

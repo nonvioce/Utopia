@@ -1,0 +1,20 @@
+{
+  "id": "dialogue:farmer",
+  "handle": 2,
+  "npc_role": "farmer",
+  "start": "root",
+  "nodes": [
+    {
+      "id": "root",
+      "text_key": "dialogue.farmer.root",
+      "text": "今年的收成还不错。",
+      "options": [
+        { "text": "有农活委托吗", "action": "quest_accept", "quest": "quest:main_farm" },
+        { "text": "第一次收获(3 胡萝卜)", "action": "quest_accept", "quest": "quest:side_first_harvest" },
+        { "text": "草药不够了(5 草药)", "action": "quest_accept", "quest": "quest:side_herbal_help" },
+        { "text": "帮我找蛋(3 枚)", "action": "quest_accept", "quest": "quest:side_egg_hunt" },
+        { "text": "离开", "action": "close" }
+      ]
+    }
+  ]
+}

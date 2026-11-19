@@ -1,0 +1,19 @@
+{
+  "id": "item:ogre_crown",
+  "handle": 117,
+  "name_key": "item.ogre_crown",
+  "main_category": "equipment",
+  "direction": "combat",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "accessory",
+  "knowledge_req": "",
+  "price_base": "200",
+  "capture_power": 0,
+  "stat_contrib": [
+    { "stat": "armor", "add": "4" },
+    { "stat": "hp_max", "add": "20" }
+  ],
+  "material": "iron",
+  "durability": 0
+}

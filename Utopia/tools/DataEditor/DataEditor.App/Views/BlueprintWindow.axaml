@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DataEditor.App.Controls"
+        x:Class="DataEditor.App.Views.BlueprintWindow"
+        Title="城镇蓝图" Width="1350" Height="880"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Background="#F4F4F4" BorderBrush="#D0D0D0" BorderThickness="0,0,0,1" Padding="8">
+      <WrapPanel Orientation="Horizontal">
+        <TextBlock Text="方块" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <ComboBox x:Name="BlockBox" Width="180">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Display}"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Content="添加建筑" Click="OnAddBuilding" Margin="6,0,12,0"/>
+        <TextBlock Text="NPC 角色" VerticalAlignment="Center"/>
+        <TextBox x:Name="RoleBox" Width="52" Text="2" Margin="4,0,8,0"/>
+        <TextBlock Text="dx" VerticalAlignment="Center"/>
+        <TextBox x:Name="DxBox" Width="52" Text="0" Margin="4,0,8,0"/>
+        <TextBlock Text="dy" VerticalAlignment="Center"/>
+        <TextBox x:Name="DyBox" Width="52" Text="0" Margin="4,0,8,0"/>
+        <Button Content="添加 NPC" Click="OnAddNpc" Margin="0,0,12,0"/>
+        <Button Content="删除选中" Click="OnDelete"/>
+        <Button Content="撤销" Click="OnUndo" Margin="12,0,0,0"/>
+        <Button Content="保存" Click="OnSave"/>
+        <Button Content="关闭" Click="OnClose"/>
+      </WrapPanel>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,340">
+      <Border Grid.Column="0" BorderBrush="#D0D0D0" BorderThickness="0,0,1,0">
+        <controls:BlueprintCanvas x:Name="Canvas" Margin="4"/>
+      </Border>
+      <DockPanel Grid.Column="1" Margin="10">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+          <TextBlock x:Name="TownTitle" FontSize="16" FontWeight="SemiBold"/>
+          <TextBlock x:Name="SelectionText" Foreground="#555"/>
+          <TextBlock Text="库存 stock（物品 ID + 数量）" FontWeight="SemiBold" Margin="0,8,0,0"/>
+          <ListBox x:Name="StockList" Height="150"/>
+          <Grid ColumnDefinitions="*,80,Auto,Auto">
+            <TextBox x:Name="StockItemBox" Watermark="item:bread"/>
+            <TextBox x:Name="StockCountBox" Grid.Column="1" Text="10" Margin="4,0"/>
+            <Button Grid.Column="2" Content="添加" Click="OnAddStock" Margin="0,0,4,0"/>
+            <Button Grid.Column="3" Content="移除" Click="OnRemoveStock"/>
+          </Grid>
+          <TextBlock Text="produce（逗号分隔）" FontWeight="SemiBold" Margin="0,8,0,0"/>
+          <TextBox x:Name="ProduceBox" AcceptsReturn="True" MinHeight="46" TextWrapping="Wrap"/>
+          <TextBlock Text="seeds（逗号分隔）" FontWeight="SemiBold"/>
+          <TextBox x:Name="SeedsBox" AcceptsReturn="True" MinHeight="46" TextWrapping="Wrap"/>
+          <TextBlock Text="supplies（逗号分隔）" FontWeight="SemiBold"/>
+          <TextBox x:Name="SuppliesBox" AcceptsReturn="True" MinHeight="46" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" x:Name="StatusText" TextWrapping="Wrap" Foreground="#555"/>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>

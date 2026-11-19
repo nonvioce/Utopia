@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_trailblazer",
+  "handle": 83,
+  "name_key": "passive.gather_trailblazer",
+  "description": "移动时有 5% 概率回复 0.5 点生命。",
+  "source": "talent:content",
+  "trigger": "on_move",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.05",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "0.5"
+        }
+      ]
+    }
+  ],
+  "direction": "gather"
+}

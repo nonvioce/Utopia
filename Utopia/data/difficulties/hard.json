@@ -1,0 +1,31 @@
+{
+  "id": "difficulty:hard",
+  "order": 3,
+  "default": false,
+  "name": "困难",
+  "name_key": "difficulty.hard",
+  "description": "当前平衡，不做任何数值修改。",
+  "features": [
+    "死亡掉落背包",
+    "当前全部数值"
+  ],
+  "survival_decay_mult": "1.00",
+  "monster_stat_mult": "1.00",
+  "monster_spawn_interval_mult": "1.00",
+  "monster_max_count": 5,
+  "spawn_day": true,
+  "spawn_night": true,
+  "monster_min_distance_bonus": 0,
+  "monster_max_distance_bonus": 0,
+  "player_damage_taken_mult": "1.00",
+  "loot_bonus": "0.00",
+  "exp_rate_mult": "1.00",
+  "node_density_mult": "1.00",
+  "node_respawn_mult": "1.00",
+  "death_keeps_items": false,
+  "ironman": false,
+  "allowed_power_tiers": ["weak", "standard", "strong"],
+  "starting_items": [],
+  "player_passives": [],
+  "monster_passives": []
+}

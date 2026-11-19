@@ -1,0 +1,33 @@
+{
+  "id": "loot:blueberry_bush",
+  "handle": 15,
+  "entries": [
+    {
+      "item_id": "item:blueberry",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 3,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:fiber",
+      "weight": 20,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:blueberry_seed",
+      "weight": 15,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": true,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

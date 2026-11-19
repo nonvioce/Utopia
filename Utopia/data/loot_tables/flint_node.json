@@ -1,0 +1,24 @@
+{
+  "id": "loot:flint_node",
+  "handle": 23,
+  "entries": [
+    {
+      "item_id": "item:flint",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:stone_ore",
+      "weight": 50,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

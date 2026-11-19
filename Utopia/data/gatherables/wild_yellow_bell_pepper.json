@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:wild_yellow_bell_pepper",
+  "handle": 68,
+  "name_key": "gatherable.wild_yellow_bell_pepper",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 51,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:wild_yellow_bell_pepper",
+  "respawn_ticks": 36000,
+  "seed_item": "item:yellow_bell_pepper_seed",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

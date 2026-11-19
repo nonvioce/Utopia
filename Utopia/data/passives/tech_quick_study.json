@@ -1,0 +1,22 @@
+{
+  "id": "passive:tech_quick_study",
+  "handle": 106,
+  "name_key": "passive.tech_quick_study",
+  "description": "经验获取 ×1.12,但最大生命 -8。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "exp_mod",
+      "value": "1.12"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-8"
+    }
+  ],
+  "direction": "tech"
+}

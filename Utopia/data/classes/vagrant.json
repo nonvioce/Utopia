@@ -1,0 +1,25 @@
+{
+  "id": "class:vagrant",
+  "handle": 10,
+  "name_key": "class.vagrant",
+  "description": "什么都没有的流浪汉，连运气都被夺走了。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "9",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:cai_ji",
+    "skill:shang_yi"
+  ],
+  "passives": [
+    "passive:curse_dull_senses"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "recipe:stone_shovel",
+  "handle": 25,
+  "inputs": [
+    {
+      "item": "item:stone_ore",
+      "count": 1
+    },
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:stone_shovel",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "gather"
+}

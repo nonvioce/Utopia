@@ -1,0 +1,54 @@
+{
+  "id": "crop:tomato",
+  "handle": 26,
+  "name_key": "crop.tomato",
+  "gene_table": "genes:tomato",
+  "seed_item": "item:tomato_seed",
+  "growth_stages": [
+    {
+      "stage_days": 7,
+      "sprite_ref": "tomato_0"
+    },
+    {
+      "stage_days": 7,
+      "sprite_ref": "tomato_1"
+    },
+    {
+      "stage_days": 6,
+      "sprite_ref": "tomato_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:tomato",
+      "count_min": 2,
+      "count_max": 3
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "8",
+    "temp_max": "34",
+    "hum_min": "0.20",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.10",
+  "planting_terms": [
+    6,
+    7,
+    8
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 6,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0.05",
+  "harvest_max_increase_per_farming_level": "0.2",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "fruit"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "passive:farm_seed_saver",
+  "handle": 60,
+  "name_key": "passive.farm_seed_saver",
+  "description": "收获时 20% 概率幸运 +0.1(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.2",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "luck",
+          "value": "0.1",
+          "duration_ticks": 600
+        }
+      ]
+    }
+  ],
+  "direction": "farm"
+}

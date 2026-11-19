@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:livestock_market",
+  "handle": 13,
+  "name_key": "knowledge.livestock_market",
+  "unlock_paths": [],
+  "directions": [
+    "herd",
+    "economy"
+  ],
+  "recipes_unlocked": []
+}

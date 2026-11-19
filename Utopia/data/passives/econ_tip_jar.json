@@ -1,0 +1,25 @@
+{
+  "id": "passive:econ_tip_jar",
+  "handle": 47,
+  "name_key": "passive.econ_tip_jar",
+  "description": "交易后 20% 概率幸运 +0.05(40 秒)。",
+  "source": "talent:content",
+  "trigger": "on_trade",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.2",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "luck",
+          "value": "0.05",
+          "duration_ticks": 1200
+        }
+      ]
+    }
+  ],
+  "direction": "economy"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "passive:farm_harvest_vigor",
+  "handle": 54,
+  "name_key": "passive.farm_harvest_vigor",
+  "description": "收获后攻击 +1(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "1",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "farm"
+}

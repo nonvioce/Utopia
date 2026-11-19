@@ -1,0 +1,18 @@
+{
+  "id": "recipe:baked_potato",
+  "handle": 29,
+  "inputs": [
+    {
+      "item": "item:potato",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:baked_potato",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "farm"
+}

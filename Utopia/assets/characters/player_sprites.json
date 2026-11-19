@@ -1,0 +1,12 @@
+{
+  "comment": "玩家开局外观选项。handle 会写入存档,请勿重排/复用;新增外观请分配 max+1。",
+  "entries": [
+    { "handle": 1, "id": "swordman", "name": "剑士", "sheet": "res://assets/characters/swordman.png" },
+    { "handle": 2, "id": "spearman", "name": "枪兵", "sheet": "res://assets/characters/spearman.png" },
+    { "handle": 3, "id": "archer", "name": "弓箭手", "sheet": "res://assets/characters/archer.png" },
+    { "handle": 4, "id": "templar", "name": "圣殿骑士", "sheet": "res://assets/characters/templar.png" },
+    { "handle": 5, "id": "orc_archer", "name": "兽人弓手", "sheet": "res://assets/characters/orc_archer.png" },
+    { "handle": 6, "id": "goblin", "name": "哥布林", "sheet": "res://assets/characters/goblin.png" },
+    { "handle": 7, "id": "goblin_spearman", "name": "哥布林枪兵", "sheet": "res://assets/characters/goblin_spearman.png" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "passive:combat_thick_hide",
+  "handle": 28,
+  "name_key": "passive.combat_thick_hide",
+  "description": "法术抗性 +1,但移速 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "resist",
+      "value": "1"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.95"
+    }
+  ],
+  "direction": "combat"
+}

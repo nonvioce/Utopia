@@ -1,0 +1,20 @@
+{
+  "id": "ach:spring_drinker",
+  "handle": 40,
+  "name": "饮泉人",
+  "description": "累计获得 5 份泉水",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 5,
+      "target": "item:spring_water"
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

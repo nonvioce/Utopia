@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_wood_for_winter",
+  "handle": 20,
+  "name_key": "quest.side_wood_for_winter",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:wood",
+          "count": 12
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 60,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "merchant"
+}

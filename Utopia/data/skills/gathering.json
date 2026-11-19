@@ -1,0 +1,15 @@
+{
+  "id": "skill:gathering",
+  "handle": 117,
+  "name_key": "skill.gathering",
+  "description": "采集方向熟练度载体（不作为主动技能）。",
+  "kind": "passive",
+  "tier": "special",
+  "source": "class:vagrant",
+  "base_max_level": 1,
+  "trigger": "stat_mod",
+  "priority": 50,
+  "effects": [],
+  "conditions": [],
+  "direction": "gather"
+}

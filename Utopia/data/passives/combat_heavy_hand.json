@@ -1,0 +1,22 @@
+{
+  "id": "passive:combat_heavy_hand",
+  "handle": 19,
+  "name_key": "passive.combat_heavy_hand",
+  "description": "攻击 +5,但攻速 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "5"
+    },
+    {
+      "primitive": "attack_speed_mod",
+      "value": "0.95"
+    }
+  ],
+  "direction": "combat"
+}

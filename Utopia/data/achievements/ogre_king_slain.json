@@ -1,0 +1,20 @@
+{
+  "id": "ach:ogre_king_slain",
+  "handle": 5,
+  "name": "巨魔王",
+  "description": "击杀巨魔王",
+  "category": "main",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "race:ogre_king",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 500,
+    "items": [],
+    "passive_id": ""
+  }
+}

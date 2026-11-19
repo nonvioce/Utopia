@@ -1,0 +1,22 @@
+{
+  "id": "recipe:capture_net",
+  "handle": 3,
+  "inputs": [
+    {
+      "item": "item:fiber",
+      "count": 3
+    },
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:capture_net",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "herd"
+}

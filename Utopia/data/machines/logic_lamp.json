@@ -1,0 +1,16 @@
+{
+  "id": "machine:logic_lamp",
+  "handle": 7,
+  "name_key": "machine.logic_lamp",
+  "category": "logic",
+  "logic_fn": {
+    "role": "lamp"
+  },
+  "ports": [
+    "n_in",
+    "e_in",
+    "s_in",
+    "w_in"
+  ],
+  "interval": 1
+}

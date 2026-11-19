@@ -1,0 +1,25 @@
+{
+  "id": "passive:combat_adrenaline",
+  "handle": 5,
+  "name_key": "passive.combat_adrenaline",
+  "description": "受伤时 20% 概率移速 +0.05(6 秒)。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.2",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "movement_speed",
+          "value": "0.05",
+          "duration_ticks": 180
+        }
+      ]
+    }
+  ],
+  "direction": "combat"
+}

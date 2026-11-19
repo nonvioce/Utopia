@@ -1,0 +1,18 @@
+{
+  "id": "passive:tech_arcane_flow",
+  "handle": 99,
+  "name_key": "passive.tech_arcane_flow",
+  "description": "施放技能后蓝耗 ×0.8(10 秒)。",
+  "source": "talent:content",
+  "trigger": "on_cast",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "cost_mod",
+      "value": "0.8",
+      "duration_ticks": 300
+    }
+  ],
+  "direction": "tech"
+}

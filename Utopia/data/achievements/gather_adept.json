@@ -1,0 +1,19 @@
+{
+  "id": "ach:gather_adept",
+  "handle": 45,
+  "name": "采撷熟手",
+  "description": "累计采集 50 次",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "gather",
+      "count": 50
+    }
+  ],
+  "reward": {
+    "exp": 150,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "recipe:speed_fertilizer",
+  "handle": 41,
+  "inputs": [
+    { "item": "item:berry", "count": 2 },
+    { "item": "item:wood", "count": 1 }
+  ],
+  "output": { "item": "item:speed_fertilizer", "count": 1 },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 100,
+  "direction": "farm"
+}

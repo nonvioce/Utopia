@@ -1,0 +1,22 @@
+{
+  "id": "passive:combat_swift_blade",
+  "handle": 27,
+  "name_key": "passive.combat_swift_blade",
+  "description": "攻速 ×1.15。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "attack_speed_mod",
+      "value": "1.15"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "0"
+    }
+  ],
+  "direction": "combat"
+}

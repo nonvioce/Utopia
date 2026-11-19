@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_herbal_help",
+  "handle": 22,
+  "name_key": "quest.side_herbal_help",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:herb",
+          "count": 5
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:herbal_salve"
+        ],
+        "exp": 70,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "farmer"
+}

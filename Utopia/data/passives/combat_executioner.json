@@ -1,0 +1,29 @@
+{
+  "id": "passive:combat_executioner",
+  "handle": 14,
+  "name_key": "passive.combat_executioner",
+  "description": "近身命中时 15% 概率暴击率 +10%(3 秒)。",
+  "source": "talent:content",
+  "trigger": "on_hit",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "distance_lt",
+      "value": 2
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.15",
+      "effects": [
+        {
+          "primitive": "crit_mod",
+          "value": "0.1",
+          "duration_ticks": 90
+        }
+      ]
+    }
+  ],
+  "direction": "combat"
+}

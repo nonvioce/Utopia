@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:wild_sunflower",
+  "handle": 64,
+  "name_key": "gatherable.wild_sunflower",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 54,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:wild_sunflower",
+  "respawn_ticks": 36000,
+  "seed_item": "item:sunflower_seed",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "quest:dynamic_goblin_hunt",
+  "handle": 11,
+  "name_key": "quest.dynamic_goblin_hunt",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "kill",
+          "count": 2,
+          "target": "race:goblin"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 60,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "race:goblin"
+    ],
+    "count_min": 2,
+    "count_max": 5,
+    "reward_pool": [
+      "item:gold",
+      "item:bandage"
+    ]
+  },
+  "npc_ref": ""
+}

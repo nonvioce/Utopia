@@ -1,0 +1,20 @@
+{
+  "id": "ach:truffle_hunter",
+  "handle": 60,
+  "name": "寻露人",
+  "description": "获得 1 颗松露",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 1,
+      "target": "item:truffle"
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

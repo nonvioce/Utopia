@@ -1,0 +1,22 @@
+{
+  "id": "recipe:bow",
+  "handle": 33,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 3
+    },
+    {
+      "item": "item:fiber",
+      "count": 3
+    }
+  ],
+  "output": {
+    "item": "item:bow",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 120,
+  "direction": "combat"
+}

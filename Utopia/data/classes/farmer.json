@@ -1,0 +1,25 @@
+{
+  "id": "class:farmer",
+  "handle": 2,
+  "name_key": "class.farmer",
+  "description": "与土地打交道的人，收获时能靠劳作回一口血。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "10",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:qin_geng",
+    "skill:shou_huo"
+  ],
+  "passives": [
+    "passive:farm_green_thumb"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "farm",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "curve:exp_standard",
+  "type": "exp",
+  "params": {
+    "a": "100",
+    "b": "1.5",
+    "c": "0"
+  },
+  "max_level": 50
+}

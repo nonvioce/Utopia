@@ -1,0 +1,13 @@
+{
+  "id": "status:shield",
+  "handle": 7,
+  "name_key": "status.shield",
+  "max_stacks": 3,
+  "stack_rule": "refresh",
+  "duration_ticks": 600,
+  "tick_effects": [],
+  "stat_mods": [],
+  "shield_per_stack": "8",
+  "conflict_group": "",
+  "control_type": "none"
+}

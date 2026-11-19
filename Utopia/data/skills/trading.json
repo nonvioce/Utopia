@@ -1,0 +1,15 @@
+{
+  "id": "skill:trading",
+  "handle": 121,
+  "name_key": "skill.trading",
+  "description": "交易方向熟练度载体（不作为主动技能）。",
+  "kind": "passive",
+  "tier": "special",
+  "source": "class:merchant",
+  "base_max_level": 1,
+  "trigger": "stat_mod",
+  "priority": 50,
+  "effects": [],
+  "conditions": [],
+  "direction": "economy"
+}

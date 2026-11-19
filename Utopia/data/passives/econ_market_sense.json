@@ -1,0 +1,18 @@
+{
+  "id": "passive:econ_market_sense",
+  "handle": 44,
+  "name_key": "passive.econ_market_sense",
+  "description": "交易后经验获取 ×1.05(30 秒)。",
+  "source": "talent:content",
+  "trigger": "on_trade",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "exp_mod",
+      "value": "1.05",
+      "duration_ticks": 900
+    }
+  ],
+  "direction": "economy"
+}

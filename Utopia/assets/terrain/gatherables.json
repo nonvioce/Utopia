@@ -1,0 +1,1457 @@
+{
+  "version": 1,
+  "atlas": "res://assets/terrain/gatherable_atlas.png",
+  "cell": 96,
+  "entries": {
+    "3": {
+      "terrain_id": 3,
+      "id": "gatherable:berry_bush",
+      "name_key": "gatherable.berry_bush",
+      "name": "浆果丛",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        40,
+        78,
+        15,
+        16
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "4": {
+      "terrain_id": 4,
+      "id": "gatherable:ore_vein",
+      "name_key": "gatherable.ore_vein",
+      "name": "矿脉",
+      "tool_tier": 1,
+      "base": "stone",
+      "category": "vein",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        136,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "8": {
+      "terrain_id": 8,
+      "id": "gatherable:fallen_log",
+      "name_key": "gatherable.fallen_log",
+      "name": "倒木",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        227,
+        78,
+        25,
+        16
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "9": {
+      "terrain_id": 9,
+      "id": "gatherable:spring",
+      "name_key": "gatherable.spring",
+      "name": "泉水",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        328,
+        78,
+        16,
+        16
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "10": {
+      "terrain_id": 10,
+      "id": "gatherable:rock_boulder",
+      "name_key": "gatherable.rock_boulder",
+      "name": "巨岩",
+      "tool_tier": 1,
+      "base": "stone",
+      "category": "vein",
+      "charges": 2,
+      "rarity": "common",
+      "rect": [
+        417,
+        70,
+        30,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "11": {
+      "terrain_id": 11,
+      "id": "gatherable:flint_node",
+      "name_key": "gatherable.flint_node",
+      "name": "燧石堆",
+      "tool_tier": 0,
+      "base": "stone",
+      "category": "vein",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        522,
+        87,
+        12,
+        7
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "12": {
+      "terrain_id": 12,
+      "id": "gatherable:coal_deposit",
+      "name_key": "gatherable.coal_deposit",
+      "name": "煤矿",
+      "tool_tier": 1,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "common",
+      "rect": [
+        616,
+        79,
+        15,
+        15
+      ],
+      "ox": 0,
+      "oy": 0,
+      "tint": [
+        0.45,
+        0.45,
+        0.52,
+        1.0
+      ]
+    },
+    "13": {
+      "terrain_id": 13,
+      "id": "gatherable:copper_vein",
+      "name_key": "gatherable.copper_vein",
+      "name": "铜矿脉",
+      "tool_tier": 1,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "common",
+      "rect": [
+        712,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "14": {
+      "terrain_id": 14,
+      "id": "gatherable:gold_vein",
+      "name_key": "gatherable.gold_vein",
+      "name": "金矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "rare",
+      "rect": [
+        808,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "15": {
+      "terrain_id": 15,
+      "id": "gatherable:emerald_vein",
+      "name_key": "gatherable.emerald_vein",
+      "name": "绿宝石矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "rare",
+      "rect": [
+        904,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "16": {
+      "terrain_id": 16,
+      "id": "gatherable:crystal_vein",
+      "name_key": "gatherable.crystal_vein",
+      "name": "水晶矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "rare",
+      "rect": [
+        1000,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "17": {
+      "terrain_id": 17,
+      "id": "gatherable:amber_vein",
+      "name_key": "gatherable.amber_vein",
+      "name": "琥珀矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "rare",
+      "rect": [
+        1096,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "18": {
+      "terrain_id": 18,
+      "id": "gatherable:ruby_vein",
+      "name_key": "gatherable.ruby_vein",
+      "name": "红宝石矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "rare",
+      "rect": [
+        1192,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "19": {
+      "terrain_id": 19,
+      "id": "gatherable:amethyst_vein",
+      "name_key": "gatherable.amethyst_vein",
+      "name": "紫水晶矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "rare",
+      "rect": [
+        1288,
+        80,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "20": {
+      "terrain_id": 20,
+      "id": "gatherable:oak_small",
+      "name_key": "gatherable.oak_small",
+      "name": "小橡树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 2,
+      "rarity": "common",
+      "rect": [
+        1386,
+        74,
+        12,
+        20
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "21": {
+      "terrain_id": 21,
+      "id": "gatherable:oak_medium",
+      "name_key": "gatherable.oak_medium",
+      "name": "橡树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 3,
+      "rarity": "common",
+      "rect": [
+        1476,
+        60,
+        23,
+        34
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "22": {
+      "terrain_id": 22,
+      "id": "gatherable:oak_big",
+      "name_key": "gatherable.oak_big",
+      "name": "大橡树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 4,
+      "rarity": "common",
+      "rect": [
+        27,
+        127,
+        41,
+        63
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "23": {
+      "terrain_id": 23,
+      "id": "gatherable:birch_small",
+      "name_key": "gatherable.birch_small",
+      "name": "小桦树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 2,
+      "rarity": "common",
+      "rect": [
+        137,
+        168,
+        14,
+        22
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "24": {
+      "terrain_id": 24,
+      "id": "gatherable:birch_medium",
+      "name_key": "gatherable.birch_medium",
+      "name": "桦树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 3,
+      "rarity": "common",
+      "rect": [
+        232,
+        153,
+        15,
+        37
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "25": {
+      "terrain_id": 25,
+      "id": "gatherable:birch_big",
+      "name_key": "gatherable.birch_big",
+      "name": "大桦树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 4,
+      "rarity": "common",
+      "rect": [
+        321,
+        121,
+        30,
+        69
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "26": {
+      "terrain_id": 26,
+      "id": "gatherable:spruce_small",
+      "name_key": "gatherable.spruce_small",
+      "name": "小云杉",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 2,
+      "rarity": "common",
+      "rect": [
+        426,
+        171,
+        12,
+        19
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "27": {
+      "terrain_id": 27,
+      "id": "gatherable:spruce_medium",
+      "name_key": "gatherable.spruce_medium",
+      "name": "云杉",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 3,
+      "rarity": "common",
+      "rect": [
+        519,
+        153,
+        17,
+        37
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "28": {
+      "terrain_id": 28,
+      "id": "gatherable:spruce_big",
+      "name_key": "gatherable.spruce_big",
+      "name": "大云杉",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 4,
+      "rarity": "common",
+      "rect": [
+        606,
+        121,
+        36,
+        69
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "29": {
+      "terrain_id": 29,
+      "id": "gatherable:apple_tree",
+      "name_key": "gatherable.apple_tree",
+      "name": "苹果树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        706,
+        144,
+        27,
+        46
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "30": {
+      "terrain_id": 30,
+      "id": "gatherable:cherry_tree",
+      "name_key": "gatherable.cherry_tree",
+      "name": "樱桃树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        802,
+        144,
+        27,
+        46
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "31": {
+      "terrain_id": 31,
+      "id": "gatherable:pear_tree",
+      "name_key": "gatherable.pear_tree",
+      "name": "梨树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        898,
+        144,
+        27,
+        46
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "32": {
+      "terrain_id": 32,
+      "id": "gatherable:peach_tree",
+      "name_key": "gatherable.peach_tree",
+      "name": "桃树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        994,
+        144,
+        27,
+        46
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "33": {
+      "terrain_id": 33,
+      "id": "gatherable:wild_fruit_tree",
+      "name_key": "gatherable.wild_fruit_tree",
+      "name": "野果树",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "uncommon",
+      "rect": [
+        1090,
+        144,
+        27,
+        46
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "34": {
+      "terrain_id": 34,
+      "id": "gatherable:grapes_bower",
+      "name_key": "gatherable.grapes_bower",
+      "name": "葡萄藤架",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "uncommon",
+      "rect": [
+        1164,
+        134,
+        72,
+        56
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "35": {
+      "terrain_id": 35,
+      "id": "gatherable:stump",
+      "name_key": "gatherable.stump",
+      "name": "树桩",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1286,
+        176,
+        19,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "36": {
+      "terrain_id": 36,
+      "id": "gatherable:mushroom_log",
+      "name_key": "gatherable.mushroom_log",
+      "name": "蘑菇倒木",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1379,
+        179,
+        26,
+        11
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "37": {
+      "terrain_id": 37,
+      "id": "gatherable:bush",
+      "name_key": "gatherable.bush",
+      "name": "灌木丛",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1482,
+        176,
+        12,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "38": {
+      "terrain_id": 38,
+      "id": "gatherable:blueberry_bush",
+      "name_key": "gatherable.blueberry_bush",
+      "name": "蓝莓丛",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        40,
+        270,
+        15,
+        16
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "39": {
+      "terrain_id": 39,
+      "id": "gatherable:strawberry_plant",
+      "name_key": "gatherable.strawberry_plant",
+      "name": "野草莓",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        138,
+        275,
+        11,
+        11
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "40": {
+      "terrain_id": 40,
+      "id": "gatherable:wild_wheat",
+      "name_key": "gatherable.wild_wheat",
+      "name": "野小麦",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        232,
+        270,
+        15,
+        16
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "41": {
+      "terrain_id": 41,
+      "id": "gatherable:wild_tomato",
+      "name_key": "gatherable.wild_tomato",
+      "name": "野番茄",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        330,
+        274,
+        11,
+        12
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "42": {
+      "terrain_id": 42,
+      "id": "gatherable:wild_carrot",
+      "name_key": "gatherable.wild_carrot",
+      "name": "野胡萝卜",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        427,
+        274,
+        10,
+        12
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "43": {
+      "terrain_id": 43,
+      "id": "gatherable:wild_eggplant",
+      "name_key": "gatherable.wild_eggplant",
+      "name": "野茄子",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        520,
+        271,
+        15,
+        15
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "44": {
+      "terrain_id": 44,
+      "id": "gatherable:wild_corn",
+      "name_key": "gatherable.wild_corn",
+      "name": "野玉蜀黍",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        618,
+        264,
+        12,
+        22
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "45": {
+      "terrain_id": 45,
+      "id": "gatherable:wild_pumpkin",
+      "name_key": "gatherable.wild_pumpkin",
+      "name": "野南瓜",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        712,
+        267,
+        16,
+        19
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "46": {
+      "terrain_id": 46,
+      "id": "gatherable:wild_turnip",
+      "name_key": "gatherable.wild_turnip",
+      "name": "野芜菁",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        811,
+        274,
+        10,
+        12
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "47": {
+      "terrain_id": 47,
+      "id": "gatherable:wild_cabbage",
+      "name_key": "gatherable.wild_cabbage",
+      "name": "野卷心菜",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        904,
+        271,
+        15,
+        15
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "48": {
+      "terrain_id": 48,
+      "id": "gatherable:wild_cucumber",
+      "name_key": "gatherable.wild_cucumber",
+      "name": "野黄瓜",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1000,
+        262,
+        15,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "49": {
+      "terrain_id": 49,
+      "id": "gatherable:wild_chili",
+      "name_key": "gatherable.wild_chili",
+      "name": "野辣椒",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1096,
+        262,
+        15,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "50": {
+      "terrain_id": 50,
+      "id": "gatherable:wild_red_bell_pepper",
+      "name_key": "gatherable.wild_red_bell_pepper",
+      "name": "野红灯笼椒",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1192,
+        262,
+        15,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "51": {
+      "terrain_id": 51,
+      "id": "gatherable:wild_yellow_bell_pepper",
+      "name_key": "gatherable.wild_yellow_bell_pepper",
+      "name": "野黄灯笼椒",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1288,
+        262,
+        15,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "52": {
+      "terrain_id": 52,
+      "id": "gatherable:wild_blackberry",
+      "name_key": "gatherable.wild_blackberry",
+      "name": "野黑莓",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1384,
+        262,
+        15,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "53": {
+      "terrain_id": 53,
+      "id": "gatherable:wild_broccoli",
+      "name_key": "gatherable.wild_broccoli",
+      "name": "野青花菜",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1480,
+        267,
+        16,
+        19
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "54": {
+      "terrain_id": 54,
+      "id": "gatherable:wild_sunflower",
+      "name_key": "gatherable.wild_sunflower",
+      "name": "野向日葵",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        40,
+        358,
+        15,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "55": {
+      "terrain_id": 55,
+      "id": "gatherable:wild_onion",
+      "name_key": "gatherable.wild_onion",
+      "name": "野洋葱",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        139,
+        369,
+        9,
+        13
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "56": {
+      "terrain_id": 56,
+      "id": "gatherable:wild_potato",
+      "name_key": "gatherable.wild_potato",
+      "name": "野土豆",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        234,
+        366,
+        11,
+        16
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "57": {
+      "terrain_id": 57,
+      "id": "gatherable:wild_beet",
+      "name_key": "gatherable.wild_beet",
+      "name": "野甜菜",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        330,
+        364,
+        12,
+        18
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "58": {
+      "terrain_id": 58,
+      "id": "gatherable:wild_rutabaga",
+      "name_key": "gatherable.wild_rutabaga",
+      "name": "野蔓菁",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        427,
+        365,
+        9,
+        17
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "59": {
+      "terrain_id": 59,
+      "id": "gatherable:wild_leek",
+      "name_key": "gatherable.wild_leek",
+      "name": "野韭葱",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        522,
+        364,
+        12,
+        18
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "60": {
+      "terrain_id": 60,
+      "id": "gatherable:wild_grapes",
+      "name_key": "gatherable.wild_grapes",
+      "name": "野葡萄",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        616,
+        358,
+        16,
+        24
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "61": {
+      "terrain_id": 61,
+      "id": "gatherable:red_flower",
+      "name_key": "gatherable.red_flower",
+      "name": "红花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        716,
+        372,
+        7,
+        10
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "62": {
+      "terrain_id": 62,
+      "id": "gatherable:pink_flower",
+      "name_key": "gatherable.pink_flower",
+      "name": "粉花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        812,
+        372,
+        7,
+        10
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "63": {
+      "terrain_id": 63,
+      "id": "gatherable:yellow_flower",
+      "name_key": "gatherable.yellow_flower",
+      "name": "黄花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        908,
+        372,
+        7,
+        10
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "64": {
+      "terrain_id": 64,
+      "id": "gatherable:purple_flower",
+      "name_key": "gatherable.purple_flower",
+      "name": "紫花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1004,
+        372,
+        7,
+        10
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "65": {
+      "terrain_id": 65,
+      "id": "gatherable:blue_flower",
+      "name_key": "gatherable.blue_flower",
+      "name": "蓝花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1100,
+        372,
+        7,
+        10
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "66": {
+      "terrain_id": 66,
+      "id": "gatherable:herb_patch",
+      "name_key": "gatherable.herb_patch",
+      "name": "草药丛",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1193,
+        369,
+        14,
+        13
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "67": {
+      "terrain_id": 67,
+      "id": "gatherable:lavender",
+      "name_key": "gatherable.lavender",
+      "name": "薰衣草丛",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "uncommon",
+      "rect": [
+        1286,
+        360,
+        20,
+        22
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "68": {
+      "terrain_id": 68,
+      "id": "gatherable:brown_mushroom",
+      "name_key": "gatherable.brown_mushroom",
+      "name": "棕蘑菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1388,
+        373,
+        7,
+        9
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "69": {
+      "terrain_id": 69,
+      "id": "gatherable:red_mushroom",
+      "name_key": "gatherable.red_mushroom",
+      "name": "红伞菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1484,
+        374,
+        8,
+        8
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "70": {
+      "terrain_id": 70,
+      "id": "gatherable:glow_mushroom",
+      "name_key": "gatherable.glow_mushroom",
+      "name": "荧光菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "uncommon",
+      "rect": [
+        44,
+        470,
+        8,
+        8
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "71": {
+      "terrain_id": 71,
+      "id": "gatherable:violet_mushroom",
+      "name_key": "gatherable.violet_mushroom",
+      "name": "紫晶菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "uncommon",
+      "rect": [
+        141,
+        470,
+        5,
+        8
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "72": {
+      "terrain_id": 72,
+      "id": "gatherable:truffle",
+      "name_key": "gatherable.truffle",
+      "name": "松露",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "rare",
+      "rect": [
+        235,
+        465,
+        10,
+        13
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "73": {
+      "terrain_id": 73,
+      "id": "gatherable:beehive",
+      "name_key": "gatherable.beehive",
+      "name": "野蜂巢",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "rare",
+      "rect": [
+        330,
+        464,
+        11,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "74": {
+      "terrain_id": 74,
+      "id": "gatherable:bird_nest",
+      "name_key": "gatherable.bird_nest",
+      "name": "鸟巢",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        424,
+        465,
+        16,
+        13
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "75": {
+      "terrain_id": 75,
+      "id": "gatherable:giant_blue_mushroom",
+      "name_key": "gatherable.giant_blue_mushroom",
+      "name": "巨型蓝蘑菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 2,
+      "rarity": "rare",
+      "rect": [
+        512,
+        428,
+        32,
+        50
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "76": {
+      "terrain_id": 76,
+      "id": "gatherable:giant_red_mushroom",
+      "name_key": "gatherable.giant_red_mushroom",
+      "name": "巨型红蘑菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 2,
+      "rarity": "rare",
+      "rect": [
+        610,
+        438,
+        28,
+        40
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "77": {
+      "terrain_id": 77,
+      "id": "gatherable:giant_brown_mushroom",
+      "name_key": "gatherable.giant_brown_mushroom",
+      "name": "巨型棕蘑菇",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 2,
+      "rarity": "rare",
+      "rect": [
+        704,
+        435,
+        31,
+        43
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "78": {
+      "terrain_id": 78,
+      "id": "gatherable:shroom_crystal_vein",
+      "name_key": "gatherable.shroom_crystal_vein",
+      "name": "菌晶矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "uncommon",
+      "rect": [
+        809,
+        463,
+        13,
+        15
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "79": {
+      "terrain_id": 79,
+      "id": "gatherable:obsidian_vein",
+      "name_key": "gatherable.obsidian_vein",
+      "name": "黑曜石矿脉",
+      "tool_tier": 2,
+      "base": "stone",
+      "category": "vein",
+      "charges": 3,
+      "rarity": "uncommon",
+      "rect": [
+        901,
+        460,
+        21,
+        18
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "80": {
+      "terrain_id": 80,
+      "id": "gatherable:firebloom",
+      "name_key": "gatherable.firebloom",
+      "name": "火焰花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1000,
+        464,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    },
+    "81": {
+      "terrain_id": 81,
+      "id": "gatherable:frostbloom",
+      "name_key": "gatherable.frostbloom",
+      "name": "霜焰花",
+      "tool_tier": 0,
+      "base": "grass",
+      "category": "renewable",
+      "charges": 1,
+      "rarity": "common",
+      "rect": [
+        1096,
+        464,
+        15,
+        14
+      ],
+      "ox": 0,
+      "oy": 0
+    }
+  }
+}

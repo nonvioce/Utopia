@@ -1,0 +1,13 @@
+{
+  "id": "item:feather",
+  "handle": 60,
+  "name_key": "item.feather",
+  "main_category": "consumable",
+  "direction": "gather",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "3",
+  "capture_power": 0
+}

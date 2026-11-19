@@ -1,0 +1,7 @@
+{
+  "id": "machine:piston",
+  "handle": 15,
+  "name_key": "machine.piston",
+  "category": "movement",
+  "interval": 1
+}

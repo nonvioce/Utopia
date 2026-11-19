@@ -1,0 +1,20 @@
+{
+  "id": "ach:carrot_harvest_10",
+  "handle": 19,
+  "name": "甘荀满仓",
+  "description": "累计收获 10 个胡萝卜",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 10,
+      "target": "item:carrot"
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

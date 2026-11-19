@@ -1,0 +1,24 @@
+{
+  "id": "passive:combat_night_stalker",
+  "handle": 22,
+  "name_key": "passive.combat_night_stalker",
+  "description": "夜晚移速 +0.03。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "time_of_day",
+      "value": 3
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "movement_speed",
+      "value": "0.03",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "item:farmland",
+  "handle": 113,
+  "name_key": "item.farmland",
+  "main_category": "placeable",
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 82,
+  "knowledge_req": "",
+  "price_base": "2",
+  "capture_power": 0
+}

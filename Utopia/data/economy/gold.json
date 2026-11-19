@@ -1,0 +1,8 @@
+{
+  "id": "econ:gold",
+  "item_id": "item:gold",
+  "base": "1",
+  "k": "0",
+  "min": "1",
+  "max": "1"
+}

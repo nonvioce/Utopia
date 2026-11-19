@@ -1,0 +1,25 @@
+{
+  "id": "passive:herd_birthing_vigor",
+  "handle": 86,
+  "name_key": "passive.herd_birthing_vigor",
+  "description": "繁殖时 30% 概率获得再生(10 秒)。",
+  "source": "talent:content",
+  "trigger": "on_breed",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.3",
+      "effects": [
+        {
+          "primitive": "apply_status",
+          "status": "status:regeneration",
+          "value": "1",
+          "duration_ticks": 300
+        }
+      ]
+    }
+  ],
+  "direction": "herd"
+}

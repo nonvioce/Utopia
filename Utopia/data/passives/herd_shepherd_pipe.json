@@ -1,0 +1,19 @@
+{
+  "id": "passive:herd_shepherd_pipe",
+  "handle": 95,
+  "name_key": "passive.herd_shepherd_pipe",
+  "description": "繁殖后幸运 +0.08(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_breed",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.08",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "herd"
+}

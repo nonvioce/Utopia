@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_night_watch",
+  "handle": 23,
+  "name_key": "quest.side_night_watch",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "kill",
+          "target": "race:goblin",
+          "count": 3
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 100,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "guard"
+}

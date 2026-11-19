@@ -1,0 +1,23 @@
+{
+  "id": "race:orc",
+  "handle": 11,
+  "name_key": "race.orc",
+  "description": "以战为生的蛮族，受伤越多打得越狠，皮糙却容易流血不止。",
+  "stat_base": {
+    "strength": 16,
+    "agility": 12,
+    "intellect": 10,
+    "constitution": 12
+  },
+  "passives": [
+    "passive:combat_berserker",
+    "passive:combat_riposte"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [],
+  "ai_brains": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

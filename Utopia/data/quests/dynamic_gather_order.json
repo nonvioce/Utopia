@@ -1,0 +1,40 @@
+{
+  "id": "quest:dynamic_gather_order",
+  "handle": 7,
+  "name_key": "quest.dynamic_gather_order",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:wood",
+          "count": 5
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 30,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "item:wood",
+      "item:stone_ore",
+      "item:fiber",
+      "item:flint"
+    ],
+    "count_min": 4,
+    "count_max": 10,
+    "reward_pool": [
+      "item:gold",
+      "item:capture_net"
+    ]
+  },
+  "npc_ref": ""
+}

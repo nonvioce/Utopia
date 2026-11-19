@@ -1,0 +1,19 @@
+{
+  "id": "ach:gather_novice",
+  "handle": 44,
+  "name": "采撷初学",
+  "description": "累计采集 10 次",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "gather",
+      "count": 10
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

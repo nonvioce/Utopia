@@ -1,0 +1,12 @@
+{
+  "id": "mutation:thick_hide",
+  "handle": 5,
+  "trigger_category": "random",
+  "weight": 50,
+  "heredity_prob": "0.25",
+  "stat_effects": [
+    { "stat": "constitution", "add": "2" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

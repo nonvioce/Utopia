@@ -1,0 +1,22 @@
+{
+  "id": "recipe:wooden_sword",
+  "handle": 36,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 3
+    },
+    {
+      "item": "item:fiber",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:wooden_sword",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "combat"
+}

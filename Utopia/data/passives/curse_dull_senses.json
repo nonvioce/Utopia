@@ -1,0 +1,18 @@
+{
+  "id": "passive:curse_dull_senses",
+  "handle": 32,
+  "name_key": "passive.curse_dull_senses",
+  "description": "幸运 -0.15。",
+  "source": "mutation:curse",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "-0.15"
+    }
+  ],
+  "direction": "combat"
+}

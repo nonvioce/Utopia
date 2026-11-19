@@ -1,0 +1,22 @@
+{
+  "id": "passive:econ_bargain",
+  "handle": 38,
+  "name_key": "passive.econ_bargain",
+  "description": "技能蓝耗 ×0.9,但移速 ×0.97。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "cost_mod",
+      "value": "0.9"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.97"
+    }
+  ],
+  "direction": "economy"
+}

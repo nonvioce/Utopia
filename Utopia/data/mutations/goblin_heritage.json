@@ -1,0 +1,12 @@
+{
+  "id": "mutation:goblin_heritage",
+  "handle": 2,
+  "trigger_category": "heredity",
+  "weight": 10,
+  "heredity_prob": "0.40",
+  "stat_effects": [
+    { "stat": "strength", "add": "1" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "mutation:iron_blood",
+  "handle": 3,
+  "trigger_category": "env",
+  "weight": 20,
+  "heredity_prob": "0.10",
+  "stat_effects": [
+    { "stat": "armor", "add": "3" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

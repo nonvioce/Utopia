@@ -1,0 +1,29 @@
+{
+  "id": "calendar:solar_terms",
+  "terms": [
+    { "id": "term:lichun", "name_key": "term.lichun", "start_day": 0, "days": 15, "season": 0, "temp_base": "4", "hum_base": "0.50", "rain_pct": 100, "snow_pct": 100, "storm_pct": 100 },
+    { "id": "term:yushui", "name_key": "term.yushui", "start_day": 15, "days": 15, "season": 0, "temp_base": "6", "hum_base": "0.55", "rain_pct": 150, "snow_pct": 50, "storm_pct": 90 },
+    { "id": "term:jingzhe", "name_key": "term.jingzhe", "start_day": 30, "days": 15, "season": 0, "temp_base": "10", "hum_base": "0.60", "rain_pct": 130, "snow_pct": 50, "storm_pct": 110 },
+    { "id": "term:chunfen", "name_key": "term.chunfen", "start_day": 45, "days": 15, "season": 0, "temp_base": "14", "hum_base": "0.55", "rain_pct": 110, "snow_pct": 60, "storm_pct": 100 },
+    { "id": "term:qingming", "name_key": "term.qingming", "start_day": 60, "days": 15, "season": 0, "temp_base": "18", "hum_base": "0.65", "rain_pct": 170, "snow_pct": 40, "storm_pct": 100 },
+    { "id": "term:guyu", "name_key": "term.guyu", "start_day": 75, "days": 16, "season": 0, "temp_base": "22", "hum_base": "0.70", "rain_pct": 160, "snow_pct": 30, "storm_pct": 90 },
+    { "id": "term:lixia", "name_key": "term.lixia", "start_day": 91, "days": 15, "season": 1, "temp_base": "26", "hum_base": "0.65", "rain_pct": 120, "snow_pct": 25, "storm_pct": 120 },
+    { "id": "term:xiaoman", "name_key": "term.xiaoman", "start_day": 106, "days": 16, "season": 1, "temp_base": "28", "hum_base": "0.70", "rain_pct": 140, "snow_pct": 25, "storm_pct": 130 },
+    { "id": "term:mangzhong", "name_key": "term.mangzhong", "start_day": 122, "days": 15, "season": 1, "temp_base": "30", "hum_base": "0.75", "rain_pct": 150, "snow_pct": 25, "storm_pct": 160 },
+    { "id": "term:xiazhi", "name_key": "term.xiazhi", "start_day": 137, "days": 16, "season": 1, "temp_base": "32", "hum_base": "0.70", "rain_pct": 130, "snow_pct": 25, "storm_pct": 150 },
+    { "id": "term:xiaoshu", "name_key": "term.xiaoshu", "start_day": 153, "days": 15, "season": 1, "temp_base": "34", "hum_base": "0.60", "rain_pct": 90, "snow_pct": 25, "storm_pct": 80 },
+    { "id": "term:dashu", "name_key": "term.dashu", "start_day": 168, "days": 16, "season": 1, "temp_base": "35", "hum_base": "0.55", "rain_pct": 60, "snow_pct": 25, "storm_pct": 70 },
+    { "id": "term:liqiu", "name_key": "term.liqiu", "start_day": 184, "days": 15, "season": 2, "temp_base": "30", "hum_base": "0.60", "rain_pct": 110, "snow_pct": 25, "storm_pct": 90 },
+    { "id": "term:chushu", "name_key": "term.chushu", "start_day": 199, "days": 15, "season": 2, "temp_base": "27", "hum_base": "0.60", "rain_pct": 90, "snow_pct": 25, "storm_pct": 80 },
+    { "id": "term:bailu", "name_key": "term.bailu", "start_day": 214, "days": 15, "season": 2, "temp_base": "23", "hum_base": "0.65", "rain_pct": 120, "snow_pct": 40, "storm_pct": 90 },
+    { "id": "term:qiufen", "name_key": "term.qiufen", "start_day": 229, "days": 15, "season": 2, "temp_base": "19", "hum_base": "0.60", "rain_pct": 100, "snow_pct": 50, "storm_pct": 80 },
+    { "id": "term:hanlu", "name_key": "term.hanlu", "start_day": 244, "days": 15, "season": 2, "temp_base": "15", "hum_base": "0.55", "rain_pct": 90, "snow_pct": 60, "storm_pct": 70 },
+    { "id": "term:shuangjiang", "name_key": "term.shuangjiang", "start_day": 259, "days": 15, "season": 2, "temp_base": "10", "hum_base": "0.50", "rain_pct": 70, "snow_pct": 80, "storm_pct": 60 },
+    { "id": "term:lidong", "name_key": "term.lidong", "start_day": 274, "days": 15, "season": 3, "temp_base": "5", "hum_base": "0.45", "rain_pct": 60, "snow_pct": 130, "storm_pct": 60 },
+    { "id": "term:xiaoxue", "name_key": "term.xiaoxue", "start_day": 289, "days": 15, "season": 3, "temp_base": "0", "hum_base": "0.50", "rain_pct": 40, "snow_pct": 180, "storm_pct": 50 },
+    { "id": "term:daxue", "name_key": "term.daxue", "start_day": 304, "days": 15, "season": 3, "temp_base": "-4", "hum_base": "0.55", "rain_pct": 30, "snow_pct": 200, "storm_pct": 50 },
+    { "id": "term:dongzhi", "name_key": "term.dongzhi", "start_day": 319, "days": 15, "season": 3, "temp_base": "-8", "hum_base": "0.50", "rain_pct": 30, "snow_pct": 190, "storm_pct": 40 },
+    { "id": "term:xiaohan", "name_key": "term.xiaohan", "start_day": 334, "days": 15, "season": 3, "temp_base": "-10", "hum_base": "0.45", "rain_pct": 30, "snow_pct": 180, "storm_pct": 40 },
+    { "id": "term:dahan", "name_key": "term.dahan", "start_day": 349, "days": 16, "season": 3, "temp_base": "-8", "hum_base": "0.40", "rain_pct": 30, "snow_pct": 170, "storm_pct": 40 }
+  ]
+}

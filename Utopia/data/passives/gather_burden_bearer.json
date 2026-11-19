@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_burden_bearer",
+  "handle": 68,
+  "name_key": "passive.gather_burden_bearer",
+  "description": "最大生命 +15,但移速 ×0.97。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "15"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.97"
+    }
+  ],
+  "direction": "gather"
+}

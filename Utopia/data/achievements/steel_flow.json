@@ -1,0 +1,20 @@
+{
+  "id": "ach:steel_flow",
+  "handle": 35,
+  "name": "铁流成河",
+  "description": "累计炼出 20 块铁锭",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 20,
+      "target": "item:iron_ingot"
+    }
+  ],
+  "reward": {
+    "exp": 200,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    SimCore.Tests:xUnit 测试工程(01 §1.1 / 08 §8.4)
+    目录约定:Infra/(黄金样本)/ Mech/(每机制一文件)/ Domain/(域模块单测)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="coverlet.collector" Version="6.0.2" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SimCore\SimCore.csproj" />
+    <ProjectReference Include="..\..\src\SaveSqlite\SaveSqlite.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Determinism\scripts\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

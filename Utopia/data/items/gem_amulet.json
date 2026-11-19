@@ -1,0 +1,23 @@
+{
+  "id": "item:gem_amulet",
+  "handle": 62,
+  "name_key": "item.gem_amulet",
+  "main_category": "equipment",
+  "direction": "tech",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "accessory",
+  "knowledge_req": "knowledge:smithing",
+  "price_base": "150",
+  "capture_power": 0,
+  "stat_contrib": [
+    {
+      "stat": "luck",
+      "add": "0.3"
+    },
+    {
+      "stat": "crit",
+      "add": "0.02"
+    }
+  ]
+}

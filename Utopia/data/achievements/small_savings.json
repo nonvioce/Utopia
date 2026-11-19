@@ -1,0 +1,20 @@
+{
+  "id": "ach:small_savings",
+  "handle": 36,
+  "name": "小有积蓄",
+  "description": "累计获得 500 金币",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 500,
+      "target": "item:gold"
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

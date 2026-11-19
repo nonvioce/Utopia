@@ -1,0 +1,7 @@
+{
+  "id": "block:farmland",
+  "block_id": 82,
+  "hardness": 12,
+  "tool_type": "shovel",
+  "tool_tier": 0
+}

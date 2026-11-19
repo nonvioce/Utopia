@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:grapes_bower",
+  "handle": 25,
+  "name_key": "gatherable.grapes_bower",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 34,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:grapes_bower",
+  "respawn_ticks": 144000,
+  "seed_item": "item:grapes_seed",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "uncommon"
+}

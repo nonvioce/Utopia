@@ -1,0 +1,22 @@
+{
+  "id": "recipe:torch",
+  "handle": 31,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 1
+    },
+    {
+      "item": "item:coal",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:torch",
+    "count": 4
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 30,
+  "direction": "tech"
+}

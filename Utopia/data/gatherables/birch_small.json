@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:birch_small",
+  "handle": 11,
+  "name_key": "gatherable.birch_small",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 23,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:birch_small",
+  "respawn_ticks": 72000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 20,
+  "harvest_charges": 2,
+  "rarity": "common"
+}

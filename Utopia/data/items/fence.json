@@ -1,0 +1,14 @@
+{
+  "id": "item:fence",
+  "handle": 130,
+  "name_key": "item.fence",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 87,
+  "knowledge_req": "",
+  "price_base": "3",
+  "capture_power": 0
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ach:campfire_build",
+  "handle": 24,
+  "name": "篝火匠",
+  "description": "建造 1 个篝火",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "build",
+      "count": 1,
+      "target": "block:campfire"
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "skill:xu_mu",
+  "handle": 114,
+  "name_key": "skill.xu_mu",
+  "description": "蓄牧之道：短时内家畜副产品更丰。",
+  "kind": "active",
+  "tier": "special",
+  "source": "class:herder",
+  "direction": "herd",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 1800,
+  "mana_cost": "2",
+  "cast_time_ticks": 0,
+  "targeting": "self",
+  "range_cells": 0,
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "livestock_product_mult",
+      "value": "0.5",
+      "duration_ticks": 3600
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "breed_chance_add",
+      "value": "0.1",
+      "duration_ticks": 3600
+    }
+  ],
+  "conditions": []
+}

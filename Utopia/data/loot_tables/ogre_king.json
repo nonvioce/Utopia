@@ -1,0 +1,30 @@
+{
+  "id": "loot:ogre_king",
+  "handle": 78,
+  "entries": [
+    {
+      "item_id": "item:gold",
+      "weight": 100,
+      "count_min": 50,
+      "count_max": 100,
+      "rare": false,
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:ogre_crown",
+      "weight": 10,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": true,
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:iron_ingot",
+      "weight": 30,
+      "count_min": 2,
+      "count_max": 4,
+      "rare": false,
+      "nested_table": ""
+    }
+  ]
+}

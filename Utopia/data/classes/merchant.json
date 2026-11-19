@@ -1,0 +1,25 @@
+{
+  "id": "class:merchant",
+  "handle": 5,
+  "name_key": "class.merchant",
+  "description": "走南闯北的买卖人，运气与节流都靠一张嘴。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "8",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:shang_yi",
+    "skill:qiao_shou"
+  ],
+  "passives": [
+    "passive:econ_haggler"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "economy",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:emerald_vein",
+  "handle": 21,
+  "name_key": "gatherable.emerald_vein",
+  "category": "vein",
+  "scatter_base": "stone",
+  "terrain_id": 15,
+  "tool_tier": 2,
+  "proficiency_req": 50,
+  "loot_table": "loot:emerald_vein",
+  "respawn_ticks": 0,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "pickaxe",
+  "hardness": 55,
+  "harvest_charges": 3,
+  "rarity": "rare"
+}

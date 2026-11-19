@@ -1,0 +1,20 @@
+{
+  "id": "ach:gem_amulet",
+  "handle": 39,
+  "name": "宝石护符",
+  "description": "打造 1 枚宝石护符",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 1,
+      "target": "item:gem_amulet"
+    }
+  ],
+  "reward": {
+    "exp": 150,
+    "items": [],
+    "passive_id": ""
+  }
+}

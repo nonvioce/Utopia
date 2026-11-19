@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dro0iovun0bsn"
+path="res://.godot/imported/passthrough.glsl-7d9c924c1e0f2e58fcb054fdecac702e.res"
+
+[deps]
+
+source_file="res://shaders/rc/passthrough.glsl"
+dest_files=["res://.godot/imported/passthrough.glsl-7d9c924c1e0f2e58fcb054fdecac702e.res"]
+
+[params]
+

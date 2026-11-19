@@ -1,0 +1,15 @@
+{
+  "id": "loot:glow_mushroom",
+  "handle": 24,
+  "entries": [
+    {
+      "item_id": "item:glowcap",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

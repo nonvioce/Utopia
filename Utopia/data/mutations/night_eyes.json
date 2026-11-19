@@ -1,0 +1,12 @@
+{
+  "id": "mutation:night_eyes",
+  "handle": 4,
+  "trigger_category": "random",
+  "weight": 30,
+  "heredity_prob": "0.15",
+  "stat_effects": [
+    { "stat": "agility", "add": "1" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "gather"
+}

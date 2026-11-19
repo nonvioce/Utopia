@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_harvest",
+  "handle": 4,
+  "name": "初获",
+  "description": "收获 1 个小麦",
+  "category": "main",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "target": "item:wheat",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

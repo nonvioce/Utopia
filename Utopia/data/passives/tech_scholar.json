@@ -1,0 +1,21 @@
+{
+  "id": "passive:tech_scholar",
+  "handle": 107,
+  "name_key": "passive.tech_scholar",
+  "description": "经验获取 ×1.1,但攻速 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "exp_mod",
+      "value": "1.1"
+    },
+    {
+      "primitive": "attack_speed_mod",
+      "value": "0.95"
+    }
+  ],
+  "direction": "tech"
+}

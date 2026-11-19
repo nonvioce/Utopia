@@ -1,0 +1,20 @@
+{
+  "id": "ach:egg_collector_3",
+  "handle": 28,
+  "name": "拾蛋人",
+  "description": "累计获得 3 枚蛋",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 3,
+      "target": "item:egg"
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "passive:tech_haste",
+  "handle": 102,
+  "name_key": "passive.tech_haste",
+  "description": "施放技能后冷却 ×0.85(10 秒)。",
+  "source": "talent:content",
+  "trigger": "on_cast",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "cooldown_reduce",
+      "value": "0.85",
+      "duration_ticks": 300
+    }
+  ],
+  "direction": "tech"
+}

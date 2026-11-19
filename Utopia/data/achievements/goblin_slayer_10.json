@@ -1,0 +1,20 @@
+{
+  "id": "ach:goblin_slayer_10",
+  "handle": 13,
+  "name": "山魈克星",
+  "description": "累计击杀 10 只哥布林",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "count": 10,
+      "target": "race:goblin"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

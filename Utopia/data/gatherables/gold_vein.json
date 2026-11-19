@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:gold_vein",
+  "handle": 24,
+  "name_key": "gatherable.gold_vein",
+  "category": "vein",
+  "scatter_base": "stone",
+  "terrain_id": 14,
+  "tool_tier": 2,
+  "proficiency_req": 30,
+  "loot_table": "loot:gold_vein",
+  "respawn_ticks": 0,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "pickaxe",
+  "hardness": 55,
+  "harvest_charges": 3,
+  "rarity": "rare"
+}

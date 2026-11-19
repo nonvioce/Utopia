@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_scavenger",
+  "handle": 79,
+  "name_key": "passive.gather_scavenger",
+  "description": "击杀后 25% 概率回 2 点生命。",
+  "source": "talent:content",
+  "trigger": "on_kill",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.25",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "2"
+        }
+      ]
+    }
+  ],
+  "direction": "gather"
+}

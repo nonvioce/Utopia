@@ -1,0 +1,16 @@
+{
+  "id": "item:berry_seed",
+  "handle": 3,
+  "name_key": "item.berry_seed",
+  "main_category": "consumable",
+  "tags": [
+    "seed"
+  ],
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "5",
+  "capture_power": 0
+}

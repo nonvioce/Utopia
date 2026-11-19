@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DataEditor.App.Controls.FieldEditorView">
+  <Border BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,6">
+    <Grid ColumnDefinitions="140,*">
+      <TextBlock Text="{Binding Label}" VerticalAlignment="Top" Margin="0,4,8,0"
+                 FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <StackPanel Grid.Column="1" Spacing="3">
+        <TextBox Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                 IsVisible="{Binding IsTextSingleLine}"
+                 Watermark="{Binding Description}"/>
+        <TextBox Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                 IsVisible="{Binding IsMultiline}"
+                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                 FontFamily="Consolas,Menlo,monospace"/>
+        <CheckBox Content="启用" IsChecked="{Binding BoolValue, Mode=TwoWay}"
+                  IsVisible="{Binding IsBool}"/>
+        <ComboBox ItemsSource="{Binding EnumOptions}"
+                  SelectedItem="{Binding SelectedEnum, Mode=TwoWay}"
+                  IsVisible="{Binding IsEnum}" HorizontalAlignment="Stretch"/>
+        <Grid ColumnDefinitions="*,190" IsVisible="{Binding IsRef}">
+          <TextBox Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                   Watermark="引用 ID，可直接输入或从右侧选择"/>
+          <ComboBox Grid.Column="1" ItemsSource="{Binding RefOptions}"
+                    SelectedItem="{Binding SelectedRef, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch" Margin="4,0,0,0"/>
+        </Grid>
+        <TextBlock Text="{Binding Error}" Foreground="#B00020" FontSize="12"
+                   TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

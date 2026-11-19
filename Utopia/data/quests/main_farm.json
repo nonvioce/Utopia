@@ -1,0 +1,20 @@
+{
+  "id": "quest:main_farm",
+  "handle": 9,
+  "name_key": "quest.main_farm",
+  "chain": "main",
+  "prerequisites": ["quest:main_town"],
+  "stages": [
+    {
+      "objectives": [
+        { "type": "collect", "target": "item:wheat", "count": 3 }
+      ],
+      "reward": {
+        "items": ["item:watering_can"],
+        "exp": 100,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "farmer"
+}

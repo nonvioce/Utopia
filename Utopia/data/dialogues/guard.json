@@ -1,0 +1,20 @@
+{
+  "id": "dialogue:guard",
+  "handle": 3,
+  "npc_role": "guard",
+  "start": "root",
+  "nodes": [
+    {
+      "id": "root",
+      "text_key": "dialogue.guard.root",
+      "text": "东边的遗迹里盘踞着巨魔王。",
+      "options": [
+        { "text": "我去讨伐它", "action": "quest_accept", "quest": "quest:main_boss" },
+        { "text": "夜间巡逻(3 哥布林)", "action": "quest_accept", "quest": "quest:side_night_watch" },
+        { "text": "修补石路(10 石块)", "action": "quest_accept", "quest": "quest:side_stone_for_path" },
+        { "text": "巨魔王的战利品", "action": "quest_accept", "quest": "quest:side_king_trophy" },
+        { "text": "离开", "action": "close" }
+      ]
+    }
+  ]
+}

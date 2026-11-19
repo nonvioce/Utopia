@@ -1,0 +1,21 @@
+{
+  "id": "passive:combat_cold_blood",
+  "handle": 10,
+  "name_key": "passive.combat_cold_blood",
+  "description": "暴击率 +6%,但出手更慢(攻速 ×0.97)。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "crit_mod",
+      "value": "0.06"
+    },
+    {
+      "primitive": "attack_speed_mod",
+      "value": "0.97"
+    }
+  ],
+  "direction": "combat"
+}

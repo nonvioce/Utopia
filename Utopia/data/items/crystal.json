@@ -1,0 +1,13 @@
+{
+  "id": "item:crystal",
+  "handle": 53,
+  "name_key": "item.crystal",
+  "main_category": "consumable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "40",
+  "capture_power": 0
+}

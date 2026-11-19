@@ -1,0 +1,13 @@
+{
+  "id": "item:birch_bark",
+  "handle": 32,
+  "name_key": "item.birch_bark",
+  "main_category": "consumable",
+  "direction": "gather",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "2",
+  "capture_power": 0
+}

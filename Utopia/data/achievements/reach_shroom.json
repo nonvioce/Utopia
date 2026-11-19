@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_shroom",
+  "handle": 50,
+  "name": "菌落访客",
+  "description": "抵达菌落群系",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "reach",
+      "count": 1,
+      "target": "biome:shroom"
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

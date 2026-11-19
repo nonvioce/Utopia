@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_wheat_delivery",
+  "handle": 3,
+  "name_key": "quest.side_wheat_delivery",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:wheat",
+          "count": 5
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 30,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "merchant"
+}

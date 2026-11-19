@@ -1,0 +1,20 @@
+{
+  "id": "ach:coal_reserve",
+  "handle": 34,
+  "name": "蓄煤备冬",
+  "description": "累计获得 30 块煤",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 30,
+      "target": "item:coal"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:wild_rutabaga",
+  "handle": 63,
+  "name_key": "gatherable.wild_rutabaga",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 58,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:wild_rutabaga",
+  "respawn_ticks": 36000,
+  "seed_item": "item:rutabaga_seed",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

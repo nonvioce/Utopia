@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_volcano",
+  "handle": 52,
+  "name": "火山行者",
+  "description": "抵达火山群系",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "reach",
+      "count": 1,
+      "target": "biome:volcano"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

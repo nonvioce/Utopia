@@ -1,0 +1,29 @@
+{
+  "id": "skill:pi_kan",
+  "handle": 122,
+  "name_key": "skill.pi_kan",
+  "description": "劈砍：一记干净利落的近身斩击。",
+  "kind": "active",
+  "tier": "special",
+  "source": "class:swordsman",
+  "direction": "combat",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 60,
+  "mana_cost": "0",
+  "cast_time_ticks": 0,
+  "targeting": "locked",
+  "range_cells": 1,
+  "effects": [
+    {
+      "primitive": "damage",
+      "value": "8",
+      "damage_type": "physical"
+    }
+  ],
+  "conditions": []
+}

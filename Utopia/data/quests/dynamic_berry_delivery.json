@@ -1,0 +1,38 @@
+{
+  "id": "quest:dynamic_berry_delivery",
+  "name_key": "quest.dynamic_berry_delivery",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:berry",
+          "count": 5
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 30,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "item:berry",
+      "item:stone_ore"
+    ],
+    "count_min": 3,
+    "count_max": 8,
+    "reward_pool": [
+      "item:gold",
+      "item:capture_net"
+    ]
+  },
+  "npc_ref": "",
+  "handle": 1
+}

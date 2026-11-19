@@ -1,0 +1,30 @@
+{
+  "id": "passive:herd_wild_instinct",
+  "handle": 98,
+  "name_key": "passive.herd_wild_instinct",
+  "description": "血量低于 30% 时,受伤有 25% 概率移速 +0.05(6 秒)。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 30
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.25",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "movement_speed",
+          "value": "0.05",
+          "duration_ticks": 180
+        }
+      ]
+    }
+  ],
+  "direction": "herd"
+}

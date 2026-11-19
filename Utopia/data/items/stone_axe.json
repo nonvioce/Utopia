@@ -1,0 +1,16 @@
+{
+  "id": "item:stone_axe",
+  "handle": 118,
+  "name_key": "item.stone_axe",
+  "main_category": "tool",
+  "direction": "gather",
+  "stack_size": 1,
+  "tool_tier": 1,
+  "tool_type": "axe",
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "20",
+  "capture_power": 0,
+  "material": "stone",
+  "durability": 120
+}

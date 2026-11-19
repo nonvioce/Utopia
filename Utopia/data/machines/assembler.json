@@ -1,0 +1,17 @@
+{
+  "id": "machine:assembler",
+  "handle": 8,
+  "name_key": "machine.assembler",
+  "category": "crafter",
+  "process": {
+    "inputs": [
+      "item:iron_ingot",
+      "item:wood"
+    ],
+    "outputs": [
+      "item:iron_sword"
+    ],
+    "duration_ticks": 120
+  },
+  "interval": 10
+}

@@ -1,0 +1,20 @@
+{
+  "id": "rules:combat",
+  "hp_base": 50,
+  "hp_per_constitution": 5,
+  "mp_base": 20,
+  "mp_per_intellect": 5,
+  "attack_base": 5,
+  "attack_per_strength": 1,
+  "armor_divisor": 4,
+  "resist_divisor": 4,
+  "move_base": "0.2",
+  "move_per_agility_divisor": 100,
+  "crit_base": "0.05",
+  "crit_mult": "1.5",
+  "basic_attack_interval_ticks": 30,
+  "cooldown_mult_min": "0.1",
+  "cooldown_mult_max": "3",
+  "cost_mult_min": "0.1",
+  "cost_mult_max": "3"
+}

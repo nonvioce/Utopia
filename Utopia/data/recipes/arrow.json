@@ -1,0 +1,22 @@
+{
+  "id": "recipe:arrow",
+  "handle": 34,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 1
+    },
+    {
+      "item": "item:flint",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:arrow",
+    "count": 4
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 30,
+  "direction": "combat"
+}

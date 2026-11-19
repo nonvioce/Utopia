@@ -1,0 +1,17 @@
+{
+  "id": "machine:wire",
+  "handle": 2,
+  "name_key": "machine.wire",
+  "category": "wire",
+  "interval": 1,
+  "ports": [
+    "n_in",
+    "n_out",
+    "e_in",
+    "e_out",
+    "s_in",
+    "s_out",
+    "w_in",
+    "w_out"
+  ]
+}

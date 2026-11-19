@@ -1,0 +1,22 @@
+{
+  "id": "recipe:bread",
+  "handle": 28,
+  "inputs": [
+    {
+      "item": "item:flour",
+      "count": 2
+    },
+    {
+      "item": "item:spring_water",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:bread",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "farm"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "knowledge:harvest_lore",
+  "name_key": "knowledge.harvest_lore",
+  "unlock_paths": [
+    {
+      "type": "book",
+      "param": 0
+    },
+    {
+      "type": "proficiency",
+      "param": 120
+    },
+    {
+      "type": "quest",
+      "param": 0
+    }
+  ],
+  "directions": [
+    "farm"
+  ],
+  "recipes_unlocked": [],
+  "handle": 3
+}

@@ -1,0 +1,16 @@
+{
+  "id": "machine:logic_switch",
+  "handle": 6,
+  "name_key": "machine.logic_switch",
+  "category": "logic",
+  "logic_fn": {
+    "role": "switch"
+  },
+  "ports": [
+    "n_out",
+    "e_out",
+    "s_out",
+    "w_out"
+  ],
+  "interval": 1
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:shroom_crystal_vein",
+  "handle": 76,
+  "name_key": "gatherable.shroom_crystal_vein",
+  "category": "vein",
+  "scatter_base": "stone",
+  "terrain_id": 78,
+  "tool_tier": 2,
+  "proficiency_req": 40,
+  "loot_table": "loot:shroom_crystal_vein",
+  "respawn_ticks": 0,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "pickaxe",
+  "hardness": 55,
+  "harvest_charges": 3,
+  "rarity": "uncommon"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:birch_medium",
+  "handle": 10,
+  "name_key": "gatherable.birch_medium",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 24,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:birch_medium",
+  "respawn_ticks": 108000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 28,
+  "harvest_charges": 3,
+  "rarity": "common"
+}

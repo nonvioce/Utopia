@@ -1,0 +1,34 @@
+{
+  "id": "difficulty:normal",
+  "order": 2,
+  "default": true,
+  "name": "普通",
+  "name_key": "difficulty.normal",
+  "description": "标准冒险，少量减负。",
+  "features": [
+    "死亡不掉背包",
+    "怪物略少略弱",
+    "采集略多"
+  ],
+  "survival_decay_mult": "0.85",
+  "monster_stat_mult": "0.90",
+  "monster_spawn_interval_mult": "1.20",
+  "monster_max_count": 4,
+  "spawn_day": true,
+  "spawn_night": true,
+  "monster_min_distance_bonus": 2,
+  "monster_max_distance_bonus": 0,
+  "player_damage_taken_mult": "0.95",
+  "loot_bonus": "0.05",
+  "exp_rate_mult": "1.10",
+  "node_density_mult": "1.10",
+  "node_respawn_mult": "1.00",
+  "death_keeps_items": true,
+  "ironman": false,
+  "allowed_power_tiers": ["weak", "standard", "strong"],
+  "starting_items": [
+    { "item": "item:bread", "count": 2 }
+  ],
+  "player_passives": [],
+  "monster_passives": []
+}

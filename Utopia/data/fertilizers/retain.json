@@ -1,0 +1,14 @@
+{
+  "id": "fertilizer:retain",
+  "handle": 4,
+  "name_key": "fertilizer.retain",
+  "item": "item:retain_fertilizer",
+  "speed_pct": "0",
+  "quality_boost": 0,
+  "retain_pct": "0.5",
+  "yield_pct": "0",
+  "fertility_add": "0",
+  "duration_days": 0,
+  "apply_after_plant": true,
+  "organic": false
+}

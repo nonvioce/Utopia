@@ -1,0 +1,23 @@
+{
+  "id": "passive:herd_thick_coat",
+  "handle": 97,
+  "name_key": "passive.herd_thick_coat",
+  "description": "护甲 +1,但移速 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "1"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.95"
+    }
+  ],
+  "direction": "herd"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_machine",
+  "handle": 9,
+  "name": "初制机关",
+  "description": "合成第一个机械套件",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "target": "item:machine_kit",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

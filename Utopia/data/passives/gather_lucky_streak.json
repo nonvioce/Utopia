@@ -1,0 +1,25 @@
+{
+  "id": "passive:gather_lucky_streak",
+  "handle": 74,
+  "name_key": "passive.gather_lucky_streak",
+  "description": "收获后 30% 概率幸运 +0.08(10 秒)。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.3",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "luck",
+          "value": "0.08",
+          "duration_ticks": 300
+        }
+      ]
+    }
+  ],
+  "direction": "gather"
+}

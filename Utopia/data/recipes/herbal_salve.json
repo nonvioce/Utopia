@@ -1,0 +1,22 @@
+{
+  "id": "recipe:herbal_salve",
+  "handle": 5,
+  "inputs": [
+    {
+      "item": "item:berry",
+      "count": 2
+    },
+    {
+      "item": "item:fiber",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:herbal_salve",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "knowledge:herbalism",
+  "time_ticks": 90,
+  "direction": "farm"
+}

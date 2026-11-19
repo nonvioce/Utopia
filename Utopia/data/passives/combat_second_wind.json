@@ -1,0 +1,30 @@
+{
+  "id": "passive:combat_second_wind",
+  "handle": 25,
+  "name_key": "passive.combat_second_wind",
+  "description": "血量低于 20% 时,受伤有 15% 概率获得再生(10 秒)。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 20
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.15",
+      "effects": [
+        {
+          "primitive": "apply_status",
+          "status": "status:regeneration",
+          "value": "1",
+          "duration_ticks": 300
+        }
+      ]
+    }
+  ],
+  "direction": "combat"
+}

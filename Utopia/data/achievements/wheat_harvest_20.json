@@ -1,0 +1,20 @@
+{
+  "id": "ach:wheat_harvest_20",
+  "handle": 18,
+  "name": "守麦人",
+  "description": "累计收获 20 个小麦",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 20,
+      "target": "item:wheat"
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

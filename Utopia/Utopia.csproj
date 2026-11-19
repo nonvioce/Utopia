@@ -1,0 +1,33 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <!--
+    Utopia:Godot 4.7.2 .NET 游戏程序集。
+    - 表现层已切换为 GDScript(src/Game/*.gd);本程序集只编译 C# SimHost 桥(src/Bridge)。
+    - SimHost 负责 SimCore 宿主/主循环/快照/事件/存档与 SDF 工作线程访问;
+      GameCore/SimCore 走 ProjectReference;SimCore 零 Godot 引用。
+    - 旧 C# 表现层保留在 legacy/GameCSharp/(不参与编译,仅参考)。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Utopia</RootNamespace>
+    <AssemblyName>Utopia</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 表现层已切换为 GDScript;C# 只保留 SimCore 宿主桥与 SDF 工作线程访问 -->
+    <Compile Include="src/Bridge/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="src/GameCore/GameCore.csproj" />
+    <ProjectReference Include="src/SimCore/SimCore.csproj" />
+    <ProjectReference Include="src\SaveSqlite\SaveSqlite.csproj" />
+  </ItemGroup>
+
+</Project>

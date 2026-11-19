@@ -1,0 +1,16 @@
+{
+  "id": "item:iron_axe",
+  "handle": 119,
+  "name_key": "item.iron_axe",
+  "main_category": "tool",
+  "direction": "gather",
+  "stack_size": 1,
+  "tool_tier": 2,
+  "tool_type": "axe",
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "90",
+  "capture_power": 0,
+  "material": "iron",
+  "durability": 300
+}

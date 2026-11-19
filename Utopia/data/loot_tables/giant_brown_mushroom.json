@@ -1,0 +1,24 @@
+{
+  "id": "loot:giant_brown_mushroom",
+  "handle": 74,
+  "entries": [
+    {
+      "item_id": "item:mushroom",
+      "weight": 100,
+      "count_min": 2,
+      "count_max": 4,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:truffle",
+      "weight": 12,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": true,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "passive:herd_stamina",
+  "handle": 96,
+  "name_key": "passive.herd_stamina",
+  "description": "每秒回复 0.7 点生命,最大生命 +10。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_regen",
+      "value": "0.7"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "10"
+    }
+  ],
+  "direction": "herd"
+}

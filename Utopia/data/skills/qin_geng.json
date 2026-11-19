@@ -1,0 +1,30 @@
+{
+  "id": "skill:qin_geng",
+  "handle": 111,
+  "name_key": "skill.qin_geng",
+  "description": "勤耕不辍：短时内作物生长加快。",
+  "kind": "active",
+  "tier": "special",
+  "source": "class:farmer",
+  "direction": "farm",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 900,
+  "mana_cost": "2",
+  "cast_time_ticks": 0,
+  "targeting": "self",
+  "range_cells": 0,
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "crop_growth",
+      "value": "0.5",
+      "duration_ticks": 1800
+    }
+  ],
+  "conditions": []
+}

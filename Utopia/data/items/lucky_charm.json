@@ -1,0 +1,19 @@
+{
+  "id": "item:lucky_charm",
+  "handle": 17,
+  "name_key": "item.lucky_charm",
+  "main_category": "equipment",
+  "direction": "gather",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "accessory",
+  "knowledge_req": "",
+  "price_base": "40",
+  "capture_power": 0,
+  "stat_contrib": [
+    {
+      "stat": "luck",
+      "add": "0.25"
+    }
+  ]
+}

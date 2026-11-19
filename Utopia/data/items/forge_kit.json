@@ -1,0 +1,13 @@
+{
+  "id": "item:forge_kit",
+  "handle": 9,
+  "name_key": "item.forge_kit",
+  "main_category": "tool",
+  "direction": "tech",
+  "stack_size": 1,
+  "tool_tier": 1,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "40",
+  "capture_power": 0
+}

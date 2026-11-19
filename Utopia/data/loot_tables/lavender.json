@@ -1,0 +1,24 @@
+{
+  "id": "loot:lavender",
+  "handle": 28,
+  "entries": [
+    {
+      "item_id": "item:lavender",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:wildflower",
+      "weight": 30,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

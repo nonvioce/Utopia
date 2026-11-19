@@ -1,0 +1,18 @@
+{
+  "id": "recipe:bandage",
+  "handle": 1,
+  "inputs": [
+    {
+      "item": "item:fiber",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:bandage",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 30,
+  "direction": "farm"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "item:watering_can",
+  "handle": 114,
+  "name_key": "item.watering_can",
+  "main_category": "tool",
+  "tags": ["watering_can"],
+  "direction": "farm",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "10",
+  "capture_power": 0,
+  "durability": 40
+}

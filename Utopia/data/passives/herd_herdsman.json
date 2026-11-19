@@ -1,0 +1,23 @@
+{
+  "id": "passive:herd_herdsman",
+  "handle": 92,
+  "name_key": "passive.herd_herdsman",
+  "description": "移速 ×1.05,最大生命 +8。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "1.05"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "8"
+    }
+  ],
+  "direction": "herd"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "rules:progression",
+  "max_level": 50,
+  "base_skill_max": 3,
+  "skill_max_cap": 6,
+  "active_slots": 2,
+  "respec_unit_cost": 10,
+  "draft_every_levels": 5
+}

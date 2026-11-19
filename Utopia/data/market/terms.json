@@ -1,0 +1,29 @@
+{
+  "id": "market:terms",
+  "terms": [
+    { "term": 0, "demand_mult": "0.90" },
+    { "term": 1, "demand_mult": "0.95" },
+    { "term": 2, "demand_mult": "1.00" },
+    { "term": 3, "demand_mult": "1.05" },
+    { "term": 4, "demand_mult": "1.10" },
+    { "term": 5, "demand_mult": "1.15" },
+    { "term": 6, "demand_mult": "1.10" },
+    { "term": 7, "demand_mult": "1.05" },
+    { "term": 8, "demand_mult": "1.00" },
+    { "term": 9, "demand_mult": "1.10" },
+    { "term": 10, "demand_mult": "1.15" },
+    { "term": 11, "demand_mult": "1.20" },
+    { "term": 12, "demand_mult": "1.15" },
+    { "term": 13, "demand_mult": "1.10" },
+    { "term": 14, "demand_mult": "1.05" },
+    { "term": 15, "demand_mult": "1.00" },
+    { "term": 16, "demand_mult": "0.95" },
+    { "term": 17, "demand_mult": "0.90" },
+    { "term": 18, "demand_mult": "0.85" },
+    { "term": 19, "demand_mult": "0.90" },
+    { "term": 20, "demand_mult": "0.95" },
+    { "term": 21, "demand_mult": "1.00" },
+    { "term": 22, "demand_mult": "1.05" },
+    { "term": 23, "demand_mult": "1.10" }
+  ]
+}

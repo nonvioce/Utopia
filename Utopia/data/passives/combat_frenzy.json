@@ -1,0 +1,18 @@
+{
+  "id": "passive:combat_frenzy",
+  "handle": 15,
+  "name_key": "passive.combat_frenzy",
+  "description": "击杀后攻速 ×1.15 持续 10 秒。",
+  "source": "talent:content",
+  "trigger": "on_kill",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "attack_speed_mod",
+      "value": "1.15",
+      "duration_ticks": 300
+    }
+  ],
+  "direction": "combat"
+}

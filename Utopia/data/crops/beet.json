@@ -1,0 +1,54 @@
+{
+  "id": "crop:beet",
+  "handle": 3,
+  "name_key": "crop.beet",
+  "gene_table": "genes:beet",
+  "seed_item": "item:beet_seed",
+  "growth_stages": [
+    {
+      "stage_days": 4,
+      "sprite_ref": "beet_0"
+    },
+    {
+      "stage_days": 4,
+      "sprite_ref": "beet_1"
+    },
+    {
+      "stage_days": 4,
+      "sprite_ref": "beet_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:beet",
+      "count_min": 2,
+      "count_max": 3
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "4",
+    "temp_max": "28",
+    "hum_min": "0.20",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.10",
+  "planting_terms": [
+    3,
+    4,
+    5
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 0,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0",
+  "harvest_max_increase_per_farming_level": "0",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "root"
+}

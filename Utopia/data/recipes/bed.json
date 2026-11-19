@@ -1,0 +1,22 @@
+{
+  "id": "recipe:bed",
+  "handle": 32,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 3
+    },
+    {
+      "item": "item:fiber",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:bed",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 120,
+  "direction": "tech"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_village",
+  "handle": 3,
+  "name": "初入村郭",
+  "description": "与村民交谈一次",
+  "category": "main",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "talk",
+      "target": "",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 50,
+    "items": [],
+    "passive_id": ""
+  }
+}

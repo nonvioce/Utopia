@@ -1,0 +1,22 @@
+{
+  "id": "recipe:retain_fertilizer",
+  "handle": 42,
+  "inputs": [
+    {
+      "item": "item:clay",
+      "count": 2
+    },
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:retain_fertilizer",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 100,
+  "direction": "farm"
+}

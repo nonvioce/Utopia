@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_thick_boots",
+  "handle": 81,
+  "name_key": "passive.gather_thick_boots",
+  "description": "护甲 +0.5,移速 ×1.02。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "0.5"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "1.02"
+    }
+  ],
+  "direction": "gather"
+}

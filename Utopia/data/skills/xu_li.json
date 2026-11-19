@@ -1,0 +1,29 @@
+{
+  "id": "skill:xu_li",
+  "handle": 126,
+  "name_key": "skill.xu_li",
+  "description": "蓄力斩：短暂蓄力后斩出威力更高的一击。",
+  "kind": "active",
+  "tier": "special",
+  "source": "class:guardian",
+  "direction": "combat",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 120,
+  "mana_cost": "2",
+  "cast_time_ticks": 20,
+  "targeting": "locked",
+  "range_cells": 1,
+  "effects": [
+    {
+      "primitive": "damage",
+      "value": "12",
+      "damage_type": "physical"
+    }
+  ],
+  "conditions": []
+}

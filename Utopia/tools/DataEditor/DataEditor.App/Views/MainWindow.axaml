@@ -1,0 +1,111 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dg="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.DataGrid"
+        xmlns:controls="clr-namespace:DataEditor.App.Controls"
+        x:Class="DataEditor.App.Views.MainWindow"
+        Title="{Binding WindowTitle}"
+        Width="1500" Height="920"
+        WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0" Background="#F4F4F4" BorderBrush="#D0D0D0" BorderThickness="0,0,0,1" Padding="8">
+      <WrapPanel Orientation="Horizontal">
+        <Button Content="新建" Click="OnNewRow"/>
+        <Button Content="删除" Click="OnDeleteRow"/>
+        <Button Content="批量修改" Click="OnBatchEdit"/>
+        <Separator Width="1" Height="24" Margin="4,0"/>
+        <Button Content="撤销" Click="OnUndo"/>
+        <Button Content="重做" Click="OnRedo"/>
+        <Separator Width="1" Height="24" Margin="4,0"/>
+        <Button Content="校验" Click="OnValidate"/>
+        <Button Content="保存" Click="OnSave"/>
+        <Button Content="重新加载" Click="OnReload"/>
+        <Separator Width="1" Height="24" Margin="4,0"/>
+        <Button Content="城镇蓝图" Click="OnBlueprint"/>
+        <Button Content="打开数据目录" Click="OnOpenDataFolder"/>
+      </WrapPanel>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="280,*,480">
+      <DockPanel Grid.Column="0" Margin="6">
+        <TextBox DockPanel.Dock="Top" Watermark="搜索表..." Margin="0,0,0,6"
+                 Text="{Binding TableSearchText, Mode=TwoWay}"/>
+        <ListBox ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis"/>
+                <Border Grid.Column="1" Background="#E8E8E8" CornerRadius="8" Padding="6,0" Margin="6,0,0,0">
+                  <TextBlock Text="{Binding CountText}" FontSize="11"/>
+                </Border>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+
+      <DockPanel Grid.Column="1" Margin="6">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+          <TextBlock Text="{Binding SelectedTableTitle}" FontSize="16" FontWeight="SemiBold"
+                     VerticalAlignment="Center"/>
+          <TextBox Grid.Column="1" Width="260" Watermark="搜索行（ID/名称/内容）"
+                   Text="{Binding SearchText, Mode=TwoWay}"/>
+        </Grid>
+        <dg:DataGrid x:Name="RowGrid" ItemsSource="{Binding Rows}"
+                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                     AutoGenerateColumns="False" IsReadOnly="True"
+                     SelectionMode="Extended" CanUserResizeColumns="True">
+          <dg:DataGrid.Columns>
+            <dg:DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*"/>
+            <dg:DataGridTextColumn Header="中文名" Binding="{Binding LocalizedName}" Width="1.4*"/>
+            <dg:DataGridTextColumn Header="句柄" Binding="{Binding Handle}" Width="Auto"/>
+            <dg:DataGridTextColumn Header="文件" Binding="{Binding File}" Width="1.4*"/>
+          </dg:DataGrid.Columns>
+        </dg:DataGrid>
+      </DockPanel>
+
+      <Border Grid.Column="2" Margin="6" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
+        <DockPanel Margin="8">
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Width="56" Height="56" Background="#F5F5F5" CornerRadius="4" Margin="0,0,10,0">
+                <Image Source="{Binding SelectedRowIcon}" Stretch="Uniform" Margin="4"/>
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectedRowHeader}" FontSize="16" FontWeight="SemiBold"
+                           TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding SelectedRowLocalizedName}" Foreground="#555"/>
+                <TextBlock Text="{Binding SelectedRowFile}" Foreground="#777" FontSize="11"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding SelectedRowHandleText}" Foreground="#777"/>
+          </StackPanel>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Fields}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <controls:FieldEditorView/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <DockPanel Grid.Row="2">
+      <Border DockPanel.Dock="Bottom" Background="#F4F4F4" BorderBrush="#D0D0D0"
+              BorderThickness="0,1,0,0" Padding="8,4">
+        <TextBlock Text="{Binding StatusText}" FontSize="12"/>
+      </Border>
+      <Expander x:Name="IssueExpander" Header="校验面板" IsExpanded="False" Padding="4">
+        <ListBox x:Name="IssueList" ItemsSource="{Binding Issues}" MaxHeight="180">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Display}" FontSize="12" TextWrapping="Wrap"/>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Expander>
+    </DockPanel>
+  </Grid>
+</Window>

@@ -1,0 +1,23 @@
+{
+  "id": "passive:econ_coin_purse",
+  "handle": 40,
+  "name_key": "passive.econ_coin_purse",
+  "description": "最大生命 +8,幸运 +0.05。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "8"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.05"
+    }
+  ],
+  "direction": "economy"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:blue_flower",
+  "handle": 13,
+  "name_key": "gatherable.blue_flower",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 65,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:blue_flower",
+  "respawn_ticks": 36000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

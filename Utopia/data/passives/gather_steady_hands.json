@@ -1,0 +1,21 @@
+{
+  "id": "passive:gather_steady_hands",
+  "handle": 80,
+  "name_key": "passive.gather_steady_hands",
+  "description": "额外掉落概率 +15%,但攻速 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "drop_mod",
+      "value": "0.15"
+    },
+    {
+      "primitive": "attack_speed_mod",
+      "value": "0.95"
+    }
+  ],
+  "direction": "gather"
+}

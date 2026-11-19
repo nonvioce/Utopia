@@ -1,0 +1,14 @@
+{
+  "id": "item:stone_block",
+  "handle": 19,
+  "name_key": "item.stone_block",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 7,
+  "knowledge_req": "",
+  "price_base": "4",
+  "capture_power": 0
+}

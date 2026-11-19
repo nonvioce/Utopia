@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_forge",
+  "handle": 6,
+  "name": "初锻",
+  "description": "锻造一把铁剑",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "target": "item:iron_sword",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

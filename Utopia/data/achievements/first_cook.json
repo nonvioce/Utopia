@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_cook",
+  "handle": 8,
+  "name": "初炊",
+  "description": "烹饪一份烤胡萝卜",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "target": "item:baked_carrot",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 50,
+    "items": [],
+    "passive_id": ""
+  }
+}

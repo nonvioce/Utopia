@@ -1,0 +1,20 @@
+{
+  "id": "quest:main_boss",
+  "handle": 10,
+  "name_key": "quest.main_boss",
+  "chain": "main",
+  "prerequisites": ["quest:main_farm"],
+  "stages": [
+    {
+      "objectives": [
+        { "type": "kill", "target": "race:ogre_king", "count": 1 }
+      ],
+      "reward": {
+        "items": ["item:ogre_crown"],
+        "exp": 500,
+        "passive_id": "passive:boss_ogre_might"
+      }
+    }
+  ],
+  "npc_ref": "guard"
+}

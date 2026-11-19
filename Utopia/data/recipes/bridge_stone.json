@@ -1,0 +1,18 @@
+{
+  "id": "recipe:bridge_stone",
+  "handle": 39,
+  "inputs": [
+    {
+      "item": "item:stone_block",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:bridge_stone",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "knowledge:smithing",
+  "time_ticks": 0,
+  "direction": "tech"
+}

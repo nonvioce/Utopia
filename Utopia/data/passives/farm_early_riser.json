@@ -1,0 +1,24 @@
+{
+  "id": "passive:farm_early_riser",
+  "handle": 50,
+  "name_key": "passive.farm_early_riser",
+  "description": "黎明移速 +0.02。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "time_of_day",
+      "value": 0
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "movement_speed",
+      "value": "0.02",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "farm"
+}

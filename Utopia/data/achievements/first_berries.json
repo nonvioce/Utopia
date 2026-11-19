@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_berries",
+  "handle": 1,
+  "name": "初采",
+  "description": "采集 3 个浆果",
+  "category": "main",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "gather",
+      "target": "gatherable:berry_bush",
+      "count": 3
+    }
+  ],
+  "reward": {
+    "exp": 50,
+    "items": [],
+    "passive_id": ""
+  }
+}

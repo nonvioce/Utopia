@@ -1,0 +1,28 @@
+{
+  "id": "passive:tech_mana_battery",
+  "handle": 103,
+  "name_key": "passive.tech_mana_battery",
+  "description": "最大法力 +30、每秒回复 0.8 点法力,但最大生命 -5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "mp_max",
+      "value": "30"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "mp_regen",
+      "value": "0.8"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-5"
+    }
+  ],
+  "direction": "tech"
+}

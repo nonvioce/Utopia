@@ -1,0 +1,58 @@
+{
+  "id": "crop:pear",
+  "handle": 19,
+  "name_key": "crop.pear",
+  "gene_table": "genes:pear",
+  "seed_item": "item:pear_seed",
+  "growth_stages": [
+    {
+      "stage_days": 15,
+      "sprite_ref": "pear_0"
+    },
+    {
+      "stage_days": 15,
+      "sprite_ref": "pear_1"
+    },
+    {
+      "stage_days": 15,
+      "sprite_ref": "pear_2"
+    },
+    {
+      "stage_days": 15,
+      "sprite_ref": "pear_3"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:pear",
+      "count_min": 2,
+      "count_max": 5
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "2",
+    "temp_max": "32",
+    "hum_min": "0.18",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.12",
+  "planting_terms": [
+    13,
+    14,
+    15
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 20,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0.05",
+  "harvest_max_increase_per_farming_level": "0.2",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "fruit"
+}

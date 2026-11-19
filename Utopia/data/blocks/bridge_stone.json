@@ -1,0 +1,7 @@
+{
+  "id": "block:bridge_stone",
+  "block_id": 91,
+  "hardness": 40,
+  "tool_type": "pickaxe",
+  "tool_tier": 1
+}

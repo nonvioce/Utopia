@@ -1,0 +1,22 @@
+{
+  "id": "passive:econ_frugal",
+  "handle": 41,
+  "name_key": "passive.econ_frugal",
+  "description": "技能蓝耗 ×0.92,但攻击 -1。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "cost_mod",
+      "value": "0.92"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "-1"
+    }
+  ],
+  "direction": "economy"
+}

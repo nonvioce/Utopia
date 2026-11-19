@@ -1,0 +1,51 @@
+{
+  "id": "loot:wild_fruit_tree",
+  "handle": 57,
+  "entries": [
+    {
+      "item_id": "item:wood",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 3,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:apple",
+      "weight": 22,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:cherry",
+      "weight": 22,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:pear",
+      "weight": 22,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:peach",
+      "weight": 22,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

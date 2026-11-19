@@ -1,0 +1,18 @@
+{
+  "id": "passive:goblin_ferocity",
+  "name_key": "passive.goblin.ferocity",
+  "source": "race:goblin",
+  "trigger": "on_hit",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "2",
+      "duration_ticks": 300
+    }
+  ],
+  "direction": "combat",
+  "handle": 1
+}

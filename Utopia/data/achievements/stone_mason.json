@@ -1,0 +1,20 @@
+{
+  "id": "ach:stone_mason",
+  "handle": 26,
+  "name": "石匠",
+  "description": "砌 20 块石砖",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "build",
+      "count": 20,
+      "target": "block:stone_block"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "damage_rule:physical_hot",
+  "handle": 3,
+  "damage_type": "physical",
+  "defender_tag": "damage_tag:hot",
+  "multiplier": "1.10"
+}

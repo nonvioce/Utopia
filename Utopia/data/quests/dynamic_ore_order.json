@@ -1,0 +1,39 @@
+{
+  "id": "quest:dynamic_ore_order",
+  "handle": 14,
+  "name_key": "quest.dynamic_ore_order",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "gather",
+          "count": 4,
+          "target": "gatherable:ore_vein"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 50,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "gatherable:ore_vein",
+      "gatherable:coal_deposit",
+      "gatherable:flint_node"
+    ],
+    "count_min": 3,
+    "count_max": 8,
+    "reward_pool": [
+      "item:gold",
+      "item:stone_ore"
+    ]
+  },
+  "npc_ref": ""
+}

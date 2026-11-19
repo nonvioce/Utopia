@@ -1,0 +1,10 @@
+{
+  "id": "machine:logic_not",
+  "handle": 12,
+  "name_key": "machine.logic_not",
+  "category": "logic",
+  "logic_fn": {
+    "role": "not"
+  },
+  "interval": 1
+}

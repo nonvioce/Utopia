@@ -1,0 +1,20 @@
+{
+  "id": "item:iron_armor",
+  "handle": 12,
+  "name_key": "item.iron_armor",
+  "main_category": "equipment",
+  "direction": "tech",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "armor",
+  "knowledge_req": "knowledge:smithing",
+  "price_base": "70",
+  "capture_power": 0,
+  "warmth": 5,
+  "stat_contrib": [
+    {
+      "stat": "defense",
+      "add": "4"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "passive:farm_green_thumb",
+  "handle": 52,
+  "name_key": "passive.farm_green_thumb",
+  "description": "收获时回复 4 点生命。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "4"
+    }
+  ],
+  "direction": "farm"
+}

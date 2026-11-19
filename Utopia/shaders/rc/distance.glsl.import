@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cyc7xovo7rds2"
+path="res://.godot/imported/distance.glsl-3cd0fa77436a09aef18c441aa2de505e.res"
+
+[deps]
+
+source_file="res://shaders/rc/distance.glsl"
+dest_files=["res://.godot/imported/distance.glsl-3cd0fa77436a09aef18c441aa2de505e.res"]
+
+[params]
+

@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:spruce_medium",
+  "handle": 41,
+  "name_key": "gatherable.spruce_medium",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 27,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:spruce_medium",
+  "respawn_ticks": 108000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 28,
+  "harvest_charges": 3,
+  "rarity": "common"
+}

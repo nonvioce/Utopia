@@ -1,0 +1,20 @@
+{
+  "id": "item:leather_armor",
+  "handle": 16,
+  "name_key": "item.leather_armor",
+  "main_category": "equipment",
+  "direction": "herd",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "armor",
+  "knowledge_req": "",
+  "price_base": "30",
+  "capture_power": 0,
+  "warmth": 4,
+  "stat_contrib": [
+    {
+      "stat": "defense",
+      "add": "2"
+    }
+  ]
+}

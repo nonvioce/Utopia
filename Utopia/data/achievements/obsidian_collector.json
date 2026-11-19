@@ -1,0 +1,20 @@
+{
+  "id": "ach:obsidian_collector",
+  "handle": 59,
+  "name": "黑曜藏家",
+  "description": "获得 3 块黑曜石",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 3,
+      "target": "item:obsidian"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

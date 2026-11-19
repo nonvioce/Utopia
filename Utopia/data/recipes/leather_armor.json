@@ -1,0 +1,18 @@
+{
+  "id": "recipe:leather_armor",
+  "handle": 9,
+  "inputs": [
+    {
+      "item": "item:fiber",
+      "count": 5
+    }
+  ],
+  "output": {
+    "item": "item:leather_armor",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 120,
+  "direction": "herd"
+}

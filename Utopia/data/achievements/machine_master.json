@@ -1,0 +1,20 @@
+{
+  "id": "ach:machine_master",
+  "handle": 33,
+  "name": "机关宗师",
+  "description": "累计合成 9 个机械套件",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 9,
+      "target": "item:machine_kit"
+    }
+  ],
+  "reward": {
+    "exp": 350,
+    "items": [],
+    "passive_id": ""
+  }
+}

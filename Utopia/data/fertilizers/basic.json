@@ -1,0 +1,14 @@
+{
+  "id": "fertilizer:basic",
+  "handle": 1,
+  "name_key": "fertilizer.basic",
+  "item": "item:fertilizer",
+  "speed_pct": "0",
+  "quality_boost": 0,
+  "retain_pct": "0",
+  "yield_pct": "0.10",
+  "fertility_add": "0.05",
+  "duration_days": 0,
+  "apply_after_plant": true,
+  "organic": true
+}

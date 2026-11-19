@@ -1,0 +1,18 @@
+# M0 确定性回归脚本(08 §8.3 QA-TEST-001)
+# 格式:tick <N>: cmd <命令 ID 或名称> actor <player|monster|数字> a <int> b <int>
+# 命令在 tick N 执行前入队;run <N> 表示推进 N 个 tick。
+# 固定种子 20261023,开档玩家 (0,0)、怪物 (8,0)。
+tick 0: cmd MoveTo actor player a 4 b 0
+tick 20: cmd BasicAttack actor player a monster b 0
+tick 60: cmd CastSkill actor player a 0 b 0
+tick 120: cmd MoveTo actor player a -4 b 0
+tick 180: cmd BasicAttack actor player a monster b 0
+tick 240: cmd StopMove actor player a 0 b 0
+tick 300: cmd PlaceBlock actor player a 1 b 0
+tick 320: cmd RemoveBlock actor player a 1 b 0
+tick 400: cmd MoveTo actor player a 2 b 2
+tick 500: cmd EatDrink actor player a 1 b 0
+tick 600: cmd MoveTo actor player a 6 b 6
+tick 900: cmd CastSkill actor player a 0 b 4
+tick 1200: cmd MoveTo actor player a 0 b 0
+run 10000

@@ -1,0 +1,24 @@
+{
+  "id": "loot:giant_blue_mushroom",
+  "handle": 73,
+  "entries": [
+    {
+      "item_id": "item:glowcap",
+      "weight": 100,
+      "count_min": 2,
+      "count_max": 4,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:mushroom",
+      "weight": 30,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

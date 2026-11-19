@@ -1,0 +1,7 @@
+{
+  "id": "damage_rule:magic_fever",
+  "handle": 5,
+  "damage_type": "magic",
+  "defender_tag": "damage_tag:fever",
+  "multiplier": "1.10"
+}

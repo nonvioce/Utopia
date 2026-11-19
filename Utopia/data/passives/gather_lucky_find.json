@@ -1,0 +1,22 @@
+{
+  "id": "passive:gather_lucky_find",
+  "handle": 73,
+  "name_key": "passive.gather_lucky_find",
+  "description": "额外掉落概率 +16%,幸运 +0.08。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "drop_mod",
+      "value": "0.16"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.08"
+    }
+  ],
+  "direction": "gather"
+}

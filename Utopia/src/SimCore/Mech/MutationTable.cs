@@ -1,0 +1,142 @@
+using System;
+using SimCore.Content;
+using SimCore.Infra;
+
+namespace SimCore.Mech
+{
+    /// <summary>
+    /// 变异抽取上下文(03 §3.15 MutationContext):按类别过滤的条件输入。
+    /// ParentMutations 为双亲已变异句柄集合(heredity 继承判定);DrugItemId 为触发药物句柄(drug 途径)。
+    /// </summary>
+    public readonly struct MutationContext
+    {
+        /// <summary>物种基因表句柄(预留:物种限制条件)。</summary>
+        public readonly ushort GeneTableId;
+        /// <summary>群系句柄(env 途径条件)。</summary>
+        public readonly ushort BiomeRef;
+        /// <summary>等级(条件用)。</summary>
+        public readonly int Level;
+        /// <summary>双亲已变异集合(heredity;可为空)。</summary>
+        public readonly ushort[]? ParentMutations;
+        /// <summary>触发药物句柄(drug 途径;0 = 无药物)。</summary>
+        public readonly ushort DrugItemId;
+        /// <summary>已持有的变异集合(去重;可为空)。</summary>
+        public readonly ushort[]? ExistingMutations;
+
+        public MutationContext(ushort geneTableId, ushort biomeRef, int level,
+            ushort[]? parentMutations, ushort drugItemId, ushort[]? existingMutations)
+        {
+            GeneTableId = geneTableId;
+            BiomeRef = biomeRef;
+            Level = level;
+            ParentMutations = parentMutations;
+            DrugItemId = drugItemId;
+            ExistingMutations = existingMutations;
+        }
+    }
+
+    /// <summary>
+    /// MutationTable(03 §3.15):四类变异来源的加权抽取、效果描述与治疗道具反查。
+    ///
+    /// <para>每类一张加权表(mutationId/weight),按表行序过滤条件后累加,一次 NextInt(0,total)
+    /// 定位(03 §3.15 算法);total=0 → null 且不消耗随机数(调用方契约)。</para>
+    ///
+    /// <para><b>heredity 语义</b>(内容设计 4.6):双亲已变异集合去重后按数组序逐个
+    /// NextChance(heredity_prob),命中即继承;全未命中再走随机表(random 类)。</para>
+    ///
+    /// <para>本模块只产描述(变异句柄 + 属性修正 + 被动引用);应用由 EntityCore 经
+    /// 0x101/0x103 落地(04 §4.2 订阅 0x10C 链路)。需要代码的特殊变异受"≤5/里程碑"约束。</para>
+    /// </summary>
+    public static class MutationTable
+    {
+        /// <summary>
+        /// 变异抽取:按 category 过滤变异表,排除已持有集合,按行序累计权重一次抽取。
+        /// 返回变异句柄;无可用变异返回 0(不消耗随机数——total=0 时直接返回)。
+        /// </summary>
+        public static ushort RollMutation(ref RngStream rng, MutationCategory category, in MutationContext ctx, IContent content)
+        {
+            // 1. 累计该类别有效权重(排除已持有;drug 途径要求携带药物)
+            int total = 0;
+            // 变异句柄允许稀疏:不能以 TryGetMutation 失败作为遍历终止条件。
+            for (ushort h = 1; h < 256; h++)
+            {
+                if (!content.TryGetMutation(h, out MutationDto m)) continue;
+                if (m.Category != category || m.Weight <= 0) continue;
+                if (category == MutationCategory.Drug && ctx.DrugItemId == 0) continue;
+                if (Contains(ctx.ExistingMutations, h)) continue;
+                total += m.Weight;
+            }
+            if (total <= 0) return 0; // 无可用变异:不消耗随机数(03 §3.15 边界规则)
+
+            // 2. 一次抽取定位(同一行序遍历,确定性)
+            int roll = rng.NextInt(0, total);
+            int cum = 0;
+            for (ushort h = 1; h < 256; h++)
+            {
+                if (!content.TryGetMutation(h, out MutationDto m)) continue;
+                if (m.Category != category || m.Weight <= 0) continue;
+                if (category == MutationCategory.Drug && ctx.DrugItemId == 0) continue;
+                if (Contains(ctx.ExistingMutations, h)) continue;
+                cum += m.Weight;
+                if (roll < cum) return h;
+            }
+            return 0; // 不可达(权重守恒)
+        }
+
+        /// <summary>
+        /// 遗传继承(heredity 途径,03 §3.15):双亲已变异集合去重后按数组序逐个
+        /// NextChance(heredity_prob),命中即继承;全未命中再走 random 类随机表。
+        /// </summary>
+        public static ushort RollHeredity(ref RngStream rng, in MutationContext ctx, IContent content)
+        {
+            if (ctx.ParentMutations != null)
+            {
+                for (int i = 0; i < ctx.ParentMutations.Length; i++)
+                {
+                    ushort h = ctx.ParentMutations[i];
+                    if (Contains(ctx.ExistingMutations, h)) continue;
+                    if (!content.TryGetMutation(h, out MutationDto m) || m.Category != MutationCategory.Heredity) continue;
+                    if (rng.NextChance(m.HeredityProb.Raw, Fp32.OneRaw)) return h;
+                }
+            }
+            return RollMutation(ref rng, MutationCategory.Random, in ctx, content);
+        }
+
+        /// <summary>治疗道具反查:返回该变异的治疗道具句柄(0 = 不可治)。</summary>
+        public static bool TryGetCure(ushort mutationId, IContent content, out ushort cureItemId)
+        {
+            if (content.TryGetMutation(mutationId, out MutationDto m))
+            {
+                cureItemId = m.CureItemId;
+                return cureItemId != 0;
+            }
+            cureItemId = 0;
+            return false;
+        }
+
+        /// <summary>
+        /// 变异效果描述:输出属性修正(行序)与被动引用(行序);返回(修正数, 被动数)。
+        /// 应用方(EntityCore)据此发 0x101/0x103。
+        /// </summary>
+        public static (int StatMods, int Passives) Describe(ushort mutationId, IContent content,
+            Span<StatModifier> statMods, Span<uint> passiveRefs)
+        {
+            if (!content.TryGetMutation(mutationId, out MutationDto m)) return (0, 0);
+            int sm = 0;
+            for (int i = 0; i < m.StatEffects.Length && sm < statMods.Length; i++)
+                statMods[sm++] = m.StatEffects[i];
+            int pr = 0;
+            for (int i = 0; i < m.Passives.Length && pr < passiveRefs.Length; i++)
+                passiveRefs[pr++] = m.Passives[i];
+            return (sm, pr);
+        }
+
+        private static bool Contains(ushort[]? array, ushort value)
+        {
+            if (array == null) return false;
+            for (int i = 0; i < array.Length; i++)
+                if (array[i] == value) return true;
+            return false;
+        }
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "recipe:flour",
+  "handle": 27,
+  "inputs": [
+    {
+      "item": "item:wheat",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:flour",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 30,
+  "direction": "farm"
+}

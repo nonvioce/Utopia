@@ -1,0 +1,16 @@
+{
+  "id": "item:stone_shovel",
+  "handle": 120,
+  "name_key": "item.stone_shovel",
+  "main_category": "tool",
+  "direction": "gather",
+  "stack_size": 1,
+  "tool_tier": 1,
+  "tool_type": "shovel",
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "20",
+  "capture_power": 0,
+  "material": "stone",
+  "durability": 120
+}

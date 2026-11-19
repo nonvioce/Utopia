@@ -1,0 +1,25 @@
+{
+  "id": "race:dragonkin",
+  "handle": 4,
+  "name_key": "race.dragonkin",
+  "description": "鳞甲覆体的远古血脉，法术与防御俱佳；天生卵生，动作略沉。",
+  "stat_base": {
+    "strength": 14,
+    "agility": 12,
+    "intellect": 16,
+    "constitution": 14
+  },
+  "passives": [
+    "passive:combat_iron_skin",
+    "passive:tech_spell_armor"
+  ],
+  "egg_laying": true,
+  "trait_categories": [],
+  "initial_skills": [
+    "skill:bu_zhong_shu"
+  ],
+  "ai_brains": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

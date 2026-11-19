@@ -1,0 +1,43 @@
+{
+  "id": "difficulty:nightmare",
+  "order": 4,
+  "default": false,
+  "name": "噩梦",
+  "name_key": "difficulty.nightmare",
+  "description": "高伤害、高惩罚:敌人伤害×2、生命×1.5、治疗减半;死亡丢 30% 金币;禁止睡觉与洗点。",
+  "features": [
+    "敌人伤害 ×2",
+    "敌人生命 ×1.5",
+    "治疗物品 ×0.5",
+    "死亡丢 30% 金币(不可捡回)",
+    "禁止睡觉跳夜",
+    "只能选劣势出身",
+    "采集更稀"
+  ],
+  "survival_decay_mult": "1.50",
+  "monster_stat_mult": "1.50",
+  "monster_spawn_interval_mult": "0.75",
+  "monster_max_count": 8,
+  "spawn_day": true,
+  "spawn_night": true,
+  "monster_min_distance_bonus": -2,
+  "monster_max_distance_bonus": 0,
+  "player_damage_taken_mult": "2.00",
+  "loot_bonus": "0.00",
+  "exp_rate_mult": "1.00",
+  "node_density_mult": "0.80",
+  "node_respawn_mult": "1.50",
+  "death_keeps_items": false,
+  "ironman": true,
+  "sleep_allowed": false,
+  "allowed_power_tiers": [
+    "weak"
+  ],
+  "starting_items": [],
+  "player_passives": [],
+  "monster_passives": [
+    "passive:combat_berserker"
+  ],
+  "heal_mult": "0.50",
+  "gold_loss": 30
+}

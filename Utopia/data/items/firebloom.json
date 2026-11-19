@@ -1,0 +1,13 @@
+{
+  "id": "item:firebloom",
+  "handle": 109,
+  "name_key": "item.firebloom",
+  "main_category": "consumable",
+  "direction": "gather",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "12",
+  "capture_power": 0
+}

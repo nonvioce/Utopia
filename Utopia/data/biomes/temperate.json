@@ -1,0 +1,63 @@
+{
+  "id": "biome:temperate",
+  "handle": 1,
+  "name_key": "biome.temperate",
+  "category": "temperate",
+  "terrain_weights": {
+    "grass": 96,
+    "stone": 3,
+    "water": 1
+  },
+  "climate": {
+    "temp": 1,
+    "humidity": 1
+  },
+  "ground": "temperate",
+  "spawn_rules": [
+    {
+      "race": "race:goblin",
+      "weight": 100,
+      "night_only": true,
+      "min_distance": 8,
+      "max_distance": 22
+    },
+    {
+      "race": "race:goblin",
+      "weight": 25,
+      "night_only": false,
+      "min_distance": 10,
+      "max_distance": 24
+    }
+  ],
+  "gatherable_scatter": [
+    { "id": "gatherable:oak_small", "weight": 45 },
+    { "id": "gatherable:oak_medium", "weight": 18 },
+    { "id": "gatherable:birch_small", "weight": 35 },
+    { "id": "gatherable:birch_medium", "weight": 12 },
+    { "id": "gatherable:spruce_small", "weight": 20 },
+    { "id": "gatherable:apple_tree", "weight": 12 },
+    { "id": "gatherable:pear_tree", "weight": 8 },
+    { "id": "gatherable:blueberry_bush", "weight": 30 },
+    { "id": "gatherable:strawberry_plant", "weight": 25 },
+    { "id": "gatherable:bush", "weight": 20 },
+    { "id": "gatherable:herb_patch", "weight": 30 },
+    { "id": "gatherable:brown_mushroom", "weight": 15 },
+    { "id": "gatherable:red_flower", "weight": 10 },
+    { "id": "gatherable:pink_flower", "weight": 10 },
+    { "id": "gatherable:yellow_flower", "weight": 10 },
+    { "id": "gatherable:beehive", "weight": 4 },
+    { "id": "gatherable:bird_nest", "weight": 3 },
+    { "id": "gatherable:spring", "weight": 2 },
+    { "id": "gatherable:wild_wheat", "weight": 12 },
+    { "id": "gatherable:wild_carrot", "weight": 10 },
+    { "id": "gatherable:wild_tomato", "weight": 8 },
+    { "id": "gatherable:wild_cabbage", "weight": 8 },
+    { "id": "gatherable:rock_boulder", "weight": 90 },
+    { "id": "gatherable:flint_node", "weight": 40 },
+    { "id": "gatherable:coal_deposit", "weight": 30 },
+    { "id": "gatherable:copper_vein", "weight": 15 },
+    { "id": "gatherable:gold_vein", "weight": 3 },
+    { "id": "gatherable:amber_vein", "weight": 2 }
+  ],
+  "weight": 40
+}

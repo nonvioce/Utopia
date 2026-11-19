@@ -1,0 +1,58 @@
+{
+  "id": "biome:snow",
+  "handle": 5,
+  "name_key": "biome.snow",
+  "category": "extreme",
+  "terrain_weights": {
+    "grass": 78,
+    "stone": 20,
+    "water": 2
+  },
+  "climate": {
+    "temp": 0,
+    "humidity": 1
+  },
+  "ground": "snow",
+  "spawn_rules": [
+    {
+      "race": "race:goblin",
+      "weight": 100,
+      "night_only": true,
+      "min_distance": 8,
+      "max_distance": 22
+    },
+    {
+      "race": "race:goblin",
+      "weight": 25,
+      "night_only": false,
+      "min_distance": 10,
+      "max_distance": 24
+    }
+  ],
+  "gatherable_scatter": [
+    { "id": "gatherable:spruce_small", "weight": 40 },
+    { "id": "gatherable:spruce_medium", "weight": 22 },
+    { "id": "gatherable:spruce_big", "weight": 8 },
+    { "id": "gatherable:birch_small", "weight": 12 },
+    { "id": "gatherable:frostbloom", "weight": 15 },
+    { "id": "gatherable:herb_patch", "weight": 15 },
+    { "id": "gatherable:brown_mushroom", "weight": 8 },
+    { "id": "gatherable:glow_mushroom", "weight": 5 },
+    { "id": "gatherable:blue_flower", "weight": 6 },
+    { "id": "gatherable:wild_turnip", "weight": 12 },
+    { "id": "gatherable:wild_rutabaga", "weight": 12 },
+    { "id": "gatherable:wild_leek", "weight": 10 },
+    { "id": "gatherable:wild_cabbage", "weight": 8 },
+    { "id": "gatherable:wild_potato", "weight": 8 },
+    { "id": "gatherable:stump", "weight": 12 },
+    { "id": "gatherable:spring", "weight": 3 },
+    { "id": "gatherable:bush", "weight": 8 },
+    { "id": "gatherable:rock_boulder", "weight": 75 },
+    { "id": "gatherable:flint_node", "weight": 35 },
+    { "id": "gatherable:coal_deposit", "weight": 30 },
+    { "id": "gatherable:copper_vein", "weight": 12 },
+    { "id": "gatherable:gold_vein", "weight": 4 },
+    { "id": "gatherable:crystal_vein", "weight": 2 }
+  ],
+  "weight": 10
+}

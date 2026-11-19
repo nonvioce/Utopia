@@ -1,0 +1,16 @@
+{
+  "id": "item:onion_seed",
+  "handle": 77,
+  "name_key": "item.onion_seed",
+  "main_category": "consumable",
+  "tags": [
+    "seed"
+  ],
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "3",
+  "capture_power": 0
+}

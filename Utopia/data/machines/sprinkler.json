@@ -1,0 +1,13 @@
+{
+  "id": "machine:sprinkler",
+  "handle": 17,
+  "name_key": "machine.sprinkler",
+  "category": "farm",
+  "farm_actions": [
+    "water"
+  ],
+  "farm_radius": 2,
+  "water_intake_radius": 3,
+  "interval": 9000,
+  "machine_water_amount": "1.0"
+}

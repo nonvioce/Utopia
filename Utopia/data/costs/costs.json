@@ -1,0 +1,10 @@
+{
+  "id": "costs:farm",
+  "seed_cost": "0.20",
+  "feed_cost": "0.30",
+  "fertilizer_cost": "0.10",
+  "water_cost": "0.05",
+  "tool_wear_cost": "0.10",
+  "maintenance_cost": "0.10",
+  "transport_per_day": "5"
+}

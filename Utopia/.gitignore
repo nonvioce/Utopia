@@ -1,0 +1,16 @@
+# Godot 缓存与编辑器状态
+.godot/
+
+# C# 构建产物
+.mono/
+bin/
+obj/
+
+# 演示/CI 生成的截图输出
+artifacts/
+
+# 存档（运行时在 user://saves；Utopia/saves 是 SimEngine 的回退路径，不提交）
+saves/
+
+# 测试覆盖率采集产物(不归档)
+tests/**/TestResults/

@@ -1,0 +1,13 @@
+{
+  "id": "recipe:pesticide",
+  "handle": 22,
+  "inputs": [
+    { "item": "item:herb", "count": 2 },
+    { "item": "item:spring_water", "count": 1 }
+  ],
+  "output": { "item": "item:pesticide", "count": 1 },
+  "station": "",
+  "knowledge_req": "knowledge:herbalism",
+  "time_ticks": 100,
+  "direction": "farm"
+}

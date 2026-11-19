@@ -1,0 +1,26 @@
+{
+  "id": "race:elf",
+  "handle": 6,
+  "name_key": "race.elf",
+  "description": "敏捷而聪慧的林中族裔，暴击与幸运出众，但体质偏轻。",
+  "stat_base": {
+    "strength": 12,
+    "agility": 16,
+    "intellect": 16,
+    "constitution": 12
+  },
+  "passives": [
+    "passive:combat_deadly_eye",
+    "passive:gather_keen_eye",
+    "passive:gather_light_step"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [
+    "skill:bu_bing"
+  ],
+  "ai_brains": [],
+  "direction": "gather",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

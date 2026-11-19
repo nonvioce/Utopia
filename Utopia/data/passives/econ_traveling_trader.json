@@ -1,0 +1,17 @@
+{
+  "id": "passive:econ_traveling_trader",
+  "handle": 48,
+  "name_key": "passive.econ_traveling_trader",
+  "description": "交易时回复 2 点生命。",
+  "source": "talent:content",
+  "trigger": "on_trade",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "2"
+    }
+  ],
+  "direction": "economy"
+}

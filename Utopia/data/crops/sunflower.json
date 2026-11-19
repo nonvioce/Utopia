@@ -1,0 +1,54 @@
+{
+  "id": "crop:sunflower",
+  "handle": 25,
+  "name_key": "crop.sunflower",
+  "gene_table": "genes:sunflower",
+  "seed_item": "item:sunflower_seed",
+  "growth_stages": [
+    {
+      "stage_days": 8,
+      "sprite_ref": "sunflower_0"
+    },
+    {
+      "stage_days": 8,
+      "sprite_ref": "sunflower_1"
+    },
+    {
+      "stage_days": 8,
+      "sprite_ref": "sunflower_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:sunflower",
+      "count_min": 2,
+      "count_max": 3
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "8",
+    "temp_max": "34",
+    "hum_min": "0.16",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.10",
+  "planting_terms": [
+    6,
+    7,
+    8
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 0,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0",
+  "harvest_max_increase_per_farming_level": "0",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "flower"
+}

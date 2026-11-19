@@ -1,0 +1,40 @@
+{
+  "id": "quest:main_tutorial",
+  "name_key": "quest.main_tutorial",
+  "chain": "main",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "gather",
+          "target": "gatherable:berry_bush",
+          "count": 3
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:capture_net"
+        ],
+        "exp": 50,
+        "passive_id": ""
+      }
+    },
+    {
+      "objectives": [
+        {
+          "type": "kill",
+          "target": "race:goblin",
+          "count": 1
+        }
+      ],
+      "reward": {
+        "items": [],
+        "exp": 100,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "merchant",
+  "handle": 2
+}

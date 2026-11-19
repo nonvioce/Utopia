@@ -1,0 +1,24 @@
+{
+  "id": "passive:combat_giant_slayer",
+  "handle": 16,
+  "name_key": "passive.combat_giant_slayer",
+  "description": "近身命中时攻击 +2 持续 6 秒。",
+  "source": "talent:content",
+  "trigger": "on_hit",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "distance_lt",
+      "value": 2
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "2",
+      "duration_ticks": 180
+    }
+  ],
+  "direction": "combat"
+}

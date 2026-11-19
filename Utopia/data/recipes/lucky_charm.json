@@ -1,0 +1,22 @@
+{
+  "id": "recipe:lucky_charm",
+  "handle": 10,
+  "inputs": [
+    {
+      "item": "item:fiber",
+      "count": 3
+    },
+    {
+      "item": "item:berry",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:lucky_charm",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "gather"
+}

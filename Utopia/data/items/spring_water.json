@@ -1,0 +1,16 @@
+{
+  "id": "item:spring_water",
+  "handle": 18,
+  "name_key": "item.spring_water",
+  "main_category": "consumable",
+  "tags": [
+    "drinkable"
+  ],
+  "direction": "gather",
+  "stack_size": 20,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "1",
+  "capture_power": 0
+}

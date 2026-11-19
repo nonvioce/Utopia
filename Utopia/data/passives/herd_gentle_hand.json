@@ -1,0 +1,25 @@
+{
+  "id": "passive:herd_gentle_hand",
+  "handle": 89,
+  "name_key": "passive.herd_gentle_hand",
+  "description": "繁殖时 50% 概率最大生命 +10(40 秒)。",
+  "source": "talent:content",
+  "trigger": "on_breed",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.5",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "hp_max",
+          "value": "10",
+          "duration_ticks": 1200
+        }
+      ]
+    }
+  ],
+  "direction": "herd"
+}

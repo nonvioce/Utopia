@@ -1,0 +1,20 @@
+{
+  "id": "ach:firebloom_collector",
+  "handle": 57,
+  "name": "火焰花",
+  "description": "获得 1 朵火焰花",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 1,
+      "target": "item:firebloom"
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

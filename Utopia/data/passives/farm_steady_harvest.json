@@ -1,0 +1,19 @@
+{
+  "id": "passive:farm_steady_harvest",
+  "handle": 62,
+  "name_key": "passive.farm_steady_harvest",
+  "description": "收获后护甲 +0.5(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "0.5",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "farm"
+}

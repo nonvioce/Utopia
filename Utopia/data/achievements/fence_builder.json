@@ -1,0 +1,20 @@
+{
+  "id": "ach:fence_builder",
+  "handle": 27,
+  "name": "栅栏好手",
+  "description": "建造 20 段栅栏",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "build",
+      "count": 20,
+      "target": "block:fence"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

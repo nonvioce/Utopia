@@ -1,0 +1,20 @@
+{
+  "id": "ach:goblin_slayer_50",
+  "handle": 14,
+  "name": "山魈梦魇",
+  "description": "累计击杀 50 只哥布林",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "count": 50,
+      "target": "race:goblin"
+    }
+  ],
+  "reward": {
+    "exp": 300,
+    "items": [],
+    "passive_id": ""
+  }
+}

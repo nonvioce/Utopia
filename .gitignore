@@ -1,0 +1,21 @@
+# ---- 不入库的大体量内容 ----
+# 未入库的原始素材包（约 133MB）
+/素材/
+# 参考游戏源码，仅供阅读（约 598MB）
+/向前辈学习/
+
+# ---- Godot / C# 构建产物 ----
+.godot/
+artifacts/
+bin/
+obj/
+.mono/
+saves/
+tests/**/TestResults/
+*.user
+
+# ---- 编辑器 / 系统 ----
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

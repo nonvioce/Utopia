@@ -1,0 +1,13 @@
+{
+  "id": "item:copper_ingot",
+  "handle": 49,
+  "name_key": "item.copper_ingot",
+  "main_category": "consumable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "25",
+  "capture_power": 0
+}

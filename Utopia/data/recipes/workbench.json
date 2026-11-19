@@ -1,0 +1,22 @@
+{
+  "id": "recipe:workbench",
+  "handle": 37,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 8
+    },
+    {
+      "item": "item:stone_ore",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:workbench",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 90,
+  "direction": "tech"
+}

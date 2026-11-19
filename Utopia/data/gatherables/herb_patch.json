@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:herb_patch",
+  "handle": 26,
+  "name_key": "gatherable.herb_patch",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 66,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:herb_patch",
+  "respawn_ticks": 36000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

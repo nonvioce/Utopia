@@ -1,0 +1,33 @@
+{
+  "id": "town:border_town",
+  "handle": 3,
+  "name_key": "town.border_town",
+  "x": 64,
+  "y": 64,
+  "faction": "",
+  "stock": [
+    { "item": "item:stone_ore", "count": 40 },
+    { "item": "item:iron_sword", "count": 2 },
+    { "item": "item:torch", "count": 10 },
+    { "item": "item:bandage", "count": 5 }
+  ],
+  "produce": ["item:wheat", "item:stone_ore"],
+  "seeds": ["item:wheat_seed"],
+  "supplies": ["item:torch", "item:bandage"],
+  "npcs": [
+    { "role": 3, "dx": 0, "dy": 4, "name": 0 },
+    { "role": 2, "dx": -3, "dy": 0, "name": 0 }
+  ],
+  "buildings": [
+    { "block": 5, "x": -6, "y": -5, "w": 13, "h": 11 },
+    { "block": 7, "x": -6, "y": -5, "w": 13, "h": 1 },
+    { "block": 7, "x": -6, "y": 5, "w": 5, "h": 1 },
+    { "block": 7, "x": 2, "y": 5, "w": 5, "h": 1 },
+    { "block": 7, "x": -6, "y": -5, "w": 1, "h": 11 },
+    { "block": 7, "x": 6, "y": -5, "w": 1, "h": 11 },
+    { "block": 6, "x": 0, "y": 0, "w": 1, "h": 1 },
+    { "block": 85, "x": -3, "y": -3, "w": 1, "h": 1 },
+    { "block": 85, "x": 3, "y": -3, "w": 1, "h": 1 },
+    { "block": 89, "x": -4, "y": 4, "w": 1, "h": 1 }
+  ]
+}

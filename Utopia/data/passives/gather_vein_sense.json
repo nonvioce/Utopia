@@ -1,0 +1,22 @@
+{
+  "id": "passive:gather_vein_sense",
+  "handle": 84,
+  "name_key": "passive.gather_vein_sense",
+  "description": "幸运 +0.15,但经验获取 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.15"
+    },
+    {
+      "primitive": "exp_mod",
+      "value": "0.95"
+    }
+  ],
+  "direction": "gather"
+}

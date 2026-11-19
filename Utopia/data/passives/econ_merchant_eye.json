@@ -1,0 +1,19 @@
+{
+  "id": "passive:econ_merchant_eye",
+  "handle": 45,
+  "name_key": "passive.econ_merchant_eye",
+  "description": "交易后幸运 +0.1(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_trade",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.1",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "economy"
+}

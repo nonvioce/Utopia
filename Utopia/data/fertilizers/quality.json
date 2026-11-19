@@ -1,0 +1,14 @@
+{
+  "id": "fertilizer:quality",
+  "handle": 2,
+  "name_key": "fertilizer.quality",
+  "item": "item:quality_fertilizer",
+  "speed_pct": "0",
+  "quality_boost": 1,
+  "retain_pct": "0",
+  "yield_pct": "0",
+  "fertility_add": "0",
+  "duration_days": 0,
+  "apply_after_plant": true,
+  "organic": false
+}

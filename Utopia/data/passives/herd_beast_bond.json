@@ -1,0 +1,17 @@
+{
+  "id": "passive:herd_beast_bond",
+  "handle": 85,
+  "name_key": "passive.herd_beast_bond",
+  "description": "繁殖时回复 5 点生命。",
+  "source": "talent:content",
+  "trigger": "on_breed",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "5"
+    }
+  ],
+  "direction": "herd"
+}

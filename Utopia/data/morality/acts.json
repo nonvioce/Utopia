@@ -1,0 +1,6 @@
+{
+  "id": "act:steal",
+  "name_key": "act.steal",
+  "act_type": 1,
+  "delta": -50
+}

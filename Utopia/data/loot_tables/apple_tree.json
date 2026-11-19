@@ -1,0 +1,33 @@
+{
+  "id": "loot:apple_tree",
+  "handle": 8,
+  "entries": [
+    {
+      "item_id": "item:wood",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:apple",
+      "weight": 90,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:apple_seed",
+      "weight": 22,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": true,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

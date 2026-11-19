@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_desert",
+  "handle": 10,
+  "name": "沙漠旅人",
+  "description": "抵达沙漠群系",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "reach",
+      "target": "biome:desert",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

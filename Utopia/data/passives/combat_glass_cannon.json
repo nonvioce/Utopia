@@ -1,0 +1,22 @@
+{
+  "id": "passive:combat_glass_cannon",
+  "handle": 17,
+  "name_key": "passive.combat_glass_cannon",
+  "description": "造成伤害 ×1.15,但最大生命 -20。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "damage_mod",
+      "value": "1.15"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-20"
+    }
+  ],
+  "direction": "combat"
+}

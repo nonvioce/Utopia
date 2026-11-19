@@ -1,0 +1,7 @@
+{
+  "id": "block:grass",
+  "block_id": 1,
+  "hardness": 12,
+  "tool_type": "shovel",
+  "tool_tier": 0
+}

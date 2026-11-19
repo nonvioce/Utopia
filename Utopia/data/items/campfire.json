@@ -1,0 +1,14 @@
+{
+  "id": "item:campfire",
+  "handle": 6,
+  "name_key": "item.campfire",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 10,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 6,
+  "knowledge_req": "",
+  "price_base": "10",
+  "capture_power": 0
+}

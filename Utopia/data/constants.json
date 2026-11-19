@@ -1,0 +1,10 @@
+{
+  "ticks_per_second": 30,
+  "ticks_per_day": 36000,
+  "season_len_days": 10,
+  "chunk_size": 32,
+  "region_chunks": 16,
+  "load_radius_chunks": 6,
+  "max_passives_per_entity": 20,
+  "max_event_depth": 3
+}

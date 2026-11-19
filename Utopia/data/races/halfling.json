@@ -1,0 +1,25 @@
+{
+  "id": "race:halfling",
+  "handle": 9,
+  "name_key": "race.halfling",
+  "description": "个头最小却脚步最轻，运气极好，正面硬拼吃亏。",
+  "stat_base": {
+    "strength": 10,
+    "agility": 16,
+    "intellect": 12,
+    "constitution": 11
+  },
+  "passives": [
+    "passive:gather_nimble",
+    "passive:gather_lucky_find"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [
+    "skill:bu_e"
+  ],
+  "ai_brains": [],
+  "direction": "gather",
+  "player_selectable": true,
+  "power_tier": "standard"
+}

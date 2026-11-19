@@ -1,0 +1,12 @@
+{
+  "id": "machine:collector",
+  "handle": 16,
+  "name_key": "machine.collector",
+  "category": "farm",
+  "farm_actions": [
+    "harvest"
+  ],
+  "range": 1,
+  "tool_tier": 1,
+  "interval": 60
+}

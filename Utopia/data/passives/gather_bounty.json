@@ -1,0 +1,24 @@
+{
+  "id": "passive:gather_bounty",
+  "handle": 67,
+  "name_key": "passive.gather_bounty",
+  "description": "击杀后 15% 概率额外掉落概率 +50%(10 秒)。",
+  "source": "talent:content",
+  "trigger": "on_kill",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.15",
+      "effects": [
+        {
+          "primitive": "drop_mod",
+          "value": "0.5",
+          "duration_ticks": 300
+        }
+      ]
+    }
+  ],
+  "direction": "gather"
+}

@@ -1,0 +1,54 @@
+{
+  "id": "crop:strawberry",
+  "handle": 24,
+  "name_key": "crop.strawberry",
+  "gene_table": "genes:strawberry",
+  "seed_item": "item:strawberry_seed",
+  "growth_stages": [
+    {
+      "stage_days": 2,
+      "sprite_ref": "strawberry_0"
+    },
+    {
+      "stage_days": 2,
+      "sprite_ref": "strawberry_1"
+    },
+    {
+      "stage_days": 2,
+      "sprite_ref": "strawberry_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:strawberry",
+      "count_min": 2,
+      "count_max": 4
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "4",
+    "temp_max": "30",
+    "hum_min": "0.22",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.10",
+  "planting_terms": [
+    2,
+    3,
+    4
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 3,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0.05",
+  "harvest_max_increase_per_farming_level": "0.2",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "fruit"
+}

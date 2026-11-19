@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DataEditor.App.Views.NewRowDialog"
+        Title="新建内容" Width="560" Height="380"
+        WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+    <StackPanel Grid.Row="0" Spacing="10">
+      <TextBlock Text="{Binding TableTitle}" FontSize="18" FontWeight="SemiBold"/>
+      <Grid ColumnDefinitions="120,*" IsVisible="{Binding HasCollections}">
+        <TextBlock Text="嵌套集合" VerticalAlignment="Center"/>
+        <ComboBox x:Name="CollectionBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                  SelectionChanged="OnCollectionChanged">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding DisplayName}"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </Grid>
+      <Grid ColumnDefinitions="120,*">
+        <TextBlock Text="ID 后缀" VerticalAlignment="Center"/>
+        <TextBox x:Name="SuffixBox" Grid.Column="1" Watermark="例如 iron_sword（只允许 a-z 0-9 _）"
+                 TextChanged="OnSuffixChanged"/>
+      </Grid>
+      <Grid x:Name="IdentityRow" ColumnDefinitions="120,*" IsVisible="False">
+        <TextBlock Text="标识值" VerticalAlignment="Center"/>
+        <TextBox x:Name="IdentityBox" Grid.Column="1" Watermark="例如 24 / market / 1"/>
+      </Grid>
+      <Border Background="#F6F6F6" CornerRadius="4" Padding="10">
+        <TextBlock x:Name="PreviewText" TextWrapping="Wrap"/>
+      </Border>
+      <TextBlock x:Name="ErrorText" Foreground="#B00020" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="取消" Click="OnCancel"/>
+      <Button Content="创建" Click="OnCreate" IsDefault="True"/>
+    </StackPanel>
+  </Grid>
+</Window>

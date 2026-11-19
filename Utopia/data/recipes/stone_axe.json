@@ -1,0 +1,22 @@
+{
+  "id": "recipe:stone_axe",
+  "handle": 23,
+  "inputs": [
+    {
+      "item": "item:stone_ore",
+      "count": 3
+    },
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:stone_axe",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "gather"
+}

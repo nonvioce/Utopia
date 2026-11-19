@@ -1,0 +1,13 @@
+{
+  "id": "status:immunity",
+  "handle": 5,
+  "name_key": "status.immunity",
+  "max_stacks": 1,
+  "stack_rule": "refresh",
+  "duration_ticks": 90,
+  "tick_effects": [],
+  "stat_mods": [],
+  "shield_per_stack": "0",
+  "conflict_group": "",
+  "control_type": "none"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_first_harvest",
+  "handle": 5,
+  "name_key": "quest.side_first_harvest",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:carrot",
+          "count": 3
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 50,
+        "passive_id": "passive:farm_green_thumb"
+      }
+    }
+  ],
+  "npc_ref": "farmer"
+}

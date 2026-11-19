@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    SimCore:确定性模拟层(纯 C#,零 Godot 引用)
+    约定来源:技术设计 01 §1.1 程序集与命名空间
+    - net8.0:与 Godot 4.7 .NET 运行时对齐,Game.dll(net9 亦可)可直接引用
+    - 禁 float/double、禁 System.Random、禁 DateTime —— 由 CI analyzer 机器守卫(08 §8.5)
+    - 依赖方向:Game → SimCore 单向;SimCore 内部 Mech 禁引用 Domain(analyzer 检查)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SimCore</RootNamespace>
+    <AssemblyName>SimCore</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 确定性/分层机器守卫(08 §8.5):SIM0001-0004 为 Error。 -->
+    <ProjectReference Include="..\..\tools\SimCore.Analyzers\SimCore.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

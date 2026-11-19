@@ -1,0 +1,27 @@
+{
+  "id": "recipe:machine_kit",
+  "handle": 18,
+  "name_key": "recipe.machine_kit",
+  "inputs": [
+    {
+      "item": "item:copper_ingot",
+      "count": 2
+    },
+    {
+      "item": "item:iron_ingot",
+      "count": 1
+    },
+    {
+      "item": "item:wood",
+      "count": 3
+    }
+  ],
+  "output": {
+    "item": "item:machine_kit",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 90,
+  "direction": "tech"
+}

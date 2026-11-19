@@ -1,0 +1,23 @@
+{
+  "id": "passive:combat_duelist",
+  "handle": 13,
+  "name_key": "passive.combat_duelist",
+  "description": "一对一更狠(攻击 +2),但护甲 -0.5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "2"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "-0.5"
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "quest:main_town",
+  "handle": 8,
+  "name_key": "quest.main_town",
+  "chain": "main",
+  "prerequisites": ["quest:main_tutorial"],
+  "stages": [
+    {
+      "objectives": [
+        { "type": "talk", "target": "", "count": 1 }
+      ],
+      "reward": {
+        "items": ["item:gold"],
+        "exp": 50,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "merchant"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "fertilizer:speed",
+  "handle": 3,
+  "name_key": "fertilizer.speed",
+  "item": "item:speed_fertilizer",
+  "speed_pct": "0.15",
+  "quality_boost": 0,
+  "retain_pct": "0",
+  "yield_pct": "0",
+  "fertility_add": "0",
+  "duration_days": 0,
+  "apply_after_plant": true,
+  "organic": false
+}

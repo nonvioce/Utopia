@@ -1,0 +1,23 @@
+{
+  "id": "passive:combat_undying",
+  "handle": 29,
+  "name_key": "passive.combat_undying",
+  "description": "最大生命 +35,但最大法力 -5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "35"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "mp_max",
+      "value": "-5"
+    }
+  ],
+  "direction": "combat"
+}

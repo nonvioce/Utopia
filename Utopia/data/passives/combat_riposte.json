@@ -1,0 +1,23 @@
+{
+  "id": "passive:combat_riposte",
+  "handle": 24,
+  "name_key": "passive.combat_riposte",
+  "description": "受伤时有 10% 伤害反弹给攻击者,但最大生命 -5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "reflect",
+      "value": "0.1"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-5"
+    }
+  ],
+  "direction": "combat"
+}

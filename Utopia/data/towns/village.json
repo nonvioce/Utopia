@@ -1,0 +1,40 @@
+{
+  "id": "town:village",
+  "handle": 1,
+  "name_key": "town.village",
+  "x": 0,
+  "y": 42,
+  "faction": "",
+  "stock": [
+    { "item": "item:bread", "count": 8 },
+    { "item": "item:wheat_seed", "count": 20 },
+    { "item": "item:carrot_seed", "count": 12 },
+    { "item": "item:watering_can", "count": 2 },
+    { "item": "item:capture_net", "count": 3 },
+    { "item": "item:herbal_salve", "count": 4 }
+  ],
+  "produce": ["item:wheat", "item:carrot", "item:potato"],
+  "seeds": ["item:wheat_seed", "item:carrot_seed", "item:potato_seed"],
+  "supplies": ["item:bread", "item:bandage", "item:torch"],
+  "npcs": [
+    { "role": 2, "dx": 0, "dy": -2, "name": 0 },
+    { "role": 1, "dx": -2, "dy": 4, "name": 0 },
+    { "role": 1, "dx": 2, "dy": 4, "name": 1 },
+    { "role": 3, "dx": 0, "dy": 5, "name": 0 }
+  ],
+  "buildings": [
+    { "block": 5, "x": -6, "y": -5, "w": 13, "h": 9 },
+    { "block": 7, "x": -6, "y": -5, "w": 13, "h": 1 },
+    { "block": 7, "x": -6, "y": -5, "w": 1, "h": 9 },
+    { "block": 7, "x": 6, "y": -5, "w": 1, "h": 9 },
+    { "block": 7, "x": -6, "y": 3, "w": 6, "h": 1 },
+    { "block": 7, "x": 1, "y": 3, "w": 6, "h": 1 },
+    { "block": 6, "x": 0, "y": 0, "w": 1, "h": 1 },
+    { "block": 85, "x": -3, "y": -3, "w": 1, "h": 1 },
+    { "block": 85, "x": 3, "y": -3, "w": 1, "h": 1 },
+    { "block": 86, "x": 3, "y": 2, "w": 1, "h": 1 },
+    { "block": 82, "x": 3, "y": 6, "w": 3, "h": 3 },
+    { "block": 82, "x": -5, "y": 6, "w": 3, "h": 3 },
+    { "block": 89, "x": -4, "y": 2, "w": 1, "h": 1 }
+  ]
+}

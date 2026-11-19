@@ -1,0 +1,26 @@
+{
+  "id": "passive:combat_deadly_eye",
+  "handle": 11,
+  "name_key": "passive.combat_deadly_eye",
+  "description": "暴击率 +8%、暴伤 +0.15,但经验获取 ×0.98。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "crit_mod",
+      "value": "0.08"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "crit_mult",
+      "value": "0.15"
+    },
+    {
+      "primitive": "exp_mod",
+      "value": "0.98"
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ach:machine_apprentice",
+  "handle": 32,
+  "name": "机关学徒",
+  "description": "累计合成 4 个机械套件",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 4,
+      "target": "item:machine_kit"
+    }
+  ],
+  "reward": {
+    "exp": 150,
+    "items": [],
+    "passive_id": ""
+  }
+}

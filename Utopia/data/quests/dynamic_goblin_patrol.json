@@ -1,0 +1,37 @@
+{
+  "id": "quest:dynamic_goblin_patrol",
+  "handle": 12,
+  "name_key": "quest.dynamic_goblin_patrol",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "kill",
+          "count": 3,
+          "target": "race:goblin"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 80,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "race:goblin"
+    ],
+    "count_min": 3,
+    "count_max": 6,
+    "reward_pool": [
+      "item:gold",
+      "item:capture_net"
+    ]
+  },
+  "npc_ref": ""
+}

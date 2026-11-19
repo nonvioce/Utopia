@@ -1,0 +1,8 @@
+{
+  "id": "rules:automation",
+  "sim_distance_chunks": 4,
+  "machine_budget_per_tick": 1024,
+  "pipe_budget_per_tick": 4096,
+  "signal_iterations": 64,
+  "piston_chain": 16
+}

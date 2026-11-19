@@ -1,0 +1,22 @@
+{
+  "id": "recipe:copper_ingot",
+  "handle": 14,
+  "inputs": [
+    {
+      "item": "item:copper_ore",
+      "count": 2
+    },
+    {
+      "item": "item:stone_ore",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:copper_ingot",
+    "count": 1
+  },
+  "station": "item:forge_kit",
+  "knowledge_req": "",
+  "time_ticks": 150,
+  "direction": "tech"
+}

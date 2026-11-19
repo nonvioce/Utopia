@@ -1,0 +1,28 @@
+{
+  "id": "passive:combat_last_stand",
+  "handle": 21,
+  "name_key": "passive.combat_last_stand",
+  "description": "血量低于 25% 时,受伤有 30% 概率回 6 点生命。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 25
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.3",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "6"
+        }
+      ]
+    }
+  ],
+  "direction": "combat"
+}

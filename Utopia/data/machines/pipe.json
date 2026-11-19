@@ -1,0 +1,17 @@
+{
+  "id": "machine:pipe",
+  "handle": 3,
+  "name_key": "machine.pipe",
+  "category": "pipe",
+  "interval": 10,
+  "ports": [
+    "n_in",
+    "n_out",
+    "e_in",
+    "e_out",
+    "s_in",
+    "s_out",
+    "w_in",
+    "w_out"
+  ]
+}

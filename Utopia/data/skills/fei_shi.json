@@ -1,0 +1,32 @@
+{
+  "id": "skill:fei_shi",
+  "handle": 123,
+  "name_key": "skill.fei_shi",
+  "description": "飞石：掷出一枚石子，远程击打目标。",
+  "kind": "active",
+  "tier": "special",
+  "source": "class:ranger",
+  "direction": "combat",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 90,
+  "mana_cost": "2",
+  "cast_time_ticks": 0,
+  "targeting": "locked",
+  "range_cells": 8,
+  "effects": [
+    {
+      "primitive": "damage",
+      "value": "6",
+      "damage_type": "physical"
+    }
+  ],
+  "conditions": [],
+  "projectile": {
+    "speed": "0.4"
+  }
+}

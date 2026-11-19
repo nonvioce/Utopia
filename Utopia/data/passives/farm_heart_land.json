@@ -1,0 +1,18 @@
+{
+  "id": "passive:farm_heart_land",
+  "handle": 55,
+  "name_key": "passive.farm_heart_land",
+  "description": "收获后经验获取 ×1.05(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "exp_mod",
+      "value": "1.05",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "farm"
+}

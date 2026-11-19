@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bjuwnc800sgwu"
+path="res://.godot/imported/radiance_cascades.glsl-983d613bfb758257561cd8f454e202c5.res"
+
+[deps]
+
+source_file="res://shaders/rc/radiance_cascades.glsl"
+dest_files=["res://.godot/imported/radiance_cascades.glsl-983d613bfb758257561cd8f454e202c5.res"]
+
+[params]
+

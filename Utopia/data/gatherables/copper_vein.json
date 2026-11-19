@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:copper_vein",
+  "handle": 19,
+  "name_key": "gatherable.copper_vein",
+  "category": "vein",
+  "scatter_base": "stone",
+  "terrain_id": 13,
+  "tool_tier": 1,
+  "proficiency_req": 5,
+  "loot_table": "loot:copper_vein",
+  "respawn_ticks": 0,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "pickaxe",
+  "hardness": 40,
+  "harvest_charges": 3,
+  "rarity": "common"
+}

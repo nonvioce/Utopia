@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:berry_bush",
+  "handle": 1,
+  "name_key": "gatherable.berry_bush",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 3,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:berry",
+  "respawn_ticks": 36000,
+  "seed_item": "item:berry_seed",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

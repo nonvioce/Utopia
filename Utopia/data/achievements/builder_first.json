@@ -1,0 +1,19 @@
+{
+  "id": "ach:builder_first",
+  "handle": 23,
+  "name": "初执斧斤",
+  "description": "放置任意方块 1 次",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "build",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

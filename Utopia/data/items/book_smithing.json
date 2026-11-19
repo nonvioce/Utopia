@@ -1,0 +1,13 @@
+{
+  "id": "item:book_smithing",
+  "handle": 5,
+  "name_key": "item.book_smithing",
+  "main_category": "consumable",
+  "direction": "tech",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "knowledge:smithing",
+  "price_base": "80",
+  "capture_power": 0
+}

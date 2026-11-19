@@ -1,0 +1,15 @@
+{
+  "id": "loot:brown_mushroom",
+  "handle": 16,
+  "entries": [
+    {
+      "item_id": "item:mushroom",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

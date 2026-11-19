@@ -1,0 +1,13 @@
+{
+  "id": "item:obsidian",
+  "handle": 111,
+  "name_key": "item.obsidian",
+  "main_category": "consumable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "25",
+  "capture_power": 0
+}

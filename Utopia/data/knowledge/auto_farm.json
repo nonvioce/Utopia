@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:auto_farm",
+  "handle": 10,
+  "name_key": "knowledge.auto_farm",
+  "unlock_paths": [],
+  "directions": [
+    "farm",
+    "tech"
+  ],
+  "recipes_unlocked": []
+}

@@ -1,0 +1,23 @@
+{
+  "id": "passive:combat_iron_skin",
+  "handle": 20,
+  "name_key": "passive.combat_iron_skin",
+  "description": "皮糙肉厚,护甲 +2,但脚步更沉(移速 ×0.97)。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "2"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.97"
+    }
+  ],
+  "direction": "combat"
+}

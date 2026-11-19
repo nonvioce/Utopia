@@ -1,0 +1,44 @@
+{
+  "id": "quest:side_king_trophy",
+  "handle": 24,
+  "name_key": "quest.side_king_trophy",
+  "chain": "side",
+  "prerequisites": [
+    "quest:main_boss"
+  ],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:ogre_crown",
+          "count": 1
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 100,
+        "passive_id": ""
+      }
+    },
+    {
+      "objectives": [
+        {
+          "type": "talk",
+          "target": "",
+          "count": 1
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gem_amulet"
+        ],
+        "exp": 200,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "guard"
+}

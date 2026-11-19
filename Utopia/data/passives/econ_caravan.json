@@ -1,0 +1,23 @@
+{
+  "id": "passive:econ_caravan",
+  "handle": 39,
+  "name_key": "passive.econ_caravan",
+  "description": "最大生命 +12,但移速 ×0.98。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "12"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.98"
+    }
+  ],
+  "direction": "economy"
+}

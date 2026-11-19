@@ -1,0 +1,11 @@
+{
+  "id": "livestock:goblin",
+  "race": "race:goblin",
+  "maturity_days": 365,
+  "breeding_terms": [0, 1],
+  "products": [
+    { "item": "item:egg", "interval_days": 2 }
+  ],
+  "adult_price": "100",
+  "accelerate_rate": "0.3"
+}

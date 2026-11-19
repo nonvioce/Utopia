@@ -1,0 +1,10 @@
+{
+  "id": "machine:logic_and",
+  "handle": 10,
+  "name_key": "machine.logic_and",
+  "category": "logic",
+  "logic_fn": {
+    "role": "and"
+  },
+  "interval": 1
+}

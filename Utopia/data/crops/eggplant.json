@@ -1,0 +1,54 @@
+{
+  "id": "crop:eggplant",
+  "handle": 14,
+  "name_key": "crop.eggplant",
+  "gene_table": "genes:eggplant",
+  "seed_item": "item:eggplant_seed",
+  "growth_stages": [
+    {
+      "stage_days": 7,
+      "sprite_ref": "eggplant_0"
+    },
+    {
+      "stage_days": 7,
+      "sprite_ref": "eggplant_1"
+    },
+    {
+      "stage_days": 6,
+      "sprite_ref": "eggplant_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:eggplant",
+      "count_min": 2,
+      "count_max": 3
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "12",
+    "temp_max": "36",
+    "hum_min": "0.22",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.08",
+  "planting_terms": [
+    7,
+    8,
+    9
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 6,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0.03",
+  "harvest_max_increase_per_farming_level": "0.2",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "fruit"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "item:herb",
+  "handle": 68,
+  "name_key": "item.herb",
+  "main_category": "consumable",
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "6",
+  "capture_power": 0
+}

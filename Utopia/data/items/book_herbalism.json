@@ -1,0 +1,13 @@
+{
+  "id": "item:book_herbalism",
+  "handle": 4,
+  "name_key": "item.book_herbalism",
+  "main_category": "consumable",
+  "direction": "farm",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "knowledge:herbalism",
+  "price_base": "55",
+  "capture_power": 0
+}

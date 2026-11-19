@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:fallen_log",
+  "handle": 2,
+  "name_key": "gatherable.fallen_log",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 8,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:log",
+  "respawn_ticks": 18000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 20,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

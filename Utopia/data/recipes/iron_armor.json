@@ -1,0 +1,19 @@
+{
+  "id": "recipe:iron_armor",
+  "handle": 6,
+  "inputs": [
+    {
+      "item": "item:iron_ingot",
+      "count": 3
+    }
+  ],
+  "output": {
+    "item": "item:iron_armor",
+    "count": 1
+  },
+  "station": "item:forge_kit",
+  "station_block": "block:workbench",
+  "knowledge_req": "knowledge:smithing",
+  "time_ticks": 360,
+  "direction": "tech"
+}

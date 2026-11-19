@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:spruce_big",
+  "handle": 40,
+  "name_key": "gatherable.spruce_big",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 28,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:spruce_big",
+  "respawn_ticks": 180000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 36,
+  "harvest_charges": 4,
+  "rarity": "common"
+}

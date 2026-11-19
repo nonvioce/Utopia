@@ -1,0 +1,23 @@
+{
+  "id": "passive:tech_spell_armor",
+  "handle": 109,
+  "name_key": "passive.tech_spell_armor",
+  "description": "抗性 +1.2、护甲 +0.6。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "resist",
+      "value": "1.2"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "0.6"
+    }
+  ],
+  "direction": "tech"
+}

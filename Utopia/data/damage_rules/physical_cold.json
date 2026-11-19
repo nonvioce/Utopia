@@ -1,0 +1,7 @@
+{
+  "id": "damage_rule:physical_cold",
+  "handle": 1,
+  "damage_type": "physical",
+  "defender_tag": "damage_tag:cold",
+  "multiplier": "0.90"
+}

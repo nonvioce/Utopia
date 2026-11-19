@@ -1,0 +1,20 @@
+{
+  "id": "ach:vein_prospector",
+  "handle": 55,
+  "name": "探脉人",
+  "description": "采集 10 次矿脉",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "gather",
+      "count": 10,
+      "target": "gatherable:ore_vein"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

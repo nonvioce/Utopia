@@ -1,0 +1,19 @@
+{
+  "id": "ach:hunter_200",
+  "handle": 17,
+  "name": "百战余生",
+  "description": "累计击杀 200 个敌人",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "count": 200
+    }
+  ],
+  "reward": {
+    "exp": 600,
+    "items": [],
+    "passive_id": ""
+  }
+}

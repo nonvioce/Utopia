@@ -1,0 +1,18 @@
+{
+  "id": "recipe:wood_floor",
+  "handle": 13,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:wood_floor",
+    "count": 2
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 0,
+  "direction": "tech"
+}

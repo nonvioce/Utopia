@@ -1,0 +1,18 @@
+{
+  "id": "item:gold",
+  "handle": 10,
+  "name_key": "item.gold",
+  "main_category": "consumable",
+  "tags": [
+    "currency"
+  ],
+  "stack_size": 999,
+  "equip_slot": "none",
+  "material": "",
+  "stat_contrib": [],
+  "weapon_skills": [],
+  "knowledge_req": "",
+  "price_base": "1",
+  "capture_power": 0,
+  "usable": null
+}

@@ -1,0 +1,26 @@
+{
+  "id": "class:miner",
+  "handle": 6,
+  "name_key": "class.miner",
+  "description": "在岩层里刨食，总能比别人多挖出一点。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "10",
+      "armor": "1",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:cai_ji",
+    "skill:qiao_shou"
+  ],
+  "passives": [
+    "passive:gather_lucky_find"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "gather",
+  "player_selectable": true,
+  "power_tier": "standard"
+}

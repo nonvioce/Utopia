@@ -1,0 +1,20 @@
+{
+  "id": "ach:floor_layer",
+  "handle": 25,
+  "name": "铺板匠",
+  "description": "铺设 20 块木地板",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "build",
+      "count": 20,
+      "target": "block:wood_floor"
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

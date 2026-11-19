@@ -1,0 +1,17 @@
+{
+  "id": "passive:combat_reaper",
+  "handle": 23,
+  "name_key": "passive.combat_reaper",
+  "description": "击杀回复 4 点生命。",
+  "source": "talent:content",
+  "trigger": "on_kill",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "4"
+    }
+  ],
+  "direction": "combat"
+}

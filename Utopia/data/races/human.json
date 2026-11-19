@@ -1,0 +1,23 @@
+{
+  "id": "race:human",
+  "name_key": "race.human",
+  "description": "均衡而坚韧的人类，四维属性平均，拥有提高最大生命与背水一战的种族被动。",
+  "stat_base": {
+    "strength": 12,
+    "agility": 12,
+    "intellect": 12,
+    "constitution": 12
+  },
+  "passives": [
+    "passive:human_tenacity",
+    "passive:human_last_stand"
+  ],
+  "egg_laying": false,
+  "trait_categories": [
+    "mammal"
+  ],
+  "initial_skills": [],
+  "ai_brains": [],
+  "player_selectable": false,
+  "handle": 2
+}

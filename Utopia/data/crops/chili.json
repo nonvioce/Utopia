@@ -1,0 +1,54 @@
+{
+  "id": "crop:chili",
+  "handle": 11,
+  "name_key": "crop.chili",
+  "gene_table": "genes:chili",
+  "seed_item": "item:chili_seed",
+  "growth_stages": [
+    {
+      "stage_days": 7,
+      "sprite_ref": "chili_0"
+    },
+    {
+      "stage_days": 7,
+      "sprite_ref": "chili_1"
+    },
+    {
+      "stage_days": 6,
+      "sprite_ref": "chili_2"
+    }
+  ],
+  "yields": [
+    {
+      "item": "item:chili",
+      "count_min": 2,
+      "count_max": 3
+    }
+  ],
+  "env_requirements": {
+    "temp_min": "14",
+    "temp_max": "38",
+    "hum_min": "0.16",
+    "hum_max": "1.0"
+  },
+  "pest_resistance_base": "0.12",
+  "planting_terms": [
+    8,
+    9,
+    10
+  ],
+  "suitability_falloff_terms": 6,
+  "regrow_days": 6,
+  "needs_watering": true,
+  "is_paddy": false,
+  "harvest_method": "grab",
+  "harvest_min_quality": 0,
+  "harvest_max_quality": 3,
+  "extra_harvest_chance": "0.03",
+  "harvest_max_increase_per_farming_level": "0.2",
+  "harvest_exp": 5,
+  "seed_return_chance": "0.6",
+  "seed_return_min": 1,
+  "seed_return_max": 1,
+  "family": "fruit"
+}

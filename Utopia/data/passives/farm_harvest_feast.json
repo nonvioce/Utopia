@@ -1,0 +1,23 @@
+{
+  "id": "passive:farm_harvest_feast",
+  "handle": 53,
+  "name_key": "passive.farm_harvest_feast",
+  "description": "收获时 30% 概率回复 4 点生命。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.3",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "4"
+        }
+      ]
+    }
+  ],
+  "direction": "farm"
+}

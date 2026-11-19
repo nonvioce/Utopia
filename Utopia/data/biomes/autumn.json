@@ -1,0 +1,68 @@
+{
+  "id": "biome:autumn",
+  "handle": 6,
+  "name_key": "biome.autumn",
+  "category": "temperate",
+  "terrain_weights": {
+    "grass": 94,
+    "stone": 5,
+    "water": 1
+  },
+  "climate": {
+    "temp": 1,
+    "humidity": 1
+  },
+  "ground": "autumn",
+  "spawn_rules": [
+    {
+      "race": "race:goblin",
+      "weight": 100,
+      "night_only": true,
+      "min_distance": 8,
+      "max_distance": 22
+    },
+    {
+      "race": "race:goblin",
+      "weight": 25,
+      "night_only": false,
+      "min_distance": 10,
+      "max_distance": 24
+    }
+  ],
+  "gatherable_scatter": [
+    { "id": "gatherable:oak_medium", "weight": 18 },
+    { "id": "gatherable:oak_big", "weight": 8 },
+    { "id": "gatherable:birch_small", "weight": 30 },
+    { "id": "gatherable:birch_medium", "weight": 18 },
+    { "id": "gatherable:apple_tree", "weight": 12 },
+    { "id": "gatherable:cherry_tree", "weight": 12 },
+    { "id": "gatherable:pear_tree", "weight": 8 },
+    { "id": "gatherable:peach_tree", "weight": 8 },
+    { "id": "gatherable:wild_fruit_tree", "weight": 8 },
+    { "id": "gatherable:blueberry_bush", "weight": 20 },
+    { "id": "gatherable:wild_blackberry", "weight": 18 },
+    { "id": "gatherable:brown_mushroom", "weight": 20 },
+    { "id": "gatherable:red_mushroom", "weight": 15 },
+    { "id": "gatherable:truffle", "weight": 5 },
+    { "id": "gatherable:mushroom_log", "weight": 12 },
+    { "id": "gatherable:stump", "weight": 15 },
+    { "id": "gatherable:wild_pumpkin", "weight": 12 },
+    { "id": "gatherable:wild_corn", "weight": 10 },
+    { "id": "gatherable:wild_turnip", "weight": 10 },
+    { "id": "gatherable:wild_beet", "weight": 10 },
+    { "id": "gatherable:wild_sunflower", "weight": 6 },
+    { "id": "gatherable:wild_broccoli", "weight": 8 },
+    { "id": "gatherable:grapes_bower", "weight": 6 },
+    { "id": "gatherable:red_flower", "weight": 8 },
+    { "id": "gatherable:purple_flower", "weight": 8 },
+    { "id": "gatherable:lavender", "weight": 12 },
+    { "id": "gatherable:beehive", "weight": 3 },
+    { "id": "gatherable:rock_boulder", "weight": 70 },
+    { "id": "gatherable:flint_node", "weight": 35 },
+    { "id": "gatherable:coal_deposit", "weight": 25 },
+    { "id": "gatherable:copper_vein", "weight": 12 },
+    { "id": "gatherable:gold_vein", "weight": 4 },
+    { "id": "gatherable:amber_vein", "weight": 3 }
+  ],
+  "weight": 10
+}

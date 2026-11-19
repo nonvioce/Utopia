@@ -1,0 +1,24 @@
+{
+  "id": "loot:obsidian_vein",
+  "handle": 76,
+  "entries": [
+    {
+      "item_id": "item:obsidian",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 3,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:stone_ore",
+      "weight": 40,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

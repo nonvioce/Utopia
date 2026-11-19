@@ -1,0 +1,24 @@
+{
+  "id": "race:dwarf",
+  "handle": 5,
+  "name_key": "race.dwarf",
+  "description": "沉稳的矿脉之民，力量出众、腿短手稳，护甲天生更厚。",
+  "stat_base": {
+    "strength": 14,
+    "agility": 10,
+    "intellect": 12,
+    "constitution": 13
+  },
+  "passives": [
+    "passive:combat_iron_skin"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [
+    "skill:bu_leng"
+  ],
+  "ai_brains": [],
+  "direction": "gather",
+  "player_selectable": true,
+  "power_tier": "standard"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ach:frostbloom_collector",
+  "handle": 58,
+  "name": "霜焰花",
+  "description": "获得 1 朵霜焰花",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 1,
+      "target": "item:frostbloom"
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

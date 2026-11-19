@@ -1,0 +1,20 @@
+{
+  "id": "ach:pumpkin_harvest_5",
+  "handle": 21,
+  "name": "南瓜灯",
+  "description": "累计收获 5 个南瓜",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 5,
+      "target": "item:pumpkin"
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

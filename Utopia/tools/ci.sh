@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Utopia CI 本地流水线(Git Bash / WSL 版;等价 tools/ci.ps1)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== 1. content-validate"
+dotnet run --project tools/ContentValidate/ContentValidate.csproj -v q -- data
+
+echo "== 2. 尺寸门禁(文件/函数只许变小;见 文档/代码质量守则.md)"
+python -I tools/check_size.py
+
+echo "== 3/4. build + analyzer"
+dotnet build Utopia.sln -v q --nologo
+
+echo "== 4b. 警告棘轮(只降不涨;见 文档/代码评审/README.md 档 C)"
+python -I tools/check_warnings.py
+
+echo "== 4c. 重复率棘轮(只降不涨;全仓代理指标,见 文档/代码质量守则.md §5)"
+python -I tools/check_duplication.py
+
+echo "== 5. unit + coverage"
+rm -rf tests/SimCore.Tests/TestResults
+# 性能用例在覆盖率插桩下会失真(一万机器 tick 预算 <8ms),单独无插桩跑。
+dotnet test tests/SimCore.Tests/SimCore.Tests.csproj -v q --nologo --no-build --filter "Category!=Perf" --settings tests/SimCore.Tests/coverage.runsettings
+cov=$(find tests/SimCore.Tests/TestResults -name coverage.cobertura.xml | sort | tail -1)
+python -I tools/check_coverage.py "$cov" 0.70 0.90
+
+echo "== 5b. 性能门禁(无覆盖率插桩)"
+dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-build -v q --nologo --filter "Category=Perf"
+
+echo "== Game.Tests"
+dotnet test tests/Game.Tests/Game.Tests.csproj -v q --nologo
+
+echo "== 6. Godot import + headless smoke"
+godot="${GODOT_BIN:-C:/Applications/Godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe}"
+# GDScript 表现层:先扫描导入(注册 class_name/资源),再冒烟运行
+"$godot" --headless --path . --import
+"$godot" --headless --path . --quit-after 120
+
+echo "== 6d. input move selftest (headless script)"
+"$godot" --headless --path . --script res://tests/input_move_selftest.gd
+
+echo "== 6e. presentation math selftest (headless script)"
+"$godot" --headless --path . --script res://tests/presentation_math_selftest.gd
+
+# Godot 的 --headless 不渲染:headless 下连截图文件都不会生成(_save_screenshot 返回
+# ERR_UNAVAILABLE,是「没有文件」而不是「一张黑图」),所以必须开真窗口(非 headless)才有画面可截。
+# 判据只有「存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白」,不做像素比对(显卡与窗口尺寸本就不同)。
+# 无显示设备时只能用 UTOPIA_SKIP_SHOTS=1 显式跳过:绝不静默跳过。
+echo "== 6b. 截图冒烟(非 headless;主菜单/村庄/巢穴)"
+if [ "${UTOPIA_SKIP_SHOTS:-}" = "1" ]; then
+	echo "!! 警告: 已显式跳过截图冒烟(UTOPIA_SKIP_SHOTS=1):本次 CI 未验证任何画面,仅限无显示设备时使用。" >&2
+else
+	# Godot 是 Windows 原生程序,必须给它 Windows 路径(cygpath -m 得到 C:/... 形式)。
+	# 每次运行独立目录:并发跑 CI 时两次运行不能互删截图。
+	shots_dir="${TMPDIR:-/tmp}/utopia_shots_$$"
+	mkdir -p "$shots_dir"
+	shots_win="$(cygpath -m "$shots_dir" 2>/dev/null || printf '%s' "$shots_dir")"
+	shot_paths=()
+	shot_timeout=120
+	# --quit-after 数的是帧,不是墙钟:窗口卡住(无显示设备/驱动挂起)时永远到不了帧预算。
+	# 因此每条截图都用 timeout 兜 120 秒墙钟,超时判红,而不是把 CI 挂死。
+	timeout_msg="截图超时：本机可能无显示设备，设置 UTOPIA_SKIP_SHOTS=1 后重跑"
+	shoot() {  # $1 = 输出文件名,其余 = 游戏参数
+		local out="$shots_win/$1"
+		rm -f "$shots_dir/$1"   # 防止旧图冒充本次结果
+		local rc=0
+		if command -v timeout >/dev/null 2>&1; then
+			timeout "$shot_timeout" "$godot" --path . --quit-after 1800 -- "${@:2}" --shot="$out" || rc=$?
+		else
+			# 没有 timeout(极简 Git Bash):自己看门狗,到点 kill。
+			"$godot" --path . --quit-after 1800 -- "${@:2}" --shot="$out" &
+			local pid=$! waited=0
+			while kill -0 "$pid" 2>/dev/null; do
+				sleep 1
+				waited=$((waited + 1))
+				if [ "$waited" -ge "$shot_timeout" ]; then
+					kill "$pid" 2>/dev/null || true
+					wait "$pid" 2>/dev/null || true
+					rc=124
+					break
+				fi
+			done
+			if [ "$rc" -eq 0 ]; then
+				wait "$pid" || rc=$?
+			fi
+		fi
+		if [ "$rc" -eq 124 ]; then
+			echo "$timeout_msg" >&2
+			exit 1
+		fi
+		[ "$rc" -eq 0 ] || exit "$rc"
+		shot_paths+=("$out")
+	}
+	shoot shot_menu.png
+	shoot shot_village.png --village-demo
+	shoot shot_nest.png --spawn-demo
+	# RC 自检:断言 shader 编译 + GPU 链路(退出码),同时产出一张可判读的光图。
+	shoot shot_rc_light.png --rc-demo --rc-view=light
+	python -I tools/check_shot.py "${shot_paths[@]}"
+fi
+
+echo "CI OK"

@@ -1,0 +1,23 @@
+{
+  "id": "race:undead",
+  "handle": 13,
+  "name_key": "race.undead",
+  "description": "不死的躯壳，法力深厚、暴击稳定，生命却不属于自己。",
+  "stat_base": {
+    "strength": 10,
+    "agility": 14,
+    "intellect": 18,
+    "constitution": 14
+  },
+  "passives": [
+    "passive:tech_mana_battery",
+    "passive:combat_cold_blood"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [],
+  "ai_brains": [],
+  "direction": "tech",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

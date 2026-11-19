@@ -1,0 +1,20 @@
+{
+  "id": "ach:crystal_hunter",
+  "handle": 56,
+  "name": "寻晶客",
+  "description": "采集 3 次水晶矿脉",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "gather",
+      "count": 3,
+      "target": "gatherable:crystal_vein"
+    }
+  ],
+  "reward": {
+    "exp": 150,
+    "items": [],
+    "passive_id": ""
+  }
+}

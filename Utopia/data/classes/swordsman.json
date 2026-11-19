@@ -1,0 +1,25 @@
+{
+  "id": "class:swordsman",
+  "handle": 8,
+  "name_key": "class.swordsman",
+  "description": "正统剑术出身，出手更快但每击略轻。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "12",
+      "attack": "2"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:pi_kan",
+    "skill:qiao_shou"
+  ],
+  "passives": [
+    "passive:combat_swift_blade"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

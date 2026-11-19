@@ -1,0 +1,19 @@
+{
+  "id": "passive:combat_warmonger",
+  "handle": 30,
+  "name_key": "passive.combat_warmonger",
+  "description": "升级后攻击 +2 持续 20 秒。",
+  "source": "talent:content",
+  "trigger": "on_level_up",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "2",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "combat"
+}

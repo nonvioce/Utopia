@@ -1,0 +1,18 @@
+{
+  "id": "passive:curse_weak_arms",
+  "handle": 36,
+  "name_key": "passive.curse_weak_arms",
+  "description": "攻击 -2。",
+  "source": "mutation:curse",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "-2"
+    }
+  ],
+  "direction": "combat"
+}

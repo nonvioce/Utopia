@@ -1,0 +1,27 @@
+{
+  "id": "recipe:gem_amulet",
+  "handle": 15,
+  "inputs": [
+    {
+      "item": "item:gold_ingot",
+      "count": 1
+    },
+    {
+      "item": "item:ruby",
+      "count": 1
+    },
+    {
+      "item": "item:fiber",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:gem_amulet",
+    "count": 1
+  },
+  "station": "item:forge_kit",
+  "station_block": "block:workbench",
+  "knowledge_req": "knowledge:smithing",
+  "time_ticks": 300,
+  "direction": "tech"
+}

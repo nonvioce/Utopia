@@ -1,0 +1,12 @@
+{
+  "id": "mutation:feral_fury",
+  "handle": 1,
+  "trigger_category": "drug",
+  "weight": 25,
+  "heredity_prob": "0.05",
+  "stat_effects": [
+    { "stat": "attack", "add": "2" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

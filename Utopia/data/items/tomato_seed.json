@@ -1,0 +1,16 @@
+{
+  "id": "item:tomato_seed",
+  "handle": 99,
+  "name_key": "item.tomato_seed",
+  "main_category": "consumable",
+  "tags": [
+    "seed"
+  ],
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "3",
+  "capture_power": 0
+}

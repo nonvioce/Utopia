@@ -1,0 +1,22 @@
+{
+  "id": "passive:farm_patient",
+  "handle": 58,
+  "name_key": "passive.farm_patient",
+  "description": "经验获取 ×1.1,但移速 ×0.96。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "exp_mod",
+      "value": "1.1"
+    },
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "0.96"
+    }
+  ],
+  "direction": "farm"
+}

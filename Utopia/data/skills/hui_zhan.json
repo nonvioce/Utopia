@@ -1,0 +1,29 @@
+{
+  "id": "skill:hui_zhan",
+  "handle": 125,
+  "name_key": "skill.hui_zhan",
+  "description": "回斩：借势回身的一斩，仅由武器技巧传授。",
+  "kind": "active",
+  "tier": "special",
+  "source": "weapon:sword",
+  "direction": "combat",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 90,
+  "mana_cost": "0",
+  "cast_time_ticks": 0,
+  "targeting": "locked",
+  "range_cells": 1,
+  "effects": [
+    {
+      "primitive": "damage",
+      "value": "10",
+      "damage_type": "physical"
+    }
+  ],
+  "conditions": []
+}

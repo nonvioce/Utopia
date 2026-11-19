@@ -1,0 +1,13 @@
+{
+  "id": "recipe:quality_fertilizer",
+  "handle": 40,
+  "inputs": [
+    { "item": "item:berry", "count": 2 },
+    { "item": "item:wood", "count": 1 }
+  ],
+  "output": { "item": "item:quality_fertilizer", "count": 1 },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 100,
+  "direction": "farm"
+}

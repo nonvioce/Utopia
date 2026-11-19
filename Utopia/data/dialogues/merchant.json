@@ -1,0 +1,21 @@
+{
+  "id": "dialogue:merchant",
+  "handle": 1,
+  "npc_role": "merchant",
+  "start": "root",
+  "nodes": [
+    {
+      "id": "root",
+      "text_key": "dialogue.merchant.root",
+      "text": "需要点什么？",
+      "options": [
+        { "text": "看看货物", "action": "trade" },
+        { "text": "有什么新手引导", "action": "quest_accept", "quest": "quest:main_tutorial" },
+        { "text": "镇上的委托", "action": "quest_accept", "quest": "quest:main_town" },
+        { "text": "收购小麦(5)", "action": "quest_accept", "quest": "quest:side_wheat_delivery" },
+        { "text": "冬季木材(12)", "action": "quest_accept", "quest": "quest:side_wood_for_winter" },
+        { "text": "离开", "action": "close" }
+      ]
+    }
+  ]
+}

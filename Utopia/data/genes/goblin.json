@@ -1,0 +1,67 @@
+{
+  "id": "genes:goblin",
+  "name_key": "genes:goblin.name",
+  "loci": [
+    {
+      "locus_id": "0",
+      "alleles": [
+        {
+          "id": "a0",
+          "trait_mods": [
+            {
+              "stat": "hp_max",
+              "add": "0"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "trait_mods": [
+            {
+              "stat": "hp_max",
+              "add": "15"
+            }
+          ]
+        }
+      ],
+      "dominance": "dominant",
+      "mutation_rate": "0.05"
+    },
+    {
+      "locus_id": "1",
+      "alleles": [
+        {
+          "id": "a0",
+          "trait_mods": [
+            {
+              "stat": "attack",
+              "add": "0"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "trait_mods": [
+            {
+              "stat": "attack",
+              "add": "2"
+            }
+          ]
+        }
+      ],
+      "dominance": "dominant",
+      "mutation_rate": "0.05"
+    }
+  ],
+  "cross_perturb": [],
+  "cross_compat": [
+    {
+      "species": "genes:human",
+      "locus_map": [
+        0,
+        1
+      ]
+    }
+  ],
+  "handle": 1
+}

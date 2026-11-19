@@ -1,0 +1,13 @@
+{
+  "id": "item:wheat",
+  "handle": 104,
+  "name_key": "item.wheat",
+  "main_category": "consumable",
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "4",
+  "capture_power": 0
+}

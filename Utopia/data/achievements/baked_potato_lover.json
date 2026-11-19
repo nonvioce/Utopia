@@ -1,0 +1,20 @@
+{
+  "id": "ach:baked_potato_lover",
+  "handle": 42,
+  "name": "薯食成癖",
+  "description": "累计获得 5 个烤土豆",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 5,
+      "target": "item:baked_potato"
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

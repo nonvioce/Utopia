@@ -1,0 +1,39 @@
+{
+  "id": "quest:dynamic_iron_order",
+  "handle": 19,
+  "name_key": "quest.dynamic_iron_order",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "count": 3,
+          "target": "item:iron_ore"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 55,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "item:iron_ore",
+      "item:copper_ore",
+      "item:coal"
+    ],
+    "count_min": 2,
+    "count_max": 6,
+    "reward_pool": [
+      "item:gold",
+      "item:iron_ingot"
+    ]
+  },
+  "npc_ref": ""
+}

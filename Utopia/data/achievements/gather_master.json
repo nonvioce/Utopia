@@ -1,0 +1,19 @@
+{
+  "id": "ach:gather_master",
+  "handle": 46,
+  "name": "采撷宗师",
+  "description": "累计采集 200 次",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "gather",
+      "count": 200
+    }
+  ],
+  "reward": {
+    "exp": 400,
+    "items": [],
+    "passive_id": ""
+  }
+}

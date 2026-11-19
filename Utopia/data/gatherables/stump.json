@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:stump",
+  "handle": 44,
+  "name_key": "gatherable.stump",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 35,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:stump",
+  "respawn_ticks": 72000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 20,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

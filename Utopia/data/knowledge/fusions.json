@@ -1,0 +1,82 @@
+[
+  {
+    "id": "fusion:gather_farm_seed",
+    "dir_a": "gather",
+    "dir_b": "farm",
+    "min_a": 50,
+    "min_b": 50,
+    "unlock_knowledge": "knowledge:wild_seed"
+  },
+  {
+    "id": "fusion:farm_herd_knowledge",
+    "dir_a": "farm",
+    "dir_b": "herd",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:beast_fodder"
+  },
+  {
+    "id": "fusion:farm_economy_knowledge",
+    "dir_a": "farm",
+    "dir_b": "economy",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:produce_trade"
+  },
+  {
+    "id": "fusion:farm_tech_knowledge",
+    "dir_a": "farm",
+    "dir_b": "tech",
+    "min_a": 40,
+    "min_b": 40,
+    "unlock_knowledge": "knowledge:auto_farm"
+  },
+  {
+    "id": "fusion:gather_economy_knowledge",
+    "dir_a": "gather",
+    "dir_b": "economy",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:rare_appraisal"
+  },
+  {
+    "id": "fusion:combat_economy_knowledge",
+    "dir_a": "combat",
+    "dir_b": "economy",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:bounty_market"
+  },
+  {
+    "id": "fusion:herd_economy_knowledge",
+    "dir_a": "herd",
+    "dir_b": "economy",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:livestock_market"
+  },
+  {
+    "id": "fusion:combat_farm_knowledge",
+    "dir_a": "combat",
+    "dir_b": "farm",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:battle_crops"
+  },
+  {
+    "id": "fusion:gather_tech_knowledge",
+    "dir_a": "gather",
+    "dir_b": "tech",
+    "min_a": 40,
+    "min_b": 40,
+    "unlock_knowledge": "knowledge:prospecting"
+  },
+  {
+    "id": "fusion:gather_combat_knowledge",
+    "dir_a": "gather",
+    "dir_b": "combat",
+    "min_a": 30,
+    "min_b": 30,
+    "unlock_knowledge": "knowledge:wilderness_craft"
+  }
+]

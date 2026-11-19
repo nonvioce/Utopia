@@ -1,0 +1,14 @@
+{
+  "id": "item:bridge_stone",
+  "handle": 134,
+  "name_key": "item.bridge_stone",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 91,
+  "knowledge_req": "knowledge:smithing",
+  "price_base": "5",
+  "capture_power": 0
+}

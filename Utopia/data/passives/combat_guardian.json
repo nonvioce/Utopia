@@ -1,0 +1,29 @@
+{
+  "id": "passive:combat_guardian",
+  "handle": 18,
+  "name_key": "passive.combat_guardian",
+  "description": "血量低于 50% 时,受伤有 20% 概率获得 1 层护盾。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 50
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.2",
+      "effects": [
+        {
+          "primitive": "shield",
+          "status": "status:shield",
+          "value": "1"
+        }
+      ]
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:mushroom_log",
+  "handle": 28,
+  "name_key": "gatherable.mushroom_log",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 36,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:mushroom_log",
+  "respawn_ticks": 36000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 28,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

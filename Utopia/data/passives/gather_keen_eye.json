@@ -1,0 +1,18 @@
+{
+  "id": "passive:gather_keen_eye",
+  "handle": 71,
+  "name_key": "passive.gather_keen_eye",
+  "description": "幸运 +0.15(稀有掉落权重更高)。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.15"
+    }
+  ],
+  "direction": "gather"
+}

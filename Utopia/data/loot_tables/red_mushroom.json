@@ -1,0 +1,15 @@
+{
+  "id": "loot:red_mushroom",
+  "handle": 38,
+  "entries": [
+    {
+      "item_id": "item:red_cap",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

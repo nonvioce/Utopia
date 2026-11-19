@@ -1,0 +1,17 @@
+{
+  "id": "passive:herd_grazer",
+  "handle": 90,
+  "name_key": "passive.herd_grazer",
+  "description": "进食时回复 2 点生命。",
+  "source": "talent:content",
+  "trigger": "on_eat",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "heal",
+      "value": "2"
+    }
+  ],
+  "direction": "herd"
+}

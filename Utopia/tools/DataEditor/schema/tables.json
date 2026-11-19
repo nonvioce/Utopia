@@ -1,0 +1,4089 @@
+{
+  "version": 1,
+  "enums": {
+    "Direction": [
+      "",
+      "gather",
+      "farm",
+      "herd",
+      "combat",
+      "economy",
+      "tech"
+    ],
+    "PowerTier": [
+      "weak",
+      "standard",
+      "strong"
+    ],
+    "ItemCategory": [
+      "equipment",
+      "tool",
+      "consumable",
+      "placeable"
+    ],
+    "ItemTags": [
+      "edible",
+      "drinkable",
+      "throwable",
+      "fuel",
+      "interactable",
+      "capture",
+      "currency",
+      "medicine",
+      "seed",
+      "fertilizer",
+      "pesticide",
+      "watering_can"
+    ],
+    "EquipSlot": [
+      "none",
+      "weapon",
+      "armor",
+      "accessory"
+    ],
+    "InteractKind": [
+      "none",
+      "container",
+      "crafter",
+      "bed",
+      "machine"
+    ],
+    "StackRule": [
+      "refresh",
+      "replace",
+      "independent"
+    ],
+    "ControlType": [
+      "none",
+      "stun",
+      "slow",
+      "root"
+    ],
+    "Targeting": [
+      "self",
+      "direction",
+      "locked",
+      "area"
+    ],
+    "GatherableCategory": [
+      "renewable",
+      "vein"
+    ],
+    "ScatterBase": [
+      "grass",
+      "stone"
+    ],
+    "BiomeCategory": [
+      "temperate",
+      "extreme",
+      "special",
+      "magic"
+    ],
+    "MachineCategory": [
+      "logic",
+      "energy",
+      "pipe",
+      "crafter",
+      "farm",
+      "spawner",
+      "movement",
+      "collector",
+      "wire"
+    ],
+    "LogicRole": [
+      "switch",
+      "lamp",
+      "and",
+      "or",
+      "not",
+      "mos",
+      "clock",
+      "piston",
+      "collector",
+      "irrigator"
+    ],
+    "QuestChain": [
+      "main",
+      "side",
+      "dynamic"
+    ],
+    "QuestObjectiveType": [
+      "kill",
+      "collect",
+      "talk",
+      "build",
+      "reach",
+      "gather"
+    ],
+    "MutationCategory": [
+      "random",
+      "env",
+      "drug",
+      "heredity"
+    ],
+    "KnowledgeType": [
+      "book",
+      "proficiency",
+      "npc",
+      "quest"
+    ],
+    "NpcRole": [
+      "none",
+      "farmer",
+      "merchant",
+      "guard"
+    ],
+    "DialogueAction": [
+      "close",
+      "trade",
+      "quest_accept",
+      "next"
+    ],
+    "DamageType": [
+      "physical",
+      "magic",
+      "true"
+    ],
+    "Dominance": [
+      "dominant",
+      "recessive",
+      "codominant"
+    ],
+    "ToolType": [
+      "",
+      "pickaxe",
+      "axe",
+      "shovel"
+    ],
+    "AchievementCategory": [
+      "main",
+      "life",
+      "explore",
+      "combat",
+      "economy",
+      "collection"
+    ],
+    "TriggerPoint": [
+      "stat_mod",
+      "on_damaged",
+      "on_hit",
+      "on_kill",
+      "on_death",
+      "on_cast",
+      "on_spawn",
+      "on_status_applied",
+      "on_status_removed",
+      "on_eat",
+      "on_breed",
+      "on_harvest",
+      "on_trade",
+      "on_level_up",
+      "on_tick",
+      "on_move"
+    ],
+    "SkillKind": [
+      "active",
+      "passive",
+      "aura",
+      "trigger"
+    ],
+    "SkillTier": [
+      "special",
+      "general"
+    ],
+    "SkillSource": [
+      "race",
+      "class",
+      "opening",
+      "quest",
+      "level",
+      "weapon",
+      "boss",
+      "mutation"
+    ]
+  },
+  "tables": [
+    {
+      "key": "races",
+      "displayName": "种族",
+      "kind": "RowFile",
+      "dir": "races",
+      "idPrefix": "race:",
+      "handle": "UShort",
+      "iconPattern": "",
+      "description": "种族基础属性、初始被动/技能与可选择性。",
+      "groups": [
+        "基础",
+        "属性",
+        "开局",
+        "行为"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "description",
+          "label": "描述",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "stat_base",
+          "label": "基础属性",
+          "type": "Object",
+          "group": "属性",
+          "fields": [
+            {
+              "key": "strength",
+              "label": "力量",
+              "type": "Int",
+              "min": 0,
+              "max": 255,
+              "required": true,
+              "default": "0"
+            },
+            {
+              "key": "agility",
+              "label": "敏捷",
+              "type": "Int",
+              "min": 0,
+              "max": 255,
+              "required": true,
+              "default": "0"
+            },
+            {
+              "key": "intellect",
+              "label": "智力",
+              "type": "Int",
+              "min": 0,
+              "max": 255,
+              "required": true,
+              "default": "0"
+            },
+            {
+              "key": "constitution",
+              "label": "体质",
+              "type": "Int",
+              "min": 0,
+              "max": 255,
+              "required": true,
+              "default": "0"
+            }
+          ]
+        },
+        {
+          "key": "passives",
+          "label": "被动",
+          "type": "RefArray",
+          "refTable": "passives",
+          "group": "开局"
+        },
+        {
+          "key": "initial_skills",
+          "label": "初始技能",
+          "type": "RefArray",
+          "refTable": "skills",
+          "group": "开局"
+        },
+        {
+          "key": "egg_laying",
+          "label": "卵生",
+          "type": "Bool",
+          "group": "行为"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "行为",
+          "default": "\"\""
+        },
+        {
+          "key": "player_selectable",
+          "label": "玩家可选",
+          "type": "Bool",
+          "group": "开局"
+        },
+        {
+          "key": "power_tier",
+          "label": "强度档",
+          "type": "Enum",
+          "enumRef": "PowerTier",
+          "group": "开局",
+          "default": "\"standard\""
+        },
+        {
+          "key": "max_chase_distance",
+          "label": "最大追击距离",
+          "type": "Int",
+          "min": 0,
+          "group": "行为"
+        },
+        {
+          "key": "trait_categories",
+          "label": "特质分类",
+          "type": "StringArray",
+          "group": "行为"
+        },
+        {
+          "key": "ai_brains",
+          "label": "AI 大脑",
+          "type": "RefArray",
+          "refTable": "brains",
+          "group": "行为"
+        }
+      ]
+    },
+    {
+      "key": "classes",
+      "displayName": "职业",
+      "kind": "RowFile",
+      "dir": "classes",
+      "idPrefix": "class:",
+      "handle": "UShort",
+      "description": "职业技能槽、被动、成长曲线与可选择性。",
+      "groups": [
+        "基础",
+        "成长",
+        "开局"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "description",
+          "label": "描述",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "stat_growth",
+          "label": "属性成长",
+          "type": "Json",
+          "group": "成长",
+          "description": "per_level 属性键 → 每级加值。"
+        },
+        {
+          "key": "exp_curve",
+          "label": "经验曲线",
+          "type": "Ref",
+          "refTable": "curves",
+          "group": "成长"
+        },
+        {
+          "key": "skill_slots",
+          "label": "技能槽",
+          "type": "RefArray",
+          "refTable": "skills",
+          "group": "成长"
+        },
+        {
+          "key": "passives",
+          "label": "被动",
+          "type": "RefArray",
+          "refTable": "passives",
+          "group": "成长"
+        },
+        {
+          "key": "talent_pool",
+          "label": "天赋池",
+          "type": "RefArray",
+          "refTable": "skills",
+          "group": "成长"
+        },
+        {
+          "key": "job_tasks",
+          "label": "职业任务",
+          "type": "StringArray",
+          "group": "成长"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础",
+          "default": "\"\""
+        },
+        {
+          "key": "player_selectable",
+          "label": "玩家可选",
+          "type": "Bool",
+          "group": "开局"
+        },
+        {
+          "key": "power_tier",
+          "label": "强度档",
+          "type": "Enum",
+          "enumRef": "PowerTier",
+          "group": "开局",
+          "default": "\"standard\""
+        }
+      ]
+    },
+    {
+      "key": "statuses",
+      "displayName": "状态",
+      "kind": "RowFile",
+      "dir": "statuses",
+      "idPrefix": "status:",
+      "handle": "UShort",
+      "description": "状态层数、持续时间、属性修正与触发效果。",
+      "groups": [
+        "基础",
+        "叠层",
+        "效果"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "max_stacks",
+          "label": "最大层数",
+          "type": "Int",
+          "min": 1,
+          "group": "叠层"
+        },
+        {
+          "key": "stack_rule",
+          "label": "叠层规则",
+          "type": "Enum",
+          "enumRef": "StackRule",
+          "group": "叠层",
+          "default": "\"refresh\""
+        },
+        {
+          "key": "duration_ticks",
+          "label": "持续 tick",
+          "type": "Int",
+          "min": 0,
+          "group": "叠层"
+        },
+        {
+          "key": "tick_effects",
+          "label": "每 tick 效果",
+          "type": "Json",
+          "group": "效果"
+        },
+        {
+          "key": "stat_mods",
+          "label": "属性修正",
+          "type": "ObjectArray",
+          "group": "效果",
+          "itemFields": [
+            {
+              "key": "stat",
+              "label": "属性键",
+              "type": "String"
+            },
+            {
+              "key": "add",
+              "label": "加法",
+              "type": "Fp32"
+            },
+            {
+              "key": "mult",
+              "label": "乘法",
+              "type": "Fp32"
+            }
+          ]
+        },
+        {
+          "key": "shield_per_stack",
+          "label": "每层护盾",
+          "type": "Fp32",
+          "group": "效果"
+        },
+        {
+          "key": "conflict_group",
+          "label": "冲突组",
+          "type": "String",
+          "group": "叠层"
+        },
+        {
+          "key": "control_type",
+          "label": "控制类型",
+          "type": "Enum",
+          "enumRef": "ControlType",
+          "group": "效果",
+          "default": "\"none\""
+        },
+        {
+          "key": "damage_tag",
+          "label": "伤害标签",
+          "type": "Ref",
+          "refTable": "damage_tags",
+          "group": "效果"
+        }
+      ]
+    },
+    {
+      "key": "skills",
+      "displayName": "技能",
+      "kind": "RowFile",
+      "dir": "skills",
+      "idPrefix": "skill:",
+      "handle": "UShort",
+      "description": "主动/被动统一技能表；保留旧主动技能字段与统一技能扩展字段。",
+      "groups": [
+        "基础",
+        "施放",
+        "效果",
+        "等级",
+        "分类"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "kind",
+          "label": "种类",
+          "type": "Enum",
+          "enumRef": "SkillKind",
+          "group": "分类"
+        },
+        {
+          "key": "tier",
+          "label": "层级",
+          "type": "Enum",
+          "enumRef": "SkillTier",
+          "group": "分类"
+        },
+        {
+          "key": "source",
+          "label": "来源",
+          "type": "String",
+          "group": "分类"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "分类",
+          "default": "\"\""
+        },
+        {
+          "key": "cooldown_ticks",
+          "label": "冷却 tick",
+          "type": "Int",
+          "min": 0,
+          "group": "施放"
+        },
+        {
+          "key": "mana_cost",
+          "label": "法力消耗",
+          "type": "Fp32",
+          "min": 0,
+          "group": "施放"
+        },
+        {
+          "key": "cast_time_ticks",
+          "label": "读条 tick",
+          "type": "Int",
+          "min": 0,
+          "group": "施放"
+        },
+        {
+          "key": "targeting",
+          "label": "目标模式",
+          "type": "Enum",
+          "enumRef": "Targeting",
+          "group": "施放",
+          "default": "\"self\""
+        },
+        {
+          "key": "range_cells",
+          "label": "射程",
+          "type": "Int",
+          "min": 0,
+          "group": "施放"
+        },
+        {
+          "key": "projectile",
+          "label": "投射物",
+          "type": "Json",
+          "group": "施放"
+        },
+        {
+          "key": "effects",
+          "label": "效果原语",
+          "type": "Json",
+          "group": "效果"
+        },
+        {
+          "key": "conditions",
+          "label": "条件",
+          "type": "Json",
+          "group": "效果"
+        },
+        {
+          "key": "trigger",
+          "label": "触发点",
+          "type": "Enum",
+          "enumRef": "TriggerPoint",
+          "group": "效果"
+        },
+        {
+          "key": "priority",
+          "label": "优先级",
+          "type": "Int",
+          "group": "效果"
+        },
+        {
+          "key": "base_max_level",
+          "label": "基础上限",
+          "type": "Int",
+          "min": 1,
+          "max": 6,
+          "group": "等级"
+        },
+        {
+          "key": "max_level",
+          "label": "最大等级",
+          "type": "Int",
+          "min": 1,
+          "max": 6,
+          "group": "等级"
+        },
+        {
+          "key": "level_costs",
+          "label": "升级费用",
+          "type": "IntArray",
+          "group": "等级"
+        },
+        {
+          "key": "scaling",
+          "label": "数值公式",
+          "type": "Json",
+          "group": "等级"
+        },
+        {
+          "key": "levels",
+          "label": "逐级覆盖",
+          "type": "Json",
+          "group": "等级"
+        },
+        {
+          "key": "stack_group",
+          "label": "叠加组",
+          "type": "String",
+          "group": "等级"
+        },
+        {
+          "key": "active_slot",
+          "label": "主动槽",
+          "type": "Int",
+          "min": 0,
+          "max": 2,
+          "group": "施放"
+        },
+        {
+          "key": "icon",
+          "label": "图标",
+          "type": "String",
+          "group": "基础"
+        }
+      ],
+      "handlePool": "skill_book"
+    },
+    {
+      "key": "passives",
+      "displayName": "被动",
+      "kind": "RowFile",
+      "dir": "passives",
+      "idPrefix": "passive:",
+      "handle": "UInt",
+      "description": "被动/光环/触发技能；旧 110 条被动保留在此表。",
+      "groups": [
+        "基础",
+        "触发",
+        "效果",
+        "等级"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "description",
+          "label": "描述",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "source",
+          "label": "来源",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础",
+          "default": "\"\""
+        },
+        {
+          "key": "trigger",
+          "label": "触发点",
+          "type": "Enum",
+          "enumRef": "TriggerPoint",
+          "group": "触发"
+        },
+        {
+          "key": "priority",
+          "label": "优先级",
+          "type": "Int",
+          "group": "触发"
+        },
+        {
+          "key": "conditions",
+          "label": "条件",
+          "type": "Json",
+          "group": "触发"
+        },
+        {
+          "key": "effects",
+          "label": "效果原语",
+          "type": "Json",
+          "group": "效果"
+        },
+        {
+          "key": "kind",
+          "label": "种类",
+          "type": "Enum",
+          "enumRef": "SkillKind",
+          "group": "等级"
+        },
+        {
+          "key": "tier",
+          "label": "层级",
+          "type": "Enum",
+          "enumRef": "SkillTier",
+          "group": "等级"
+        },
+        {
+          "key": "max_level",
+          "label": "最大等级",
+          "type": "Int",
+          "min": 1,
+          "max": 6,
+          "group": "等级"
+        },
+        {
+          "key": "level_costs",
+          "label": "升级费用",
+          "type": "IntArray",
+          "group": "等级"
+        },
+        {
+          "key": "scaling",
+          "label": "数值公式",
+          "type": "Json",
+          "group": "等级"
+        },
+        {
+          "key": "levels",
+          "label": "逐级覆盖",
+          "type": "Json",
+          "group": "等级"
+        },
+        {
+          "key": "stack_group",
+          "label": "叠加组",
+          "type": "String",
+          "group": "等级"
+        }
+      ],
+      "handlePool": "skill_book"
+    },
+    {
+      "key": "loot_tables",
+      "displayName": "掉落表",
+      "kind": "RowFile",
+      "dir": "loot_tables",
+      "idPrefix": "loot:",
+      "handle": "UInt",
+      "groups": [
+        "基础",
+        "条目"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "entries",
+          "label": "掉落条目",
+          "type": "ObjectArray",
+          "group": "条目",
+          "itemFields": [
+            {
+              "key": "item_id",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "weight",
+              "label": "权重",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "count_min",
+              "label": "最少数量",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "count_max",
+              "label": "最多数量",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "rare",
+              "label": "稀有",
+              "type": "Bool"
+            },
+            {
+              "key": "conditions",
+              "label": "条件",
+              "type": "Json"
+            },
+            {
+              "key": "nested_table",
+              "label": "嵌套掉落表",
+              "type": "Ref",
+              "refTable": "loot_tables"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "items",
+      "displayName": "物品",
+      "kind": "RowFile",
+      "dir": "items",
+      "idPrefix": "item:",
+      "handle": "UShort",
+      "iconPattern": "assets/icons/items/{idSuffix}.png",
+      "groups": [
+        "基础",
+        "数值",
+        "工具",
+        "装备",
+        "效果",
+        "引用"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "main_category",
+          "label": "主分类",
+          "type": "Enum",
+          "enumRef": "ItemCategory",
+          "group": "基础",
+          "default": "\"consumable\""
+        },
+        {
+          "key": "tags",
+          "label": "标签",
+          "type": "EnumArray",
+          "enumRef": "ItemTags",
+          "group": "基础"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础",
+          "default": "\"\""
+        },
+        {
+          "key": "stack_size",
+          "label": "堆叠上限",
+          "type": "Int",
+          "min": 1,
+          "group": "数值"
+        },
+        {
+          "key": "price_base",
+          "label": "基础价",
+          "type": "Fp32",
+          "min": 0,
+          "group": "数值"
+        },
+        {
+          "key": "capture_power",
+          "label": "抓捕强度",
+          "type": "Int",
+          "min": 0,
+          "group": "数值"
+        },
+        {
+          "key": "warmth",
+          "label": "保暖",
+          "type": "Int",
+          "min": 0,
+          "group": "数值"
+        },
+        {
+          "key": "durability",
+          "label": "耐久",
+          "type": "Int",
+          "min": 0,
+          "group": "数值"
+        },
+        {
+          "key": "tool_tier",
+          "label": "工具等级",
+          "type": "Int",
+          "min": 0,
+          "group": "工具"
+        },
+        {
+          "key": "tool_type",
+          "label": "工具类型",
+          "type": "Enum",
+          "enumRef": "ToolType",
+          "group": "工具",
+          "default": "\"\""
+        },
+        {
+          "key": "equip_slot",
+          "label": "装备槽",
+          "type": "Enum",
+          "enumRef": "EquipSlot",
+          "group": "装备",
+          "default": "\"none\""
+        },
+        {
+          "key": "block_id",
+          "label": "放置方块 ID",
+          "type": "Int",
+          "min": 0,
+          "group": "装备"
+        },
+        {
+          "key": "interact_kind",
+          "label": "交互类型",
+          "type": "Enum",
+          "enumRef": "InteractKind",
+          "group": "装备",
+          "default": "\"none\""
+        },
+        {
+          "key": "stat_contrib",
+          "label": "装备属性",
+          "type": "ObjectArray",
+          "group": "装备",
+          "itemFields": [
+            {
+              "key": "stat",
+              "label": "属性键",
+              "type": "String"
+            },
+            {
+              "key": "add",
+              "label": "加法",
+              "type": "Fp32"
+            },
+            {
+              "key": "mult",
+              "label": "乘法",
+              "type": "Fp32"
+            }
+          ]
+        },
+        {
+          "key": "weapon_skills",
+          "label": "武器技能",
+          "type": "RefArray",
+          "refTable": "skills",
+          "group": "装备"
+        },
+        {
+          "key": "parts",
+          "label": "部件",
+          "type": "RefArray",
+          "refTable": "parts",
+          "group": "装备"
+        },
+        {
+          "key": "material",
+          "label": "材料",
+          "type": "String",
+          "group": "装备"
+        },
+        {
+          "key": "attack_range",
+          "label": "攻击射程",
+          "type": "Int",
+          "min": 1,
+          "group": "装备"
+        },
+        {
+          "key": "ammo_item",
+          "label": "弹药",
+          "type": "Ref",
+          "refTable": "items",
+          "group": "装备"
+        },
+        {
+          "key": "use_effects",
+          "label": "使用效果",
+          "type": "Json",
+          "group": "效果"
+        },
+        {
+          "key": "knowledge_req",
+          "label": "知识门槛",
+          "type": "Ref",
+          "refTable": "knowledge",
+          "group": "引用"
+        }
+      ]
+    },
+    {
+      "key": "curves",
+      "displayName": "成长曲线",
+      "kind": "RowFileNoHandle",
+      "dir": "curves",
+      "idPrefix": "curve:",
+      "allowCreate": true,
+      "allowDelete": true,
+      "groups": [
+        "基础",
+        "参数"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "type",
+          "label": "类型",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "params",
+          "label": "参数",
+          "type": "Json",
+          "group": "参数"
+        },
+        {
+          "key": "max_level",
+          "label": "最大等级",
+          "type": "Int",
+          "min": 1,
+          "group": "参数"
+        }
+      ]
+    },
+    {
+      "key": "calendar",
+      "displayName": "节气",
+      "kind": "Aggregate",
+      "filePath": "calendar/solar_terms.json",
+      "idPrefix": "calendar:",
+      "handle": "None",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        }
+      ],
+      "collections": [
+        {
+          "key": "terms",
+          "displayName": "节气项",
+          "identityField": "id",
+          "idPrefix": "term:",
+          "groups": [
+            "基础",
+            "气候"
+          ],
+          "fields": [
+            {
+              "key": "id",
+              "label": "ID",
+              "type": "String",
+              "required": true,
+              "group": "基础"
+            },
+            {
+              "key": "name_key",
+              "label": "名称键",
+              "type": "String",
+              "group": "基础"
+            },
+            {
+              "key": "start_day",
+              "label": "起始日",
+              "type": "Int",
+              "min": 0,
+              "group": "基础"
+            },
+            {
+              "key": "days",
+              "label": "天数",
+              "type": "Int",
+              "min": 1,
+              "group": "基础"
+            },
+            {
+              "key": "season",
+              "label": "季节",
+              "type": "Int",
+              "min": 0,
+              "max": 3,
+              "group": "基础"
+            },
+            {
+              "key": "temp_base",
+              "label": "基准温度",
+              "type": "Fp32",
+              "group": "气候"
+            },
+            {
+              "key": "hum_base",
+              "label": "基准湿度",
+              "type": "Fp32",
+              "min": 0,
+              "max": 1,
+              "group": "气候"
+            },
+            {
+              "key": "rain_pct",
+              "label": "雨权重",
+              "type": "Int",
+              "min": 0,
+              "group": "气候"
+            },
+            {
+              "key": "snow_pct",
+              "label": "雪权重",
+              "type": "Int",
+              "min": 0,
+              "group": "气候"
+            },
+            {
+              "key": "storm_pct",
+              "label": "风暴权重",
+              "type": "Int",
+              "min": 0,
+              "group": "气候"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "livestock",
+      "displayName": "家畜",
+      "kind": "RowFileNoHandle",
+      "dir": "livestock",
+      "idPrefix": "livestock:",
+      "handle": "None",
+      "groups": [
+        "基础",
+        "繁殖",
+        "产物"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "race",
+          "label": "种族",
+          "type": "Ref",
+          "refTable": "races",
+          "group": "基础"
+        },
+        {
+          "key": "maturity_days",
+          "label": "成长期（日）",
+          "type": "Int",
+          "min": 0,
+          "group": "繁殖"
+        },
+        {
+          "key": "breeding_terms",
+          "label": "繁殖节气",
+          "type": "IntArray",
+          "group": "繁殖"
+        },
+        {
+          "key": "products",
+          "label": "产物",
+          "type": "ObjectArray",
+          "group": "产物",
+          "itemFields": [
+            {
+              "key": "item",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "interval_days",
+              "label": "间隔日",
+              "type": "Int",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "key": "adult_price",
+          "label": "成年价格",
+          "type": "Fp32",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "accelerate_rate",
+          "label": "加速饲料效率",
+          "type": "Fp32",
+          "min": 0,
+          "max": 1,
+          "group": "繁殖"
+        }
+      ]
+    },
+    {
+      "key": "market",
+      "displayName": "行情节气",
+      "kind": "Aggregate",
+      "filePath": "market/terms.json",
+      "idPrefix": "market:",
+      "handle": "None",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        }
+      ],
+      "collections": [
+        {
+          "key": "terms",
+          "displayName": "节气倍率",
+          "identityField": "term",
+          "groups": [
+            "基础"
+          ],
+          "fields": [
+            {
+              "key": "term",
+              "label": "节气序号",
+              "type": "Int",
+              "min": 0,
+              "group": "基础",
+              "max": 23
+            },
+            {
+              "key": "demand_mult",
+              "label": "需求倍率",
+              "type": "Fp32",
+              "min": 0,
+              "group": "基础"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "costs",
+      "displayName": "成本规则",
+      "kind": "Singleton",
+      "filePath": "costs/costs.json",
+      "idPrefix": "costs:",
+      "handle": "None",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "seed_cost",
+          "label": "种子成本",
+          "type": "Fp32",
+          "group": "基础"
+        },
+        {
+          "key": "feed_cost",
+          "label": "饲料成本",
+          "type": "Fp32",
+          "group": "基础"
+        },
+        {
+          "key": "fertilizer_cost",
+          "label": "肥料成本",
+          "type": "Fp32",
+          "group": "基础"
+        },
+        {
+          "key": "water_cost",
+          "label": "水成本",
+          "type": "Fp32",
+          "group": "基础"
+        },
+        {
+          "key": "tool_wear_cost",
+          "label": "工具磨损",
+          "type": "Fp32",
+          "group": "基础"
+        },
+        {
+          "key": "maintenance_cost",
+          "label": "维护成本",
+          "type": "Fp32",
+          "group": "基础"
+        },
+        {
+          "key": "transport_per_day",
+          "label": "每日运输",
+          "type": "Fp32",
+          "group": "基础"
+        }
+      ]
+    },
+    {
+      "key": "newspaper",
+      "displayName": "报纸",
+      "kind": "Aggregate",
+      "filePath": "newspaper/sections.json",
+      "idPrefix": "newspaper:",
+      "handle": "None",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "forecast_noise",
+          "label": "预测噪声",
+          "type": "Fp32",
+          "min": 0,
+          "max": 1,
+          "group": "基础"
+        }
+      ],
+      "collections": [
+        {
+          "key": "sections",
+          "displayName": "版面",
+          "identityField": "key",
+          "groups": [
+            "基础"
+          ],
+          "fields": [
+            {
+              "key": "key",
+              "label": "键",
+              "type": "String",
+              "required": true,
+              "group": "基础"
+            },
+            {
+              "key": "title",
+              "label": "标题",
+              "type": "String",
+              "group": "基础"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "npc_info",
+      "displayName": "NPC 情报",
+      "kind": "Aggregate",
+      "filePath": "npc_info/roles.json",
+      "idPrefix": "npc_info:",
+      "handle": "None",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        }
+      ],
+      "collections": [
+        {
+          "key": "roles",
+          "displayName": "角色情报",
+          "identityField": "role",
+          "groups": [
+            "基础",
+            "台词"
+          ],
+          "fields": [
+            {
+              "key": "role",
+              "label": "角色",
+              "type": "Int",
+              "min": 0,
+              "group": "基础",
+              "max": 3
+            },
+            {
+              "key": "lie_chance",
+              "label": "说谎率",
+              "type": "Fp32",
+              "min": 0,
+              "max": 1,
+              "group": "基础"
+            },
+            {
+              "key": "truths",
+              "label": "真话",
+              "type": "StringArray",
+              "group": "台词"
+            },
+            {
+              "key": "lies",
+              "label": "谎话",
+              "type": "StringArray",
+              "group": "台词"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "knowledge",
+      "displayName": "知识",
+      "kind": "RowFile",
+      "dir": "knowledge",
+      "idPrefix": "knowledge:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "解锁"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "unlock_paths",
+          "label": "解锁途径",
+          "type": "ObjectArray",
+          "group": "解锁",
+          "itemFields": [
+            {
+              "key": "type",
+              "label": "类型",
+              "type": "Enum",
+              "enumRef": "KnowledgeType"
+            },
+            {
+              "key": "param",
+              "label": "参数",
+              "type": "Int"
+            },
+            {
+              "key": "param_ref",
+              "label": "参数引用",
+              "type": "String"
+            }
+          ]
+        },
+        {
+          "key": "directions",
+          "label": "方向",
+          "type": "EnumArray",
+          "enumRef": "Direction",
+          "group": "基础"
+        },
+        {
+          "key": "recipes_unlocked",
+          "label": "解锁配方",
+          "type": "RefArray",
+          "refTable": "recipes",
+          "group": "解锁"
+        }
+      ],
+      "excludeFiles": [
+        "fusions.json"
+      ]
+    },
+    {
+      "key": "gatherables",
+      "displayName": "采集物",
+      "kind": "RowFile",
+      "dir": "gatherables",
+      "idPrefix": "gatherable:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "采集",
+        "掉落"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "category",
+          "label": "分类",
+          "type": "Enum",
+          "enumRef": "GatherableCategory",
+          "group": "基础",
+          "default": "\"renewable\""
+        },
+        {
+          "key": "scatter_base",
+          "label": "散布基底",
+          "type": "Enum",
+          "enumRef": "ScatterBase",
+          "group": "采集",
+          "default": "\"grass\""
+        },
+        {
+          "key": "terrain_id",
+          "label": "地形 ID",
+          "type": "Int",
+          "group": "采集"
+        },
+        {
+          "key": "tool_tier",
+          "label": "工具等级",
+          "type": "Int",
+          "min": 0,
+          "group": "采集"
+        },
+        {
+          "key": "tool_type",
+          "label": "工具类型",
+          "type": "Enum",
+          "enumRef": "ToolType",
+          "group": "采集",
+          "default": "\"\""
+        },
+        {
+          "key": "proficiency_req",
+          "label": "熟练度要求",
+          "type": "Int",
+          "min": 0,
+          "group": "采集"
+        },
+        {
+          "key": "hardness",
+          "label": "硬度",
+          "type": "Int",
+          "min": 0,
+          "group": "采集"
+        },
+        {
+          "key": "harvest_charges",
+          "label": "采集次数",
+          "type": "Int",
+          "min": 1,
+          "group": "采集"
+        },
+        {
+          "key": "respawn_ticks",
+          "label": "再生 tick",
+          "type": "Int",
+          "min": 0,
+          "group": "采集"
+        },
+        {
+          "key": "scatter_weight",
+          "label": "散布权重",
+          "type": "Int",
+          "min": 0,
+          "group": "采集"
+        },
+        {
+          "key": "rarity",
+          "label": "稀有度",
+          "type": "String",
+          "group": "采集"
+        },
+        {
+          "key": "loot_table",
+          "label": "掉落表",
+          "type": "Ref",
+          "refTable": "loot_tables",
+          "group": "掉落"
+        },
+        {
+          "key": "seed_item",
+          "label": "种子物品",
+          "type": "Ref",
+          "refTable": "items",
+          "group": "掉落"
+        }
+      ]
+    },
+    {
+      "key": "biomes",
+      "displayName": "群系",
+      "kind": "RowFile",
+      "dir": "biomes",
+      "idPrefix": "biome:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "地形",
+        "生成"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "category",
+          "label": "分类",
+          "type": "Enum",
+          "enumRef": "BiomeCategory",
+          "group": "基础",
+          "default": "\"temperate\""
+        },
+        {
+          "key": "ground",
+          "label": "地面样式",
+          "type": "String",
+          "group": "地形"
+        },
+        {
+          "key": "terrain_weights",
+          "label": "地形权重",
+          "type": "Object",
+          "group": "地形",
+          "fields": [
+            {
+              "key": "grass",
+              "label": "草地",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "stone",
+              "label": "石地",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "water",
+              "label": "水域",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "climate",
+          "label": "气候带",
+          "type": "Object",
+          "group": "地形",
+          "fields": [
+            {
+              "key": "temp",
+              "label": "温度带",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "humidity",
+              "label": "湿度带",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "spawn_rules",
+          "label": "刷怪规则",
+          "type": "ObjectArray",
+          "group": "生成",
+          "itemFields": [
+            {
+              "key": "race",
+              "label": "种族",
+              "type": "Ref",
+              "refTable": "races"
+            },
+            {
+              "key": "weight",
+              "label": "权重",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "night_only",
+              "label": "仅夜晚",
+              "type": "Bool"
+            },
+            {
+              "key": "min_distance",
+              "label": "最小距离",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "max_distance",
+              "label": "最大距离",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "gatherable_scatter",
+          "label": "采集物散布",
+          "type": "ObjectArray",
+          "group": "生成",
+          "itemFields": [
+            {
+              "key": "id",
+              "label": "采集物",
+              "type": "Ref",
+              "refTable": "gatherables"
+            },
+            {
+              "key": "weight",
+              "label": "权重",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "weight",
+          "label": "群系权重",
+          "type": "Int",
+          "min": 1,
+          "group": "生成"
+        }
+      ]
+    },
+    {
+      "key": "crops",
+      "displayName": "作物",
+      "kind": "RowFile",
+      "dir": "crops",
+      "idPrefix": "crop:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "生长",
+        "产出",
+        "环境"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "gene_table",
+          "label": "基因表",
+          "type": "Ref",
+          "refTable": "genes",
+          "group": "基础"
+        },
+        {
+          "key": "seed_item",
+          "label": "种子物品",
+          "type": "Ref",
+          "refTable": "items",
+          "group": "基础"
+        },
+        {
+          "key": "growth_stages",
+          "label": "生长阶段",
+          "type": "ObjectArray",
+          "group": "生长",
+          "itemFields": [
+            {
+              "key": "stage_ticks",
+              "label": "阶段 tick",
+              "type": "Int",
+              "min": 1
+            },
+            {
+              "key": "sprite_ref",
+              "label": "贴图引用",
+              "type": "String"
+            }
+          ]
+        },
+        {
+          "key": "yields",
+          "label": "产出",
+          "type": "ObjectArray",
+          "group": "产出",
+          "itemFields": [
+            {
+              "key": "item",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "count_min",
+              "label": "最少数量",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "count_max",
+              "label": "最多数量",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "env_requirements",
+          "label": "环境要求",
+          "type": "Object",
+          "group": "环境",
+          "fields": [
+            {
+              "key": "temp_min",
+              "label": "最低温度",
+              "type": "Fp32"
+            },
+            {
+              "key": "temp_max",
+              "label": "最高温度",
+              "type": "Fp32"
+            },
+            {
+              "key": "hum_min",
+              "label": "最低湿度",
+              "type": "Fp32"
+            },
+            {
+              "key": "hum_max",
+              "label": "最高湿度",
+              "type": "Fp32"
+            }
+          ]
+        },
+        {
+          "key": "pest_resistance_base",
+          "label": "基础抗病",
+          "type": "Fp32",
+          "min": 0,
+          "max": 1,
+          "group": "环境"
+        },
+        {
+          "key": "planting_terms",
+          "label": "种植节气",
+          "type": "IntArray",
+          "group": "生长"
+        },
+        {
+          "key": "growth_days",
+          "label": "生长天数",
+          "type": "Int",
+          "min": 1,
+          "group": "生长"
+        },
+        {
+          "key": "regrow_days",
+          "label": "再生天数",
+          "type": "Int",
+          "min": 0,
+          "group": "生长"
+        },
+        {
+          "key": "off_season_penalty",
+          "label": "错季惩罚",
+          "type": "Json",
+          "group": "环境"
+        }
+      ]
+    },
+    {
+      "key": "genes",
+      "displayName": "基因",
+      "kind": "RowFile",
+      "dir": "genes",
+      "idPrefix": "genes:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "位点",
+        "兼容"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "loci",
+          "label": "位点",
+          "type": "Json",
+          "group": "位点"
+        },
+        {
+          "key": "cross_perturb",
+          "label": "杂交扰动",
+          "type": "Json",
+          "group": "兼容"
+        },
+        {
+          "key": "cross_compat",
+          "label": "跨种族兼容",
+          "type": "Json",
+          "group": "兼容"
+        }
+      ]
+    },
+    {
+      "key": "machines",
+      "displayName": "机器",
+      "kind": "RowFile",
+      "dir": "machines",
+      "idPrefix": "machine:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "工艺",
+        "逻辑",
+        "农业",
+        "刷怪"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "category",
+          "label": "分类",
+          "type": "Enum",
+          "enumRef": "MachineCategory",
+          "group": "基础",
+          "default": "\"crafter\""
+        },
+        {
+          "key": "knowledge_req",
+          "label": "知识门槛",
+          "type": "Ref",
+          "refTable": "knowledge",
+          "group": "基础"
+        },
+        {
+          "key": "energy_io",
+          "label": "能源 IO（旧）",
+          "type": "Json",
+          "group": "工艺"
+        },
+        {
+          "key": "process",
+          "label": "加工配置",
+          "type": "Json",
+          "group": "工艺"
+        },
+        {
+          "key": "pipe_ports",
+          "label": "管道端口",
+          "type": "StringArray",
+          "group": "工艺"
+        },
+        {
+          "key": "logic_fn",
+          "label": "逻辑功能",
+          "type": "Object",
+          "group": "逻辑",
+          "fields": [
+            {
+              "key": "role",
+              "label": "角色",
+              "type": "Enum",
+              "enumRef": "LogicRole"
+            }
+          ]
+        },
+        {
+          "key": "farm_actions",
+          "label": "农事动作",
+          "type": "StringArray",
+          "group": "农业"
+        },
+        {
+          "key": "farm_radius",
+          "label": "农事半径",
+          "type": "Int",
+          "min": 0,
+          "group": "农业"
+        },
+        {
+          "key": "water_intake_radius",
+          "label": "取水半径",
+          "type": "Int",
+          "min": 0,
+          "group": "农业"
+        },
+        {
+          "key": "spawn_race",
+          "label": "刷怪种族",
+          "type": "Ref",
+          "refTable": "races",
+          "group": "刷怪"
+        },
+        {
+          "key": "spawn_interval_ticks",
+          "label": "刷怪间隔",
+          "type": "Int",
+          "min": 1,
+          "group": "刷怪"
+        },
+        {
+          "key": "spawn_max",
+          "label": "刷怪上限",
+          "type": "Int",
+          "min": 0,
+          "group": "刷怪"
+        },
+        {
+          "key": "interval",
+          "label": "节拍 tick",
+          "type": "Int",
+          "min": 1,
+          "group": "工艺"
+        },
+        {
+          "key": "ports",
+          "label": "端口",
+          "type": "StringArray",
+          "group": "工艺"
+        },
+        {
+          "key": "range",
+          "label": "作用范围",
+          "type": "Int",
+          "min": 0,
+          "group": "农业"
+        },
+        {
+          "key": "tool_tier",
+          "label": "工具等级",
+          "type": "Int",
+          "min": 0,
+          "group": "农业"
+        },
+        {
+          "key": "rotation",
+          "label": "朝向",
+          "type": "Int",
+          "min": 0,
+          "max": 3,
+          "group": "基础"
+        }
+      ]
+    },
+    {
+      "key": "quests",
+      "displayName": "任务",
+      "kind": "RowFile",
+      "dir": "quests",
+      "idPrefix": "quest:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "阶段",
+        "动态"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "chain",
+          "label": "任务链",
+          "type": "Enum",
+          "enumRef": "QuestChain",
+          "group": "基础",
+          "default": "\"side\""
+        },
+        {
+          "key": "prerequisites",
+          "label": "前置任务",
+          "type": "RefArray",
+          "refTable": "quests",
+          "group": "基础"
+        },
+        {
+          "key": "npc_ref",
+          "label": "NPC 引用",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "stages",
+          "label": "阶段",
+          "type": "Json",
+          "group": "阶段"
+        },
+        {
+          "key": "dynamic_params",
+          "label": "动态参数",
+          "type": "Json",
+          "group": "动态"
+        }
+      ]
+    },
+    {
+      "key": "mutations",
+      "displayName": "变异",
+      "kind": "RowFile",
+      "dir": "mutations",
+      "idPrefix": "mutation:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "效果"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "trigger_category",
+          "label": "触发分类",
+          "type": "Enum",
+          "enumRef": "MutationCategory",
+          "group": "基础",
+          "default": "\"random\""
+        },
+        {
+          "key": "weight",
+          "label": "权重",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "heredity_prob",
+          "label": "遗传概率",
+          "type": "Fp32",
+          "min": 0,
+          "max": 1,
+          "group": "基础"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础",
+          "default": "\"\""
+        },
+        {
+          "key": "stat_effects",
+          "label": "属性效果",
+          "type": "ObjectArray",
+          "group": "效果",
+          "itemFields": [
+            {
+              "key": "stat",
+              "label": "属性键",
+              "type": "String"
+            },
+            {
+              "key": "add",
+              "label": "加法",
+              "type": "Fp32"
+            },
+            {
+              "key": "mult",
+              "label": "乘法",
+              "type": "Fp32"
+            }
+          ]
+        },
+        {
+          "key": "cure_item",
+          "label": "治愈物品",
+          "type": "Ref",
+          "refTable": "items",
+          "group": "效果"
+        }
+      ]
+    },
+    {
+      "key": "recipes",
+      "displayName": "配方",
+      "kind": "RowFile",
+      "dir": "recipes",
+      "idPrefix": "recipe:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "输入",
+        "输出"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "inputs",
+          "label": "输入",
+          "type": "ObjectArray",
+          "group": "输入",
+          "itemFields": [
+            {
+              "key": "item",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "count",
+              "label": "数量",
+              "type": "Int",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "key": "output",
+          "label": "输出",
+          "type": "Object",
+          "group": "输出",
+          "fields": [
+            {
+              "key": "item",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "count",
+              "label": "数量",
+              "type": "Int",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "key": "station",
+          "label": "工作站",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "station_block",
+          "label": "工作站方块",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "knowledge_req",
+          "label": "知识门槛",
+          "type": "Ref",
+          "refTable": "knowledge",
+          "group": "基础"
+        },
+        {
+          "key": "time_ticks",
+          "label": "耗时 tick",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "direction",
+          "label": "方向",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础",
+          "default": "\"\""
+        }
+      ]
+    },
+    {
+      "key": "economy",
+      "displayName": "物价",
+      "kind": "RowFileNoHandle",
+      "dir": "economy",
+      "idPrefix": "econ:",
+      "groups": [
+        "基础",
+        "曲线"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "item_id",
+          "label": "物品",
+          "type": "Ref",
+          "refTable": "items",
+          "group": "基础"
+        },
+        {
+          "key": "base",
+          "label": "基准价",
+          "type": "Fp32",
+          "min": 0,
+          "group": "曲线"
+        },
+        {
+          "key": "k",
+          "label": "斜率",
+          "type": "Fp32",
+          "group": "曲线"
+        },
+        {
+          "key": "min",
+          "label": "最低价",
+          "type": "Fp32",
+          "min": 0,
+          "group": "曲线"
+        },
+        {
+          "key": "max",
+          "label": "最高价",
+          "type": "Fp32",
+          "min": 0,
+          "group": "曲线"
+        }
+      ]
+    },
+    {
+      "key": "morality",
+      "displayName": "道德行为",
+      "kind": "RowFileNoHandle",
+      "dir": "morality",
+      "idPrefix": "act:",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "act_type",
+          "label": "行为类型",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "delta",
+          "label": "道德变化",
+          "type": "Int",
+          "group": "基础"
+        }
+      ],
+      "enforceFileName": false
+    },
+    {
+      "key": "damage_tags",
+      "displayName": "伤害标签",
+      "kind": "RowFile",
+      "dir": "damage_tags",
+      "idPrefix": "damage_tag:",
+      "handle": "UShort",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        }
+      ]
+    },
+    {
+      "key": "damage_rules",
+      "displayName": "伤害规则",
+      "kind": "RowFile",
+      "dir": "damage_rules",
+      "idPrefix": "damage_rule:",
+      "handle": "UShort",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "damage_type",
+          "label": "伤害类型",
+          "type": "Enum",
+          "enumRef": "DamageType",
+          "group": "基础",
+          "required": true,
+          "default": "\"physical\""
+        },
+        {
+          "key": "defender_tag",
+          "label": "防御标签",
+          "type": "Ref",
+          "refTable": "damage_tags",
+          "group": "基础",
+          "required": true
+        },
+        {
+          "key": "multiplier",
+          "label": "乘数",
+          "type": "Fp32",
+          "min": 0,
+          "group": "基础",
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "dialogues",
+      "displayName": "对话",
+      "kind": "RowFile",
+      "dir": "dialogues",
+      "idPrefix": "dialogue:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "节点"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "npc_role",
+          "label": "NPC 角色",
+          "type": "Enum",
+          "enumRef": "NpcRole",
+          "group": "基础"
+        },
+        {
+          "key": "start",
+          "label": "起始节点",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "nodes",
+          "label": "节点树",
+          "type": "Json",
+          "group": "节点"
+        }
+      ]
+    },
+    {
+      "key": "factions",
+      "displayName": "派系",
+      "kind": "RowFile",
+      "dir": "factions",
+      "idPrefix": "faction:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "行为"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "default_reputation",
+          "label": "初始声望",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "hostile_threshold",
+          "label": "敌视阈值",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "act_deltas",
+          "label": "行为声望",
+          "type": "ObjectArray",
+          "group": "行为",
+          "itemFields": [
+            {
+              "key": "act_type",
+              "label": "行为类型",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "delta",
+              "label": "声望变化",
+              "type": "Int"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "towns",
+      "displayName": "城镇",
+      "kind": "RowFile",
+      "dir": "towns",
+      "idPrefix": "town:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "库存",
+        "NPC",
+        "建筑"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "x",
+          "label": "X",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "y",
+          "label": "Y",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "faction",
+          "label": "派系",
+          "type": "Ref",
+          "refTable": "factions",
+          "group": "基础"
+        },
+        {
+          "key": "stock",
+          "label": "初始库存",
+          "type": "ObjectArray",
+          "group": "库存",
+          "itemFields": [
+            {
+              "key": "item",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "count",
+              "label": "数量",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "produce",
+          "label": "收购农产品",
+          "type": "RefArray",
+          "refTable": "items",
+          "group": "库存"
+        },
+        {
+          "key": "seeds",
+          "label": "收购种子",
+          "type": "RefArray",
+          "refTable": "items",
+          "group": "库存"
+        },
+        {
+          "key": "supplies",
+          "label": "补货杂货",
+          "type": "RefArray",
+          "refTable": "items",
+          "group": "库存"
+        },
+        {
+          "key": "npcs",
+          "label": "NPC",
+          "type": "ObjectArray",
+          "group": "NPC",
+          "itemFields": [
+            {
+              "key": "role",
+              "label": "角色",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "dx",
+              "label": "DX",
+              "type": "Int"
+            },
+            {
+              "key": "dy",
+              "label": "DY",
+              "type": "Int"
+            },
+            {
+              "key": "name",
+              "label": "名字序号",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        },
+        {
+          "key": "buildings",
+          "label": "建筑",
+          "type": "ObjectArray",
+          "group": "建筑",
+          "itemFields": [
+            {
+              "key": "block",
+              "label": "方块 ID",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "x",
+              "label": "X",
+              "type": "Int"
+            },
+            {
+              "key": "y",
+              "label": "Y",
+              "type": "Int"
+            },
+            {
+              "key": "w",
+              "label": "宽",
+              "type": "Int",
+              "min": 1
+            },
+            {
+              "key": "h",
+              "label": "高",
+              "type": "Int",
+              "min": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "brains",
+      "displayName": "效用 AI",
+      "kind": "RowFile",
+      "dir": "brains",
+      "idPrefix": "brain:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "权重"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "npc_role",
+          "label": "NPC 角色",
+          "type": "Enum",
+          "enumRef": "NpcRole",
+          "group": "基础"
+        },
+        {
+          "key": "race",
+          "label": "种族",
+          "type": "Ref",
+          "refTable": "races",
+          "group": "基础"
+        },
+        {
+          "key": "vision",
+          "label": "视野",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "weights",
+          "label": "权重",
+          "type": "Object",
+          "group": "权重",
+          "fields": [
+            {
+              "key": "combat",
+              "label": "战斗",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "guard",
+              "label": "守卫",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "farm",
+              "label": "农活",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "gather",
+              "label": "采集",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "flee",
+              "label": "逃跑",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "wander",
+              "label": "游荡",
+              "type": "Int",
+              "min": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "schedules",
+      "displayName": "NPC 作息",
+      "kind": "RowFile",
+      "dir": "schedules",
+      "idPrefix": "schedule:",
+      "handle": "UShort",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "npc_role",
+          "label": "NPC 角色",
+          "type": "Enum",
+          "enumRef": "NpcRole",
+          "group": "基础"
+        },
+        {
+          "key": "work_start",
+          "label": "工作开始",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "work_end",
+          "label": "工作结束",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "home_when_off_duty",
+          "label": "下班回家",
+          "type": "Bool",
+          "group": "基础"
+        }
+      ]
+    },
+    {
+      "key": "parts",
+      "displayName": "物品部件",
+      "kind": "RowFile",
+      "dir": "parts",
+      "idPrefix": "part:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "属性"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "slot",
+          "label": "槽位",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "material",
+          "label": "材料",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "stat_contrib",
+          "label": "属性修正",
+          "type": "ObjectArray",
+          "group": "属性",
+          "itemFields": [
+            {
+              "key": "stat",
+              "label": "属性键",
+              "type": "String"
+            },
+            {
+              "key": "add",
+              "label": "加法",
+              "type": "Fp32"
+            },
+            {
+              "key": "mult",
+              "label": "乘法",
+              "type": "Fp32"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "blocks",
+      "displayName": "方块",
+      "kind": "RowFileNoHandle",
+      "dir": "blocks",
+      "idPrefix": "block:",
+      "handle": "None",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "block_id",
+          "label": "方块 ID",
+          "type": "Int",
+          "min": 1,
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "hardness",
+          "label": "硬度",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "tool_type",
+          "label": "工具类型",
+          "type": "Enum",
+          "enumRef": "ToolType",
+          "group": "基础"
+        },
+        {
+          "key": "tool_tier",
+          "label": "工具等级",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        }
+      ]
+    },
+    {
+      "key": "achievements",
+      "displayName": "成就",
+      "kind": "RowFile",
+      "dir": "achievements",
+      "idPrefix": "ach:",
+      "handle": "UShort",
+      "groups": [
+        "基础",
+        "目标",
+        "奖励"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name",
+          "label": "名称",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "description",
+          "label": "描述",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "category",
+          "label": "分类",
+          "type": "Enum",
+          "enumRef": "AchievementCategory",
+          "group": "基础"
+        },
+        {
+          "key": "hidden",
+          "label": "隐藏",
+          "type": "Bool",
+          "group": "基础"
+        },
+        {
+          "key": "objectives",
+          "label": "目标",
+          "type": "ObjectArray",
+          "group": "目标",
+          "itemFields": [
+            {
+              "key": "type",
+              "label": "类型",
+              "type": "Enum",
+              "enumRef": "QuestObjectiveType"
+            },
+            {
+              "key": "target",
+              "label": "目标",
+              "type": "String"
+            },
+            {
+              "key": "count",
+              "label": "数量",
+              "type": "Int",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "key": "reward",
+          "label": "奖励",
+          "type": "Object",
+          "group": "奖励",
+          "fields": [
+            {
+              "key": "exp",
+              "label": "经验",
+              "type": "Int",
+              "min": 0
+            },
+            {
+              "key": "items",
+              "label": "物品",
+              "type": "RefArray",
+              "refTable": "items"
+            },
+            {
+              "key": "passive_id",
+              "label": "被动",
+              "type": "Ref",
+              "refTable": "passives"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "rules",
+      "displayName": "规则参数",
+      "kind": "RowFileNoHandle",
+      "dir": "rules",
+      "idPrefix": "rules:",
+      "handle": "None",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础",
+        "战斗",
+        "进度",
+        "自动化"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        }
+      ],
+      "variants": {
+        "rules:combat": [
+          {
+            "key": "hp_base",
+            "label": "基础生命",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "hp_per_constitution",
+            "label": "每点体质生命",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "mp_base",
+            "label": "基础法力",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "mp_per_intellect",
+            "label": "每点智力法力",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "attack_base",
+            "label": "基础攻击",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "attack_per_strength",
+            "label": "每点力量攻击",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "armor_divisor",
+            "label": "护甲除数",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "resist_divisor",
+            "label": "抗性除数",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "move_base",
+            "label": "基础移速",
+            "type": "Fp32",
+            "group": "战斗"
+          },
+          {
+            "key": "move_per_agility_divisor",
+            "label": "敏捷移速除数",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "crit_base",
+            "label": "基础暴击",
+            "type": "Fp32",
+            "group": "战斗"
+          },
+          {
+            "key": "crit_mult",
+            "label": "暴击倍率",
+            "type": "Fp32",
+            "group": "战斗"
+          },
+          {
+            "key": "basic_attack_interval_ticks",
+            "label": "平 A 间隔",
+            "type": "Int",
+            "group": "战斗"
+          },
+          {
+            "key": "cooldown_mult_min",
+            "label": "冷却下限",
+            "type": "Fp32",
+            "group": "战斗"
+          },
+          {
+            "key": "cooldown_mult_max",
+            "label": "冷却上限",
+            "type": "Fp32",
+            "group": "战斗"
+          },
+          {
+            "key": "cost_mult_min",
+            "label": "消耗下限",
+            "type": "Fp32",
+            "group": "战斗"
+          },
+          {
+            "key": "cost_mult_max",
+            "label": "消耗上限",
+            "type": "Fp32",
+            "group": "战斗"
+          }
+        ],
+        "rules:progression": [
+          {
+            "key": "max_level",
+            "label": "角色等级上限",
+            "type": "Int",
+            "group": "进度"
+          },
+          {
+            "key": "base_skill_max",
+            "label": "技能基础上限",
+            "type": "Int",
+            "group": "进度"
+          },
+          {
+            "key": "skill_max_cap",
+            "label": "技能总上限",
+            "type": "Int",
+            "group": "进度"
+          },
+          {
+            "key": "active_slots",
+            "label": "主动槽",
+            "type": "Int",
+            "group": "进度"
+          },
+          {
+            "key": "draft_every_levels",
+            "label": "三选一间隔",
+            "type": "Int",
+            "group": "进度"
+          },
+          {
+            "key": "respec_unit_cost",
+            "label": "洗点单价",
+            "type": "Int",
+            "group": "进度"
+          }
+        ],
+        "rules:automation": [
+          {
+            "key": "sim_distance_chunks",
+            "label": "模拟距离（区块）",
+            "type": "Int",
+            "group": "自动化"
+          },
+          {
+            "key": "machine_budget_per_tick",
+            "label": "机器预算/tick",
+            "type": "Int",
+            "group": "自动化"
+          },
+          {
+            "key": "pipe_budget_per_tick",
+            "label": "管道预算/tick",
+            "type": "Int",
+            "group": "自动化"
+          },
+          {
+            "key": "signal_iterations",
+            "label": "信号迭代上限",
+            "type": "Int",
+            "group": "自动化"
+          },
+          {
+            "key": "piston_chain",
+            "label": "活塞链上限",
+            "type": "Int",
+            "group": "自动化"
+          }
+        ]
+      }
+    },
+    {
+      "key": "difficulties",
+      "displayName": "难度",
+      "kind": "RowFileNoHandle",
+      "dir": "difficulties",
+      "idPrefix": "difficulty:",
+      "handle": "None",
+      "groups": [
+        "基础",
+        "怪物",
+        "玩家",
+        "开局"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "order",
+          "label": "排序",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "default",
+          "label": "默认",
+          "type": "Bool",
+          "group": "基础"
+        },
+        {
+          "key": "name",
+          "label": "名称",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "description",
+          "label": "描述",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "features",
+          "label": "特性",
+          "type": "StringArray",
+          "group": "基础"
+        },
+        {
+          "key": "survival_decay_mult",
+          "label": "生存衰减",
+          "type": "Fp32",
+          "group": "玩家"
+        },
+        {
+          "key": "player_damage_taken_mult",
+          "label": "受伤倍率",
+          "type": "Fp32",
+          "group": "玩家"
+        },
+        {
+          "key": "loot_bonus",
+          "label": "掉落加成",
+          "type": "Fp32",
+          "group": "玩家"
+        },
+        {
+          "key": "exp_rate_mult",
+          "label": "经验倍率",
+          "type": "Fp32",
+          "group": "玩家"
+        },
+        {
+          "key": "node_density_mult",
+          "label": "采集密度",
+          "type": "Fp32",
+          "group": "玩家"
+        },
+        {
+          "key": "node_respawn_mult",
+          "label": "采集再生",
+          "type": "Fp32",
+          "group": "玩家"
+        },
+        {
+          "key": "death_keeps_items",
+          "label": "死亡保留物品",
+          "type": "Bool",
+          "group": "玩家"
+        },
+        {
+          "key": "ironman",
+          "label": "铁人模式",
+          "type": "Bool",
+          "group": "玩家"
+        },
+        {
+          "key": "sleep_allowed",
+          "label": "允许睡眠",
+          "type": "Bool",
+          "group": "玩家"
+        },
+        {
+          "key": "monster_stat_mult",
+          "label": "怪物属性",
+          "type": "Fp32",
+          "group": "怪物"
+        },
+        {
+          "key": "monster_spawn_interval_mult",
+          "label": "刷怪间隔",
+          "type": "Fp32",
+          "group": "怪物"
+        },
+        {
+          "key": "monster_max_count",
+          "label": "怪物上限",
+          "type": "Int",
+          "group": "怪物"
+        },
+        {
+          "key": "spawn_day",
+          "label": "白天刷怪",
+          "type": "Bool",
+          "group": "怪物"
+        },
+        {
+          "key": "spawn_night",
+          "label": "夜晚刷怪",
+          "type": "Bool",
+          "group": "怪物"
+        },
+        {
+          "key": "monster_min_distance_bonus",
+          "label": "最小距离加成",
+          "type": "Int",
+          "group": "怪物"
+        },
+        {
+          "key": "monster_max_distance_bonus",
+          "label": "最大距离加成",
+          "type": "Int",
+          "group": "怪物"
+        },
+        {
+          "key": "allowed_power_tiers",
+          "label": "允许强度档",
+          "type": "EnumArray",
+          "enumRef": "PowerTier",
+          "group": "开局",
+          "default": "[\"weak\",\"standard\",\"strong\"]"
+        },
+        {
+          "key": "starting_items",
+          "label": "开局物品",
+          "type": "ObjectArray",
+          "group": "开局",
+          "itemFields": [
+            {
+              "key": "item",
+              "label": "物品",
+              "type": "Ref",
+              "refTable": "items"
+            },
+            {
+              "key": "count",
+              "label": "数量",
+              "type": "Int",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "key": "player_passives",
+          "label": "玩家被动",
+          "type": "RefArray",
+          "refTable": "passives",
+          "group": "开局"
+        },
+        {
+          "key": "monster_passives",
+          "label": "怪物被动",
+          "type": "RefArray",
+          "refTable": "passives",
+          "group": "开局"
+        }
+      ]
+    },
+    {
+      "key": "worldgen",
+      "displayName": "世界生成",
+      "kind": "RowFile",
+      "dir": "worldgen",
+      "idPrefix": "worldgen:",
+      "handle": "UShort",
+      "allowCreate": false,
+      "allowDelete": false,
+      "groups": [
+        "基础",
+        "大陆",
+        "河流",
+        "湖泊",
+        "地表"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "handle",
+          "label": "句柄",
+          "type": "Int",
+          "group": "基础"
+        },
+        {
+          "key": "name_key",
+          "label": "名称键",
+          "type": "String",
+          "group": "基础"
+        },
+        {
+          "key": "sea_level",
+          "label": "海平面",
+          "type": "Fp32",
+          "group": "大陆"
+        },
+        {
+          "key": "stone_threshold",
+          "label": "石地阈值",
+          "type": "Fp32",
+          "group": "大陆"
+        },
+        {
+          "key": "continent_scale",
+          "label": "大陆尺度",
+          "type": "Int",
+          "group": "大陆"
+        },
+        {
+          "key": "continent_weight",
+          "label": "大陆权重",
+          "type": "Fp32",
+          "group": "大陆"
+        },
+        {
+          "key": "river_scale",
+          "label": "河流尺度",
+          "type": "Int",
+          "group": "河流"
+        },
+        {
+          "key": "river_width",
+          "label": "河流宽度",
+          "type": "Int",
+          "group": "河流"
+        },
+        {
+          "key": "river_depth",
+          "label": "河流深度",
+          "type": "Fp32",
+          "group": "河流"
+        },
+        {
+          "key": "lake_scale",
+          "label": "湖泊尺度",
+          "type": "Int",
+          "group": "湖泊"
+        },
+        {
+          "key": "lake_threshold",
+          "label": "湖泊阈值",
+          "type": "Fp32",
+          "group": "湖泊"
+        },
+        {
+          "key": "lake_depth",
+          "label": "湖泊深度",
+          "type": "Fp32",
+          "group": "湖泊"
+        },
+        {
+          "key": "water_block",
+          "label": "水方块 ID",
+          "type": "Int",
+          "group": "地表"
+        },
+        {
+          "key": "spawn_dry_radius",
+          "label": "出生干燥半径",
+          "type": "Int",
+          "group": "地表"
+        },
+        {
+          "key": "stone_scale",
+          "label": "石地尺度",
+          "type": "Int",
+          "group": "地表"
+        },
+        {
+          "key": "water_scale",
+          "label": "水域尺度",
+          "type": "Int",
+          "group": "地表"
+        },
+        {
+          "key": "beach_width",
+          "label": "沙滩宽度",
+          "type": "Int",
+          "group": "地表"
+        }
+      ]
+    },
+    {
+      "key": "fusions",
+      "displayName": "知识融合",
+      "kind": "ArrayFile",
+      "filePath": "knowledge/fusions.json",
+      "idPrefix": "fusion:",
+      "handle": "None",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "id",
+          "label": "ID",
+          "type": "String",
+          "required": true,
+          "group": "基础"
+        },
+        {
+          "key": "dir_a",
+          "label": "方向 A",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础"
+        },
+        {
+          "key": "dir_b",
+          "label": "方向 B",
+          "type": "Enum",
+          "enumRef": "Direction",
+          "group": "基础"
+        },
+        {
+          "key": "min_a",
+          "label": "A 最低等级",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "min_b",
+          "label": "B 最低等级",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "unlock_knowledge",
+          "label": "解锁知识",
+          "type": "Ref",
+          "refTable": "knowledge",
+          "group": "基础"
+        }
+      ]
+    },
+    {
+      "key": "constants",
+      "displayName": "全局常量（参考）",
+      "kind": "RootReference",
+      "filePath": "constants.json",
+      "handle": "None",
+      "loadedBySim": false,
+      "allowCreate": false,
+      "allowDelete": false,
+      "description": "当前 ContentDB 不解析根级 constants.json；修改不会影响游戏，请以 SimClock/规则表为准。",
+      "groups": [
+        "基础"
+      ],
+      "fields": [
+        {
+          "key": "ticks_per_second",
+          "label": "每秒 tick",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        },
+        {
+          "key": "ticks_per_day",
+          "label": "每日 tick",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        },
+        {
+          "key": "season_len_days",
+          "label": "季节天数",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        },
+        {
+          "key": "chunk_size",
+          "label": "区块尺寸",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        },
+        {
+          "key": "region_chunks",
+          "label": "区域区块数",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        },
+        {
+          "key": "load_radius_chunks",
+          "label": "加载半径",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        },
+        {
+          "key": "max_passives_per_entity",
+          "label": "每实体被动上限",
+          "type": "Int",
+          "min": 0,
+          "group": "基础"
+        },
+        {
+          "key": "max_event_depth",
+          "label": "事件最大深度",
+          "type": "Int",
+          "min": 1,
+          "group": "基础"
+        }
+      ],
+      "identityField": "constants"
+    }
+  ]
+}

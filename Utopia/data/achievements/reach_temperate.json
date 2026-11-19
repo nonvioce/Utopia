@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_temperate",
+  "handle": 51,
+  "name": "温野行客",
+  "description": "抵达温带群系",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "reach",
+      "count": 1,
+      "target": "biome:temperate"
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

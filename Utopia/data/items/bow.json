@@ -1,0 +1,23 @@
+{
+  "id": "item:bow",
+  "handle": 128,
+  "name_key": "item.bow",
+  "main_category": "equipment",
+  "direction": "combat",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "weapon",
+  "knowledge_req": "",
+  "price_base": "40",
+  "capture_power": 0,
+  "attack_range": 8,
+  "ammo_item": "item:arrow",
+  "stat_contrib": [
+    {
+      "stat": "attack",
+      "add": "5"
+    }
+  ],
+  "material": "wood",
+  "durability": 200
+}

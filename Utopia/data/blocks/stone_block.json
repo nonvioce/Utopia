@@ -1,0 +1,7 @@
+{
+  "id": "block:stone_block",
+  "block_id": 7,
+  "hardness": 40,
+  "tool_type": "pickaxe",
+  "tool_tier": 1
+}

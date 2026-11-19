@@ -1,0 +1,18 @@
+{
+  "id": "passive:herd_feed_master",
+  "handle": 88,
+  "name_key": "passive.herd_feed_master",
+  "description": "繁殖后经验获取 ×1.05(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_breed",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "exp_mod",
+      "value": "1.05",
+      "duration_ticks": 600
+    }
+  ],
+  "direction": "herd"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:battle_crops",
+  "handle": 14,
+  "name_key": "knowledge.battle_crops",
+  "unlock_paths": [],
+  "directions": [
+    "combat",
+    "farm"
+  ],
+  "recipes_unlocked": []
+}

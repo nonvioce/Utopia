@@ -1,0 +1,26 @@
+{
+  "id": "class:guardian",
+  "handle": 3,
+  "name_key": "class.guardian",
+  "description": "以血肉之躯挡在前面，最大生命更高。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "14",
+      "armor": "1",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:xu_li",
+    "skill:shou_huo"
+  ],
+  "passives": [
+    "passive:combat_undying"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

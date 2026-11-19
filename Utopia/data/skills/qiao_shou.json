@@ -1,0 +1,30 @@
+{
+  "id": "skill:qiao_shou",
+  "handle": 115,
+  "name_key": "skill.qiao_shou",
+  "description": "巧手天成：短时内制作材料消耗降低。",
+  "kind": "active",
+  "tier": "general",
+  "source": "level",
+  "direction": "tech",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 1800,
+  "mana_cost": "3",
+  "cast_time_ticks": 0,
+  "targeting": "self",
+  "range_cells": 0,
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "craft_cost_mult",
+      "value": "-0.3",
+      "duration_ticks": 1800
+    }
+  ],
+  "conditions": []
+}

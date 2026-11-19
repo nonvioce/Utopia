@@ -1,0 +1,10 @@
+{
+  "id": "machine:goblin_spawner",
+  "handle": 5,
+  "name_key": "machine.goblin_spawner",
+  "category": "spawner",
+  "spawn_race": "race:goblin",
+  "spawn_interval_ticks": 600,
+  "spawn_max": 4,
+  "interval": 10
+}

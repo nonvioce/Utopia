@@ -1,0 +1,16 @@
+{
+  "id": "item:iron_pickaxe",
+  "handle": 71,
+  "name_key": "item.iron_pickaxe",
+  "main_category": "tool",
+  "direction": "gather",
+  "stack_size": 1,
+  "tool_tier": 2,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "90",
+  "capture_power": 0,
+  "material": "iron",
+  "durability": 300,
+  "tool_type": "pickaxe"
+}

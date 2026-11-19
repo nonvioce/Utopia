@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_campfire",
+  "handle": 7,
+  "name": "初燃篝火",
+  "description": "合成一个篝火",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "target": "item:campfire",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 50,
+    "items": [],
+    "passive_id": ""
+  }
+}

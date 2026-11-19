@@ -1,0 +1,36 @@
+{
+  "id": "skill:shang_yi",
+  "handle": 116,
+  "name_key": "skill.shang_yi",
+  "description": "商意通明：短时内买卖价格更有利。",
+  "kind": "active",
+  "tier": "general",
+  "source": "level",
+  "direction": "economy",
+  "base_max_level": 3,
+  "scaling": {
+    "mode": "linear",
+    "base": "1",
+    "per_level": "0.25"
+  },
+  "cooldown_ticks": 1800,
+  "mana_cost": "2",
+  "cast_time_ticks": 0,
+  "targeting": "self",
+  "range_cells": 0,
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "shop_price_mult",
+      "value": "-0.05",
+      "duration_ticks": 1800
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "shop_sell_mult",
+      "value": "0.08",
+      "duration_ticks": 1800
+    }
+  ],
+  "conditions": []
+}

@@ -1,0 +1,23 @@
+{
+  "id": "race:myconid",
+  "handle": 10,
+  "name_key": "race.myconid",
+  "description": "由孢子聚合而成的菌类智慧，再生缓慢但几乎不知疲倦；下肢沉重。",
+  "stat_base": {
+    "strength": 10,
+    "agility": 9,
+    "intellect": 12,
+    "constitution": 13
+  },
+  "passives": [
+    "passive:curse_heavy_limbs",
+    "passive:herd_stamina"
+  ],
+  "egg_laying": true,
+  "trait_categories": [],
+  "initial_skills": [],
+  "ai_brains": [],
+  "direction": "farm",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

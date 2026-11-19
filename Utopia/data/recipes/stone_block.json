@@ -1,0 +1,18 @@
+{
+  "id": "recipe:stone_block",
+  "handle": 11,
+  "inputs": [
+    {
+      "item": "item:stone_ore",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:stone_block",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 30,
+  "direction": "tech"
+}

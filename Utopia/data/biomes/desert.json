@@ -1,0 +1,60 @@
+{
+  "id": "biome:desert",
+  "handle": 2,
+  "name_key": "biome.desert",
+  "category": "extreme",
+  "terrain_weights": {
+    "grass": 60,
+    "stone": 38,
+    "water": 2
+  },
+  "climate": {
+    "temp": 2,
+    "humidity": 0
+  },
+  "ground": "desert",
+  "spawn_rules": [
+    {
+      "race": "race:goblin",
+      "weight": 100,
+      "night_only": true,
+      "min_distance": 8,
+      "max_distance": 22
+    },
+    {
+      "race": "race:goblin",
+      "weight": 25,
+      "night_only": false,
+      "min_distance": 10,
+      "max_distance": 24
+    }
+  ],
+  "gatherable_scatter": [
+    { "id": "gatherable:wild_wheat", "weight": 15 },
+    { "id": "gatherable:wild_corn", "weight": 12 },
+    { "id": "gatherable:wild_onion", "weight": 12 },
+    { "id": "gatherable:wild_potato", "weight": 12 },
+    { "id": "gatherable:wild_chili", "weight": 10 },
+    { "id": "gatherable:wild_red_bell_pepper", "weight": 8 },
+    { "id": "gatherable:wild_yellow_bell_pepper", "weight": 8 },
+    { "id": "gatherable:wild_tomato", "weight": 6 },
+    { "id": "gatherable:wild_cucumber", "weight": 6 },
+    { "id": "gatherable:wild_eggplant", "weight": 5 },
+    { "id": "gatherable:wild_sunflower", "weight": 6 },
+    { "id": "gatherable:wild_turnip", "weight": 6 },
+    { "id": "gatherable:herb_patch", "weight": 12 },
+    { "id": "gatherable:bush", "weight": 15 },
+    { "id": "gatherable:stump", "weight": 10 },
+    { "id": "gatherable:spring", "weight": 4 },
+    { "id": "gatherable:brown_mushroom", "weight": 4 },
+    { "id": "gatherable:red_flower", "weight": 5 },
+    { "id": "gatherable:rock_boulder", "weight": 80 },
+    { "id": "gatherable:flint_node", "weight": 45 },
+    { "id": "gatherable:coal_deposit", "weight": 20 },
+    { "id": "gatherable:copper_vein", "weight": 12 },
+    { "id": "gatherable:gold_vein", "weight": 6 },
+    { "id": "gatherable:amber_vein", "weight": 8 },
+    { "id": "gatherable:ruby_vein", "weight": 2 }
+  ],
+  "weight": 14
+}

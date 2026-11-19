@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:ruby_vein",
+  "handle": 39,
+  "name_key": "gatherable.ruby_vein",
+  "category": "vein",
+  "scatter_base": "stone",
+  "terrain_id": 18,
+  "tool_tier": 2,
+  "proficiency_req": 50,
+  "loot_table": "loot:ruby_vein",
+  "respawn_ticks": 0,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "pickaxe",
+  "hardness": 55,
+  "harvest_charges": 3,
+  "rarity": "rare"
+}

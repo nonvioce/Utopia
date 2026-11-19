@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:bush",
+  "handle": 16,
+  "name_key": "gatherable.bush",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 37,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:bush",
+  "respawn_ticks": 36000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

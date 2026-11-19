@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_nimble",
+  "handle": 77,
+  "name_key": "passive.gather_nimble",
+  "description": "移速 ×1.08。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "1.08"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "0"
+    }
+  ],
+  "direction": "gather"
+}

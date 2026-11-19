@@ -1,0 +1,23 @@
+{
+  "id": "passive:farm_soil_sense",
+  "handle": 61,
+  "name_key": "passive.farm_soil_sense",
+  "description": "幸运 +0.05,每秒回复 0.3 点生命。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.05"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_regen",
+      "value": "0.3"
+    }
+  ],
+  "direction": "farm"
+}

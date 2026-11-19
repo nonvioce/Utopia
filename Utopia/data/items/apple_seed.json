@@ -1,0 +1,16 @@
+{
+  "id": "item:apple_seed",
+  "handle": 28,
+  "name_key": "item.apple_seed",
+  "main_category": "consumable",
+  "tags": [
+    "seed"
+  ],
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "4",
+  "capture_power": 0
+}

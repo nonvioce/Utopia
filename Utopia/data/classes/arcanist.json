@@ -1,0 +1,26 @@
+{
+  "id": "class:arcanist",
+  "handle": 1,
+  "name_key": "class.arcanist",
+  "description": "以法术研习为业，技能冷却更短；不擅长近身肉搏。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "6",
+      "mp_max": "8",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:fei_shi",
+    "skill:qiao_shou"
+  ],
+  "passives": [
+    "passive:tech_tinkerer"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "tech",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

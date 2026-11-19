@@ -1,0 +1,23 @@
+{
+  "id": "recipe:iron_axe",
+  "handle": 24,
+  "inputs": [
+    {
+      "item": "item:iron_ingot",
+      "count": 2
+    },
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:iron_axe",
+    "count": 1
+  },
+  "station": "item:forge_kit",
+  "station_block": "block:workbench",
+  "knowledge_req": "knowledge:smithing",
+  "time_ticks": 180,
+  "direction": "gather"
+}

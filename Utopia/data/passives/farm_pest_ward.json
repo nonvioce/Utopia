@@ -1,0 +1,23 @@
+{
+  "id": "passive:farm_pest_ward",
+  "handle": 59,
+  "name_key": "passive.farm_pest_ward",
+  "description": "抗性 +0.5,最大生命 +5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "resist",
+      "value": "0.5"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "5"
+    }
+  ],
+  "direction": "farm"
+}

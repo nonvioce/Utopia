@@ -1,0 +1,39 @@
+{
+  "id": "quest:dynamic_herb_order",
+  "handle": 15,
+  "name_key": "quest.dynamic_herb_order",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "gather",
+          "count": 4,
+          "target": "gatherable:herb_patch"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 45,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "gatherable:herb_patch",
+      "gatherable:wild_carrot",
+      "gatherable:wild_wheat"
+    ],
+    "count_min": 3,
+    "count_max": 8,
+    "reward_pool": [
+      "item:gold",
+      "item:herbal_salve"
+    ]
+  },
+  "npc_ref": ""
+}

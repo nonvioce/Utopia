@@ -1,0 +1,16 @@
+{
+  "id": "passive:human_tenacity",
+  "name_key": "passive.human.tenacity",
+  "source": "race:human",
+  "trigger": "stat_mod",
+  "priority": 0,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "30"
+    }
+  ],
+  "handle": 3
+}

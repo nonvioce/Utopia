@@ -1,0 +1,10 @@
+{
+  "id": "newspaper:sections",
+  "forecast_noise": "0.25",
+  "sections": [
+    { "key": "market", "title": "行情" },
+    { "key": "weather", "title": "天时" },
+    { "key": "policy", "title": "政令" },
+    { "key": "social", "title": "市井" }
+  ]
+}

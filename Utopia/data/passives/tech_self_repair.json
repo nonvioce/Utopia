@@ -1,0 +1,23 @@
+{
+  "id": "passive:tech_self_repair",
+  "handle": 108,
+  "name_key": "passive.tech_self_repair",
+  "description": "施放技能后 20% 概率回复 2 点生命。",
+  "source": "talent:content",
+  "trigger": "on_cast",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.2",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "2"
+        }
+      ]
+    }
+  ],
+  "direction": "tech"
+}

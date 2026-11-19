@@ -1,0 +1,19 @@
+{
+  "id": "passive:combat_battle_trance",
+  "handle": 6,
+  "name_key": "passive.combat_battle_trance",
+  "description": "施放技能后攻击 +2 持续 6 秒。",
+  "source": "talent:content",
+  "trigger": "on_cast",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "2",
+      "duration_ticks": 180
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "passive:tech_precision",
+  "handle": 105,
+  "name_key": "passive.tech_precision",
+  "description": "暴击率 +3%,技能冷却 ×0.95。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "crit_mod",
+      "value": "0.03"
+    },
+    {
+      "primitive": "cooldown_reduce",
+      "value": "0.95"
+    }
+  ],
+  "direction": "tech"
+}

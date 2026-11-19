@@ -1,0 +1,24 @@
+{
+  "id": "passive:econ_lucky_deal",
+  "handle": 43,
+  "name_key": "passive.econ_lucky_deal",
+  "description": "交易后 30% 概率额外掉落概率 +30%(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_trade",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.3",
+      "effects": [
+        {
+          "primitive": "drop_mod",
+          "value": "0.3",
+          "duration_ticks": 600
+        }
+      ]
+    }
+  ],
+  "direction": "economy"
+}

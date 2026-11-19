@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    GameCore:表现层纯 C# 核心(零 Godot 依赖,可单测)
+    内容:8SSEDT/精确 EDT 地形距离场、C7 工作线程任务、快照插值、输入映射。
+    依赖方向:Game(Unity/Godot 宿主)→ GameCore → SimCore(只读 C2/C3)。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>GameCore</RootNamespace>
+    <AssemblyName>GameCore</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 只用 C2/C3 的只读契约(ChunkPos/Cell/快照结构);表现层不写模拟状态。 -->
+    <ProjectReference Include="..\SimCore\SimCore.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,23 @@
+{
+  "id": "passive:farm_herbalist",
+  "handle": 56,
+  "name_key": "passive.farm_herbalist",
+  "description": "进食时 50% 概率回复 3 点生命。",
+  "source": "talent:content",
+  "trigger": "on_eat",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.5",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "direction": "farm"
+}

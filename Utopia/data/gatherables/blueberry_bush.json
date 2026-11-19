@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:blueberry_bush",
+  "handle": 14,
+  "name_key": "gatherable.blueberry_bush",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 38,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:blueberry_bush",
+  "respawn_ticks": 36000,
+  "seed_item": "item:blueberry_seed",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "recipe:farmland",
+  "handle": 19,
+  "inputs": [
+    { "item": "item:wood", "count": 2 },
+    { "item": "item:stone_block", "count": 2 }
+  ],
+  "output": { "item": "item:farmland", "count": 1 },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 0,
+  "direction": "farm"
+}

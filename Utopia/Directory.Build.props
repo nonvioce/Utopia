@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    仓库级构建约定（档 D：警告即错误）。
+    作用范围：本目录及全部子项目（src/ / tests/ / tools/）。
+    个别项目如需例外，必须在该 .csproj 内显式关掉并写明理由；
+    src/ 下任何项目都不允许例外（当前全部为 true）。
+  -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+
+    <!--
+      EnforceCodeStyleInBuild 暂不开启（2026-11-10 实测）：
+      - 全局开启后新增 2391 条警告，其中 IDE0011（单语句缺大括号）2313 条，
+        遍布 src/（SimCore 1752 / Bridge 158 / GameCore 24 / SaveSqlite 12）与
+        tests/ + tools/；只收紧到 src/ 仍有 1946 条大括号 + 64 条多余 using
+        + 6 条其他 IDE 规则（合计 2016）。
+      - IDE0005（多余 using）在 SimCore 有 64 条，可修；
+        但其余 8 个项目未设 GenerateDocumentationFile，Roslyn 会再报
+        `warning EnableGenerateDocumentationFile`，与 IDE0005 绑定，无法只留一半。
+      结论：先保证 TreatWarningsAsErrors 全绿；代码风格进构建留给
+      「大括号规范化」单独批次（见 文档/代码评审/README.md 档 D 备注）。
+      届时可逐项目覆盖为 true，本文件保持 false 作为默认。
+    -->
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

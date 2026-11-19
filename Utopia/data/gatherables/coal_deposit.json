@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:coal_deposit",
+  "handle": 18,
+  "name_key": "gatherable.coal_deposit",
+  "category": "vein",
+  "scatter_base": "stone",
+  "terrain_id": 12,
+  "tool_tier": 1,
+  "proficiency_req": 0,
+  "loot_table": "loot:coal_deposit",
+  "respawn_ticks": 0,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "pickaxe",
+  "hardness": 40,
+  "harvest_charges": 3,
+  "rarity": "common"
+}

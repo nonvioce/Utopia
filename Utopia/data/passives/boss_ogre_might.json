@@ -1,0 +1,22 @@
+{
+  "id": "passive:boss_ogre_might",
+  "handle": 4,
+  "name_key": "passive.boss_ogre_might",
+  "source": "boss:ogre_king",
+  "trigger": "stat_mod",
+  "priority": 0,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "4"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "40"
+    }
+  ],
+  "direction": "combat"
+}

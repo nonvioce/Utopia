@@ -1,0 +1,38 @@
+{
+  "id": "quest:dynamic_campfire_build",
+  "handle": 16,
+  "name_key": "quest.dynamic_campfire_build",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "build",
+          "count": 1,
+          "target": "block:campfire"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 40,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "block:campfire",
+      "block:torch"
+    ],
+    "count_min": 1,
+    "count_max": 2,
+    "reward_pool": [
+      "item:gold",
+      "item:bandage"
+    ]
+  },
+  "npc_ref": ""
+}

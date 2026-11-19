@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:giant_red_mushroom",
+  "handle": 74,
+  "name_key": "gatherable.giant_red_mushroom",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 76,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:giant_red_mushroom",
+  "respawn_ticks": 144000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 36,
+  "harvest_charges": 2,
+  "rarity": "rare"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "passive:tech_efficient_cast",
+  "handle": 100,
+  "name_key": "passive.tech_efficient_cast",
+  "description": "技能蓝耗 ×0.9,最大法力 +10。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "cost_mod",
+      "value": "0.9"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "mp_max",
+      "value": "10"
+    }
+  ],
+  "direction": "tech"
+}

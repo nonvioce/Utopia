@@ -1,0 +1,15 @@
+{
+  "id": "status:dehydrated",
+  "handle": 2,
+  "name_key": "status.dehydrated.name",
+  "max_stacks": 1,
+  "stack_rule": "refresh",
+  "duration_ticks": 0,
+  "tick_effects": [],
+  "stat_mods": [
+    { "stat": "movement_speed", "add": "-0.03" }
+  ],
+  "shield_per_stack": "0",
+  "conflict_group": "",
+  "control_type": "none"
+}

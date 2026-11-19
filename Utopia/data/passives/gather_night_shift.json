@@ -1,0 +1,24 @@
+{
+  "id": "passive:gather_night_shift",
+  "handle": 76,
+  "name_key": "passive.gather_night_shift",
+  "description": "夜晚幸运 +0.1。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "time_of_day",
+      "value": 3
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.1",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "gather"
+}

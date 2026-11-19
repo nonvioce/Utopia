@@ -1,0 +1,22 @@
+{
+  "id": "passive:curse_fragile_mind",
+  "handle": 33,
+  "name_key": "passive.curse_fragile_mind",
+  "description": "最大法力 -15,技能蓝耗 ×1.1。",
+  "source": "mutation:curse",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "mp_max",
+      "value": "-15"
+    },
+    {
+      "primitive": "cost_mod",
+      "value": "1.1"
+    }
+  ],
+  "direction": "combat"
+}

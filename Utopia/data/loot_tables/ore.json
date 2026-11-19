@@ -1,0 +1,24 @@
+{
+  "id": "loot:ore",
+  "handle": 4,
+  "entries": [
+    {
+      "item_id": "item:stone_ore",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 3,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:iron_ore",
+      "weight": 35,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": true,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

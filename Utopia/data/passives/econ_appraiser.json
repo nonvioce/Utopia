@@ -1,0 +1,23 @@
+{
+  "id": "passive:econ_appraiser",
+  "handle": 37,
+  "name_key": "passive.econ_appraiser",
+  "description": "幸运 +0.12,但最大生命 -5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.12"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-5"
+    }
+  ],
+  "direction": "economy"
+}

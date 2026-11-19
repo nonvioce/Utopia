@@ -1,0 +1,20 @@
+{
+  "id": "ach:herbalist",
+  "handle": 43,
+  "name": "草药师",
+  "description": "制作 1 份草药膏",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 1,
+      "target": "item:herbal_salve"
+    }
+  ],
+  "reward": {
+    "exp": 60,
+    "items": [],
+    "passive_id": ""
+  }
+}

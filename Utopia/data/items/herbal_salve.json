@@ -1,0 +1,27 @@
+{
+  "id": "item:herbal_salve",
+  "handle": 11,
+  "name_key": "item.herbal_salve",
+  "main_category": "consumable",
+  "tags": [
+    "medicine"
+  ],
+  "direction": "farm",
+  "stack_size": 20,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "12",
+  "capture_power": 0,
+  "use_effects": [
+    {
+      "primitive": "heal",
+      "value": "8"
+    },
+    {
+      "primitive": "apply_status",
+      "status": "status:regeneration",
+      "duration_ticks": -1
+    }
+  ]
+}

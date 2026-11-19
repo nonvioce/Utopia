@@ -1,0 +1,22 @@
+{
+  "id": "recipe:forge_kit",
+  "handle": 4,
+  "inputs": [
+    {
+      "item": "item:stone_ore",
+      "count": 5
+    },
+    {
+      "item": "item:wood",
+      "count": 3
+    }
+  ],
+  "output": {
+    "item": "item:forge_kit",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 120,
+  "direction": "tech"
+}

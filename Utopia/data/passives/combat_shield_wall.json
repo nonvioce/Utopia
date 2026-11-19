@@ -1,0 +1,24 @@
+{
+  "id": "passive:combat_shield_wall",
+  "handle": 26,
+  "name_key": "passive.combat_shield_wall",
+  "description": "受伤时 30% 概率护甲 +1(4 秒)。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "random_p",
+      "value": 0.3
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "armor",
+      "value": "1",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "combat"
+}

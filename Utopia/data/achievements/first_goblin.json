@@ -1,0 +1,20 @@
+{
+  "id": "ach:first_goblin",
+  "handle": 2,
+  "name": "初阵",
+  "description": "击杀 1 只哥布林",
+  "category": "main",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "target": "race:goblin",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

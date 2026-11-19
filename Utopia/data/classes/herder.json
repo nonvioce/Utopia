@@ -1,0 +1,25 @@
+{
+  "id": "class:herder",
+  "handle": 4,
+  "name_key": "class.herder",
+  "description": "与牲畜相伴，只有在繁殖时才能感到自己的价值。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "10",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:xu_mu",
+    "skill:qin_geng"
+  ],
+  "passives": [
+    "passive:herd_beast_bond"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "herd",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

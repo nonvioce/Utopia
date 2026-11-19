@@ -1,0 +1,14 @@
+{
+  "id": "item:workbench",
+  "handle": 132,
+  "name_key": "item.workbench",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 1,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 88,
+  "knowledge_req": "",
+  "price_base": "18",
+  "capture_power": 0
+}

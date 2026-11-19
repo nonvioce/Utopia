@@ -1,0 +1,16 @@
+{
+  "id": "item:capture_net",
+  "handle": 7,
+  "name_key": "item.capture_net",
+  "main_category": "tool",
+  "tags": [
+    "capture"
+  ],
+  "direction": "herd",
+  "stack_size": 16,
+  "tool_tier": 1,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "25",
+  "capture_power": 1
+}

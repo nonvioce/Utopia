@@ -1,0 +1,15 @@
+{
+  "id": "skill:herding",
+  "handle": 119,
+  "name_key": "skill.herding",
+  "description": "畜牧方向熟练度载体（不作为主动技能）。",
+  "kind": "passive",
+  "tier": "special",
+  "source": "class:herder",
+  "base_max_level": 1,
+  "trigger": "stat_mod",
+  "priority": 50,
+  "effects": [],
+  "conditions": [],
+  "direction": "herd"
+}

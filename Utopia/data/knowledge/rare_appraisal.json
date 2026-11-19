@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:rare_appraisal",
+  "handle": 11,
+  "name_key": "knowledge.rare_appraisal",
+  "unlock_paths": [],
+  "directions": [
+    "gather",
+    "economy"
+  ],
+  "recipes_unlocked": []
+}

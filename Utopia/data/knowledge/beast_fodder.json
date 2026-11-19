@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:beast_fodder",
+  "handle": 8,
+  "name_key": "knowledge.beast_fodder",
+  "unlock_paths": [],
+  "directions": [
+    "herd",
+    "farm"
+  ],
+  "recipes_unlocked": []
+}

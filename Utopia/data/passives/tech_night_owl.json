@@ -1,0 +1,24 @@
+{
+  "id": "passive:tech_night_owl",
+  "handle": 104,
+  "name_key": "passive.tech_night_owl",
+  "description": "夜晚每秒回复 0.8 点法力。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "time_of_day",
+      "value": 3
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "mp_regen",
+      "value": "0.8",
+      "duration_ticks": 120
+    }
+  ],
+  "direction": "tech"
+}

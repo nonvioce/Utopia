@@ -1,0 +1,13 @@
+{
+  "id": "status:stun",
+  "handle": 9,
+  "name_key": "status.stun",
+  "max_stacks": 1,
+  "stack_rule": "replace",
+  "duration_ticks": 60,
+  "tick_effects": [],
+  "stat_mods": [],
+  "shield_per_stack": "0",
+  "conflict_group": "",
+  "control_type": "stun"
+}

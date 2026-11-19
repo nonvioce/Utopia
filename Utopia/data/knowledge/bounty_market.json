@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:bounty_market",
+  "handle": 12,
+  "name_key": "knowledge.bounty_market",
+  "unlock_paths": [],
+  "directions": [
+    "combat",
+    "economy"
+  ],
+  "recipes_unlocked": []
+}

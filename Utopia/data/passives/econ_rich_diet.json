@@ -1,0 +1,23 @@
+{
+  "id": "passive:econ_rich_diet",
+  "handle": 46,
+  "name_key": "passive.econ_rich_diet",
+  "description": "进食时 50% 概率回复 3 点生命。",
+  "source": "talent:content",
+  "trigger": "on_eat",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.5",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "direction": "economy"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "recipe:iron_ingot",
+  "handle": 7,
+  "inputs": [
+    {
+      "item": "item:iron_ore",
+      "count": 2
+    },
+    {
+      "item": "item:stone_ore",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:iron_ingot",
+    "count": 1
+  },
+  "station": "item:forge_kit",
+  "knowledge_req": "",
+  "time_ticks": 180,
+  "direction": "tech"
+}

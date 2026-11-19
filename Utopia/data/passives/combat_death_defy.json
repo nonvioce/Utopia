@@ -1,0 +1,29 @@
+{
+  "id": "passive:combat_death_defy",
+  "handle": 12,
+  "name_key": "passive.combat_death_defy",
+  "description": "血量低于 10% 时,受伤有 10% 概率获得 2 秒无敌。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 10
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.1",
+      "effects": [
+        {
+          "primitive": "immunity",
+          "status": "status:immunity",
+          "duration_ticks": 60
+        }
+      ]
+    }
+  ],
+  "direction": "combat"
+}

@@ -1,0 +1,6 @@
+{
+  "id": "act:breed_humanoid",
+  "name_key": "act.breed_humanoid",
+  "act_type": 4,
+  "delta": -100
+}

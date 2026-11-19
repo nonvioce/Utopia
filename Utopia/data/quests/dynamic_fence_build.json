@@ -1,0 +1,38 @@
+{
+  "id": "quest:dynamic_fence_build",
+  "handle": 17,
+  "name_key": "quest.dynamic_fence_build",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "build",
+          "count": 4,
+          "target": "block:fence"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 50,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "block:fence",
+      "block:wood_floor"
+    ],
+    "count_min": 3,
+    "count_max": 8,
+    "reward_pool": [
+      "item:gold",
+      "item:wood"
+    ]
+  },
+  "npc_ref": ""
+}

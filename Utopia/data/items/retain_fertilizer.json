@@ -1,0 +1,14 @@
+{
+  "id": "item:retain_fertilizer",
+  "handle": 137,
+  "name_key": "item.retain_fertilizer",
+  "main_category": "consumable",
+  "tags": ["fertilizer"],
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "6",
+  "capture_power": 0
+}

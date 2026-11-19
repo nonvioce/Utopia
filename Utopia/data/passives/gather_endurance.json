@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_endurance",
+  "handle": 69,
+  "name_key": "passive.gather_endurance",
+  "description": "最大生命 +10,每秒回复 0.2 点生命。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "10"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_regen",
+      "value": "0.2"
+    }
+  ],
+  "direction": "gather"
+}

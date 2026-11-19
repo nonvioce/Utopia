@@ -1,0 +1,16 @@
+{
+  "id": "knowledge:herbalism",
+  "name_key": "knowledge.herbalism",
+  "unlock_paths": [
+    {
+      "type": "npc",
+      "param": 0,
+      "param_ref": "knowledge:foraging"
+    }
+  ],
+  "directions": [
+    "farm"
+  ],
+  "recipes_unlocked": [],
+  "handle": 4
+}

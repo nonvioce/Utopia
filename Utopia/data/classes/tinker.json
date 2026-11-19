@@ -1,0 +1,26 @@
+{
+  "id": "class:tinker",
+  "handle": 9,
+  "name_key": "class.tinker",
+  "description": "埋头于齿轮与扳手，只有夜里才想起来回法力。",
+  "stat_growth": {
+    "per_level": {
+      "hp_max": "8",
+      "mp_max": "4",
+      "attack": "1"
+    }
+  },
+  "exp_curve": "curve:exp_standard",
+  "skill_slots": [
+    "skill:man_gong",
+    "skill:qiao_shou"
+  ],
+  "passives": [
+    "passive:tech_night_owl"
+  ],
+  "talent_pool": [],
+  "job_tasks": [],
+  "direction": "tech",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

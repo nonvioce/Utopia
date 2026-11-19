@@ -1,0 +1,24 @@
+{
+  "id": "passive:combat_berserker",
+  "handle": 8,
+  "name_key": "passive.combat_berserker",
+  "description": "受伤且血量低于 40% 时,攻击 +6 持续 10 秒。",
+  "source": "talent:content",
+  "trigger": "on_damaged",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "hp_pct_lt",
+      "value": 40
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "6",
+      "duration_ticks": 300
+    }
+  ],
+  "direction": "combat"
+}

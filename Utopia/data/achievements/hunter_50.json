@@ -1,0 +1,19 @@
+{
+  "id": "ach:hunter_50",
+  "handle": 16,
+  "name": "老练猎手",
+  "description": "累计击杀 50 个敌人",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "count": 50
+    }
+  ],
+  "reward": {
+    "exp": 250,
+    "items": [],
+    "passive_id": ""
+  }
+}

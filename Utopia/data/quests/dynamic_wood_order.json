@@ -1,0 +1,39 @@
+{
+  "id": "quest:dynamic_wood_order",
+  "handle": 13,
+  "name_key": "quest.dynamic_wood_order",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "gather",
+          "count": 5,
+          "target": "gatherable:oak_small"
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 40,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "gatherable:oak_small",
+      "gatherable:oak_medium",
+      "gatherable:birch_small"
+    ],
+    "count_min": 4,
+    "count_max": 10,
+    "reward_pool": [
+      "item:gold",
+      "item:wood"
+    ]
+  },
+  "npc_ref": ""
+}

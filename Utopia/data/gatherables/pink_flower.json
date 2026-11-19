@@ -1,0 +1,17 @@
+{
+  "id": "gatherable:pink_flower",
+  "handle": 34,
+  "name_key": "gatherable.pink_flower",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 62,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:pink_flower",
+  "respawn_ticks": 36000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "hardness": 12,
+  "harvest_charges": 1,
+  "rarity": "common"
+}

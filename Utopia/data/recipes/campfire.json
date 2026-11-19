@@ -1,0 +1,22 @@
+{
+  "id": "recipe:campfire",
+  "handle": 2,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 3
+    },
+    {
+      "item": "item:stone_ore",
+      "count": 2
+    }
+  ],
+  "output": {
+    "item": "item:campfire",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "tech"
+}

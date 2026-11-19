@@ -1,0 +1,20 @@
+{
+  "id": "ach:wealthy",
+  "handle": 37,
+  "name": "富甲一方",
+  "description": "累计获得 2000 金币",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "count": 2000,
+      "target": "item:gold"
+    }
+  ],
+  "reward": {
+    "exp": 300,
+    "items": [],
+    "passive_id": ""
+  }
+}

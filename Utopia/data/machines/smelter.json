@@ -1,0 +1,16 @@
+{
+  "id": "machine:smelter",
+  "handle": 1,
+  "name_key": "machine.smelter",
+  "category": "crafter",
+  "process": {
+    "inputs": [
+      "item:stone_ore"
+    ],
+    "outputs": [
+      "item:iron_ingot"
+    ],
+    "duration_ticks": 60
+  },
+  "interval": 10
+}

@@ -1,0 +1,14 @@
+{
+  "id": "item:quality_fertilizer",
+  "handle": 135,
+  "name_key": "item.quality_fertilizer",
+  "main_category": "consumable",
+  "tags": ["fertilizer"],
+  "direction": "farm",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "6",
+  "capture_power": 0
+}

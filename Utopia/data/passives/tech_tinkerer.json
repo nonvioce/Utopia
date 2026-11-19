@@ -1,0 +1,17 @@
+{
+  "id": "passive:tech_tinkerer",
+  "handle": 110,
+  "name_key": "passive.tech_tinkerer",
+  "description": "技能冷却 ×0.88。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "cooldown_reduce",
+      "value": "0.88"
+    }
+  ],
+  "direction": "tech"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "item:machine_kit",
+  "handle": 112,
+  "name_key": "item.machine_kit",
+  "main_category": "consumable",
+  "tags": [],
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "25",
+  "capture_power": 0
+}

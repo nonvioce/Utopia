@@ -1,0 +1,16 @@
+{
+  "id": "knowledge:trailblazer",
+  "name_key": "knowledge.trailblazer",
+  "unlock_paths": [
+    {
+      "type": "quest",
+      "param": 0
+    }
+  ],
+  "directions": [
+    "gather",
+    "combat"
+  ],
+  "recipes_unlocked": [],
+  "handle": 6
+}

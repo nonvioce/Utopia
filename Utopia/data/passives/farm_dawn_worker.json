@@ -1,0 +1,28 @@
+{
+  "id": "passive:farm_dawn_worker",
+  "handle": 49,
+  "name_key": "passive.farm_dawn_worker",
+  "description": "黎明时 50% 概率回复 0.5 点生命。",
+  "source": "talent:content",
+  "trigger": "on_tick",
+  "priority": 100,
+  "conditions": [
+    {
+      "op": "time_of_day",
+      "value": 0
+    }
+  ],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.5",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "0.5"
+        }
+      ]
+    }
+  ],
+  "direction": "farm"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "item:emerald",
+  "handle": 59,
+  "name_key": "item.emerald",
+  "main_category": "consumable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "50",
+  "capture_power": 0
+}

@@ -1,0 +1,22 @@
+{
+  "id": "item:truffle",
+  "handle": 100,
+  "name_key": "item.truffle",
+  "main_category": "consumable",
+  "tags": [
+    "edible"
+  ],
+  "direction": "gather",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "20",
+  "capture_power": 0,
+  "use_effects": [
+    {
+      "primitive": "heal",
+      "value": "6"
+    }
+  ]
+}

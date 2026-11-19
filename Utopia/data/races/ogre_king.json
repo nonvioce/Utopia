@@ -1,0 +1,24 @@
+{
+  "id": "race:ogre_king",
+  "handle": 3,
+  "name_key": "race.ogre_king",
+  "description": "盘踞一方的巨魔王，力量与体质极高；作为 Boss 出现，玩家开局不可选择。",
+  "stat_base": {
+    "strength": 21,
+    "agility": 8,
+    "intellect": 6,
+    "constitution": 18
+  },
+  "passives": [
+    "passive:boss_ogre_might"
+  ],
+  "egg_laying": false,
+  "trait_categories": [
+    "giant"
+  ],
+  "initial_skills": [],
+  "ai_brains": [],
+  "direction": "combat",
+  "max_chase_distance": 24,
+  "player_selectable": false
+}

@@ -1,0 +1,14 @@
+{
+  "id": "machine:irrigator",
+  "handle": 4,
+  "name_key": "machine.irrigator",
+  "category": "farm",
+  "farm_actions": [
+    "water",
+    "harvest"
+  ],
+  "farm_radius": 2,
+  "water_intake_radius": 3,
+  "interval": 9000,
+  "machine_water_amount": "1.0"
+}

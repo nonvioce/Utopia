@@ -1,0 +1,25 @@
+{
+  "id": "race:gnome",
+  "handle": 7,
+  "name_key": "race.gnome",
+  "description": "聪明但孱弱的机关族，善于缩短冷却，可惜手臂撑不起重物。",
+  "stat_base": {
+    "strength": 10,
+    "agility": 11,
+    "intellect": 11,
+    "constitution": 12
+  },
+  "passives": [
+    "passive:tech_tinkerer",
+    "passive:curse_weak_arms"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [
+    "skill:bu_ke"
+  ],
+  "ai_brains": [],
+  "direction": "tech",
+  "player_selectable": true,
+  "power_tier": "weak"
+}

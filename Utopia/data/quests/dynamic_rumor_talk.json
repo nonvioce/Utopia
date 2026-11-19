@@ -1,0 +1,34 @@
+{
+  "id": "quest:dynamic_rumor_talk",
+  "handle": 18,
+  "name_key": "quest.dynamic_rumor_talk",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "talk",
+          "count": 1
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 25,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [],
+    "count_min": 1,
+    "count_max": 3,
+    "reward_pool": [
+      "item:gold",
+      "item:bread"
+    ]
+  },
+  "npc_ref": ""
+}

@@ -1,0 +1,15 @@
+{
+  "id": "knowledge:field_notes",
+  "name_key": "knowledge.field_notes",
+  "unlock_paths": [
+    {
+      "type": "book",
+      "param": 0
+    }
+  ],
+  "directions": [
+    "gather"
+  ],
+  "recipes_unlocked": [],
+  "handle": 1
+}

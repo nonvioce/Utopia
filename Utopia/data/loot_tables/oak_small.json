@@ -1,0 +1,33 @@
+{
+  "id": "loot:oak_small",
+  "handle": 32,
+  "entries": [
+    {
+      "item_id": "item:wood",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:acorn",
+      "weight": 35,
+      "count_min": 1,
+      "count_max": 1,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    },
+    {
+      "item_id": "item:fiber",
+      "weight": 20,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "recipe:gold_ingot",
+  "handle": 16,
+  "inputs": [
+    {
+      "item": "item:gold_ore",
+      "count": 3
+    },
+    {
+      "item": "item:coal",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:gold_ingot",
+    "count": 1
+  },
+  "station": "item:forge_kit",
+  "knowledge_req": "knowledge:smithing",
+  "time_ticks": 240,
+  "direction": "tech"
+}

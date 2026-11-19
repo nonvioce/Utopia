@@ -1,0 +1,15 @@
+{
+  "id": "status:regeneration",
+  "handle": 6,
+  "name_key": "status.regeneration.name",
+  "max_stacks": 1,
+  "stack_rule": "refresh",
+  "duration_ticks": 600,
+  "tick_effects": [
+    { "primitive": "heal", "value": "0.05" }
+  ],
+  "stat_mods": [],
+  "shield_per_stack": "0",
+  "conflict_group": "",
+  "control_type": "none"
+}

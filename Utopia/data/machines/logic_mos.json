@@ -1,0 +1,10 @@
+{
+  "id": "machine:logic_mos",
+  "handle": 13,
+  "name_key": "machine.logic_mos",
+  "category": "logic",
+  "logic_fn": {
+    "role": "mos"
+  },
+  "interval": 1
+}

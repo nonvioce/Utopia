@@ -1,0 +1,23 @@
+{
+  "id": "race:half_giant",
+  "handle": 8,
+  "name_key": "race.half_giant",
+  "description": "巨魔王的远亲，血肉厚实、一锤定音，出手却慢。",
+  "stat_base": {
+    "strength": 18,
+    "agility": 10,
+    "intellect": 10,
+    "constitution": 19
+  },
+  "passives": [
+    "passive:combat_undying",
+    "passive:combat_heavy_hand"
+  ],
+  "egg_laying": false,
+  "trait_categories": [],
+  "initial_skills": [],
+  "ai_brains": [],
+  "direction": "combat",
+  "player_selectable": true,
+  "power_tier": "strong"
+}

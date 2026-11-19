@@ -1,0 +1,144 @@
+{
+  "id": "genes:corn",
+  "handle": 14,
+  "name_key": "genes.corn.name",
+  "loci": [
+    {
+      "locus_id": "0",
+      "alleles": [
+        {
+          "id": "a0",
+          "trait_mods": [
+            {
+              "stat": "crop_growth",
+              "add": "-0.10"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "trait_mods": [
+            {
+              "stat": "crop_growth",
+              "add": "0"
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "trait_mods": [
+            {
+              "stat": "crop_growth",
+              "add": "0.15"
+            }
+          ]
+        }
+      ],
+      "dominance": "codominant",
+      "mutation_rate": "0.02"
+    },
+    {
+      "locus_id": "1",
+      "alleles": [
+        {
+          "id": "a0",
+          "trait_mods": [
+            {
+              "stat": "crop_yield",
+              "add": "-0.20"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "trait_mods": [
+            {
+              "stat": "crop_yield",
+              "add": "0"
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "trait_mods": [
+            {
+              "stat": "crop_yield",
+              "add": "0.25"
+            }
+          ]
+        }
+      ],
+      "dominance": "codominant",
+      "mutation_rate": "0.02"
+    },
+    {
+      "locus_id": "2",
+      "alleles": [
+        {
+          "id": "a0",
+          "trait_mods": [
+            {
+              "stat": "crop_pest_resist",
+              "add": "-0.05"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "trait_mods": [
+            {
+              "stat": "crop_pest_resist",
+              "add": "0"
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "trait_mods": [
+            {
+              "stat": "crop_pest_resist",
+              "add": "0.10"
+            }
+          ]
+        }
+      ],
+      "dominance": "codominant",
+      "mutation_rate": "0.02"
+    },
+    {
+      "locus_id": "3",
+      "alleles": [
+        {
+          "id": "a0",
+          "trait_mods": [
+            {
+              "stat": "crop_hardiness",
+              "add": "-2"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "trait_mods": [
+            {
+              "stat": "crop_hardiness",
+              "add": "0"
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "trait_mods": [
+            {
+              "stat": "crop_hardiness",
+              "add": "4"
+            }
+          ]
+        }
+      ],
+      "dominance": "codominant",
+      "mutation_rate": "0.02"
+    }
+  ],
+  "cross_perturb": []
+}

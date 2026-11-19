@@ -1,0 +1,37 @@
+{
+  "id": "difficulty:easy",
+  "order": 1,
+  "default": false,
+  "name": "简单",
+  "name_key": "difficulty.easy",
+  "description": "轻松体验，适合熟悉操作与建造。",
+  "features": [
+    "死亡不掉背包",
+    "夜晚才刷怪",
+    "怪物更少更弱",
+    "采集更密",
+    "经验与掉落更多"
+  ],
+  "survival_decay_mult": "0.70",
+  "monster_stat_mult": "0.80",
+  "monster_spawn_interval_mult": "1.50",
+  "monster_max_count": 3,
+  "spawn_day": false,
+  "spawn_night": true,
+  "monster_min_distance_bonus": 4,
+  "monster_max_distance_bonus": 0,
+  "player_damage_taken_mult": "0.85",
+  "loot_bonus": "0.15",
+  "exp_rate_mult": "1.20",
+  "node_density_mult": "1.25",
+  "node_respawn_mult": "0.75",
+  "death_keeps_items": true,
+  "ironman": false,
+  "allowed_power_tiers": ["weak", "standard", "strong"],
+  "starting_items": [
+    { "item": "item:bread", "count": 5 },
+    { "item": "item:bandage", "count": 3 }
+  ],
+  "player_passives": ["passive:combat_second_wind"],
+  "monster_passives": []
+}

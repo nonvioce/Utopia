@@ -1,0 +1,23 @@
+{
+  "id": "passive:herd_pack_leader",
+  "handle": 94,
+  "name_key": "passive.herd_pack_leader",
+  "description": "最大生命 +12、攻击 +1。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "12"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "attack",
+      "value": "1"
+    }
+  ],
+  "direction": "herd"
+}

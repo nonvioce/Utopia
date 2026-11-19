@@ -1,0 +1,20 @@
+{
+  "id": "worldgen:default",
+  "handle": 1,
+  "name_key": "worldgen.default",
+  "sea_level": "0.30",
+  "stone_threshold": "0.60",
+  "continent_scale": 256,
+  "continent_weight": "0.65",
+  "river_scale": 128,
+  "river_width": 2,
+  "river_depth": "0.06",
+  "lake_scale": 96,
+  "lake_threshold": "0.14",
+  "lake_depth": "0.08",
+  "water_block": 83,
+  "spawn_dry_radius": 24,
+  "stone_scale": 32,
+  "water_scale": 48,
+  "beach_width": 1
+}

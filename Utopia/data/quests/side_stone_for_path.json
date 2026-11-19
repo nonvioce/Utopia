@@ -1,0 +1,26 @@
+{
+  "id": "quest:side_stone_for_path",
+  "handle": 21,
+  "name_key": "quest.side_stone_for_path",
+  "chain": "side",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:stone_ore",
+          "count": 10
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:fence"
+        ],
+        "exp": 60,
+        "passive_id": ""
+      }
+    }
+  ],
+  "npc_ref": "guard"
+}

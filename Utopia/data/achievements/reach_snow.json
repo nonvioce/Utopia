@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_snow",
+  "handle": 11,
+  "name": "雪原行者",
+  "description": "抵达雪原群系",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "reach",
+      "target": "biome:snow",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 80,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "race:goblin",
+  "name_key": "race.goblin",
+  "description": "敏捷狡猾的哥布林，攻击时越战越勇；体质与智力偏低，但速度和爆发更出色。",
+  "stat_base": {
+    "strength": 8,
+    "agility": 12,
+    "intellect": 6,
+    "constitution": 8
+  },
+  "passives": [
+    "passive:goblin_ferocity"
+  ],
+  "egg_laying": true,
+  "trait_categories": [
+    "goblinoid"
+  ],
+  "initial_skills": [],
+  "ai_brains": [],
+  "direction": "combat",
+  "max_chase_distance": 16,
+  "player_selectable": false,
+  "handle": 1
+}

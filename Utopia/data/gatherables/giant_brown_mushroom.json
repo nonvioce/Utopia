@@ -1,0 +1,18 @@
+{
+  "id": "gatherable:giant_brown_mushroom",
+  "handle": 73,
+  "name_key": "gatherable.giant_brown_mushroom",
+  "category": "renewable",
+  "scatter_base": "grass",
+  "terrain_id": 77,
+  "tool_tier": 0,
+  "proficiency_req": 0,
+  "loot_table": "loot:giant_brown_mushroom",
+  "respawn_ticks": 144000,
+  "seed_item": "",
+  "scatter_weight": 0,
+  "tool_type": "axe",
+  "hardness": 36,
+  "harvest_charges": 2,
+  "rarity": "rare"
+}

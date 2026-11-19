@@ -1,0 +1,14 @@
+{
+  "id": "item:bridge_wood",
+  "handle": 133,
+  "name_key": "item.bridge_wood",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 90,
+  "knowledge_req": "",
+  "price_base": "3",
+  "capture_power": 0
+}

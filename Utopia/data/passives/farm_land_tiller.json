@@ -1,0 +1,25 @@
+{
+  "id": "passive:farm_land_tiller",
+  "handle": 57,
+  "name_key": "passive.farm_land_tiller",
+  "description": "收获后 40% 概率移速 +0.02(20 秒)。",
+  "source": "talent:content",
+  "trigger": "on_harvest",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.4",
+      "effects": [
+        {
+          "primitive": "stat_add",
+          "stat": "movement_speed",
+          "value": "0.02",
+          "duration_ticks": 600
+        }
+      ]
+    }
+  ],
+  "direction": "farm"
+}

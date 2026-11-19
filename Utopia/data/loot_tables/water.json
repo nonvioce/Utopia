@@ -1,0 +1,15 @@
+{
+  "id": "loot:water",
+  "handle": 5,
+  "entries": [
+    {
+      "item_id": "item:spring_water",
+      "weight": 100,
+      "count_min": 1,
+      "count_max": 2,
+      "rare": false,
+      "conditions": [],
+      "nested_table": ""
+    }
+  ]
+}

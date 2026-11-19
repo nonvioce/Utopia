@@ -1,0 +1,18 @@
+{
+  "id": "knowledge:smithing",
+  "name_key": "knowledge.smithing",
+  "unlock_paths": [
+    {
+      "type": "book",
+      "param": 0
+    }
+  ],
+  "directions": [
+    "tech"
+  ],
+  "recipes_unlocked": [
+    "recipe:iron_sword",
+    "recipe:iron_armor"
+  ],
+  "handle": 5
+}

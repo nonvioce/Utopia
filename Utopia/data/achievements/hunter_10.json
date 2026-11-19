@@ -1,0 +1,19 @@
+{
+  "id": "ach:hunter_10",
+  "handle": 15,
+  "name": "初露锋芒",
+  "description": "累计击杀 10 个敌人",
+  "category": "life",
+  "hidden": false,
+  "objectives": [
+    {
+      "type": "kill",
+      "count": 10
+    }
+  ],
+  "reward": {
+    "exp": 100,
+    "items": [],
+    "passive_id": ""
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "item:stone_pickaxe",
+  "handle": 21,
+  "name_key": "item.stone_pickaxe",
+  "main_category": "tool",
+  "tags": [],
+  "direction": "gather",
+  "stack_size": 1,
+  "tool_tier": 1,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "20",
+  "capture_power": 0,
+  "material": "stone",
+  "durability": 120,
+  "tool_type": "pickaxe"
+}

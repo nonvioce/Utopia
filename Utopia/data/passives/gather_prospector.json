@@ -1,0 +1,22 @@
+{
+  "id": "passive:gather_prospector",
+  "handle": 78,
+  "name_key": "passive.gather_prospector",
+  "description": "额外掉落概率 +20%,但幸运 -0.05。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "drop_mod",
+      "value": "0.2"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "-0.05"
+    }
+  ],
+  "direction": "gather"
+}

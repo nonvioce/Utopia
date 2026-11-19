@@ -1,0 +1,20 @@
+{
+  "id": "ach:reach_ruins",
+  "handle": 12,
+  "name": "遗迹寻踪",
+  "description": "抵达遗迹群系",
+  "category": "explore",
+  "hidden": true,
+  "objectives": [
+    {
+      "type": "reach",
+      "target": "biome:ruins",
+      "count": 1
+    }
+  ],
+  "reward": {
+    "exp": 120,
+    "items": [],
+    "passive_id": ""
+  }
+}

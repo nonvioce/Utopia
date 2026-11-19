@@ -1,0 +1,11 @@
+{
+  "id": "machine:incubator",
+  "handle": 9,
+  "name_key": "machine.incubator",
+  "category": "farm",
+  "farm_actions": [
+    "hatch"
+  ],
+  "farm_radius": 2,
+  "interval": 300
+}

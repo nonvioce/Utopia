@@ -1,0 +1,22 @@
+{
+  "id": "recipe:stone_pickaxe",
+  "handle": 12,
+  "inputs": [
+    {
+      "item": "item:stone_ore",
+      "count": 3
+    },
+    {
+      "item": "item:wood",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:stone_pickaxe",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "gather"
+}

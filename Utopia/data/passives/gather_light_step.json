@@ -1,0 +1,23 @@
+{
+  "id": "passive:gather_light_step",
+  "handle": 72,
+  "name_key": "passive.gather_light_step",
+  "description": "移速 ×1.12,但最大生命 -5。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_mult",
+      "stat": "movement_speed",
+      "value": "1.12"
+    },
+    {
+      "primitive": "stat_add",
+      "stat": "hp_max",
+      "value": "-5"
+    }
+  ],
+  "direction": "gather"
+}

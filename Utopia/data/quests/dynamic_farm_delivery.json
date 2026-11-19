@@ -1,0 +1,40 @@
+{
+  "id": "quest:dynamic_farm_delivery",
+  "handle": 6,
+  "name_key": "quest.dynamic_farm_delivery",
+  "chain": "dynamic",
+  "prerequisites": [],
+  "stages": [
+    {
+      "objectives": [
+        {
+          "type": "collect",
+          "target": "item:wheat",
+          "count": 4
+        }
+      ],
+      "reward": {
+        "items": [
+          "item:gold"
+        ],
+        "exp": 35,
+        "passive_id": ""
+      }
+    }
+  ],
+  "dynamic_params": {
+    "targets_pool": [
+      "item:wheat",
+      "item:carrot",
+      "item:tomato",
+      "item:potato"
+    ],
+    "count_min": 3,
+    "count_max": 8,
+    "reward_pool": [
+      "item:gold",
+      "item:bandage"
+    ]
+  },
+  "npc_ref": ""
+}

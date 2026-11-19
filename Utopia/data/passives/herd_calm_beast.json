@@ -1,0 +1,23 @@
+{
+  "id": "passive:herd_calm_beast",
+  "handle": 87,
+  "name_key": "passive.herd_calm_beast",
+  "description": "繁殖时 25% 概率回复 5 点生命。",
+  "source": "talent:content",
+  "trigger": "on_breed",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "chance",
+      "value": "0.25",
+      "effects": [
+        {
+          "primitive": "heal",
+          "value": "5"
+        }
+      ]
+    }
+  ],
+  "direction": "herd"
+}

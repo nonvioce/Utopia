@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:produce_trade",
+  "handle": 9,
+  "name_key": "knowledge.produce_trade",
+  "unlock_paths": [],
+  "directions": [
+    "farm",
+    "economy"
+  ],
+  "recipes_unlocked": []
+}

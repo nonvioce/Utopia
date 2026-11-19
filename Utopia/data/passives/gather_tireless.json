@@ -1,0 +1,18 @@
+{
+  "id": "passive:gather_tireless",
+  "handle": 82,
+  "name_key": "passive.gather_tireless",
+  "description": "每秒回复 0.6 点生命。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "hp_regen",
+      "value": "0.6"
+    }
+  ],
+  "direction": "gather"
+}

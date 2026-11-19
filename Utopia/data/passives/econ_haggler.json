@@ -1,0 +1,22 @@
+{
+  "id": "passive:econ_haggler",
+  "handle": 42,
+  "name_key": "passive.econ_haggler",
+  "description": "幸运 +0.1,技能蓝耗 ×0.93。",
+  "source": "talent:content",
+  "trigger": "stat_mod",
+  "priority": 100,
+  "conditions": [],
+  "effects": [
+    {
+      "primitive": "stat_add",
+      "stat": "luck",
+      "value": "0.1"
+    },
+    {
+      "primitive": "cost_mod",
+      "value": "0.93"
+    }
+  ],
+  "direction": "economy"
+}

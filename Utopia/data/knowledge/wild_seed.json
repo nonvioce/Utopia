@@ -1,0 +1,11 @@
+{
+  "id": "knowledge:wild_seed",
+  "name_key": "knowledge.wild_seed",
+  "unlock_paths": [],
+  "directions": [
+    "gather",
+    "farm"
+  ],
+  "recipes_unlocked": [],
+  "handle": 7
+}
