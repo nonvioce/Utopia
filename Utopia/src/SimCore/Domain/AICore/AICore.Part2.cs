@@ -175,17 +175,14 @@ namespace SimCore.Domain.AICore
             Cell pos = _world.Get<CompPosition>(id).Cell;
             if (!FindNearestGatherable(pos, out Cell gatherCell, GatherSearchRadius, id))
             {
+                // B2b:区内仍有目标但都被占用/冷却 → 等待,不丢任务、不重复计数。
+                if (HasGatherableInWorkArea(id)) return true;
                 NoteWork(id, accepted: false);
                 DropTask(id, ref queue, type, success: false);
                 return false;
             }
-            if (GridMath.Chebyshev(pos, gatherCell) <= 2)
-            {
-                var payload = new GatherPayload(gatherCell, GatherPayload.AutoTool);
-                uint h = _arena.Alloc(payload);
-                _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
-            }
-            else StepTowards(id, gatherCell);
+            // 选目标即登记占用(走到再采,防 4 名队友同 tick 抢同一格)。
+            PublishGather(id, gatherCell);
             return true;
         }
 
@@ -195,18 +192,27 @@ namespace SimCore.Domain.AICore
             Cell pos = _world.Get<CompPosition>(id).Cell;
             EntityId owner = id;
             if (_world.Has<CompTaming>(id)) owner = _world.Get<CompTaming>(id).Tamer;
+            EntityId areaOwner = _worldCore.TryGetWorkAreaOf(id, out DomainWorld.WorkAreaView area)
+                ? area.Owner : default;
             int plotId = 0;
             Cell plotCell = default;
+            EntityId plotOwner = default;
             bool mature = false;
             for (int p = 0; p < _farm.PlotCount; p++)
             {
                 DomainFarm.PlotView plot = _farm.GetPlotAt(p);
-                if (plot.Owner != owner) continue;
+                // B2b:区内地块归属本人/主人或工作区主人(玩家)都算作业面。
+                if (!IsWorkPlotOwner(plot.Owner, owner, areaOwner)) continue;
                 // B2a:区域外的地块不接活。
                 if (!_worldCore.IsCellInWorkAreaOf(id, plot.Cell)) continue;
-                if (plot.Mature) { plotId = plot.PlotId; plotCell = plot.Cell; mature = true; break; }
+                if (IsReservedByOther(id, plot.Cell)) continue;
+                if (plot.Mature)
+                {
+                    plotId = plot.PlotId; plotCell = plot.Cell; plotOwner = plot.Owner;
+                    mature = true; break;
+                }
                 if (plotId == 0 && plot.Moisture.Raw < Fp32.FromRatio(1, 4).Raw)
-                { plotId = plot.PlotId; plotCell = plot.Cell; }
+                { plotId = plot.PlotId; plotCell = plot.Cell; plotOwner = plot.Owner; }
             }
             if (plotId == 0)
             {
@@ -214,13 +220,17 @@ namespace SimCore.Domain.AICore
                 DropTask(id, ref queue, type, success: false);
                 return false;
             }
-            if (GridMath.Chebyshev(pos, plotCell) > 3) { StepTowards(id, plotCell); return true; }
+            if (!TryReserveCell(id, plotCell)) return true;
+            if (!MoveToWorkTarget(id, plotCell, type, 3)) return true;
             NoteWork(id, accepted: true);
             if (mature)
             {
-                var harvest = new DomainFarm.HarvestPayload(plotId, 1);
+                // 玩家名下的地:主人为执行者(产出归主人、不触发偷窃上报),模式 1 免距离校验。
+                EntityId actor = plotOwner == owner ? owner : plotOwner;
+                var harvest = new DomainFarm.HarvestPayload(plotId,
+                    actor == owner ? (byte)0 : (byte)1);
                 uint hh = _arena.Alloc(harvest);
-                _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, owner, owner, Fp32.Zero, hh));
+                _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, actor, actor, Fp32.Zero, hh));
             }
             else
             {
@@ -228,6 +238,8 @@ namespace SimCore.Domain.AICore
                 uint wh = _arena.Alloc(water);
                 _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, owner, owner, Fp32.Zero, wh));
             }
+            NoteTargetSuccess(plotCell);
+            ReleaseCell(id);
             return true;
         }
 
@@ -303,7 +315,9 @@ namespace SimCore.Domain.AICore
         {
             found = default;
             int limit = Math.Clamp(radius, 1, 32);
-            for (int r = 1; r <= limit; r++)
+            // r=0:允许把脚下这一格也当作目标——走向目标时可能正好停在采集物格上,
+            // 旧实现从 r=1 起扫,队友会站在树上/矿脉上却「看不见」它(冷却期满后也不重试)。
+            for (int r = 0; r <= limit; r++)
             {
                 for (int dy = -r; dy <= r; dy++)
                 {
@@ -311,8 +325,12 @@ namespace SimCore.Domain.AICore
                     {
                         if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
                         var c = new Cell(home.X + dx, home.Y + dy);
-                        // B2a:队友只接受工作区内的采集目标。
-                        if (worker.IsValid && !_worldCore.IsCellInWorkAreaOf(worker, c)) continue;
+                        // B2a:队友只接受工作区内的采集目标(宠物/怪物不受门控,B2b 仍走占用/冷却)。
+                        if (worker.IsValid && IsWorkGated(worker)
+                            && !_worldCore.IsCellInWorkAreaOf(worker, c)) continue;
+                        // B2b:跳过他人已占用的目标;失败冷却只挡下单(PublishGather),
+                        // 不挡选目标——否则一次失败就被推去远处别的树,永远攒不满连续失败。
+                        if (worker.IsValid && IsReservedByOther(worker, c)) continue;
                         if (_content.GatherableOfTerrain(_worldQuery.GetBlock(c)) != 0)
                         {
                             found = c;

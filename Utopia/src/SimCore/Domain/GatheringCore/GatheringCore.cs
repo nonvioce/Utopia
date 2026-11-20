@@ -106,17 +106,27 @@ namespace SimCore.Domain.GatheringCore
             var payload = _arena.GetRef<GatherPayload>(ev.Payload);
 
             // 1-2. 校验:格已加载且为采集物 + 可达
-            if (!ValidateGatherTarget(actor, in payload, out ushort gatherableId, out GatherableDto gatherable))
+            if (!ValidateGatherTarget(actor, in payload, out ushort gatherableId, out GatherableDto gatherable,
+                    out byte reason))
+            {
+                PublishWorkFailed(actor, payload.Cell, reason);
                 return;
+            }
 
             // 3. 工具等级/类型
-            if (!TryResolveTool(actor, in payload, in gatherable, out ushort toolRef)) return;
+            if (!TryResolveTool(actor, in payload, in gatherable, out ushort toolRef, out reason))
+            {
+                SimLog.Debug($"0x1C0 拒绝:{actor} 工具不满足采集物 {gatherableId}(原因 {reason})");
+                PublishWorkFailed(actor, payload.Cell, reason);
+                return;
+            }
 
             // 4. 采集熟练度门槛(熟练度视图经 IEntityQuery;第一版 EntityCore 0x105 后提供)
             int proficiency = _entityQuery.Proficiency(actor, ProficiencyKey);
             if (proficiency < gatherable.ProficiencyReq)
             {
                 SimLog.Debug($"0x1C0 拒绝:{actor} 采集熟练度不足({proficiency} < {gatherable.ProficiencyReq})");
+                PublishWorkFailed(actor, payload.Cell, WorkFailureReasons.Proficiency);
                 return;
             }
 
@@ -170,9 +180,10 @@ namespace SimCore.Domain.GatheringCore
 
         /// <summary>原 OnGatherRequest 第 1-2 步:格已加载且为采集物 + 可达(距离/直线视线)校验。</summary>
         private bool ValidateGatherTarget(EntityId actor, in GatherPayload payload,
-            out ushort gatherableId, out GatherableDto gatherable)
+            out ushort gatherableId, out GatherableDto gatherable, out byte reason)
         {
-            // 1. 校验:格已加载且为采集物
+            reason = 0;
+            // 1. 校验:格已加载且为采集物(地图/竞态原因,非玩家可操作失败,不发 0x19A)
             if (!_worldQuery.IsCellLoaded(payload.Cell))
             {
                 SimLog.Debug($"0x1C0 拒绝:格 {payload.Cell} 区块未加载");
@@ -193,9 +204,21 @@ namespace SimCore.Domain.GatheringCore
             if (GridMath.Chebyshev(actorCell, payload.Cell) > GatherReach)
             {
                 SimLog.Debug($"0x1C0 拒绝:格 {payload.Cell} 超出采集距离 {GatherReach}");
+                reason = WorkFailureReasons.OutOfReach;
                 return false;
             }
             return true;
+        }
+
+        /// <summary>队友采集失败发 0x19A(玩家可见);玩家自身操作不提示(UI 已有回执)。</summary>
+        private void PublishWorkFailed(EntityId actor, Cell cell, byte reason)
+        {
+            if (reason == 0) return;
+            if (!_world.Has<Components.CompNpc>(actor)) return;
+            if (_world.Get<Components.CompNpc>(actor).Role == Components.NpcRoles.None) return;
+            var payload = new WorkFailedPayload(actor, cell, WorkTaskKinds.Gather, reason);
+            uint h = _arena.Alloc(payload);
+            _bus.Publish(SimEvent.Broadcast(EventIds.WorkFailed, actor, actor, Fp32.FromInt(reason), h));
         }
 
         /// <summary>
@@ -203,8 +226,9 @@ namespace SimCore.Domain.GatheringCore
         /// 玩家命令使用所选工具(0 = 徒手),AI/旧命令用 AutoTool 哨兵自动选最优。
         /// </summary>
         private bool TryResolveTool(EntityId actor, in GatherPayload payload, in GatherableDto gatherable,
-            out ushort toolRef)
+            out ushort toolRef, out byte reason)
         {
+            reason = 0;
             toolRef = payload.ToolRef;
             byte heldTier;
             byte heldType = ToolKind.None;
@@ -238,6 +262,7 @@ namespace SimCore.Domain.GatheringCore
                     || !_itemQuery.HasItem(actor, toolRef))
                 {
                     SimLog.Debug($"0x1C0 拒绝:{actor} 所选工具 {toolRef} 不在背包/不是工具");
+                    reason = WorkFailureReasons.NoTool;
                     return false;
                 }
                 heldTier = toolDto.ToolTier;
@@ -250,6 +275,7 @@ namespace SimCore.Domain.GatheringCore
             if (heldTier < gatherable.ToolTier)
             {
                 SimLog.Debug($"0x1C0 拒绝:{actor} 工具等级不足({heldTier} < {gatherable.ToolTier})");
+                reason = toolRef == 0 ? WorkFailureReasons.NoTool : WorkFailureReasons.ToolTier;
                 return false;
             }
             // 矿脉/石类(T1+)要求正确工具类型;树/草类类型只影响挖掘速度。
@@ -257,6 +283,7 @@ namespace SimCore.Domain.GatheringCore
                 && heldType != gatherable.ToolType)
             {
                 SimLog.Debug($"0x1C0 拒绝:{actor} 工具类型不符(需要 {gatherable.ToolType})");
+                reason = WorkFailureReasons.ToolType;
                 return false;
             }
             return true;

@@ -89,6 +89,8 @@ namespace Utopia.Bridge
         // 种田 v2
         public const int EventCropWithered = 42;
         public const int EventCropRegrown = 43;
+        // B2b:队友生产失败(0x19A;缺工具/等级不足/走不到)
+        public const int EventWorkFailed = 44;
 
         public const int TransferPickup = 0;
         public const int TransferConsume = 1;

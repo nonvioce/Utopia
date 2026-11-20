@@ -123,6 +123,7 @@ namespace SimCore.World
             _bus.Subscribe(EventIds.EntityDied, _itemCore.OnEntityDied); // 玩家死亡掉落背包
             _bus.Subscribe(EventIds.EntitySpawned, _autoCore.OnEntitySpawned);
             _bus.Subscribe(EventIds.EntityDied, _autoCore.OnEntityDied);
+            _bus.Subscribe(EventIds.WorkFailed, _aiCore.OnWorkFailed); // B2b:失败冷却/换目标
         }
 
         /// <summary>原 Create 第 8 步:触发点订阅(TriggerDispatcher 订阅全部触发点映射的事实事件)。</summary>

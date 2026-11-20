@@ -131,8 +131,12 @@ namespace SimCore.Domain.AICore
             _morality = morality;
         }
 
-        /// <summary>每 tick 起始由 SimEngine 调用(时钟口径)。</summary>
-        public void BeginTick(ulong tick) => _tick = tick;
+        /// <summary>每 tick 起始由 SimEngine 调用(时钟口径);顺带回收过期作业占用。</summary>
+        public void BeginTick(ulong tick)
+        {
+            _tick = tick;
+            PruneWorkState();
+        }
 
         /// <summary>设置玩家实体(索敌/跟随基准)。</summary>
         public void SetPlayer(EntityId player) => _player = player;
@@ -144,6 +148,7 @@ namespace SimCore.Domain.AICore
             _leaderNextOrderTick.Clear();
             _workAccepted.Clear();
             _workRejected.Clear();
+            ResetWorkState();
             _player = default;
         }
 
@@ -178,26 +183,9 @@ namespace SimCore.Domain.AICore
             }
             var payload = _arena.GetRef<TaskAssignPayload>(ev.Payload);
             ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(target);
-            if (queue.Count >= Buf8<uint>.Capacity)
-            {
-                SimLog.Debug($"0x190 拒绝:{target} 任务队列满");
-                return;
-            }
             // M4:按优先级降序插入(同优先级保持插入顺序,确定性)。
-            uint packed = (uint)(payload.TaskType << 24) | (payload.Target.Value & 0x00FFFFFF);
-            int pos = queue.Count;
-            for (int i = 0; i < queue.Count; i++)
-            {
-                if (queue.Priorities[i] < payload.Priority) { pos = i; break; }
-            }
-            for (int j = queue.Count; j > pos; j--)
-            {
-                queue.TaskRefs[j] = queue.TaskRefs[j - 1];
-                queue.Priorities[j] = queue.Priorities[j - 1];
-            }
-            queue.TaskRefs[pos] = packed;
-            queue.Priorities[pos] = payload.Priority;
-            queue.Count++;
+            if (!TryEnqueueTask(ref queue, payload.TaskType, payload.Target, payload.Priority))
+                SimLog.Debug($"0x190 拒绝:{target} 任务队列满");
         }
 
         /// <summary>任务失败回滚:移除队首任务并广播 0x198(success=false)。</summary>
@@ -400,8 +388,9 @@ namespace SimCore.Domain.AICore
                 ? WeightOf(in brain, UtilityAction.Combat) : 0;
             int gatherScore = 0;
             Cell gatherCell = default;
+            // B2b:传入 worker——队友的采集决策必须过工作区门控(宠物经 IsWorkGated 放行)。
             if (WeightOf(in brain, UtilityAction.Gather) > 0
-                && FindNearestGatherable(pos, out gatherCell, vision))
+                && FindNearestGatherable(pos, out gatherCell, vision, id))
                 gatherScore = WeightOf(in brain, UtilityAction.Gather);
             int fleeScore = hostile.IsValid && WeightOf(in brain, UtilityAction.Flee) > 0
                 && _entityQuery.HpPct(id).Raw < Fp32.FromRatio(3, 10).Raw
@@ -458,15 +447,24 @@ namespace SimCore.Domain.AICore
 
         private void PublishGather(EntityId id, Cell cell)
         {
-            Cell pos = _world.Get<CompPosition>(id).Cell;
-            if (GridMath.Chebyshev(pos, cell) <= 2)
+            // B2b:队友的采集目标必须过工作区门控(兜底;选目标处已过滤)。
+            if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell)) return;
+            // B2b:该目标失败冷却中 → 原地等待,不重复下单/不重复计数;冷却满再试,连续失败换目标。
+            if (IsTargetCoolingDown(cell)) return;
+            if (!TryReserveCell(id, cell)) return; // 同格已归其他队友
+            if (MoveToWorkTarget(id, cell, TaskTypes.Gather, 2))
             {
                 NoteWork(id, accepted: true);
                 var payload = new GatherPayload(cell, GatherPayload.AutoTool);
                 uint h = _arena.Alloc(payload);
                 _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
+                // 节点采空(0x1C0 同步结算)→ 目标完成,释放占用并清冷却。
+                if (_content.GatherableOfTerrain(_worldQuery.GetBlock(cell)) == 0)
+                {
+                    NoteTargetSuccess(cell);
+                    ReleaseCell(id);
+                }
             }
-            else StepTowards(id, cell);
         }
 
         private void MoveAwayFrom(EntityId id, Cell threat)
@@ -476,27 +474,6 @@ namespace SimCore.Domain.AICore
             int dy = Math.Sign(pos.Y - threat.Y);
             if (dx == 0 && dy == 0) dx = 1;
             StepTowards(id, new Cell(pos.X + dx * 2, pos.Y + dy * 2));
-        }
-
-        /// <summary>距实体 vision 内最近的自有地块(优先成熟);用于 NPC 农活评分。</summary>
-        private bool FindOwnedPlot(EntityId id, int vision, out int plotId, out Cell cell, out bool mature)
-        {
-            EntityId owner = _world.Has<CompTaming>(id) ? _world.Get<CompTaming>(id).Tamer : id;
-            plotId = 0;
-            cell = default;
-            mature = false;
-            Cell pos = _world.Get<CompPosition>(id).Cell;
-            for (int i = 0; i < _farm.PlotCount; i++)
-            {
-                DomainFarm.PlotView plot = _farm.GetPlotAt(i);
-                if (plot.Owner != owner || plot.CropId == 0) continue;
-                // B2a:区域外的地块不进入评分(无工作区 = 无目标)。
-                if (!_worldCore.IsCellInWorkAreaOf(id, plot.Cell)) continue;
-                if (GridMath.Chebyshev(pos, plot.Cell) > vision) continue;
-                if (plot.Mature) { plotId = plot.PlotId; cell = plot.Cell; mature = true; return true; }
-                if (plotId == 0) { plotId = plot.PlotId; cell = plot.Cell; mature = false; }
-            }
-            return plotId != 0;
         }
 
         /// <summary>M4 作息:有 schedules 数据按工作时段;无数据沿用昼夜。</summary>
@@ -541,11 +518,16 @@ namespace SimCore.Domain.AICore
                 if (npc.Role == NpcRoles.Farmer)
                 {
                     // B2a:无工作区的队员不派农活(避免派发即被门控丢弃的周期噪声)。
-                    if (_worldCore.HasWorkArea(member) && !HasTask(member, TaskTypes.Farm))
+                    if (_worldCore.HasWorkArea(member))
                     {
-                        var task = new TaskAssignPayload((ushort)TaskTypes.Farm, default, id, 50);
-                        uint th = _arena.Alloc(task);
-                        _bus.Publish(SimEvent.Directed(EventIds.TaskAssignRequest, member, id, Fp32.Zero, th));
+                        // B2b:队长按工作区派采集(区内无可采目标时不派,避免空转)。
+                        EnsureGatherTask(member, id);
+                        if (!HasTask(member, TaskTypes.Farm))
+                        {
+                            var task = new TaskAssignPayload((ushort)TaskTypes.Farm, default, id, 50);
+                            uint th = _arena.Alloc(task);
+                            _bus.Publish(SimEvent.Directed(EventIds.TaskAssignRequest, member, id, Fp32.Zero, th));
+                        }
                     }
                     continue; // 农户走任务队列,不再被跟随令覆盖
                 }
@@ -573,9 +555,13 @@ namespace SimCore.Domain.AICore
             Cell pos = _world.Get<CompPosition>(id).Cell;
             // B2a:绑定只由玩家指派(<see cref="SimEngine.BindNpcToWorkArea"/>),路过不自动绑定。
             var home = new Cell(npc.HomeX, npc.HomeY);
-            bool working = IsWorkTime(npc.Role);
+            bool onSchedule = IsWorkTime(npc.Role);
+            // B2b:玩家把农夫指派到工作区 = 明确的生产指令,按指令持续干活(作息状态仍照实上报);
+            // 未指派的 NPC 仍按 M4 作息归家。
+            bool working = onSchedule
+                || (npc.Role == NpcRoles.Farmer && _worldCore.HasWorkArea(id));
             ref CompAI ai = ref _world.Get<CompAI>(id);
-            ai.ScheduleState = (byte)(working ? (npc.Role == NpcRoles.Guard ? 2 : 0) : 1);
+            ai.ScheduleState = (byte)(onSchedule ? (npc.Role == NpcRoles.Guard ? 2 : 0) : 1);
 
             if (!working)
             {
@@ -586,6 +572,18 @@ namespace SimCore.Domain.AICore
 
             // NPC 自身也受小队指令/任务队列驱动(队长派发的农活最终由这里执行)。
             if (TickSquad(id)) return;
+            if (npc.Role == NpcRoles.Farmer)
+            {
+                // 显式任务(优先级 > 0)先过门控:自主农活每 tick 返回 true,若排在前面会把
+                // 队列里的任务饿死,区外目标既不被接取也不被拒绝。自动采集固定用最低优先级
+                // 0(EnsureGatherTask),仍让位于区内农活。
+                if (HeadTaskPriority(id) > 0 && TickTask(id)) return;
+                // B2b:区内农活(收成熟/浇水/播种)优先于采集;确实无事可做才执行采集任务,
+                // 否则采集任务常驻会把农夫永久锁在树上、再也不碰农田。
+                if (TickFarmer(id)) return;
+                // 绑定工作区的农户按区自动持有一条采集任务(玩家指派即队长),完成后续派。
+                EnsureGatherTask(id, _player);
+            }
             if (TickTask(id)) return;
 
             // M4 NPC 队长:按角色向队员下达小队指令/劳动任务(节流 60 tick)。
@@ -610,27 +608,34 @@ namespace SimCore.Domain.AICore
             }
         }
 
-        /// <summary>农民:收获成熟地块 &gt; 浇水 &gt; 播种(以工作区锚点为中心的 4 格内空草地)。</summary>
-        private void TickFarmer(EntityId id)
+        /// <summary>
+        /// 农民:收获成熟地块 &gt; 浇水 &gt; 播种(以工作区锚点为中心的 4 格内空草地)。
+        /// 返回 true = 本 tick 已认领农活(含走向目标);false = 区里没有可干农活。
+        /// </summary>
+        private bool TickFarmer(EntityId id)
         {
             // B2a:没有任何工作区的队友不自动生产(跟随/闲逛不受影响)。
-            if (!_worldCore.TryGetWorkAreaOf(id, out DomainWorld.WorkAreaView area)) return;
+            if (!_worldCore.TryGetWorkAreaOf(id, out DomainWorld.WorkAreaView area)) return false;
             int maturePlot = 0;
             Cell matureCell = default;
+            EntityId matureOwner = default;
             int dryPlot = 0;
             Cell dryCell = default;
             int ownedPlots = 0;
             for (int i = 0; i < _farm.PlotCount; i++)
             {
                 DomainFarm.PlotView plot = _farm.GetPlotAt(i);
-                if (plot.Owner != id || plot.CropId == 0) continue;
+                // B2b:区内地块归属本人或工作区主人(玩家)都算作业面。
+                if (!IsWorkPlotOwner(plot.Owner, id, area.Owner) || plot.CropId == 0) continue;
                 // B2a:区域外的地块不接活。
                 if (!_worldCore.IsCellInWorkAreaOf(id, plot.Cell)) continue;
-                ownedPlots++;
+                if (plot.Owner == id) ownedPlots++;
+                if (IsReservedByOther(id, plot.Cell)) continue;
                 if (plot.Mature && maturePlot == 0)
                 {
                     maturePlot = plot.PlotId;
                     matureCell = plot.Cell;
+                    matureOwner = plot.Owner;
                 }
                 else if (!plot.Mature && dryPlot == 0
                          && plot.Moisture.Raw < Fp32.FromRatio(1, 4).Raw)
@@ -642,45 +647,45 @@ namespace SimCore.Domain.AICore
 
             if (maturePlot != 0)
             {
-                if (GridMath.Chebyshev(_world.Get<CompPosition>(id).Cell, matureCell) > 3)
-                    StepTowards(id, matureCell);
-                else
-                {
-                    NoteWork(id, accepted: true);
-                    var payload = new DomainFarm.HarvestPayload(maturePlot);
-                    uint h = _arena.Alloc(payload);
-                    _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, id, id, Fp32.Zero, h));
-                }
-                return;
+                if (!TryReserveCell(id, matureCell)) return true;
+                if (!MoveToWorkTarget(id, matureCell, TaskTypes.Farm, 3)) return true;
+                NoteWork(id, accepted: true);
+                // 玩家名下的地:以主人为执行者(产出归主人、不触发偷窃上报),模式 1 免距离校验。
+                EntityId actor = matureOwner == id ? id : matureOwner;
+                var payload = new DomainFarm.HarvestPayload(maturePlot,
+                    actor == id ? (byte)0 : (byte)1);
+                uint h = _arena.Alloc(payload);
+                _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, actor, actor, Fp32.Zero, h));
+                NoteTargetSuccess(matureCell);
+                ReleaseCell(id);
+                return true;
             }
             if (dryPlot != 0)
             {
-                if (GridMath.Chebyshev(_world.Get<CompPosition>(id).Cell, dryCell) > 3)
-                    StepTowards(id, dryCell);
-                else
-                {
-                    NoteWork(id, accepted: true);
-                    var payload = new DomainFarm.WaterPayload(dryPlot, Fp32.FromRatio(2, 5), 1);
-                    uint h = _arena.Alloc(payload);
-                    _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, id, id, Fp32.Zero, h));
-                }
-                return;
+                if (!TryReserveCell(id, dryCell)) return true;
+                if (!MoveToWorkTarget(id, dryCell, TaskTypes.Farm, 3)) return true;
+                NoteWork(id, accepted: true);
+                var payload = new DomainFarm.WaterPayload(dryPlot, Fp32.FromRatio(2, 5), 1);
+                uint h = _arena.Alloc(payload);
+                _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, id, id, Fp32.Zero, h));
+                NoteTargetSuccess(dryCell);
+                ReleaseCell(id);
+                return true;
             }
 
             // 播种:先找随身种子,再找工作区锚点附近空草地;每名农民最多照料 4 块地。
-            if (ownedPlots >= MaxNpcFarmPlots) return;
+            if (ownedPlots >= MaxNpcFarmPlots) return false;
             ushort seed = FindSeedItem(id);
-            if (seed == 0) return;
-            if (!FindFarmCell(area.Anchor, id, out Cell cell)) return;
-            if (GridMath.Chebyshev(_world.Get<CompPosition>(id).Cell, cell) > 3)
-            {
-                StepTowards(id, cell);
-                return;
-            }
+            if (seed == 0) return false;
+            if (!FindFarmCell(area.Anchor, id, out Cell cell)) return false;
+            if (!TryReserveCell(id, cell)) return true;
+            if (!MoveToWorkTarget(id, cell, TaskTypes.Farm, 3)) return true;
             NoteWork(id, accepted: true);
             var plant = new DomainFarm.PlantPayload(cell, seed);
             uint ph = _arena.Alloc(plant);
             _bus.Publish(SimEvent.Directed(EventIds.PlantRequest, id, id, Fp32.Zero, ph));
+            ReleaseCell(id);
+            return true;
         }
 
         /// <summary>守卫:玩家道德进入敌视/通缉后追击攻击;否则在岗位待命。</summary>
@@ -694,20 +699,6 @@ namespace SimCore.Domain.AICore
             if (dist > AggroRadius * 2) return;
             if (dist <= 1) _combatCore.OnBasicAttackCommand(id, _player); // 近身才锁定攻击
             StepTowards(id, playerCell);
-        }
-
-        /// <summary>随身第一件可种植种子(0 = 无)。</summary>
-        private ushort FindSeedItem(EntityId id)
-        {
-            Span<DomainItem.ItemStackView> stacks = stackalloc DomainItem.ItemStackView[DomainItem.ItemCore.MaxSlots];
-            int n = _items.CopyInventory(id, stacks);
-            for (int i = 0; i < n; i++)
-            {
-                if (!_content.TryGetItem(stacks[i].ItemId, out ItemDto item)) continue;
-                if ((item.Tags & ItemTags.Seed) == 0) continue;
-                if (_content.CropOfSeed(stacks[i].ItemId) != 0) return stacks[i].ItemId;
-            }
-            return 0;
         }
 
         /// <summary>工作区锚点附近空草地(螺旋环序,确定性;不含已有地块/采集物/石地)。</summary>
@@ -727,6 +718,7 @@ namespace SimCore.Domain.AICore
                         if (_worldQuery.NaturalBase(c) != DomainWorld.BlockIds.Grass) continue;
                         if (_worldQuery.GetBlock(c) != DomainWorld.BlockIds.Grass) continue;
                         if (_farm.PlotIdAtCell(c) != 0) continue;
+                        if (IsReservedByOther(worker, c)) continue;
                         found = c;
                         return true;
                     }

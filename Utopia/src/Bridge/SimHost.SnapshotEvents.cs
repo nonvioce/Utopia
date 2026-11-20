@@ -240,6 +240,14 @@ namespace Utopia.Bridge
             bus.Subscribe(EventIds.MutationCured, OnMutationCured);
             // M5
             bus.Subscribe(EventIds.AchievementUnlocked, OnAchievementUnlocked);
+            // B2b
+            bus.Subscribe(EventIds.WorkFailed, OnWorkFailed);
+        }
+
+        private void OnWorkFailed(in SimEvent ev)
+        {
+            var p = _engine!.Arena.GetRef<WorkFailedPayload>(ev.Payload);
+            Add(EventWorkFailed, p.Worker.Value, 0, p.Cell.X, p.Cell.Y, p.TaskKind, p.Reason, 0, false, 0);
         }
 
         private void OnAchievementUnlocked(in SimEvent ev)

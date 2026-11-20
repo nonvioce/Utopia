@@ -269,6 +269,8 @@ namespace SimCore.Infra
         public const ushort TaskCompleted = 0x198;
         /// <summary>0x199 对话开始事实。</summary>
         public const ushort DialogueStarted = 0x199;
+        /// <summary>0x19A 生产失败事实(B2b:T=执行者;采集/农活无法执行,表现层提示)。</summary>
+        public const ushort WorkFailed = 0x19A;
 
         // ---- AutoCore(0x1A0-0x1AF)----
         /// <summary>0x1A0 机器放置请求。</summary>

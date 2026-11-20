@@ -335,4 +335,56 @@ namespace SimCore.Infra
             Count = (byte)Math.Min((int)count, Buf8<DropItem>.Capacity);
         }
     }
+
+    // ==================== 0x19A 生产失败(B2b) ====================
+
+    /// <summary>
+    /// 0x19A WorkFailed 失败原因(跨域共享:AICore/GatheringCore 发布,表现层映射文案)。
+    /// 0 保留为「未分类」,新增原因只在末尾追加(事件载荷 ABI)。
+    /// </summary>
+    public static class WorkFailureReasons
+    {
+        /// <summary>缺工具(目标要求工具,执行者背包没有)。</summary>
+        public const byte NoTool = 1;
+        /// <summary>工具等级不足。</summary>
+        public const byte ToolTier = 2;
+        /// <summary>工具类型不符。</summary>
+        public const byte ToolType = 3;
+        /// <summary>采集熟练度不足。</summary>
+        public const byte Proficiency = 4;
+        /// <summary>超出操作距离(请求被拒)。</summary>
+        public const byte OutOfReach = 5;
+        /// <summary>走不到(被挡/长时间无进展)。</summary>
+        public const byte Unreachable = 6;
+    }
+
+    /// <summary>0x19A 生产类别(表现层据此区分提示文案;与 AICore.TaskTypes 解耦)。</summary>
+    public static class WorkTaskKinds
+    {
+        /// <summary>采集。</summary>
+        public const byte Gather = 1;
+        /// <summary>农活(收获/浇水/播种)。</summary>
+        public const byte Farm = 2;
+    }
+
+    /// <summary>0x19A WorkFailed 载荷(B2b):队友生产目标执行失败,供表现层提示。</summary>
+    public readonly struct WorkFailedPayload
+    {
+        /// <summary>执行者(队友)。</summary>
+        public readonly EntityId Worker;
+        /// <summary>失败目标格(采集格 / 地块格)。</summary>
+        public readonly Cell Cell;
+        /// <summary>生产类别(<see cref="WorkTaskKinds"/>)。</summary>
+        public readonly byte TaskKind;
+        /// <summary>失败原因(<see cref="WorkFailureReasons"/>)。</summary>
+        public readonly byte Reason;
+
+        public WorkFailedPayload(EntityId worker, Cell cell, byte taskKind, byte reason)
+        {
+            Worker = worker;
+            Cell = cell;
+            TaskKind = taskKind;
+            Reason = reason;
+        }
+    }
 }

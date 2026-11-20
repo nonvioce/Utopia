@@ -45,6 +45,19 @@ const PESTICIDE_APPLIED := 40
 const ACHIEVEMENT_UNLOCKED := 41
 const CROP_WITHERED := 42
 const CROP_REGROWN := 43
+const WORK_FAILED := 44
+
+## B2b:WorkFailed 生产类别(与 SimCore.Infra.WorkTaskKinds 一一对应)
+const WORK_TASK_GATHER := 1
+const WORK_TASK_FARM := 2
+
+## B2b:WorkFailed 失败原因(与 SimCore.Infra.WorkFailureReasons 一一对应)
+const WORK_NO_TOOL := 1
+const WORK_TOOL_TIER := 2
+const WORK_TOOL_TYPE := 3
+const WORK_PROFICIENCY := 4
+const WORK_OUT_OF_REACH := 5
+const WORK_UNREACHABLE := 6
 
 const TRANSFER_PICKUP := 0
 const TRANSFER_CONSUME := 1

@@ -161,8 +161,34 @@ func _handle_event(ev: Dictionary) -> void:
 			_event_quest(ev)
 		EventKind.MACHINE_STATE, EventKind.MACHINE_REMOVED, EventKind.MUTATION_CURED:
 			_event_machine(ev)
+		EventKind.WORK_FAILED:
+			_event_work(ev)
 		_:
 			pass
+
+
+## B2b:队友生产失败提示(缺工具/等级不足/走不到)。
+func _event_work(ev: Dictionary) -> void:
+	var reason := int(ev.get("q", 0))
+	var why := ""
+	match reason:
+		EventKind.WORK_NO_TOOL:
+			why = "缺工具"
+		EventKind.WORK_TOOL_TIER:
+			why = "工具等级不足"
+		EventKind.WORK_TOOL_TYPE:
+			why = "工具类型不符"
+		EventKind.WORK_PROFICIENCY:
+			why = "采集熟练度不足"
+		EventKind.WORK_OUT_OF_REACH:
+			why = "距离太远"
+		EventKind.WORK_UNREACHABLE:
+			why = "走不到"
+		_:
+			why = "无法执行"
+	var task := "采集" if int(ev.get("i", 0)) == EventKind.WORK_TASK_GATHER else "农活"
+	toast("队友%s失败:%s(格 %d,%d)" % [task, why, int(ev.get("x", 0)), int(ev.get("y", 0))],
+		"warn")
 
 
 func _event_progress(ev: Dictionary) -> void:
