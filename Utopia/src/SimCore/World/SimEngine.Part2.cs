@@ -210,6 +210,8 @@ namespace SimCore.World
                 _aiCore.SetPlayer(Player);
                 // 城镇 NPC 暂不启用:读档后由 SimHost 移除旧档中的 NPC。
             }
+            // B2a:各域重建完成后自愈工作区(丢弃幽灵区/悬空绑定,释放过期名额)。
+            _worldCore.ValidateWorkAreasAfterLoad();
             BuildSnapshot();
         }
 

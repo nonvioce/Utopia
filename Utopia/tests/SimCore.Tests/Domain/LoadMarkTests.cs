@@ -183,8 +183,7 @@ namespace SimCore.Tests.Domain
             engine.GrantItem(engine.Player, item, 8);
 
             int max = DomainWorld.WorldCore.LoadMarkPerPlayerMax;
-            Assert.Equal(4, max);
-            Assert.Equal(16, DomainWorld.WorldCore.LoadMarkPerSaveMax);
+            Assert.Equal(4, max); // 单机单存档单人:单一上限 4
 
             for (int i = 0; i < max; i++)
             {
@@ -209,24 +208,41 @@ namespace SimCore.Tests.Domain
         }
 
         [Fact]
-        public void 加载标记_单存档十六上限_跨玩家共享()
+        public void 加载标记_单存档总数上限四_跨玩家共享()
         {
             SimEngine engine = NewEngine();
-            for (int owner = 0; owner < 4; owner++)
+            int max = DomainWorld.WorldCore.LoadMarkPerPlayerMax;
+            // 两名玩家各占 2 个,合计达到单存档上限 4。
+            for (int owner = 0; owner < 2; owner++)
             {
                 var id = EntityId.FromParts(1000 + owner, 1);
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 2; i++)
                 {
                     var cp = new ChunkPos(10 + owner * 5 + i, 40);
                     Assert.True(engine.WorldCore.DebugPinChunk(cp.Origin(), id));
                 }
             }
-            Assert.Equal(DomainWorld.WorldCore.LoadMarkPerSaveMax, engine.WorldCore.PinnedChunkCount);
+            Assert.Equal(max, engine.WorldCore.PinnedChunkCount);
 
             var extraOwner = EntityId.FromParts(2000, 1);
             Assert.False(engine.WorldCore.DebugPinChunk(new ChunkPos(40, 40).Origin(), extraOwner));
             Assert.Contains("单存档", engine.WorldCore.LastLoadMarkError);
-            Assert.Equal(DomainWorld.WorldCore.LoadMarkPerSaveMax, engine.WorldCore.PinnedChunkCount);
+            Assert.Equal(max, engine.WorldCore.PinnedChunkCount);
+        }
+
+        [Fact]
+        public void 常加载_无有效玩家_只模拟常加载集合()
+        {
+            // L2 回归:无有效玩家时不得退化为全图模拟,否则「队友只在工作区内干活」会失效。
+            SimEngine engine = SimEngine.Create(DataDir(), 20261120);
+            Assert.False(engine.Player.IsValid);
+            var pinned = new ChunkPos(20, 20);
+            var owner = EntityId.FromParts(1000, 1);
+            Assert.True(engine.WorldCore.DebugPinChunk(pinned.Origin(), owner));
+
+            Assert.True(engine.WorldCore.IsCellSimulated(pinned.Origin()), "常加载集合应继续模拟");
+            Assert.False(engine.WorldCore.IsCellSimulated(new Cell(0, 0)), "无玩家时普通格不应模拟");
+            Assert.False(engine.WorldCore.IsCellSimulated(new Cell(400, 400)));
         }
 
         [Fact]

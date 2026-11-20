@@ -3,7 +3,9 @@ using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
 using SimCore.Components;
+using SimCore.Domain.AICore;
 using SimCore.Infra;
+using SimCore.Mech;
 using SimCore.Save;
 using SimCore.World;
 using Xunit;
@@ -60,6 +62,29 @@ namespace SimCore.Tests.Domain
             engine.Tick();
         }
 
+        private static void AssignTask(SimEngine engine, EntityId npc, ushort type)
+        {
+            engine.Arena.Reset();
+            uint h = engine.Arena.Alloc(new TaskAssignPayload(type, default, engine.Player, 50));
+            engine.Bus.Publish(SimEvent.Directed(EventIds.TaskAssignRequest, npc, engine.Player, Fp32.Zero, h));
+        }
+
+        private static bool TryFindGatherable(SimEngine engine, Cell center, int radius, out Cell found)
+        {
+            for (int r = 1; r <= radius; r++)
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+                        var c = new Cell(center.X + dx, center.Y + dy);
+                        if (engine.Content.GatherableOfTerrain(engine.WorldCore.GetBlock(c)) == 0) continue;
+                        found = c;
+                        return true;
+                    }
+            found = default;
+            return false;
+        }
+
         private static void RewriteSave(string root, Action<JsonObject> mutate)
         {
             string metaPath = Path.Combine(root, "slot1", "meta.json");
@@ -98,8 +123,9 @@ namespace SimCore.Tests.Domain
         }
 
         [Fact]
-        public void 工作区_区域外目标被拒_跨区寻路不接()
+        public void 工作区_绑定不限制人身移动_区外仍可寻路()
         {
+            // BLOCKER 1 回归:工作区只过滤生产目标,不限制归家/跟随/追击等移动。
             SimEngine engine = NewEngine();
             Cell anchor = engine.World.Get<CompPosition>(engine.Player).Cell;
             Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
@@ -114,11 +140,44 @@ namespace SimCore.Tests.Domain
             if (engine.World.Has<CompMovement>(npc))
             {
                 engine.WorldCore.OnMoveTo(npc, outside);
-                Assert.False(engine.WorldCore.HasPath(npc, out _), "跨工作区目标不应生成路径");
+                Assert.True(engine.WorldCore.HasPath(npc, out Cell goal), "区外目标应照常生成路径");
+                Assert.Equal(outside, goal);
                 engine.WorldCore.OnMoveTo(npc, inside);
-                Assert.True(engine.WorldCore.HasPath(npc, out Cell goal));
+                Assert.True(engine.WorldCore.HasPath(npc, out goal));
                 Assert.Equal(inside, goal);
             }
+        }
+
+        [Fact]
+        public void 工作区_玩家指派与按人解绑_不影响他人()
+        {
+            SimEngine engine = NewEngine();
+            Cell cell = engine.World.Get<CompPosition>(engine.Player).Cell;
+            Assert.True(TryFindGrassCell(engine, cell, 3, out cell));
+            engine.GrantItem(engine.Player, engine.Content.ItemIdOf("item:workarea"), 1);
+            Place(engine, cell);
+            Assert.True(engine.WorldCore.TryGetWorkAreaAt(cell, out DomainWorld.WorkAreaView area));
+
+            EntityId a = engine.SpawnNpc(new Cell(cell.X + 1, cell.Y), NpcRoles.Farmer, 0);
+            EntityId b = engine.SpawnNpc(new Cell(cell.X, cell.Y + 1), NpcRoles.Farmer, 1);
+            // 只有玩家指派才绑定(不再有「路过即绑」)。
+            Assert.True(engine.BindNpcToWorkArea(a, cell));
+            Assert.True(engine.BindNpcToWorkArea(b, cell));
+            Assert.True(engine.BindNpcToWorkArea(a, cell)); // 幂等
+            Assert.Equal(2, engine.WorldCore.TryGetWorkAreaOf(a, out DomainWorld.WorkAreaView view) ? view.TeammateCount : 0);
+
+            // 按人解绑:只影响 a。
+            Assert.True(engine.UnbindNpcFromWorkArea(a));
+            Assert.False(engine.WorldCore.HasWorkArea(a));
+            Assert.True(engine.WorldCore.HasWorkArea(b));
+            Assert.True(engine.WorldCore.TryGetWorkAreaOf(b, out view));
+            Assert.Equal(1, view.TeammateCount);
+            Assert.True(engine.UnbindNpcFromWorkArea(a)); // 幂等:未绑定也成功
+            Assert.True(engine.WorldCore.TryGetWorkAreaAt(cell, out _));
+
+            // 不存在的锚点 / 非 NPC 目标:拒绝。
+            Assert.False(engine.BindNpcToWorkArea(a, new Cell(cell.X + 50, cell.Y + 50)));
+            Assert.False(engine.BindNpcToWorkArea(engine.Player, cell));
         }
 
         [Fact]
@@ -164,6 +223,8 @@ namespace SimCore.Tests.Domain
         {
             SimEngine engine = NewEngine();
             int max = DomainWorld.WorldCore.WorkAreaPerSaveMax;
+            Assert.Equal(4, max); // B1.1:单机单存档单人,统一上限 4
+            Assert.Equal(4, DomainWorld.WorldCore.WorkAreaTeammateMax);
             for (int i = 0; i < max; i++)
                 Assert.True(engine.WorldCore.TryCreateWorkArea(new Cell(i * 40, 0), engine.Player,
                     out _));
@@ -217,9 +278,11 @@ namespace SimCore.Tests.Domain
                 SimEngine a = NewEngine(root);
                 Cell cell = a.World.Get<CompPosition>(a.Player).Cell;
                 Assert.True(TryFindGrassCell(a, cell, 3, out cell));
-                Assert.True(a.WorldCore.TryCreateWorkArea(cell, a.Player, out uint areaId));
+                a.GrantItem(a.Player, a.Content.ItemIdOf("item:workarea"), 1);
+                Place(a, cell);
+                Assert.True(a.WorldCore.TryGetWorkAreaAt(cell, out DomainWorld.WorkAreaView saved));
                 EntityId npc = a.SpawnNpc(new Cell(cell.X + 1, cell.Y), NpcRoles.Farmer, 0);
-                Assert.True(a.WorldCore.TryBindTeammate(areaId, npc));
+                Assert.True(a.BindNpcToWorkArea(npc, cell));
                 Assert.True(a.SaveGame(1));
 
                 var b = SimEngine.Create(DataDir(), 20261120, root);
@@ -255,6 +318,168 @@ namespace SimCore.Tests.Domain
             {
                 if (Directory.Exists(root)) Directory.Delete(root, true);
             }
+        }
+
+        [Fact]
+        public void 任务队列_采集任务只认工作区内的目标()
+        {
+            SimEngine engine = NewEngine();
+            Cell start = engine.World.Get<CompPosition>(engine.Player).Cell;
+            Assert.True(TryFindGatherable(engine, start, 8, out Cell gatherable));
+            Assert.True(TryFindGrassCell(engine, gatherable, 2, out Cell workerCell));
+
+            // 无工作区:采集任务被门控丢弃。
+            EntityId unbound = engine.SpawnNpc(workerCell, NpcRoles.Farmer, 0);
+            AssignTask(engine, unbound, TaskTypes.Gather);
+            engine.Tick();
+            Assert.True(engine.WorkRejectedCount(unbound) > 0, "无工作区不应接采集任务");
+
+            // 工作区不含采集物:同样丢弃。
+            Cell bare = FindBareCell(engine, start);
+            Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint farArea));
+            EntityId blocked = engine.SpawnNpc(bare, NpcRoles.Farmer, 1);
+            Assert.True(engine.WorldCore.TryBindTeammate(farArea, blocked));
+            AssignTask(engine, blocked, TaskTypes.Gather);
+            engine.Tick();
+            Assert.True(engine.WorkRejectedCount(blocked) > 0, "区外采集目标应被丢弃");
+
+            // 工作区包含采集物:接受,不增加拒绝计数。
+            Assert.True(engine.WorldCore.TryCreateWorkArea(gatherable, engine.Player, out uint nearArea));
+            EntityId worker = engine.SpawnNpc(workerCell, NpcRoles.Farmer, 2);
+            Assert.True(engine.WorldCore.TryBindTeammate(nearArea, worker));
+            AssignTask(engine, worker, TaskTypes.Gather);
+            engine.Tick();
+            Assert.Equal(0, engine.WorkRejectedCount(worker));
+        }
+
+        [Fact]
+        public void 任务队列_农活只认工作区内的自有地块()
+        {
+            SimEngine engine = NewEngine();
+            Cell playerCell = engine.World.Get<CompPosition>(engine.Player).Cell;
+            Assert.True(TryFindGrassCell(engine, playerCell, 4, out Cell anchor));
+            Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
+            EntityId farmer = engine.SpawnNpc(anchor, NpcRoles.Farmer, 0);
+            Assert.True(engine.WorldCore.TryBindTeammate(areaId, farmer));
+
+            // 先让农民在区内种出一块自有地块。
+            Cell plotCell = default;
+            int plotId = 0;
+            for (int i = 0; i < 600 && plotId == 0; i++)
+            {
+                engine.Tick();
+                for (int p = 0; p < engine.FarmPlots.PlotCount; p++)
+                {
+                    var plot = engine.FarmPlots.GetPlotAt(p);
+                    if (plot.Owner != farmer) continue;
+                    plotId = plot.PlotId;
+                    plotCell = plot.Cell;
+                    break;
+                }
+            }
+            Assert.NotEqual(0, plotId);
+
+            // 换绑到远处工作区后,自有地块在区外 → 农活任务被丢弃。
+            Cell bare = FindBareCell(engine, playerCell);
+            Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint farArea));
+            Assert.True(engine.WorldCore.TryBindTeammate(farArea, farmer));
+            engine.World.Get<CompPosition>(farmer).Cell = plotCell; // 站在地块上,若门控失效会立刻接活
+            int before = engine.WorkRejectedCount(farmer);
+            AssignTask(engine, farmer, TaskTypes.Farm);
+            engine.Tick();
+            Assert.True(engine.WorkRejectedCount(farmer) > before, "区外自有地块不应被农活任务接取");
+        }
+
+        [Fact]
+        public void 工作区_NPC死亡后名额释放()
+        {
+            SimEngine engine = NewEngine();
+            Cell anchor = engine.World.Get<CompPosition>(engine.Player).Cell;
+            Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
+
+            var mates = new EntityId[DomainWorld.WorldCore.WorkAreaTeammateMax];
+            for (int i = 0; i < mates.Length; i++)
+            {
+                mates[i] = engine.SpawnNpc(new Cell(anchor.X + 1 + i, anchor.Y), NpcRoles.Farmer, (byte)i);
+                Assert.True(engine.WorldCore.TryBindTeammate(areaId, mates[i]));
+            }
+            EntityId fifth = engine.SpawnNpc(new Cell(anchor.X + 9, anchor.Y), NpcRoles.Farmer, 9);
+            Assert.False(engine.WorldCore.TryBindTeammate(areaId, fifth)); // 满员
+
+            // 击杀一名队友 → 回收后名额应释放。
+            engine.Arena.Reset();
+            uint h = engine.Arena.Alloc(new DamagePayload(DamageType.True, 0));
+            engine.Bus.Publish(SimEvent.Directed(EventIds.DamageRequest, mates[0], default,
+                Fp32.FromInt(9999), h));
+            engine.Tick();
+            engine.Tick();
+
+            Assert.False(engine.World.Exists(mates[0]));
+            Assert.False(engine.WorldCore.HasWorkArea(mates[0]));
+            Assert.True(engine.WorldCore.TryBindTeammate(areaId, fifth), "死亡队友应释放名额");
+        }
+
+        [Fact]
+        public void 工作区_读档丢弃幽灵区与悬空绑定()
+        {
+            string root = TempRoot();
+            try
+            {
+                SimEngine a = NewEngine(root);
+                Cell cell = a.World.Get<CompPosition>(a.Player).Cell;
+                Assert.True(TryFindGrassCell(a, cell, 3, out cell));
+                a.GrantItem(a.Player, a.Content.ItemIdOf("item:workarea"), 1);
+                Place(a, cell);
+                EntityId npc = a.SpawnNpc(new Cell(cell.X + 1, cell.Y), NpcRoles.Farmer, 0);
+                Assert.True(a.BindNpcToWorkArea(npc, cell));
+                Assert.True(a.SaveGame(1));
+
+                RewriteSave(root, world =>
+                {
+                    var arr = (JsonArray)world["work_areas"]!;
+                    var area = (JsonObject)arr[0]!;
+                    area["teammates"] = new JsonArray(JsonValue.Create(999999u));
+                    arr.Add(new JsonObject
+                    {
+                        ["id"] = 99u,
+                        ["x"] = 1234,
+                        ["y"] = 1234,
+                        ["radius"] = 8,
+                        ["owner"] = a.Player.Value,
+                        ["teammates"] = new JsonArray(),
+                    });
+                });
+
+                var b = SimEngine.Create(DataDir(), 20261120, root);
+                Assert.True(b.LoadGame(1), b.LastLoadError + " | " + string.Join(" | ", SimLog.Recent(8)));
+                Assert.Equal(1, b.WorldCore.WorkAreaCount); // 幽灵区(无锚点方块)被丢弃
+                Assert.False(b.WorldCore.TryGetWorkAreaAt(new Cell(1234, 1234), out _));
+                Assert.True(b.WorldCore.TryGetWorkAreaAt(cell, out DomainWorld.WorkAreaView view));
+                Assert.Equal(0, view.TeammateCount); // 悬空队友被丢弃,名额释放
+
+                for (int i = 0; i < DomainWorld.WorldCore.WorkAreaTeammateMax; i++)
+                {
+                    EntityId fresh = b.SpawnNpc(new Cell(cell.X + 1 + i, cell.Y), NpcRoles.Farmer, (byte)i);
+                    Assert.True(b.BindNpcToWorkArea(fresh, cell), $"第 {i + 1} 个名额应可用");
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        /// <summary>找一块附近没有任何采集物的格子(用作「区外无目标」对照锚点)。</summary>
+        private static Cell FindBareCell(SimEngine engine, Cell from)
+        {
+            int radius = DomainWorld.WorldCore.WorkAreaDefaultRadius;
+            for (int step = 40; step <= 400; step += 40)
+            {
+                var c = new Cell(from.X + step, from.Y);
+                engine.WorldCore.EnsureLoaded(c);
+                if (!TryFindGatherable(engine, c, radius, out _)) return c;
+            }
+            return new Cell(from.X + 800, from.Y);
         }
     }
 }

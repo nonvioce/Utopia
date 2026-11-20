@@ -12,18 +12,15 @@ namespace SimCore.Domain.WorldCore
     /// 即使玩家走远也继续被模拟;集合只在放置/拆除/读档时变更。
     /// 各域统一经 <see cref="IsCellSimulated"/> 判断是否继续模拟。
     ///
-    /// <para>上限:每玩家 4 个、单存档 16 个(常量,超限拒绝并记录可读理由)。</para>
+    /// <para>上限:每玩家 4 个、单存档 4 个(单机单存档单人,统一为同一常量;超限拒绝并记录可读理由)。</para>
     /// <para>持久化:随世界分节保存;旧档无 <c>pinned_chunks</c> 字段按空集合处理。</para>
     /// </summary>
     public sealed partial class WorldCore
     {
         // ==================== 常量 ====================
 
-        /// <summary>每玩家最多常加载区块数。</summary>
+        /// <summary>单存档 / 每玩家最多常加载区块数(单机单存档单人,单一上限)。</summary>
         public const int LoadMarkPerPlayerMax = 4;
-
-        /// <summary>单存档最多常加载区块数。</summary>
-        public const int LoadMarkPerSaveMax = 16;
 
         // ==================== 状态 ====================
 
@@ -88,9 +85,9 @@ namespace SimCore.Domain.WorldCore
                 LastLoadMarkError = "该区块已是常加载";
                 return false;
             }
-            if (_pinnedChunks.Count >= LoadMarkPerSaveMax)
+            if (_pinnedChunks.Count >= LoadMarkPerPlayerMax)
             {
-                LastLoadMarkError = $"单存档常加载区块已达上限 {LoadMarkPerSaveMax}";
+                LastLoadMarkError = $"单存档常加载区块已达上限 {LoadMarkPerPlayerMax}";
                 return false;
             }
             int owned = 0;
@@ -173,7 +170,7 @@ namespace SimCore.Domain.WorldCore
             foreach (JsonNode? node in arr)
             {
                 if (node is not JsonObject o) continue;
-                if (_pinnedChunks.Count >= LoadMarkPerSaveMax) break;
+                if (_pinnedChunks.Count >= LoadMarkPerPlayerMax) break;
                 if (o["x"] is not JsonValue xv || !xv.TryGetValue(out int x)) continue;
                 if (o["y"] is not JsonValue yv || !yv.TryGetValue(out int y)) continue;
                 if (o["owner"] is not JsonValue ov || !ov.TryGetValue(out uint owner)) continue;

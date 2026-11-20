@@ -106,7 +106,15 @@ namespace Utopia.Bridge
         public bool is_cell_in_workarea(int npc, int x, int y)
             => _engine?.WorldCore.IsCellInWorkAreaOf(new EntityId((uint)npc), new Cell(x, y)) ?? false;
 
-        /// <summary>B2a 自检:把 NPC 绑定到其所在格的工作区。</summary>
+        /// <summary>B2a 玩家入口:把队友指派到指定锚点的工作区(仅玩家动作触发)。</summary>
+        public bool bind_npc_to_workarea(int npc, int x, int y)
+            => _engine != null && _engine.BindNpcToWorkArea(new EntityId((uint)npc), new Cell(x, y));
+
+        /// <summary>B2a 玩家入口:按队友解绑(不影响其他队友与区域)。</summary>
+        public bool unbind_npc_workarea(int npc)
+            => _engine != null && _engine.UnbindNpcFromWorkArea(new EntityId((uint)npc));
+
+        /// <summary>B2a 自检:把 NPC 指派到其所在格的工作区(等价于玩家就地指派)。</summary>
         public bool debug_bind_workarea(int npc)
             => _engine != null && _engine.BindNpcToWorkArea(new EntityId((uint)npc));
 

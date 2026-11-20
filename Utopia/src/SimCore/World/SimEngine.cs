@@ -454,13 +454,13 @@ namespace SimCore.World
             return true;
         }
 
+        /// <summary>移除所有城镇 NPC(用户要求出生点不再有四个静态 NPC;测试/数据驱动城镇可继续用 SpawnTownNpcs)。</summary>
+        public int RemoveTownNpcs() => _entityCore.RemoveNpcEntities();
+
         /// <summary>
         /// 生成城镇 NPC(商人/农民×2/守卫;持久实体,随存档保存)。
         /// 由表现层开档后调用(测试可选择性调用,避免影响纯 M0/M1 回归)。
         /// </summary>
-        /// <summary>移除所有城镇 NPC(用户要求出生点不再有四个静态 NPC;测试/数据驱动城镇可继续用 SpawnTownNpcs)。</summary>
-        public int RemoveTownNpcs() => _entityCore.RemoveNpcEntities();
-
         public int SpawnTownNpcs(Cell center)
         {
             int spawned = 0;
@@ -471,19 +471,37 @@ namespace SimCore.World
             return spawned;
         }
 
-        /// <summary>
-        /// 生成城镇 NPC(M2):human 种族、无职业、CompNpc/CompAI;农民带种子,
-        /// 商人带金币;持久实体(不挂 CompDespawnRule),随存档保存。
-        /// </summary>
         /// <summary>B2a:队友实际接活次数(自检/调试入口)。</summary>
         public int WorkAcceptedCount(EntityId npc) => _aiCore.WorkAcceptedCount(npc);
 
         /// <summary>B2a:队友因工作区门控被拒的取活次数(自检/调试入口)。</summary>
         public int WorkRejectedCount(EntityId npc) => _aiCore.WorkRejectedCount(npc);
 
-        /// <summary>B2a:把 NPC 绑定到其所在格的工作区(已绑定/不在区内返回 false)。</summary>
-        public bool BindNpcToWorkArea(EntityId npc) => _worldCore.AutoBindTeammate(npc);
+        /// <summary>
+        /// B2a:玩家把队友指派到指定锚点的工作区(绑定只由此入口触发,路过不会自动绑定)。
+        /// 无工作区/满员/目标不是 NPC 时返回 false。
+        /// </summary>
+        public bool BindNpcToWorkArea(EntityId npc, Cell anchor)
+        {
+            if (!_world.Exists(npc) || !_world.Has<CompPosition>(npc)) return false;
+            if (!_worldCore.TryGetWorkAreaAt(anchor, out DomainWorld.WorkAreaView area)) return false;
+            return _worldCore.TryBindTeammate(area.Id, npc);
+        }
 
+        /// <summary>B2a:玩家把队友指派到其当前所在格的工作区。</summary>
+        public bool BindNpcToWorkArea(EntityId npc)
+        {
+            if (!_world.Exists(npc) || !_world.Has<CompPosition>(npc)) return false;
+            return BindNpcToWorkArea(npc, _world.Get<CompPosition>(npc).Cell);
+        }
+
+        /// <summary>B2a:玩家按队友解绑(幂等;不影响其他队友与区域)。</summary>
+        public bool UnbindNpcFromWorkArea(EntityId npc) => _worldCore.UnbindTeammate(npc);
+
+        /// <summary>
+        /// 生成城镇 NPC(M2):human 种族、无职业、CompNpc/CompAI;农民带种子,
+        /// 商人带金币;持久实体(不挂 CompDespawnRule),随存档保存。
+        /// </summary>
         public EntityId SpawnNpc(Cell cell, byte role, byte nameIndex)
         {
             ushort human = _content.RaceIdOf("race:human");

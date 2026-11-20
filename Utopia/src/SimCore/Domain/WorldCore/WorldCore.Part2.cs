@@ -759,12 +759,13 @@ namespace SimCore.Domain.WorldCore
             JsonObject? s = r.Section("world");
             if (s == null) return;
             LoadLoadMarkSave(s); // B1:旧档缺字段 = 空集合
-            LoadWorkAreaSave(s); // B2a:旧档缺字段 = 无工作区
             if (s["region"] is JsonValue v)
             {
                 foreach (KeyValuePair<ChunkPos, Dictionary<long, ushort>> kv in RegionCodec.Decode(Convert.FromBase64String(v.GetValue<string>())))
                     _overrides[kv.Key] = kv.Value;
             }
+            // B2a:在区块覆盖读回后解析工作区,锚点方块校验才能看到玩家放置的标记。
+            LoadWorkAreaSave(s); // 旧档缺字段 = 无工作区
             if (s["weather"] is JsonObject weather)
             {
                 _weather = new WeatherSample(

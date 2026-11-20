@@ -347,12 +347,12 @@ func _run_workarea_demo() -> void:
 		int(bridge.get_block(cell.x, cell.y)), bridge.get_workarea_count(),
 		bridge.get_workarea_error(), bridge.get_workareas_json()])
 
-	# 生成一名农民队友(区域半径内),首次进入自动绑定。
+	# 生成一名农民队友(区域半径内),由玩家入口显式指派(不再路过即绑)。
 	var npc: int = bridge.debug_spawn_npc(cell.x + 2, cell.y, 1)
 	await _wait(0.2)
 	var bound: bool = bridge.debug_bind_workarea(npc)
 	await _wait(2.0)
-	print("[WorkAreaDemo] 队友=%d 绑定=%s 自动绑定=%s" % [
+	print("[WorkAreaDemo] 队友=%d 指派=%s 已绑定=%s" % [
 		npc, bound, bridge.has_workarea(npc)])
 	print("[WorkAreaDemo] 区域内目标数/区域外目标数/接活数 -> %s" %
 		bridge.debug_workarea_report(npc))

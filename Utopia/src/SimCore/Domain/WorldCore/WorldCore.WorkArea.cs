@@ -36,26 +36,30 @@ namespace SimCore.Domain.WorldCore
 
         /// <summary>格是否在工作区内(含边界)。</summary>
         public bool Contains(Cell c)
-            => Math.Max(Math.Abs(c.X - Anchor.X), Math.Abs(c.Y - Anchor.Y)) <= Radius;
+            => WorldCore.ContainsCell(Anchor, Radius, c);
     }
 
     /// <summary>
     /// B2a 工作区 v0:工作区对象、队友绑定与解绑。
     ///
-    /// <para>工作区 = {锚点格, 半径, 所属玩家, 绑定队友列表};放置「工作区标记」创建,
+    /// <para>工作区 = {锚点格, 半径, 所属玩家, 绑定队友列表};放置「役作碑」创建,
     /// 拆除标记销毁并解绑该区域所有队友。一个队友同一时间只绑定一个区域。</para>
+    ///
+    /// <para><b>绑定只由玩家动作触发</b>(<see cref="TryBindTeammate"/>):工作区不约束
+    /// 队友的人身移动,只约束其生产目标的选择。路过不会自动绑定。</para>
     ///
     /// <para>上限(常量,超限拒绝并写 <see cref="LastWorkAreaError"/>):
     /// 单存档 <see cref="WorkAreaPerSaveMax"/> 个、每工作区 <see cref="WorkAreaTeammateMax"/> 名队友。</para>
     ///
-    /// <para>持久化:随世界分节保存为 <c>work_areas</c>;旧档缺字段按空处理。</para>
+    /// <para>持久化:随世界分节保存为 <c>work_areas</c>;旧档缺字段按空处理。
+    /// 读档后由 <see cref="ValidateWorkAreasAfterLoad"/> 丢弃悬空绑定与幽灵工作区。</para>
     /// </summary>
     public sealed partial class WorldCore
     {
         // ==================== 常量 ====================
 
         /// <summary>单存档最多工作区数。</summary>
-        public const int WorkAreaPerSaveMax = 8;
+        public const int WorkAreaPerSaveMax = 4;
 
         /// <summary>每个工作区最多绑定队友数。</summary>
         public const int WorkAreaTeammateMax = 4;
@@ -133,21 +137,36 @@ namespace SimCore.Domain.WorldCore
         /// <summary>工作区锚点格(未找到返回 false)。</summary>
         public bool TryGetWorkAreaAt(Cell anchor, out WorkAreaView view)
         {
-            foreach (KeyValuePair<uint, WorkArea> kv in _workAreas)
+            if (TryFindWorkAreaIdAt(anchor, out uint id))
             {
-                if (kv.Value.Anchor != anchor) continue;
-                view = ToView(kv.Value);
+                view = ToView(_workAreas[id]);
                 return true;
             }
             view = default;
             return false;
         }
 
+        /// <summary>按锚点格线性查找工作区句柄(唯一查找入口)。</summary>
+        private bool TryFindWorkAreaIdAt(Cell anchor, out uint id)
+        {
+            foreach (KeyValuePair<uint, WorkArea> kv in _workAreas)
+            {
+                if (kv.Value.Anchor != anchor) continue;
+                id = kv.Key;
+                return true;
+            }
+            id = 0;
+            return false;
+        }
+
         private static WorkAreaView ToView(WorkArea area)
             => new WorkAreaView(area.Id, area.Anchor, area.Radius, area.Owner, area.Teammates.Count);
 
+        internal static bool ContainsCell(Cell anchor, int radius, Cell cell)
+            => Math.Max(Math.Abs(cell.X - anchor.X), Math.Abs(cell.Y - anchor.Y)) <= radius;
+
         private static bool Contains(WorkArea area, Cell cell)
-            => Math.Max(Math.Abs(cell.X - area.Anchor.X), Math.Abs(cell.Y - area.Anchor.Y)) <= area.Radius;
+            => ContainsCell(area.Anchor, area.Radius, cell);
 
         // ==================== 创建/销毁 ====================
 
@@ -186,14 +205,7 @@ namespace SimCore.Domain.WorldCore
         public int RemoveWorkAreaAt(Cell anchor)
         {
             LastWorkAreaError = string.Empty;
-            uint foundId = 0;
-            foreach (KeyValuePair<uint, WorkArea> kv in _workAreas)
-            {
-                if (kv.Value.Anchor != anchor) continue;
-                foundId = kv.Key;
-                break;
-            }
-            if (foundId == 0) return 0;
+            if (!TryFindWorkAreaIdAt(anchor, out uint foundId)) return 0;
             int unbound = _workAreas[foundId].Teammates.Count;
             for (int i = 0; i < _workAreas[foundId].Teammates.Count; i++)
                 _npcWorkArea.Remove(_workAreas[foundId].Teammates[i]);
@@ -204,7 +216,8 @@ namespace SimCore.Domain.WorldCore
         // ==================== 绑定/解绑 ====================
 
         /// <summary>
-        /// 把队友绑定到工作区。已绑定其他区域时换绑(一个队友只绑定一个区域);
+        /// 把队友绑定到工作区(<b>仅由玩家动作调用</b>)。已绑定其他区域时换绑
+        /// (一个队友只绑定一个区域);已绑定此区域为幂等成功。
         /// 目标区域满员/不存在/不是 NPC 时返回 false 并记录理由。
         /// </summary>
         public bool TryBindTeammate(uint areaId, EntityId npc)
@@ -220,50 +233,53 @@ namespace SimCore.Domain.WorldCore
                 LastWorkAreaError = "目标不是队友(NPC)";
                 return false;
             }
-            if (_npcWorkArea.TryGetValue(npc, out uint current) && current == areaId)
-            {
-                LastWorkAreaError = "该队友已绑定此工作区";
-                return false;
-            }
+            if (_npcWorkArea.TryGetValue(npc, out uint current) && current == areaId) return true;
             if (area.Teammates.Count >= WorkAreaTeammateMax)
             {
                 LastWorkAreaError = $"该工作区队友已达上限 {WorkAreaTeammateMax}";
                 return false;
             }
-            UnbindTeammate(npc); // 换绑:先从旧区域移除
+            if (_npcWorkArea.TryGetValue(npc, out uint oldArea)) RemoveFromArea(oldArea, npc); // 换绑
             area.Teammates.Add(npc);
             _npcWorkArea[npc] = areaId;
             return true;
         }
 
-        /// <summary>解绑队友(无绑定返回 false)。</summary>
+        /// <summary>解绑单个队友(幂等:未绑定也返回 true,并清空上次错误理由)。</summary>
         public bool UnbindTeammate(EntityId npc)
         {
-            if (!_npcWorkArea.TryGetValue(npc, out uint areaId)) return false;
+            LastWorkAreaError = string.Empty;
+            if (!_npcWorkArea.TryGetValue(npc, out uint areaId)) return true;
             _npcWorkArea.Remove(npc);
             if (_workAreas.TryGetValue(areaId, out WorkArea? area)) area.Teammates.Remove(npc);
             return true;
         }
 
-        /// <summary>
-        /// 首次进入时自动绑定:选包含该 NPC 当前格、且有容量的最小句柄工作区。
-        /// 已绑定/无匹配区域/非 NPC 时返回 false(不写错误理由,属正常「无工作区」状态)。
-        /// </summary>
-        public bool AutoBindTeammate(EntityId npc)
+        private void RemoveFromArea(uint areaId, EntityId npc)
         {
-            if (HasWorkArea(npc)) return true;
-            if (!IsTeammate(npc)) return false;
-            Cell pos = _world.Get<CompPosition>(npc).Cell;
-            var ids = new List<uint>(_workAreas.Keys);
-            ids.Sort();
-            for (int i = 0; i < ids.Count; i++)
+            _npcWorkArea.Remove(npc);
+            if (_workAreas.TryGetValue(areaId, out WorkArea? old)) old.Teammates.Remove(npc);
+        }
+
+        /// <summary>
+        /// 清理已离开世界/已死亡的队友绑定(每 tick 开始调用),释放工作区名额。
+        /// 只清理实体不存在的绑定;存活判定由 EntityCore 的回收流程负责。
+        /// </summary>
+        public int PruneInvalidWorkAreaBindings()
+        {
+            if (_npcWorkArea.Count == 0) return 0;
+            List<EntityId>? stale = null;
+            foreach (KeyValuePair<EntityId, uint> kv in _npcWorkArea)
+                if (!_world.Exists(kv.Key) || !_world.Has<CompNpc>(kv.Key))
+                    (stale ??= new List<EntityId>(4)).Add(kv.Key);
+            for (int i = 0; i < (stale?.Count ?? 0); i++)
             {
-                WorkArea area = _workAreas[ids[i]];
-                if (!Contains(area, pos)) continue;
-                if (area.Teammates.Count >= WorkAreaTeammateMax) continue;
-                return TryBindTeammate(area.Id, npc);
+                EntityId npc = stale![i];
+                if (!_npcWorkArea.TryGetValue(npc, out uint areaId)) continue;
+                _npcWorkArea.Remove(npc);
+                if (_workAreas.TryGetValue(areaId, out WorkArea? area)) area.Teammates.Remove(npc);
             }
-            return false;
+            return stale?.Count ?? 0;
         }
 
         private bool IsTeammate(EntityId npc)
@@ -306,8 +322,48 @@ namespace SimCore.Domain.WorldCore
         }
 
         /// <summary>
+        /// 读档应用完成后自愈(B2a):丢弃锚点标记已不存在的工作区(幽灵区)与
+        /// 悬空/非 NPC/重复的队友绑定,并按清理结果重建索引以释放过期名额。
+        /// 全部域读档完成后由 <see cref="SimEngine"/> 调用(此时实体已重建、区块覆盖已读回)。
+        /// </summary>
+        public int ValidateWorkAreasAfterLoad()
+        {
+            LastWorkAreaError = string.Empty;
+            var ids = new List<uint>(_workAreas.Keys);
+            ids.Sort();
+            int droppedAreas = 0;
+            _npcWorkArea.Clear();
+            for (int i = 0; i < ids.Count; i++)
+            {
+                WorkArea area = _workAreas[ids[i]];
+                if (!HasWorkAreaMarkerAt(area.Anchor))
+                {
+                    _workAreas.Remove(ids[i]);
+                    droppedAreas++;
+                    continue;
+                }
+                int write = 0;
+                for (int r = 0; r < area.Teammates.Count; r++)
+                {
+                    EntityId npc = area.Teammates[r];
+                    if (write >= WorkAreaTeammateMax) break;
+                    if (_npcWorkArea.ContainsKey(npc) || !IsTeammate(npc)) continue;
+                    area.Teammates[write++] = npc;
+                    _npcWorkArea[npc] = area.Id;
+                }
+                if (write < area.Teammates.Count)
+                    area.Teammates.RemoveRange(write, area.Teammates.Count - write);
+            }
+            return droppedAreas;
+        }
+
+        /// <summary>锚点格是否仍放着工作区标记方块(读档自愈用,不要求区块已加载)。</summary>
+        private bool HasWorkAreaMarkerAt(Cell c) => GetOverride(c) == BlockIds.WorkArea;
+
+        /// <summary>
         /// 读回工作区;字段缺失按空。坏条目(坐标/句柄非法、重复、超上限)整条跳过,
         /// 队友句柄只保留合法数值,且一个队友只保留首次出现的工作区。
+        /// 实体存在性与锚点方块由 <see cref="ValidateWorkAreasAfterLoad"/> 在读档完成后校验。
         /// </summary>
         private void LoadWorkAreaSave(JsonObject? section)
         {

@@ -358,7 +358,7 @@ namespace SimCore.Domain.AICore
                     TickGuard(id, pos);
                     return true;
                 case UtilityAction.Farm:
-                    TickFarmer(id, home);
+                    TickFarmer(id);
                     return true;
                 case UtilityAction.Gather:
                     PublishGather(id, gatherCell);
@@ -540,7 +540,8 @@ namespace SimCore.Domain.AICore
 
                 if (npc.Role == NpcRoles.Farmer)
                 {
-                    if (!HasTask(member, TaskTypes.Farm))
+                    // B2a:无工作区的队员不派农活(避免派发即被门控丢弃的周期噪声)。
+                    if (_worldCore.HasWorkArea(member) && !HasTask(member, TaskTypes.Farm))
                     {
                         var task = new TaskAssignPayload((ushort)TaskTypes.Farm, default, id, 50);
                         uint th = _arena.Alloc(task);
@@ -570,8 +571,7 @@ namespace SimCore.Domain.AICore
         {
             ref CompNpc npc = ref _world.Get<CompNpc>(id);
             Cell pos = _world.Get<CompPosition>(id).Cell;
-            // B2a:队友首次进入工作区时自动绑定(一个队友只绑定一个区域)。
-            if (npc.Role != NpcRoles.None) _worldCore.AutoBindTeammate(id);
+            // B2a:绑定只由玩家指派(<see cref="SimEngine.BindNpcToWorkArea"/>),路过不自动绑定。
             var home = new Cell(npc.HomeX, npc.HomeY);
             bool working = IsWorkTime(npc.Role);
             ref CompAI ai = ref _world.Get<CompAI>(id);
@@ -599,7 +599,7 @@ namespace SimCore.Domain.AICore
             switch (npc.Role)
             {
                 case NpcRoles.Farmer:
-                    TickFarmer(id, home);
+                    TickFarmer(id);
                     break;
                 case NpcRoles.Merchant:
                     if (GridMath.Chebyshev(pos, home) > 1) StepTowards(id, home);
@@ -610,11 +610,11 @@ namespace SimCore.Domain.AICore
             }
         }
 
-        /// <summary>农民:收获成熟地块 &gt; 浇水 &gt; 播种(以家为中心的 4 格内空草地)。</summary>
-        private void TickFarmer(EntityId id, Cell home)
+        /// <summary>农民:收获成熟地块 &gt; 浇水 &gt; 播种(以工作区锚点为中心的 4 格内空草地)。</summary>
+        private void TickFarmer(EntityId id)
         {
             // B2a:没有任何工作区的队友不自动生产(跟随/闲逛不受影响)。
-            if (!_worldCore.HasWorkArea(id)) return;
+            if (!_worldCore.TryGetWorkAreaOf(id, out DomainWorld.WorkAreaView area)) return;
             int maturePlot = 0;
             Cell matureCell = default;
             int dryPlot = 0;
@@ -667,11 +667,11 @@ namespace SimCore.Domain.AICore
                 return;
             }
 
-            // 播种:先找随身种子,再找家附近空草地;每名农民最多照料 4 块地。
+            // 播种:先找随身种子,再找工作区锚点附近空草地;每名农民最多照料 4 块地。
             if (ownedPlots >= MaxNpcFarmPlots) return;
             ushort seed = FindSeedItem(id);
             if (seed == 0) return;
-            if (!FindFarmCell(home, id, out Cell cell)) return;
+            if (!FindFarmCell(area.Anchor, id, out Cell cell)) return;
             if (GridMath.Chebyshev(_world.Get<CompPosition>(id).Cell, cell) > 3)
             {
                 StepTowards(id, cell);
@@ -710,8 +710,8 @@ namespace SimCore.Domain.AICore
             return 0;
         }
 
-        /// <summary>家附近空草地(螺旋环序,确定性;不含已有地块/采集物/石地)。</summary>
-        private bool FindFarmCell(Cell home, EntityId worker, out Cell found)
+        /// <summary>工作区锚点附近空草地(螺旋环序,确定性;不含已有地块/采集物/石地)。</summary>
+        private bool FindFarmCell(Cell center, EntityId worker, out Cell found)
         {
             found = default;
             for (int r = 1; r <= 4; r++)
@@ -721,7 +721,7 @@ namespace SimCore.Domain.AICore
                     for (int dx = -r; dx <= r; dx++)
                     {
                         if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
-                        var c = new Cell(home.X + dx, home.Y + dy);
+                        var c = new Cell(center.X + dx, center.Y + dy);
                         if (!_worldCore.IsCellInWorkAreaOf(worker, c)) continue;
                         if (!_worldQuery.IsCellLoaded(c)) continue;
                         if (_worldQuery.NaturalBase(c) != DomainWorld.BlockIds.Grass) continue;

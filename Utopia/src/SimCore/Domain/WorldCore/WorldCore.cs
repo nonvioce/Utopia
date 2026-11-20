@@ -268,6 +268,7 @@ namespace SimCore.Domain.WorldCore
         public void Tick(ulong tick)
         {
             _tick = tick;
+            PruneInvalidWorkAreaBindings(); // B2a:实体回收后释放队友名额
             TickPinnedChunks(tick); // B1:常加载区块优先于距离队列
             ProcessLoadQueue(tick);
             TickMovement(tick);
@@ -566,8 +567,7 @@ namespace SimCore.Domain.WorldCore
             ref CompPosition pos = ref _world.Get<CompPosition>(actor);
             if (!_world.Has<CompMovement>(actor)) return;
             if (pos.Cell == goal) return;
-            // B2a:队友寻路边界 = 绑定的工作区;跨区目标不接(跟随/闲逛同样受限)。
-            if (_npcWorkArea.ContainsKey(actor) && !IsCellInWorkAreaOf(actor, goal)) return;
+            // B2a:工作区只约束「生产目标的选择」,不约束人身移动(归家/跟随/追击不受限)。
             // C1 契约:非法命令丢弃、不崩溃。极端坐标会让 Chebyshev/直线回退溢出或
             // 触发超大 stackalloc;正常 UI/AI 目标远小于 128 格。
             long dx = (long)goal.X - pos.Cell.X;
