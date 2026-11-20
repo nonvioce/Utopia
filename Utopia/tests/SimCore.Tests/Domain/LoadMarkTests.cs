@@ -182,7 +182,7 @@ namespace SimCore.Tests.Domain
             Assert.NotEqual(0, item);
             engine.GrantItem(engine.Player, item, 8);
 
-            int max = DomainWorld.WorldCore.LoadMarkPerPlayerMax;
+            int max = DomainWorld.WorldCore.LoadMarkMax;
             Assert.Equal(4, max); // 单机单存档单人:单一上限 4
 
             for (int i = 0; i < max; i++)
@@ -211,7 +211,7 @@ namespace SimCore.Tests.Domain
         public void 加载标记_单存档总数上限四_跨玩家共享()
         {
             SimEngine engine = NewEngine();
-            int max = DomainWorld.WorldCore.LoadMarkPerPlayerMax;
+            int max = DomainWorld.WorldCore.LoadMarkMax;
             // 两名玩家各占 2 个,合计达到单存档上限 4。
             for (int owner = 0; owner < 2; owner++)
             {

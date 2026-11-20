@@ -483,15 +483,27 @@ namespace SimCore.World
         /// </summary>
         public bool BindNpcToWorkArea(EntityId npc, Cell anchor)
         {
-            if (!_world.Exists(npc) || !_world.Has<CompPosition>(npc)) return false;
-            if (!_worldCore.TryGetWorkAreaAt(anchor, out DomainWorld.WorkAreaView area)) return false;
+            if (!_world.Exists(npc) || !_world.Has<CompPosition>(npc))
+            {
+                _worldCore.ReportWorkAreaError("目标不是存活的队友实体");
+                return false;
+            }
+            if (!_worldCore.TryGetWorkAreaAt(anchor, out DomainWorld.WorkAreaView area))
+            {
+                _worldCore.ReportWorkAreaError("该位置没有工作区");
+                return false;
+            }
             return _worldCore.TryBindTeammate(area.Id, npc);
         }
 
-        /// <summary>B2a:玩家把队友指派到其当前所在格的工作区。</summary>
+        /// <summary>B2a:玩家把队友指派到其当前所在格的工作区(要求该格恰好是锚点格)。</summary>
         public bool BindNpcToWorkArea(EntityId npc)
         {
-            if (!_world.Exists(npc) || !_world.Has<CompPosition>(npc)) return false;
+            if (!_world.Exists(npc) || !_world.Has<CompPosition>(npc))
+            {
+                _worldCore.ReportWorkAreaError("目标不是存活的队友实体");
+                return false;
+            }
             return BindNpcToWorkArea(npc, _world.Get<CompPosition>(npc).Cell);
         }
 

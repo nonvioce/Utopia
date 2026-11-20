@@ -347,10 +347,12 @@ func _run_workarea_demo() -> void:
 		int(bridge.get_block(cell.x, cell.y)), bridge.get_workarea_count(),
 		bridge.get_workarea_error(), bridge.get_workareas_json()])
 
-	# 生成一名农民队友(区域半径内),由玩家入口显式指派(不再路过即绑)。
+	# 生成一名农民队友(区域半径内),由玩家入口按锚点显式指派(不再路过即绑)。
+	# 注意:单参 debug_bind_workarea 要求 NPC 站在锚点格上,这里 NPC 不在锚点格,
+	# 必须用带锚点的重载,否则必定指派失败。
 	var npc: int = bridge.debug_spawn_npc(cell.x + 2, cell.y, 1)
 	await _wait(0.2)
-	var bound: bool = bridge.debug_bind_workarea(npc)
+	var bound: bool = bridge.bind_npc_to_workarea(npc, cell.x, cell.y)
 	await _wait(2.0)
 	print("[WorkAreaDemo] 队友=%d 指派=%s 已绑定=%s" % [
 		npc, bound, bridge.has_workarea(npc)])

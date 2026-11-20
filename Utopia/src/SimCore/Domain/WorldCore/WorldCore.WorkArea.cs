@@ -215,6 +215,9 @@ namespace SimCore.Domain.WorldCore
 
         // ==================== 绑定/解绑 ====================
 
+        /// <summary>绑定前置校验失败时写入可读理由(玩家侧经 <see cref="LastWorkAreaError"/> 读取)。</summary>
+        public void ReportWorkAreaError(string message) => LastWorkAreaError = message;
+
         /// <summary>
         /// 把队友绑定到工作区(<b>仅由玩家动作调用</b>)。已绑定其他区域时换绑
         /// (一个队友只绑定一个区域);已绑定此区域为幂等成功。
@@ -249,9 +252,7 @@ namespace SimCore.Domain.WorldCore
         public bool UnbindTeammate(EntityId npc)
         {
             LastWorkAreaError = string.Empty;
-            if (!_npcWorkArea.TryGetValue(npc, out uint areaId)) return true;
-            _npcWorkArea.Remove(npc);
-            if (_workAreas.TryGetValue(areaId, out WorkArea? area)) area.Teammates.Remove(npc);
+            if (_npcWorkArea.TryGetValue(npc, out uint areaId)) RemoveFromArea(areaId, npc);
             return true;
         }
 
@@ -275,9 +276,7 @@ namespace SimCore.Domain.WorldCore
             for (int i = 0; i < (stale?.Count ?? 0); i++)
             {
                 EntityId npc = stale![i];
-                if (!_npcWorkArea.TryGetValue(npc, out uint areaId)) continue;
-                _npcWorkArea.Remove(npc);
-                if (_workAreas.TryGetValue(areaId, out WorkArea? area)) area.Teammates.Remove(npc);
+                if (_npcWorkArea.TryGetValue(npc, out uint areaId)) RemoveFromArea(areaId, npc);
             }
             return stale?.Count ?? 0;
         }

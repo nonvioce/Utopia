@@ -151,15 +151,13 @@ namespace SimCore.Tests.Domain
             Assert.True(engine.WorldCore.IsCellInWorkAreaOf(npc, inside));
             Assert.False(engine.WorldCore.IsCellInWorkAreaOf(npc, outside));
 
-            if (engine.World.Has<CompMovement>(npc))
-            {
-                engine.WorldCore.OnMoveTo(npc, outside);
-                Assert.True(engine.WorldCore.HasPath(npc, out Cell goal), "区外目标应照常生成路径");
-                Assert.Equal(outside, goal);
-                engine.WorldCore.OnMoveTo(npc, inside);
-                Assert.True(engine.WorldCore.HasPath(npc, out goal));
-                Assert.Equal(inside, goal);
-            }
+            Assert.True(engine.World.Has<CompMovement>(npc), "农民 NPC 应带移动组件");
+            engine.WorldCore.OnMoveTo(npc, outside);
+            Assert.True(engine.WorldCore.HasPath(npc, out Cell goal), "区外目标应照常生成路径");
+            Assert.Equal(outside, goal);
+            engine.WorldCore.OnMoveTo(npc, inside);
+            Assert.True(engine.WorldCore.HasPath(npc, out goal));
+            Assert.Equal(inside, goal);
         }
 
         [Fact]
@@ -206,6 +204,35 @@ namespace SimCore.Tests.Domain
 
             for (int i = 0; i < 200; i++) engine.Tick();
             Assert.Equal(0, engine.WorkAcceptedCount(npc));
+        }
+
+        [Fact]
+        public void 工作区_站在区内不自动绑定_显式指派后才绑()
+        {
+            // BLOCKER 2 回归:若恢复「路过/站进区域自动绑定」,本用例第一段断言必红。
+            SimEngine engine = NewEngine();
+            Cell playerCell = engine.World.Get<CompPosition>(engine.Player).Cell;
+            Assert.True(TryFindGrassCell(engine, playerCell, 4, out Cell anchor));
+            Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
+            Assert.True(engine.WorldCore.TryGetWorkAreaAt(anchor, out DomainWorld.WorkAreaView area));
+
+            // NPC 出生在工作区内部,原地 tick 200 次:不得自动绑定,也不得接活。
+            EntityId npc = engine.SpawnNpc(new Cell(anchor.X + 1, anchor.Y), NpcRoles.Farmer, 0);
+            Assert.True(npc.IsValid);
+            Cell npcCell = engine.World.Get<CompPosition>(npc).Cell;
+            Assert.True(area.Contains(npcCell), "NPC 应站在工作区内");
+
+            for (int i = 0; i < 200; i++) engine.Tick();
+            Assert.False(engine.WorldCore.HasWorkArea(npc), "站在工作区内不应自动绑定");
+            Assert.Equal(0, engine.WorkAcceptedCount(npc));
+            Assert.True(engine.WorldCore.TryGetWorkAreaAt(anchor, out area));
+            Assert.Equal(0, area.TeammateCount);
+
+            // 只有显式指派才绑定。
+            Assert.True(engine.BindNpcToWorkArea(npc, anchor));
+            Assert.True(engine.WorldCore.HasWorkArea(npc));
+            Assert.True(engine.WorldCore.TryGetWorkAreaAt(anchor, out area));
+            Assert.Equal(1, area.TeammateCount);
         }
 
         [Fact]
@@ -381,7 +408,10 @@ namespace SimCore.Tests.Domain
             });
             AssignTask(engine, worker, TaskTypes.Gather);
             Assert.True(TickUntil(engine, () => gatherRequests > 0), "区内目标应被接取并发出采集请求");
-            Assert.Equal(gatherable, requestedCell);
+            // 不断言「请求格 == 玩家侧螺旋首块」:NPC 从自身格搜索,地形调整后合法请求可能落在另一块区内采集物。
+            Assert.True(engine.WorldCore.IsCellInWorkAreaOf(worker, requestedCell), "采集请求格应落在工作区内");
+            Assert.True(engine.Content.GatherableOfTerrain(engine.WorldCore.GetBlock(requestedCell)) != 0,
+                "采集请求格应是可采集地形");
             Assert.Equal(0, engine.WorkRejectedCount(worker));
         }
 

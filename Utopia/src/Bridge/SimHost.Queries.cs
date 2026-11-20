@@ -114,7 +114,7 @@ namespace Utopia.Bridge
         public bool unbind_npc_workarea(int npc)
             => _engine != null && _engine.UnbindNpcFromWorkArea(new EntityId((uint)npc));
 
-        /// <summary>B2a 自检:把 NPC 指派到其所在格的工作区(等价于玩家就地指派)。</summary>
+        /// <summary>B2a 自检:把 NPC 指派到其<b>当前所在格</b>的工作区(该格必须恰好是锚点格)。</summary>
         public bool debug_bind_workarea(int npc)
             => _engine != null && _engine.BindNpcToWorkArea(new EntityId((uint)npc));
 

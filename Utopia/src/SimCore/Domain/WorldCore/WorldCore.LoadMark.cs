@@ -19,8 +19,8 @@ namespace SimCore.Domain.WorldCore
     {
         // ==================== 常量 ====================
 
-        /// <summary>单存档 / 每玩家最多常加载区块数(单机单存档单人,单一上限)。</summary>
-        public const int LoadMarkPerPlayerMax = 4;
+        /// <summary>单存档最多常加载区块数(单机单存档单人,每玩家与单存档共用同一上限)。</summary>
+        public const int LoadMarkMax = 4;
 
         // ==================== 状态 ====================
 
@@ -86,9 +86,9 @@ namespace SimCore.Domain.WorldCore
                 return false;
             }
             // 单机单存档单人:单存档与每玩家共用同一上限,统一一条文案。
-            if (_pinnedChunks.Count >= LoadMarkPerPlayerMax)
+            if (_pinnedChunks.Count >= LoadMarkMax)
             {
-                LastLoadMarkError = $"加载标记已达上限 {LoadMarkPerPlayerMax}，请先拆除一个";
+                LastLoadMarkError = $"加载标记已达上限 {LoadMarkMax}，请先拆除一个";
                 return false;
             }
             _pinnedChunks.Add(cp);
@@ -161,7 +161,7 @@ namespace SimCore.Domain.WorldCore
             foreach (JsonNode? node in arr)
             {
                 if (node is not JsonObject o) continue;
-                if (_pinnedChunks.Count >= LoadMarkPerPlayerMax) break;
+                if (_pinnedChunks.Count >= LoadMarkMax) break;
                 if (o["x"] is not JsonValue xv || !xv.TryGetValue(out int x)) continue;
                 if (o["y"] is not JsonValue yv || !yv.TryGetValue(out int y)) continue;
                 if (o["owner"] is not JsonValue ov || !ov.TryGetValue(out uint owner)) continue;
