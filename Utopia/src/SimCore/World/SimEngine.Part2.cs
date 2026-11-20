@@ -726,8 +726,9 @@ namespace SimCore.World
 
         private void RouteAssignTask(in SimCommand cmd)
         {
-            // 玩家指令是显式任务:优先级 50(>0),先于自主生产的采集任务执行。
-            var payload = new DomainAi.TaskAssignPayload((ushort)cmd.B, new EntityId(cmd.Payload), cmd.Actor, 50);
+            // B2b-1:显式派令优先级延后到 B2b-1c——当前玩家指令与自主采集同优先级。
+            var payload = new DomainAi.TaskAssignPayload((ushort)cmd.B, new EntityId(cmd.Payload),
+                cmd.Actor);
             uint h = _arena.Alloc(payload);
             _bus.Publish(SimEvent.Directed(EventIds.TaskAssignRequest, new EntityId((uint)cmd.A), cmd.Actor, Fp32.Zero, h));
         }

@@ -20,22 +20,27 @@ namespace SimCore.Domain.AICore
     /// <para>失败退避 = 每目标冷却 <see cref="TargetCooldownTicks"/>;连续
     /// <see cref="TargetFailuresToSkip"/> 次失败后拉长到 <see cref="TargetSkipTicks"/>,
     /// 并发布 0x19A WorkFailed 供表现层提示(缺工具/等级不足/走不到)。</para>
+    ///
+    /// <para>「放弃」语义(与冷却时长区分):短期冷却只挡下单、不挡选目标,让同一目标的
+    /// 连续失败能累计到阈值;达到阈值后的长冷却期间该格视为**已放弃**,选目标时跳过,
+    /// 队友改去区内其它目标(而不是每 600 tick 一次原地重试最近的永久失败格)。
+    /// 长冷却到期后重试,再失败继续拉长冷却。</para>
     /// </summary>
     public sealed partial class AICore
     {
         /// <summary>格占用租约(tick;使用中每次选目标刷新)。</summary>
         public const int ReservationLeaseTicks = 120;
 
-        /// <summary>单目标失败后的冷却(tick)。</summary>
+        /// <summary>单目标失败后的冷却(tick):只挡下单,不挡选目标(让连续失败可累计)。</summary>
         public const int TargetCooldownTicks = 60;
 
-        /// <summary>连续失败达到阈值后的换目标冷却(tick)。</summary>
+        /// <summary>连续失败达到阈值后的长冷却(tick):期间该格视为已放弃,选目标跳过。</summary>
         public const int TargetSkipTicks = 600;
 
-        /// <summary>连续失败多少次后放弃该目标。</summary>
+        /// <summary>连续失败多少次后放弃该目标(<see cref="TargetSkipTicks"/> 长冷却内不再选它)。</summary>
         public const int TargetFailuresToSkip = 3;
 
-        /// <summary>走向工作目标多久无进展判定「走不到」(tick)。</summary>
+        /// <summary>走向工作目标多久无进展、且已无路径在走时判定「走不到」(tick)。</summary>
         public const int StuckTicks = 60;
 
         private readonly Dictionary<EntityId, Cell> _reservedCell = new Dictionary<EntityId, Cell>();
@@ -124,6 +129,9 @@ namespace SimCore.Domain.AICore
 
         private void PublishWorkFailed(EntityId worker, Cell cell, ushort taskType, byte reason)
         {
+            // 0x19A 是玩家可见的「队友…失败」提示:宠物/野生怪也走同一条失败路径,
+            // 但它们不是队友。与 GatheringCore.PublishWorkFailed 的「有角色 NPC」口径一致。
+            if (!IsWorkGated(worker)) return;
             byte kind = taskType == TaskTypes.Farm ? WorkTaskKinds.Farm : WorkTaskKinds.Gather;
             var payload = new WorkFailedPayload(worker, cell, kind, reason);
             uint h = _arena.Alloc(payload);
@@ -170,14 +178,25 @@ namespace SimCore.Domain.AICore
         public int TargetFailureCount(Cell cell)
             => _targetFailures.TryGetValue(cell, out int n) ? n : 0;
 
+        /// <summary>
+        /// B2b 观测:该格是否「已放弃」——连续失败达 <see cref="TargetFailuresToSkip"/> 次
+        /// 且长冷却未过。此时选目标会跳过它;长冷却到期后可再试。
+        /// </summary>
+        public bool IsTargetSkipped(Cell cell)
+            => TargetFailureCount(cell) >= TargetFailuresToSkip && IsTargetCoolingDown(cell);
+
         // ==================== 工作区派活 ====================
 
         /// <summary>队友(有职业的 NPC)的生产目标必须过工作区门控;宠物/怪物不在此列。</summary>
         private bool IsWorkGated(EntityId id)
             => _world.Has<CompNpc>(id) && _world.Get<CompNpc>(id).Role != NpcRoles.None;
 
-        /// <summary>工作区内是否还有可采目标(忽略占用/冷却,用于「全部被占时等待」判定)。</summary>
-        private bool HasGatherableInWorkArea(EntityId worker)
+        /// <summary>
+        /// 工作区内是否还有「可取用」的采集目标:忽略占用与短期冷却(等它们回来),
+        /// 但排除已放弃的格(<see cref="IsTargetSkipped"/>)——否则一个永久失败的最近目标
+        /// (如缺镐矿脉)会让任务永远「等待」,既不结束也不肯去别处。
+        /// </summary>
+        private bool HasUsableGatherableInWorkArea(EntityId worker)
         {
             if (!_worldCore.TryGetWorkAreaOf(worker, out DomainWorld.WorkAreaView area)) return false;
             for (int dy = -area.Radius; dy <= area.Radius; dy++)
@@ -185,7 +204,8 @@ namespace SimCore.Domain.AICore
                 for (int dx = -area.Radius; dx <= area.Radius; dx++)
                 {
                     var cell = new Cell(area.Anchor.X + dx, area.Anchor.Y + dy);
-                    if (_content.GatherableOfTerrain(_worldQuery.GetBlock(cell)) != 0) return true;
+                    if (_content.GatherableOfTerrain(_worldQuery.GetBlock(cell)) == 0) continue;
+                    if (!IsTargetSkipped(cell)) return true;
                 }
             }
             return false;
@@ -199,22 +219,14 @@ namespace SimCore.Domain.AICore
         {
             if (!_worldCore.HasWorkArea(worker)) return;
             if (HasTask(worker, TaskTypes.Gather)) return;
-            if (!HasGatherableInWorkArea(worker)) return;
+            if (!HasUsableGatherableInWorkArea(worker)) return;
             if (!_world.Has<CompTaskQueue>(worker))
                 _world.Add(worker, new CompTaskQueue());
             ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(worker);
-            // 自动采集用最低优先级 0:TickNpc 只让「优先级 > 0」的显式任务抢在自主农活之前,
-            // 自动采集仍等农活干完再执行,避免常驻任务把农夫锁在树上。
+            // 当前所有任务同为优先级 0:执行顺序由 TickNpc 的「农活 → 采集」固定,
+            // 不靠优先级抢占。优先级字段保留给 B2b-1c 的显式派令。
             if (!TryEnqueueTask(ref queue, TaskTypes.Gather, default, 0))
                 SimLog.Debug($"0x190 拒绝:{worker} 任务队列满");
-        }
-
-        /// <summary>队首任务优先级(无任务返回 0);0 = 自动任务/空队列。</summary>
-        private byte HeadTaskPriority(EntityId id)
-        {
-            if (!_world.Has<CompTaskQueue>(id)) return 0;
-            ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(id);
-            return queue.Count == 0 ? (byte)0 : queue.Priorities[0];
         }
 
         /// <summary>按优先级降序插入任务(同优先级保持插入顺序,确定性 M4)。</summary>
@@ -263,8 +275,15 @@ namespace SimCore.Domain.AICore
                 watch.LastDist = dist;
                 watch.SinceTick = _tick;
             }
+            else if (_worldCore.HasPath(id, out _))
+            {
+                // 有路径在走:绕障碍/湖泊时切比雪夫距离可能长期不降(甚至变大),
+                // 以「路径仍在推进」为准,不用距离判死,否则正常绕路会被误判走不到。
+                watch.SinceTick = _tick;
+            }
             else if (_tick - watch.SinceTick >= (ulong)StuckTicks)
             {
+                // 既没有路径在走、距离又连续 StuckTicks 没有缩短 → 确实走不到。
                 _moveWatch.Remove(id);
                 NoteTargetFailure(id, target, taskType, WorkFailureReasons.Unreachable, publish: true);
                 return false;

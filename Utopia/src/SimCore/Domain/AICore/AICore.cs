@@ -524,7 +524,7 @@ namespace SimCore.Domain.AICore
                         EnsureGatherTask(member, id);
                         if (!HasTask(member, TaskTypes.Farm))
                         {
-                            var task = new TaskAssignPayload((ushort)TaskTypes.Farm, default, id, 50);
+                            var task = new TaskAssignPayload((ushort)TaskTypes.Farm, default, id);
                             uint th = _arena.Alloc(task);
                             _bus.Publish(SimEvent.Directed(EventIds.TaskAssignRequest, member, id, Fp32.Zero, th));
                         }
@@ -574,12 +574,8 @@ namespace SimCore.Domain.AICore
             if (TickSquad(id)) return;
             if (npc.Role == NpcRoles.Farmer)
             {
-                // 显式任务(优先级 > 0)先过门控:自主农活每 tick 返回 true,若排在前面会把
-                // 队列里的任务饿死,区外目标既不被接取也不被拒绝。自动采集固定用最低优先级
-                // 0(EnsureGatherTask),仍让位于区内农活。
-                if (HeadTaskPriority(id) > 0 && TickTask(id)) return;
-                // B2b:区内农活(收成熟/浇水/播种)优先于采集;确实无事可做才执行采集任务,
-                // 否则采集任务常驻会把农夫永久锁在树上、再也不碰农田。
+                // B2b-1:单一执行顺序——区内农活(收成熟/浇水/播种)优先;确实无事可做才执行
+                // 采集任务。显式派令优先级延后到 B2b-1c,当前玩家指令与自主采集同优先级。
                 if (TickFarmer(id)) return;
                 // 绑定工作区的农户按区自动持有一条采集任务(玩家指派即队长),完成后续派。
                 EnsureGatherTask(id, _player);
@@ -738,10 +734,11 @@ namespace SimCore.Domain.AICore
         public readonly EntityId Target;
         /// <summary>分配者。</summary>
         public readonly EntityId Assigner;
-        /// <summary>优先级(M4;数值越大越先执行,默认 0)。</summary>
+        /// <summary>优先级(M4;数值越大越先执行,默认 0 = 当前唯一口径)。</summary>
         public readonly byte Priority;
 
-        public TaskAssignPayload(ushort taskType, EntityId target, EntityId assigner, byte priority = 0)
+        public TaskAssignPayload(ushort taskType, EntityId target, EntityId assigner,
+            byte priority = 0)
         {
             TaskType = taskType;
             Target = target;

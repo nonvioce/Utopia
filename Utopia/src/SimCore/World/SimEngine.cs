@@ -486,6 +486,9 @@ namespace SimCore.World
         /// <summary>B2b:该格累计失败次数(自检/调试入口)。</summary>
         public int TargetFailureCount(Cell cell) => _aiCore.TargetFailureCount(cell);
 
+        /// <summary>B2b:该格是否已放弃(连续失败达阈值且长冷却未过;选目标会跳过)。</summary>
+        public bool IsTargetSkipped(Cell cell) => _aiCore.IsTargetSkipped(cell);
+
         /// <summary>
         /// B2a:玩家把队友指派到指定锚点的工作区(绑定只由此入口触发,路过不会自动绑定)。
         /// 无工作区/满员/目标不是 NPC 时返回 false。

@@ -175,8 +175,11 @@ namespace SimCore.Domain.AICore
             Cell pos = _world.Get<CompPosition>(id).Cell;
             if (!FindNearestGatherable(pos, out Cell gatherCell, GatherSearchRadius, id))
             {
-                // B2b:区内仍有目标但都被占用/冷却 → 等待,不丢任务、不重复计数。
-                if (HasGatherableInWorkArea(id)) return true;
+                // B2b:区内仍有可取用目标但被占用/短期冷却 → 等待,不丢任务、不重复计数。
+                if (HasUsableGatherableInWorkArea(id)) return true;
+                // 区内已无可取用目标(含被放弃的永久失败格):显式任务在此结束,
+                // 自动任务也先放弃,让 TickFarmer 接着干农活(长冷却到期后会重新派发)。
+                ReleaseCell(id);
                 NoteWork(id, accepted: false);
                 DropTask(id, ref queue, type, success: false);
                 return false;
@@ -328,9 +331,12 @@ namespace SimCore.Domain.AICore
                         // B2a:队友只接受工作区内的采集目标(宠物/怪物不受门控,B2b 仍走占用/冷却)。
                         if (worker.IsValid && IsWorkGated(worker)
                             && !_worldCore.IsCellInWorkAreaOf(worker, c)) continue;
-                        // B2b:跳过他人已占用的目标;失败冷却只挡下单(PublishGather),
-                        // 不挡选目标——否则一次失败就被推去远处别的树,永远攒不满连续失败。
+                        // B2b:跳过他人已占用的目标。
                         if (worker.IsValid && IsReservedByOther(worker, c)) continue;
+                        // B2b:跳过「已放弃」的格(连续失败达阈值且长冷却未过)。短期冷却
+                        // 仍允许选中——那 60 tick 的等待正是连续失败累计的机会;但放弃之后
+                        // 必须改去区内其它目标,否则永久失败的最近格会把队友钉在原地。
+                        if (IsTargetSkipped(c)) continue;
                         if (_content.GatherableOfTerrain(_worldQuery.GetBlock(c)) != 0)
                         {
                             found = c;

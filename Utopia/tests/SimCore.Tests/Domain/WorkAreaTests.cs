@@ -83,6 +83,42 @@ namespace SimCore.Tests.Domain
             return false;
         }
 
+        /// <summary>
+        /// 找一块「不会触发自治农活、也没有采集物」的锚点:8 格内无草地/无采集地形。
+        /// 单一执行顺序下队列任务在自主农活之后才执行;门控用例需要远处工作区没有活可干,
+        /// 否则农夫会一直走向播种点或等待采集,TickTask 永远轮不到。
+        /// 只看 NaturalBase(不需要加载区块),水域/沙滩/石地都满足。
+        /// </summary>
+        private static Cell FindNoFarmAnchor(SimEngine engine, Cell from)
+        {
+            for (int radius = 32; radius <= 4096; radius += 32)
+            {
+                var candidates = new[]
+                {
+                    new Cell(from.X + radius, from.Y),
+                    new Cell(from.X - radius, from.Y),
+                    new Cell(from.X, from.Y + radius),
+                    new Cell(from.X, from.Y - radius),
+                };
+                for (int i = 0; i < candidates.Length; i++)
+                    if (IsBarrenArea(engine, candidates[i])) return candidates[i];
+            }
+            return new Cell(from.X + 4096, from.Y);
+        }
+
+        private static bool IsBarrenArea(SimEngine engine, Cell center)
+        {
+            const int r = 8;
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    ushort natural = engine.WorldCore.NaturalBase(new Cell(center.X + dx, center.Y + dy));
+                    if (natural == DomainWorld.BlockIds.Grass) return false;
+                    if (engine.Content.GatherableOfTerrain(natural) != 0) return false;
+                }
+            return true;
+        }
+
         private static bool TryFindGatherable(SimEngine engine, Cell center, int radius, out Cell found)
         {
             for (int r = 1; r <= radius; r++)
@@ -383,8 +419,9 @@ namespace SimCore.Tests.Domain
 
             // 附近有采集物,但绑定的工作区在远处:目标全部在区外 → 丢弃。
             // (NPC 站在玩家附近以保证被模拟;门控只看「目标格是否属于绑定区域」。)
-            Cell bare = FindBareCell(engine, start);
-            Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint farArea));
+            // 远处区域无农活也无采集物,农夫才能轮空到 TickTask 处理这条队列任务。
+            Cell barren = FindNoFarmAnchor(engine, start);
+            Assert.True(engine.WorldCore.TryCreateWorkArea(barren, engine.Player, out uint farArea));
             EntityId blocked = engine.SpawnNpc(workerCell, NpcRoles.Farmer, 1);
             Assert.True(engine.WorldCore.TryBindTeammate(farArea, blocked));
             int blockedRequests = 0;
@@ -407,7 +444,8 @@ namespace SimCore.Tests.Domain
                 gatherRequests++;
             });
             AssignTask(engine, worker, TaskTypes.Gather);
-            Assert.True(TickUntil(engine, () => gatherRequests > 0), "区内目标应被接取并发出采集请求");
+            // 单一执行顺序:农夫先做自主农活(最多 4 块地),轮空后才执行队列里的采集任务。
+            Assert.True(TickUntil(engine, () => gatherRequests > 0, 600), "区内目标应被接取并发出采集请求");
             // 不断言「请求格 == 玩家侧螺旋首块」:NPC 从自身格搜索,地形调整后合法请求可能落在另一块区内采集物。
             Assert.True(engine.WorldCore.IsCellInWorkAreaOf(worker, requestedCell), "采集请求格应落在工作区内");
             Assert.True(engine.Content.GatherableOfTerrain(engine.WorldCore.GetBlock(requestedCell)) != 0,
@@ -443,8 +481,9 @@ namespace SimCore.Tests.Domain
             Assert.NotEqual(0, plotId);
 
             // 换绑到远处工作区后,自有地块在区外 → 农活任务被丢弃。
-            Cell bare = FindBareCell(engine, playerCell);
-            Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint farArea));
+            // 远处区域无农活也无采集物,农夫不会先去播种/采集,队列任务才有机会执行。
+            Cell barren = FindNoFarmAnchor(engine, playerCell);
+            Assert.True(engine.WorldCore.TryCreateWorkArea(barren, engine.Player, out uint farArea));
             Assert.True(engine.WorldCore.TryBindTeammate(farArea, farmer));
             engine.World.Get<CompPosition>(farmer).Cell = plotCell; // 站在地块上,若门控失效会立刻接活
             int before = engine.WorkRejectedCount(farmer);
@@ -540,7 +579,13 @@ namespace SimCore.Tests.Domain
             for (int step = 40; step <= 400; step += 40)
             {
                 var c = new Cell(from.X + step, from.Y);
-                engine.WorldCore.EnsureLoaded(c);
+                // 先加载整片区域:未加载格 GetBlock=Air,会把采集物误判成空地。
+                for (int dy = -radius; dy <= radius; dy++)
+                    for (int dx = -radius; dx <= radius; dx++)
+                        engine.WorldCore.EnsureLoaded(new Cell(c.X + dx, c.Y + dy));
+                // 锚点自身也要检查(r=0 不在 TryFindGatherable 的环扫描里):
+                // 区内只要有一个可采格,HasUsableGatherableInWorkArea 就会让队列任务等待而不丢弃。
+                if (engine.Content.GatherableOfTerrain(engine.WorldCore.GetBlock(c)) != 0) continue;
                 if (!TryFindGatherable(engine, c, radius, out _)) return c;
             }
             return new Cell(from.X + 800, from.Y);
