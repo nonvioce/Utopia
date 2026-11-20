@@ -49,6 +49,8 @@ namespace SimCore.Domain.WorldCore
         public const ushort Scarecrow = 92;
         /// <summary>加载标记(B1;可通行;放置后所在区块常加载;93,追加不重排)。</summary>
         public const ushort LoadMark = 93;
+        /// <summary>工作区标记(B2a;可通行;放置后创建队友工作区;94,追加不重排)。</summary>
+        public const ushort WorkArea = 94;
         /// <summary>泉水采集物散布地形(M1;可采集饮用水)。</summary>
         public const ushort Spring = 9;
     }

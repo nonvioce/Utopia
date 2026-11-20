@@ -71,6 +71,75 @@ namespace Utopia.Bridge
             return arr.ToJsonString();
         }
 
+        // ==================== B2a:工作区 ====================
+
+        /// <summary>工作区数量。</summary>
+        public int get_workarea_count() => _engine?.WorldCore.WorkAreaCount ?? 0;
+
+        /// <summary>最近一次工作区操作的可读失败理由(成功或未操作时为空串)。</summary>
+        public string get_workarea_error() => _engine?.WorldCore.LastWorkAreaError ?? "";
+
+        /// <summary>工作区快照 JSON:[{id,x,y,radius,owner,teammates}] (按句柄升序)。</summary>
+        public string get_workareas_json()
+        {
+            if (_engine == null) return "[]";
+            var arr = new JsonArray();
+            foreach (WorkAreaView area in _engine.WorldCore.WorkAreasSorted())
+            {
+                arr.Add(new JsonObject
+                {
+                    ["id"] = area.Id,
+                    ["x"] = area.Anchor.X,
+                    ["y"] = area.Anchor.Y,
+                    ["radius"] = area.Radius,
+                    ["owner"] = area.Owner.Value,
+                    ["teammates"] = area.TeammateCount,
+                });
+            }
+            return arr.ToJsonString();
+        }
+
+        /// <summary>队友是否已绑定工作区。</summary>
+        public bool has_workarea(int npc) => _engine?.WorldCore.HasWorkArea(new EntityId((uint)npc)) ?? false;
+
+        /// <summary>格是否在队友绑定的工作区内。</summary>
+        public bool is_cell_in_workarea(int npc, int x, int y)
+            => _engine?.WorldCore.IsCellInWorkAreaOf(new EntityId((uint)npc), new Cell(x, y)) ?? false;
+
+        /// <summary>B2a 自检:把 NPC 绑定到其所在格的工作区。</summary>
+        public bool debug_bind_workarea(int npc)
+            => _engine != null && _engine.BindNpcToWorkArea(new EntityId((uint)npc));
+
+        /// <summary>
+        /// B2a 自检报告:区域内目标数 / 区域外目标数 / 队友实际接活数 / 被拒数。
+        /// 目标 = 锚点周围(半径 + 4 格)内可采集地形;区域按切比雪夫半径判定。
+        /// </summary>
+        public string debug_workarea_report(int npc)
+        {
+            if (_engine == null) return "{}";
+            var id = new EntityId((uint)npc);
+            if (!_engine.WorldCore.TryGetWorkAreaOf(id, out WorkAreaView area))
+            {
+                return $"{{\"bound\":false,\"accepted\":{_engine.WorkAcceptedCount(id)},"
+                    + $"\"rejected\":{_engine.WorkRejectedCount(id)}}}";
+            }
+            int inside = 0, outside = 0;
+            int scan = area.Radius + 4;
+            for (int dy = -scan; dy <= scan; dy++)
+            {
+                for (int dx = -scan; dx <= scan; dx++)
+                {
+                    var c = new Cell(area.Anchor.X + dx, area.Anchor.Y + dy);
+                    if (_engine.Content.GatherableOfTerrain(_engine.WorldCore.GetBlock(c)) == 0) continue;
+                    if (area.Contains(c)) inside++;
+                    else outside++;
+                }
+            }
+            return $"area={area.Id} anchor=({area.Anchor.X},{area.Anchor.Y}) r={area.Radius} "
+                + $"teammates={area.TeammateCount} targets_in={inside} targets_out={outside} "
+                + $"accepted={_engine.WorkAcceptedCount(id)} rejected={_engine.WorkRejectedCount(id)}";
+        }
+
 
         /// <summary>成就列表(M5):[{id,name,desc,category,hidden,unlocked,progress,target}]。</summary>
         public string get_achievements_json()

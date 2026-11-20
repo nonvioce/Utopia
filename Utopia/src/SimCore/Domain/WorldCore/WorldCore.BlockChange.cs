@@ -66,6 +66,10 @@ namespace SimCore.Domain.WorldCore
             // B1:加载标记先占常加载配额;失败不落块、不扣材料。
             if (payload.BlockId == BlockIds.LoadMark && !TryPinChunk(payload.Cell, payload.Actor))
                 return false;
+            // B2a:工作区标记先创建工作区(配额/重复校验);失败不落块、不扣材料。
+            if (payload.BlockId == BlockIds.WorkArea
+                && !TryCreateWorkArea(payload.Cell, payload.Actor, out _))
+                return false;
             SetOverride(payload.Cell, payload.BlockId);
             // 原子消耗(先校验后扣;0x160 同步结算,防同 tick 多次放置白嫖)
             if (material != 0)
@@ -92,6 +96,8 @@ namespace SimCore.Domain.WorldCore
                 }
                 RemoveOverride(payload.Cell);
                 if (oldId == BlockIds.LoadMark) UnpinChunk(payload.Cell);
+                // B2a:拆卸工作区标记 = 销毁区域并解绑全部队友。
+                if (oldId == BlockIds.WorkArea) RemoveWorkAreaAt(payload.Cell);
                 return true;
             }
             else if (oldId != BlockIds.Air && oldId != BlockIds.Stone)

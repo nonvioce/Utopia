@@ -49,13 +49,15 @@ namespace SimCore.Domain.WorldCore
 
         /// <summary>
         /// 该格所在区块是否继续模拟 = 玩家模拟半径内 ∪ 常加载集合。
-        /// 半径口径与既有 AutoCore 一致:玩家格 ±<c>sim_distance_chunks</c>×32 格;
-        /// 无有效玩家时全图模拟(保留旧行为)。
+        /// 半径口径与既有 AutoCore 一致:玩家格 ±<c>sim_distance_chunks</c>×32 格。
+        ///
+        /// <para><b>L2 修正</b>:无有效玩家时只模拟常加载集合,不再全图模拟。
+        /// 该入口同时被 AICore 使用,「全图模拟」会与「队友只在工作区内干活」冲突。</para>
         /// </summary>
         public bool IsCellSimulated(Cell c)
         {
             if (_pinnedChunks.Contains(c.ToChunk())) return true;
-            if (!_player.IsValid || !_world.Exists(_player)) return true;
+            if (!_player.IsValid || !_world.Exists(_player)) return false;
             Cell playerCell = _world.Get<CompPosition>(_player).Cell;
             int chunks = Math.Max(1, _content.Automation.SimDistanceChunks);
             int max = chunks * ChunkPos.Size;

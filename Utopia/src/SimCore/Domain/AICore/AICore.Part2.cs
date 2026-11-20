@@ -157,77 +157,92 @@ namespace SimCore.Domain.AICore
             if (!_world.Has<CompTaskQueue>(id)) return false;
             ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(id);
             if (queue.Count == 0) return false;
-            uint packed = queue.TaskRefs[0];
-            ushort type = (ushort)(packed >> 24);
-            Cell pos = _world.Get<CompPosition>(id).Cell;
+            ushort type = (ushort)(queue.TaskRefs[0] >> 24);
 
             switch (type)
             {
-                case TaskTypes.Gather:
-                {
-                    if (!FindNearestGatherable(pos, out Cell gatherCell))
-                    {
-                        DropTask(id, ref queue, type, success: false);
-                        return false;
-                    }
-                    if (GridMath.Chebyshev(pos, gatherCell) <= 2)
-                    {
-                        var payload = new GatherPayload(gatherCell, GatherPayload.AutoTool);
-                        uint h = _arena.Alloc(payload);
-                        _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
-                    }
-                    else StepTowards(id, gatherCell);
-                    return true;
-                }
-                case TaskTypes.Farm:
-                {
-                    EntityId owner = id;
-                    if (_world.Has<CompTaming>(id)) owner = _world.Get<CompTaming>(id).Tamer;
-                    int plotId = 0;
-                    Cell plotCell = default;
-                    bool mature = false;
-                    for (int p = 0; p < _farm.PlotCount; p++)
-                    {
-                        DomainFarm.PlotView plot = _farm.GetPlotAt(p);
-                        if (plot.Owner != owner) continue;
-                        if (plot.Mature) { plotId = plot.PlotId; plotCell = plot.Cell; mature = true; break; }
-                        if (plotId == 0 && plot.Moisture.Raw < Fp32.FromRatio(1, 4).Raw)
-                        { plotId = plot.PlotId; plotCell = plot.Cell; }
-                    }
-                    if (plotId == 0)
-                    {
-                        DropTask(id, ref queue, type, success: false);
-                        return false;
-                    }
-                    if (GridMath.Chebyshev(pos, plotCell) > 3) { StepTowards(id, plotCell); return true; }
-                    if (mature)
-                    {
-                        var harvest = new DomainFarm.HarvestPayload(plotId, 1);
-                        uint hh = _arena.Alloc(harvest);
-                        _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, owner, owner, Fp32.Zero, hh));
-                    }
-                    else
-                    {
-                        var water = new DomainFarm.WaterPayload(plotId, Fp32.FromRatio(2, 5), 1);
-                        uint wh = _arena.Alloc(water);
-                        _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, owner, owner, Fp32.Zero, wh));
-                    }
-                    return true;
-                }
+                case TaskTypes.Gather: return TickGatherTask(id, ref queue, type);
+                case TaskTypes.Farm: return TickFarmTask(id, ref queue, type);
                 case TaskTypes.Combat:
-                case TaskTypes.Guard:
-                {
-                    EntityId hostile = FindNearestHostile(id, type == TaskTypes.Guard ? 4 : 8);
-                    if (hostile.IsValid)
-                    {
-                        Cell tc = _world.Get<CompPosition>(hostile).Cell;
-                        if (GridMath.Chebyshev(pos, tc) <= 1) _combatCore.OnBasicAttackCommand(id, hostile);
-                        else StepTowards(id, tc);
-                    }
-                    return true;
-                }
+                case TaskTypes.Guard: return TickCombatTask(id, type);
+                default: return false;
             }
-            return false;
+        }
+
+        /// <summary>采集任务:B2a 只接工作区内的目标;无区/区外丢弃并计数。</summary>
+        private bool TickGatherTask(EntityId id, ref CompTaskQueue queue, ushort type)
+        {
+            Cell pos = _world.Get<CompPosition>(id).Cell;
+            if (!FindNearestGatherable(pos, out Cell gatherCell, GatherSearchRadius, id))
+            {
+                NoteWork(id, accepted: false);
+                DropTask(id, ref queue, type, success: false);
+                return false;
+            }
+            if (GridMath.Chebyshev(pos, gatherCell) <= 2)
+            {
+                var payload = new GatherPayload(gatherCell, GatherPayload.AutoTool);
+                uint h = _arena.Alloc(payload);
+                _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
+            }
+            else StepTowards(id, gatherCell);
+            return true;
+        }
+
+        /// <summary>农活任务:B2a 只接工作区内的地块;无区/区外丢弃并计数。</summary>
+        private bool TickFarmTask(EntityId id, ref CompTaskQueue queue, ushort type)
+        {
+            Cell pos = _world.Get<CompPosition>(id).Cell;
+            EntityId owner = id;
+            if (_world.Has<CompTaming>(id)) owner = _world.Get<CompTaming>(id).Tamer;
+            int plotId = 0;
+            Cell plotCell = default;
+            bool mature = false;
+            for (int p = 0; p < _farm.PlotCount; p++)
+            {
+                DomainFarm.PlotView plot = _farm.GetPlotAt(p);
+                if (plot.Owner != owner) continue;
+                // B2a:区域外的地块不接活。
+                if (!_worldCore.IsCellInWorkAreaOf(id, plot.Cell)) continue;
+                if (plot.Mature) { plotId = plot.PlotId; plotCell = plot.Cell; mature = true; break; }
+                if (plotId == 0 && plot.Moisture.Raw < Fp32.FromRatio(1, 4).Raw)
+                { plotId = plot.PlotId; plotCell = plot.Cell; }
+            }
+            if (plotId == 0)
+            {
+                NoteWork(id, accepted: false);
+                DropTask(id, ref queue, type, success: false);
+                return false;
+            }
+            if (GridMath.Chebyshev(pos, plotCell) > 3) { StepTowards(id, plotCell); return true; }
+            NoteWork(id, accepted: true);
+            if (mature)
+            {
+                var harvest = new DomainFarm.HarvestPayload(plotId, 1);
+                uint hh = _arena.Alloc(harvest);
+                _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, owner, owner, Fp32.Zero, hh));
+            }
+            else
+            {
+                var water = new DomainFarm.WaterPayload(plotId, Fp32.FromRatio(2, 5), 1);
+                uint wh = _arena.Alloc(water);
+                _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, owner, owner, Fp32.Zero, wh));
+            }
+            return true;
+        }
+
+        /// <summary>战斗/守卫任务。</summary>
+        private bool TickCombatTask(EntityId id, ushort type)
+        {
+            Cell pos = _world.Get<CompPosition>(id).Cell;
+            EntityId hostile = FindNearestHostile(id, type == TaskTypes.Guard ? 4 : 8);
+            if (hostile.IsValid)
+            {
+                Cell tc = _world.Get<CompPosition>(hostile).Cell;
+                if (GridMath.Chebyshev(pos, tc) <= 1) _combatCore.OnBasicAttackCommand(id, hostile);
+                else StepTowards(id, tc);
+            }
+            return true;
         }
 
         /// <summary>最近敌对实体(排除自己/主人/驯服宠物/玩家)。</summary>
@@ -284,7 +299,7 @@ namespace SimCore.Domain.AICore
         private bool FindNearestGatherable(Cell home, out Cell found)
             => FindNearestGatherable(home, out found, GatherSearchRadius);
 
-        private bool FindNearestGatherable(Cell home, out Cell found, int radius)
+        private bool FindNearestGatherable(Cell home, out Cell found, int radius, EntityId worker = default)
         {
             found = default;
             int limit = Math.Clamp(radius, 1, 32);
@@ -296,6 +311,8 @@ namespace SimCore.Domain.AICore
                     {
                         if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
                         var c = new Cell(home.X + dx, home.Y + dy);
+                        // B2a:队友只接受工作区内的采集目标。
+                        if (worker.IsValid && !_worldCore.IsCellInWorkAreaOf(worker, c)) continue;
                         if (_content.GatherableOfTerrain(_worldQuery.GetBlock(c)) != 0)
                         {
                             found = c;

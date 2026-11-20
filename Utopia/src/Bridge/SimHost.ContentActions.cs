@@ -367,6 +367,10 @@ namespace Utopia.Bridge
         public int spawn_monster(int x, int y)
             => (int)(_engine?.SpawnMonster(new Cell(x, y)).Value ?? 0);
 
+        /// <summary>B2a 自检:生成一个有角色 NPC(1 农民 / 2 商人 / 3 守卫),返回实体 id。</summary>
+        public int debug_spawn_npc(int x, int y, int role)
+            => (int)(_engine?.SpawnNpc(new Cell(x, y), (byte)role, 0).Value ?? 0);
+
         /// <summary>自检/演示:快进模拟(自动浇水/治疗),返回新的 tick。</summary>
         public bool debug_teleport(int x, int y)
             => _engine != null && _engine.DebugTeleportPlayer(new Cell(x, y));

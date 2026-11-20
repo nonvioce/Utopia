@@ -73,6 +73,8 @@ func _dispatch_demo() -> void:
 		_run_death_demo()
 	elif _input_demo:
 		_run_input_demo()
+	elif _workarea_demo:
+		_run_workarea_demo()
 	elif _m1_demo or _loadmark_demo:
 		if _m1_demo:
 			_run_m1_demo()
@@ -94,7 +96,7 @@ func _any_demo() -> bool:
 	return _demo or _input_demo or _death_demo or _m1_demo or _m2_demo or _m3_demo \
 		or _light_demo or _pad_demo or _load_demo or _ui_demo or _drop_demo or _weapon_demo \
 		or _spawn_demo or _dialogue_demo or _water_demo or _village_demo or _rc_demo \
-		or _settings_demo or _rc_soak > 0 or _loadmark_demo
+		or _settings_demo or _rc_soak > 0 or _loadmark_demo or _workarea_demo
 
 
 func _run_ui_demo() -> void:

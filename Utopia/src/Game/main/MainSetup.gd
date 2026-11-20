@@ -15,6 +15,8 @@ func _parse_args() -> void:
 			_m1_demo = true
 		elif arg == "--loadmark-demo":
 			_loadmark_demo = true
+		elif arg == "--workarea-demo":
+			_workarea_demo = true
 		elif arg == "--m2-demo":
 			_m2_demo = true
 		elif arg == "--m3-demo":

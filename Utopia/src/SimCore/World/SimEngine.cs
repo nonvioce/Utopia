@@ -475,6 +475,15 @@ namespace SimCore.World
         /// 生成城镇 NPC(M2):human 种族、无职业、CompNpc/CompAI;农民带种子,
         /// 商人带金币;持久实体(不挂 CompDespawnRule),随存档保存。
         /// </summary>
+        /// <summary>B2a:队友实际接活次数(自检/调试入口)。</summary>
+        public int WorkAcceptedCount(EntityId npc) => _aiCore.WorkAcceptedCount(npc);
+
+        /// <summary>B2a:队友因工作区门控被拒的取活次数(自检/调试入口)。</summary>
+        public int WorkRejectedCount(EntityId npc) => _aiCore.WorkRejectedCount(npc);
+
+        /// <summary>B2a:把 NPC 绑定到其所在格的工作区(已绑定/不在区内返回 false)。</summary>
+        public bool BindNpcToWorkArea(EntityId npc) => _worldCore.AutoBindTeammate(npc);
+
         public EntityId SpawnNpc(Cell cell, byte role, byte nameIndex)
         {
             ushort human = _content.RaceIdOf("race:human");

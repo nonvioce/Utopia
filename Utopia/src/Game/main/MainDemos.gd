@@ -329,3 +329,43 @@ func _run_loadmark_demo() -> void:
 	get_tree().quit()
 
 
+## B2a 工作区 v0:放工作区 → 绑一个队友 → 打印区域内外目标数与实际接活数 → 拆卸解绑。
+func _run_workarea_demo() -> void:
+	await _wait(1.2)
+	if not bridge.is_ready():
+		push_error("[WorkAreaDemo] SimCore 未启动")
+		get_tree().quit(1)
+		return
+	var player: int = bridge.get_player_id()
+	var item: int = bridge.item_id("item:workarea")
+	var block: int = bridge.block_id("block:workarea")
+	var cell: Vector2i = bridge.get_player_cell()
+	bridge.grant_item(player, item, 2)
+	bridge.place_block(cell.x, cell.y, block)
+	await _wait(0.4)
+	print("[WorkAreaDemo] 放置 block=%d area=%d err=%s json=%s" % [
+		int(bridge.get_block(cell.x, cell.y)), bridge.get_workarea_count(),
+		bridge.get_workarea_error(), bridge.get_workareas_json()])
+
+	# 生成一名农民队友(区域半径内),首次进入自动绑定。
+	var npc: int = bridge.debug_spawn_npc(cell.x + 2, cell.y, 1)
+	await _wait(0.2)
+	var bound: bool = bridge.debug_bind_workarea(npc)
+	await _wait(2.0)
+	print("[WorkAreaDemo] 队友=%d 绑定=%s 自动绑定=%s" % [
+		npc, bound, bridge.has_workarea(npc)])
+	print("[WorkAreaDemo] 区域内目标数/区域外目标数/接活数 -> %s" %
+		bridge.debug_workarea_report(npc))
+	print("[WorkAreaDemo] 区内格=%s 区外格=%s" % [
+		bridge.is_cell_in_workarea(npc, cell.x, cell.y),
+		bridge.is_cell_in_workarea(npc, cell.x + 40, cell.y)])
+
+	# 拆卸标记:区域销毁,队友回到「无工作区」。
+	bridge.remove_block(cell.x, cell.y, 0)
+	await _wait(0.4)
+	print("[WorkAreaDemo] 拆卸 area=%d 绑定=%s err=%s" % [
+		bridge.get_workarea_count(), bridge.has_workarea(npc),
+		bridge.get_workarea_error()])
+	get_tree().quit()
+
+

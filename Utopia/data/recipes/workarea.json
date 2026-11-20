@@ -1,0 +1,22 @@
+{
+  "id": "recipe:workarea",
+  "handle": 45,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 6
+    },
+    {
+      "item": "item:stone_ore",
+      "count": 4
+    }
+  ],
+  "output": {
+    "item": "item:workarea",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 80,
+  "direction": "tech"
+}

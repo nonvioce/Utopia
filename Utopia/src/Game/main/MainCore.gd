@@ -68,6 +68,7 @@ var _input_demo := false
 var _death_demo := false
 var _m1_demo := false
 var _loadmark_demo := false
+var _workarea_demo := false
 var _m2_demo := false
 var _m3_demo := false
 var _light_demo := false

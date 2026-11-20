@@ -566,6 +566,8 @@ namespace SimCore.Domain.WorldCore
             ref CompPosition pos = ref _world.Get<CompPosition>(actor);
             if (!_world.Has<CompMovement>(actor)) return;
             if (pos.Cell == goal) return;
+            // B2a:队友寻路边界 = 绑定的工作区;跨区目标不接(跟随/闲逛同样受限)。
+            if (_npcWorkArea.ContainsKey(actor) && !IsCellInWorkAreaOf(actor, goal)) return;
             // C1 契约:非法命令丢弃、不崩溃。极端坐标会让 Chebyshev/直线回退溢出或
             // 触发超大 stackalloc;正常 UI/AI 目标远小于 128 格。
             long dx = (long)goal.X - pos.Cell.X;

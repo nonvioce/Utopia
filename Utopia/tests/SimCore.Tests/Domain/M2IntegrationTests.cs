@@ -239,6 +239,11 @@ namespace SimCore.Tests.Domain
             EntityId farmer = engine.SpawnNpc(farmCell, NpcRoles.Farmer, 0);
             Assert.True(farmer.IsValid);
 
+            // B2a:队友只在工作区内干活;农民必须先有工作区。
+            Cell farmerCell = engine.World.Get<CompPosition>(farmer).Cell;
+            Assert.True(engine.WorldCore.TryCreateWorkArea(farmerCell, engine.Player, out uint areaId));
+            Assert.True(engine.WorldCore.TryBindTeammate(areaId, farmer));
+
             engine.DebugFarmAdvance(3000);
             int owned = 0;
             for (int i = 0; i < engine.FarmPlots.PlotCount; i++)
