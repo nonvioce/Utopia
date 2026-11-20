@@ -69,6 +69,20 @@ namespace SimCore.Tests.Domain
             engine.Bus.Publish(SimEvent.Directed(EventIds.TaskAssignRequest, npc, engine.Player, Fp32.Zero, h));
         }
 
+        /// <summary>
+        /// 推进到该 NPC 的下一个分桶调度 tick。AICore 每 <see cref="UtilityInterval"/>=10 tick
+        /// 按 <c>id.Value % 10</c> 分桶,任务不是派发后下一 tick 就执行,最多等一个完整分桶周期。
+        /// </summary>
+        private static bool TickUntil(SimEngine engine, Func<bool> condition, int maxTicks = 32)
+        {
+            for (int i = 0; i < maxTicks; i++)
+            {
+                engine.Tick();
+                if (condition()) return true;
+            }
+            return false;
+        }
+
         private static bool TryFindGatherable(SimEngine engine, Cell center, int radius, out Cell found)
         {
             for (int r = 1; r <= radius; r++)
@@ -328,27 +342,46 @@ namespace SimCore.Tests.Domain
             Assert.True(TryFindGatherable(engine, start, 8, out Cell gatherable));
             Assert.True(TryFindGrassCell(engine, gatherable, 2, out Cell workerCell));
 
-            // 无工作区:采集任务被门控丢弃。
+            // 无工作区:采集任务被门控丢弃(任务在 NPC 的分桶 tick 才执行,最多等 10 tick)。
+            // GatherRequest 是定向事件,EventBus 只按 (Type, Target) 派发,广播订阅收不到;
+            // 探针必须用按实体的定向订阅,否则「没观测到」会被误读成「没发出」。
             EntityId unbound = engine.SpawnNpc(workerCell, NpcRoles.Farmer, 0);
+            int unboundRequests = 0;
+            engine.Bus.SubscribeDirected(EventIds.GatherRequest, unbound,
+                (in SimEvent ev) => unboundRequests++);
             AssignTask(engine, unbound, TaskTypes.Gather);
-            engine.Tick();
-            Assert.True(engine.WorkRejectedCount(unbound) > 0, "无工作区不应接采集任务");
+            Assert.True(TickUntil(engine, () => engine.WorkRejectedCount(unbound) > 0),
+                "无工作区不应接采集任务");
+            Assert.Equal(0, unboundRequests);
 
-            // 工作区不含采集物:同样丢弃。
+            // 附近有采集物,但绑定的工作区在远处:目标全部在区外 → 丢弃。
+            // (NPC 站在玩家附近以保证被模拟;门控只看「目标格是否属于绑定区域」。)
             Cell bare = FindBareCell(engine, start);
             Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint farArea));
-            EntityId blocked = engine.SpawnNpc(bare, NpcRoles.Farmer, 1);
+            EntityId blocked = engine.SpawnNpc(workerCell, NpcRoles.Farmer, 1);
             Assert.True(engine.WorldCore.TryBindTeammate(farArea, blocked));
+            int blockedRequests = 0;
+            engine.Bus.SubscribeDirected(EventIds.GatherRequest, blocked,
+                (in SimEvent ev) => blockedRequests++);
             AssignTask(engine, blocked, TaskTypes.Gather);
-            engine.Tick();
-            Assert.True(engine.WorkRejectedCount(blocked) > 0, "区外采集目标应被丢弃");
+            Assert.True(TickUntil(engine, () => engine.WorkRejectedCount(blocked) > 0),
+                "区外采集目标应被丢弃");
+            Assert.Equal(0, blockedRequests);
 
-            // 工作区包含采集物:接受,不增加拒绝计数。
+            // 工作区包含采集物:接受(真正发出采集请求),不增加拒绝计数。
             Assert.True(engine.WorldCore.TryCreateWorkArea(gatherable, engine.Player, out uint nearArea));
             EntityId worker = engine.SpawnNpc(workerCell, NpcRoles.Farmer, 2);
             Assert.True(engine.WorldCore.TryBindTeammate(nearArea, worker));
+            int gatherRequests = 0;
+            Cell requestedCell = default;
+            engine.Bus.SubscribeDirected(EventIds.GatherRequest, worker, (in SimEvent ev) =>
+            {
+                requestedCell = engine.Arena.GetRef<GatherPayload>(ev.Payload).Cell;
+                gatherRequests++;
+            });
             AssignTask(engine, worker, TaskTypes.Gather);
-            engine.Tick();
+            Assert.True(TickUntil(engine, () => gatherRequests > 0), "区内目标应被接取并发出采集请求");
+            Assert.Equal(gatherable, requestedCell);
             Assert.Equal(0, engine.WorkRejectedCount(worker));
         }
 
@@ -386,8 +419,9 @@ namespace SimCore.Tests.Domain
             engine.World.Get<CompPosition>(farmer).Cell = plotCell; // 站在地块上,若门控失效会立刻接活
             int before = engine.WorkRejectedCount(farmer);
             AssignTask(engine, farmer, TaskTypes.Farm);
-            engine.Tick();
-            Assert.True(engine.WorkRejectedCount(farmer) > before, "区外自有地块不应被农活任务接取");
+            // 任务在该 NPC 的分桶 tick(id % 10)才执行,不是派发后下一 tick。
+            Assert.True(TickUntil(engine, () => engine.WorkRejectedCount(farmer) > before),
+                "区外自有地块不应被农活任务接取");
         }
 
         [Fact]
