@@ -204,7 +204,7 @@ namespace SimCore.Tests.Domain
 
             Assert.Equal(max, engine.WorldCore.PinnedChunkCount);
             Assert.NotEqual(DomainWorld.BlockIds.LoadMark, engine.WorldCore.GetBlock(extra));
-            Assert.Contains("每玩家", engine.WorldCore.LastLoadMarkError);
+            Assert.Contains("加载标记已达上限 4", engine.WorldCore.LastLoadMarkError);
         }
 
         [Fact]
@@ -226,7 +226,7 @@ namespace SimCore.Tests.Domain
 
             var extraOwner = EntityId.FromParts(2000, 1);
             Assert.False(engine.WorldCore.DebugPinChunk(new ChunkPos(40, 40).Origin(), extraOwner));
-            Assert.Contains("单存档", engine.WorldCore.LastLoadMarkError);
+            Assert.Contains("加载标记已达上限 4", engine.WorldCore.LastLoadMarkError);
             Assert.Equal(max, engine.WorldCore.PinnedChunkCount);
         }
 

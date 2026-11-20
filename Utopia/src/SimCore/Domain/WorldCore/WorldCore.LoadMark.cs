@@ -85,19 +85,10 @@ namespace SimCore.Domain.WorldCore
                 LastLoadMarkError = "该区块已是常加载";
                 return false;
             }
+            // 单机单存档单人:单存档与每玩家共用同一上限,统一一条文案。
             if (_pinnedChunks.Count >= LoadMarkPerPlayerMax)
             {
-                LastLoadMarkError = $"单存档常加载区块已达上限 {LoadMarkPerPlayerMax}";
-                return false;
-            }
-            int owned = 0;
-            foreach (KeyValuePair<ChunkPos, EntityId> kv in _pinnedOwners)
-            {
-                if (kv.Value == owner) owned++;
-            }
-            if (owned >= LoadMarkPerPlayerMax)
-            {
-                LastLoadMarkError = $"每玩家常加载区块已达上限 {LoadMarkPerPlayerMax}";
+                LastLoadMarkError = $"加载标记已达上限 {LoadMarkPerPlayerMax}，请先拆除一个";
                 return false;
             }
             _pinnedChunks.Add(cp);
