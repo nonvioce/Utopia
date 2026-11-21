@@ -19,3 +19,6 @@ tests/**/TestResults/
 Thumbs.db
 *.log
 *.tmp
+
+# 每日打包产物（不入库）
+/utopia-runnable-*.tar.gz
