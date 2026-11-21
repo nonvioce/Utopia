@@ -163,6 +163,24 @@ namespace SimCore.Domain.ItemCore
         }
     }
 
+    /// <summary>0x1F0 StorageDropFailed 载荷(S1:仓廪拆除时内容物暂无法落地)。</summary>
+    public readonly struct StorageDropFailedPayload
+    {
+        /// <summary>仓廪所在格(拆除位置)。</summary>
+        public readonly Cell Cell;
+        /// <summary>未能落地的物品句柄。</summary>
+        public readonly ushort ItemId;
+        /// <summary>未能落地的数量。</summary>
+        public readonly int Count;
+
+        public StorageDropFailedPayload(Cell cell, ushort itemId, int count)
+        {
+            Cell = cell;
+            ItemId = itemId;
+            Count = count;
+        }
+    }
+
     /// <summary>0x16A KnowledgeUnlocked 载荷(04 §4.8)。</summary>
     public readonly struct KnowledgeInfoPayload
     {

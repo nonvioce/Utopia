@@ -1,0 +1,22 @@
+{
+  "id": "recipe:storage",
+  "handle": 46,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 8
+    },
+    {
+      "item": "item:fiber",
+      "count": 4
+    }
+  ],
+  "output": {
+    "item": "item:storage",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 120,
+  "direction": "tech"
+}

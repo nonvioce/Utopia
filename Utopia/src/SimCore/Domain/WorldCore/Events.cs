@@ -51,6 +51,8 @@ namespace SimCore.Domain.WorldCore
         public const ushort LoadMark = 93;
         /// <summary>工作区标记(B2a;可通行;放置后创建队友工作区;94,追加不重排)。</summary>
         public const ushort WorkArea = 94;
+        /// <summary>仓廪(S1;阻挡移动;固定 12 槽容器,拆除时内容物落地;95,追加不重排)。</summary>
+        public const ushort Storage = 95;
         /// <summary>泉水采集物散布地形(M1;可采集饮用水)。</summary>
         public const ushort Spring = 9;
     }

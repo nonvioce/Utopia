@@ -159,6 +159,12 @@ namespace SimCore.World
         /// <summary>物品只读查询接口(表现层 C2:背包/装备/知识;写操作仍只走命令与请求)。</summary>
         public DomainItem.IItemQuery Items => _itemCore;
 
+        /// <summary>
+        /// 物品域具体实现(仓廪容器交互/测试用;域间协作仍只走 <see cref="Items"/> 只读视图,
+        /// 写操作保持 0x160 唯一入口)。S1 起提供。
+        /// </summary>
+        public DomainItem.ItemCore ItemCore => _itemCore;
+
         /// <summary>战斗域(测试/宿主:读条查询等)。</summary>
         public DomainCombat.CombatCore Combat => _combatCore;
 

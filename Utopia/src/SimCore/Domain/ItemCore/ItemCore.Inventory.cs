@@ -12,6 +12,20 @@ namespace SimCore.Domain.ItemCore
         {
             if (qty <= 0) return false;
             _inventories.TryGetValue(owner, out List<StackEntry>? existing);
+            List<StackEntry>? stacks = AddToStacks(existing, itemId, qty, stackSize, maxDurability,
+                genome, quality, MaxSlots);
+            if (stacks == null) return false; // 副本丢弃:目标库存未被修改
+            _inventories[owner] = stacks;
+            return true;
+        }
+
+        /// <summary>
+        /// 在副本上完成合并/开栈,返回新列表;槽位超过 <paramref name="maxSlots"/> 返回 null
+        /// (调用方不提交)。背包与仓廪共用同一套入账规则。
+        /// </summary>
+        private static List<StackEntry>? AddToStacks(List<StackEntry>? existing, ushort itemId, int qty,
+            int stackSize, int maxDurability, byte[]? genome, byte quality, int maxSlots)
+        {
             // 原子性:先在副本上完成合并/开栈,全部成功才提交(防部分入账后回滚重复)
             var stacks = existing != null ? new List<StackEntry>(existing) : new List<StackEntry>(8);
 
@@ -39,7 +53,7 @@ namespace SimCore.Domain.ItemCore
             while (remaining > 0)
             {
                 int slot = AllocateSlot(stacks);
-                if (slot >= MaxSlots) return false; // 副本丢弃:目标库存未被修改
+                if (slot >= maxSlots) return null; // 副本丢弃:目标库存未被修改
                 int add = Math.Min(stackSize, remaining);
                 stacks.Add(new StackEntry
                 {
@@ -54,9 +68,7 @@ namespace SimCore.Domain.ItemCore
                 SortBySlot(stacks);
             }
 
-            if (existing == null) _inventories.Add(owner, stacks);
-            else _inventories[owner] = stacks;
-            return true;
+            return stacks;
         }
 
         private bool TryRemove(EntityId owner, ushort itemId, int qty, out byte[]? removedGenome,

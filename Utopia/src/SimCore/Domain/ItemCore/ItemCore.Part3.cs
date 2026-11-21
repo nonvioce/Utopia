@@ -29,6 +29,7 @@ namespace SimCore.Domain.ItemCore
             ReadEquipped(s);
             ReadKnowledge(s);
             ReadGround(s);
+            ReadStorages(s);
         }
 
         private void ReadCraftJobs(JsonObject s)

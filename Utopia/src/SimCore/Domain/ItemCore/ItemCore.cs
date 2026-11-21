@@ -565,6 +565,9 @@ namespace SimCore.Domain.ItemCore
         /// <summary>合成任务到期扫描(taskId 升序 = 列表行序):产出 → 0x169。</summary>
         public void OnTickEnd(in SimEvent ev)
         {
+            ValidateLoadedStorageAnchors(); // S1 读档仓廪:区块加载后校验锚点
+            if (_pendingStorageDumps.Count > 0) FlushPendingStorageDumps(); // S1 拆除落地重试
+
             for (int i = _craftJobs.Count - 1; i >= 0; i--)
             {
                 CraftJob job = _craftJobs[i];
@@ -660,7 +663,10 @@ namespace SimCore.Domain.ItemCore
         public void OnBlockChanged(in SimEvent ev)
         {
             var diff = _arena.GetRef<DomainWorld.BlockDiffPayload>(ev.Payload);
-            if (!diff.Actor.IsValid || diff.OldId == diff.NewId) return;
+            if (diff.OldId == diff.NewId) return;
+            // S1 仓廪:放置建表 / 拆除内容物落地(系统行为同样处理)。
+            OnStorageBlockChanged(diff.Cell, diff.OldId, diff.NewId);
+            if (!diff.Actor.IsValid) return;
 
             // 放置消耗已由 WorldCore 在 0x110 校验后原子执行(M1);此处只处理拆除返还。
             // 返还按方块映射查物品表(不看当前持有)

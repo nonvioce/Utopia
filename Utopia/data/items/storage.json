@@ -1,0 +1,14 @@
+{
+  "id": "item:storage",
+  "handle": 141,
+  "name_key": "item.storage",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 95,
+  "knowledge_req": "",
+  "price_base": "8",
+  "capture_power": 0
+}

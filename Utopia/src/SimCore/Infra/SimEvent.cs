@@ -329,6 +329,10 @@ namespace SimCore.Infra
         public const ushort SkillChanged = 0x1E1;
         /// <summary>0x1E2 天赋待选事实(T=玩家;载荷 = 3 个候选技能句柄)。</summary>
         public const ushort TalentDraftOpened = 0x1E2;
+
+        // ---- S1 仓廪(0x1F0-0x1FF)----
+        /// <summary>0x1F0 仓廪拆除落地失败事实(载荷 = 格/物品/数量;物品暂存待重试,表现层提示)。</summary>
+        public const ushort StorageDropFailed = 0x1F0;
     }
 
     /// <summary>
