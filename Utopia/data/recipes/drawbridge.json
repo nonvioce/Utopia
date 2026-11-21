@@ -1,0 +1,18 @@
+{
+  "id": "recipe:drawbridge",
+  "handle": 48,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 6
+    }
+  ],
+  "output": {
+    "item": "item:drawbridge",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 90,
+  "direction": "tech"
+}

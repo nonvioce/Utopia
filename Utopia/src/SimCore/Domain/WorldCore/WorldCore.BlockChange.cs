@@ -44,11 +44,11 @@ namespace SimCore.Domain.WorldCore
         {
             // 放置:目标须为可通行且未被非空覆盖;Air 覆盖(被采空/清除格)允许重新写入,
             // 否则采集物再生永远无法恢复地形(M1 修复)。
-            // B3c:枢门的开/关是同格状态切换,允许覆盖自身(关闭态虽是阻挡块)。
-            bool doorSwap = IsDoor(payload.BlockId) && IsDoor(oldId);
+            // B3c/B4b:门族开/关是同格状态切换,允许同族覆盖自身(关闭态虽是阻挡块)。
+            bool doorSwap = IsDoor(payload.BlockId) && DoorFamilies.SameFamily(oldId, payload.BlockId);
             bool occupied = !doorSwap && HasOverride(payload.Cell) && GetOverride(payload.Cell) != BlockIds.Air;
-            // P4 过河:桥允许铺在水面;其余阻挡块仍拒绝。
-            bool bridgeOnWater = IsBridge(payload.BlockId) && oldId == BlockIds.Water;
+            // P4/B4b:桥与允许架水的门族(吊桥)可铺在水面;其余阻挡块仍拒绝。
+            bool bridgeOnWater = CanPlaceOnWater(payload.BlockId) && oldId == BlockIds.Water;
             if (payload.BlockId == BlockIds.Air || occupied || (!doorSwap && IsBlocked(oldId) && !bridgeOnWater))
             {
                 SimLog.Debug($"0x110 拒绝:格 {payload.Cell} 不可放置(阻挡 {oldId} 或已覆盖)");
@@ -83,9 +83,12 @@ namespace SimCore.Domain.WorldCore
         public static bool IsBridge(ushort blockId)
             => blockId == BlockIds.BridgeWood || blockId == BlockIds.BridgeStone;
 
-        /// <summary>是否枢门方块(关闭态/开启态;B3c 方块执行件)。</summary>
-        public static bool IsDoor(ushort blockId)
-            => blockId == BlockIds.Door || blockId == BlockIds.DoorOpen;
+        /// <summary>是否门族方块(关闭态/开启态;B4b 起由 <see cref="DoorFamilies"/> 配置表判定)。</summary>
+        public static bool IsDoor(ushort blockId) => DoorFamilies.IsDoor(blockId);
+
+        /// <summary>该方块能否直接架设在自然水面上(固定桥或配置了 AllowOnWater 的门族)。</summary>
+        public static bool CanPlaceOnWater(ushort blockId)
+            => IsBridge(blockId) || DoorFamilies.AllowsWaterPlacement(blockId);
 
         /// <summary>原 OnBlockChangeRequest 移除分支:撤销覆盖或写 Air 覆盖,返回是否变更。</summary>
         private bool TryRemoveBlock(in BlockChangePayload payload, ushort oldId)
