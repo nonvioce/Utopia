@@ -1,0 +1,7 @@
+{
+  "id": "block:drawbridge_up",
+  "block_id": 100,
+  "hardness": 20,
+  "tool_type": "axe",
+  "tool_tier": 0
+}

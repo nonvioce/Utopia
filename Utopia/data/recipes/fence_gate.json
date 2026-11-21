@@ -1,0 +1,18 @@
+{
+  "id": "recipe:fence_gate",
+  "handle": 47,
+  "inputs": [
+    {
+      "item": "item:wood",
+      "count": 4
+    }
+  ],
+  "output": {
+    "item": "item:fence_gate",
+    "count": 2
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 60,
+  "direction": "tech"
+}

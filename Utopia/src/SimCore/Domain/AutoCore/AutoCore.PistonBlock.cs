@@ -24,11 +24,9 @@ namespace SimCore.Domain.AutoCore
             DomainWorld.BlockIds.Storage => true,     // 容器
             DomainWorld.BlockIds.Workbench => true,
             DomainWorld.BlockIds.QuestBoard => true,
-            DomainWorld.BlockIds.Door => true,
-            DomainWorld.BlockIds.DoorOpen => true,
             DomainWorld.BlockIds.LoadMark => true,    // 常加载锚点
             DomainWorld.BlockIds.WorkArea => true,    // 工作区标记
-            _ => false,
+            _ => DomainWorld.WorldCore.IsDoor(blockId), // 门族全部不可推(B3c/B4b)
         };
 
         /// <summary>

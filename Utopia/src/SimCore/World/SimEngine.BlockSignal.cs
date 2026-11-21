@@ -5,7 +5,7 @@ using SimCore.Infra;
 namespace SimCore.World
 {
     /// <summary>
-    /// B3c-min 薄方块适配层:方块作为信号端点、门作为第一个方块执行件。
+    /// B3c-min 薄方块适配层:方块作为信号端点、门族(枢门/栅栏门/吊桥)作为方块执行件。
     ///
     /// <para><b>边界规则(写死)</b>:机器↔机器仍是 AutoCore 同 tick 固定点求值;
     /// 门格与相邻机器格之间的传播一律经 B3a 调度刻
@@ -36,8 +36,12 @@ namespace SimCore.World
         private void RebuildDoorIndex()
         {
             _doorCells.Clear();
-            _worldCore.CollectOverrideCells(BlockIds.Door, _doorCells);
-            _worldCore.CollectOverrideCells(BlockIds.DoorOpen, _doorCells);
+            DoorFamily[] families = DoorFamilies.All;
+            for (int i = 0; i < families.Length; i++)
+            {
+                _worldCore.CollectOverrideCells(families[i].ClosedBlockId, _doorCells);
+                _worldCore.CollectOverrideCells(families[i].OpenBlockId, _doorCells);
+            }
         }
 
         /// <summary>
@@ -52,8 +56,8 @@ namespace SimCore.World
             foreach (Cell cell in _doorCells)
             {
                 ushort actual = _worldCore.GetBlock(cell);
-                if (!WorldCore.IsDoor(actual)) continue;
-                ushort desired = _autoCore.BlockSignalAt(cell) ? BlockIds.DoorOpen : BlockIds.Door;
+                if (!DoorFamilies.TryGet(actual, out DoorFamily family)) continue;
+                ushort desired = family.BlockFor(_autoCore.BlockSignalAt(cell));
                 if (desired == actual) continue;
                 ScheduleTick(cell, ScheduledTickKinds.SignalPropagate, 1, desired);
             }
@@ -67,9 +71,9 @@ namespace SimCore.World
         {
             var cell = new Cell(x, y);
             ushort actual = _worldCore.GetBlock(cell);
-            if (!WorldCore.IsDoor(actual)) return;
+            if (!DoorFamilies.TryGet(actual, out _)) return;
             ushort desired = (ushort)desiredBlockId;
-            if (!WorldCore.IsDoor(desired) || actual == desired) return;
+            if (!DoorFamilies.SameFamily(actual, desired) || actual == desired) return;
             uint payload = _arena.Alloc(new BlockChangePayload(
                 cell, desired, BlockActions.Place, default));
             _bus.Publish(SimEvent.Directed(EventIds.BlockChangeRequest, default, default,

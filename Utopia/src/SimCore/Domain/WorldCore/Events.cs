@@ -57,6 +57,14 @@ namespace SimCore.Domain.WorldCore
         public const ushort Door = 96;
         /// <summary>枢门开启态(B3c;可通行;信号撤销后恢复关闭;97,追加不重排)。</summary>
         public const ushort DoorOpen = 97;
+        /// <summary>栅栏门关闭态(B4b;阻挡移动;信号驱动开启;98,追加不重排)。</summary>
+        public const ushort FenceGate = 98;
+        /// <summary>栅栏门开启态(B4b;可通行;信号撤销后恢复关闭;99,追加不重排)。</summary>
+        public const ushort FenceGateOpen = 99;
+        /// <summary>吊桥收起态(B4b;架在水面、阻挡移动;信号驱动放下;100,追加不重排)。</summary>
+        public const ushort DrawbridgeUp = 100;
+        /// <summary>吊桥放下态(B4b;架在水面、可通行;信号撤销后收起;101,追加不重排)。</summary>
+        public const ushort DrawbridgeDown = 101;
         /// <summary>泉水采集物散布地形(M1;可采集饮用水)。</summary>
         public const ushort Spring = 9;
     }

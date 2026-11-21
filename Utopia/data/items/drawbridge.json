@@ -1,0 +1,14 @@
+{
+  "id": "item:drawbridge",
+  "handle": 143,
+  "name_key": "item.drawbridge",
+  "main_category": "placeable",
+  "direction": "tech",
+  "stack_size": 99,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "block_id": 100,
+  "knowledge_req": "",
+  "price_base": "5",
+  "capture_power": 0
+}
