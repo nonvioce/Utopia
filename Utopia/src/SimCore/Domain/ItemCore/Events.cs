@@ -181,6 +181,27 @@ namespace SimCore.Domain.ItemCore
         }
     }
 
+    /// <summary>
+    /// 0x1F1 StorageFull 载荷(S2):投放点仓廪与队友背包都收不下,采集产出改为落地。
+    /// 表现层按「同目标同 tick 一次」toast,不刷屏。
+    /// </summary>
+    public readonly struct StorageFullPayload
+    {
+        /// <summary>落地格(队友所在格)。</summary>
+        public readonly Cell Cell;
+        /// <summary>未能入包的物品句柄。</summary>
+        public readonly ushort ItemId;
+        /// <summary>落地数量。</summary>
+        public readonly int Qty;
+
+        public StorageFullPayload(Cell cell, ushort itemId, int qty)
+        {
+            Cell = cell;
+            ItemId = itemId;
+            Qty = qty;
+        }
+    }
+
     /// <summary>0x16A KnowledgeUnlocked 载荷(04 §4.8)。</summary>
     public readonly struct KnowledgeInfoPayload
     {

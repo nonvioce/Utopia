@@ -270,7 +270,8 @@ namespace SimCore.World
                 charArchetype, worldSeed, registry, sink);
             var combatCore = new DomainCombat.CombatCore(world, bus, arena, content, entityCore, registry, projectileArchetype, worldSeed);
             combatCore.SetSink(sink);
-            var itemCore = new DomainItem.ItemCore(world, bus, arena, content, entityCore, worldCore);
+            var itemCore = new DomainItem.ItemCore(world, bus, arena, content, entityCore, worldCore,
+                worldCore); // 最后一项: S2 投放点只读查询(IWorkAreaQuery)
             itemCore.SetGroundItemArchetype(groundItemArchetype);
             combatCore.SetItemQuery(itemCore);
             worldCore.SetItemQuery(itemCore);
@@ -527,6 +528,20 @@ namespace SimCore.World
 
         /// <summary>B2a:玩家按队友解绑(幂等;不影响其他队友与区域)。</summary>
         public bool UnbindNpcFromWorkArea(EntityId npc) => _worldCore.UnbindTeammate(npc);
+
+        /// <summary>
+        /// S2:给锚点处的工作区指定/更换投放点(目标格必须已是仓廪)。
+        /// 失败理由写 <see cref="DomainWorld.WorldCore.LastWorkAreaError"/>。
+        /// </summary>
+        public bool SetWorkAreaDropoff(Cell anchor, Cell storage)
+            => _worldCore.SetDropoff(anchor, storage);
+
+        /// <summary>S2:取消锚点处工作区的投放点(幂等;无工作区返回 false)。</summary>
+        public bool ClearWorkAreaDropoff(Cell anchor) => _worldCore.ClearDropoff(anchor);
+
+        /// <summary>S2:按工作区锚点查询投放点(仓廪已拆则立即失效)。</summary>
+        public bool TryGetWorkAreaDropoff(Cell anchor, out Cell cell)
+            => _worldCore.TryGetDropoffAt(anchor, out cell);
 
         /// <summary>
         /// 生成城镇 NPC(M2):human 种族、无职业、CompNpc/CompAI;农民带种子,

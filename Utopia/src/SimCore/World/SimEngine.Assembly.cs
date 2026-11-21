@@ -108,6 +108,7 @@ namespace SimCore.World
             _bus.Subscribe(EventIds.OffspringBorn, _breedCore.OnOffspringBorn);
             _bus.Subscribe(EventIds.EntitySpawned, _breedCore.OnEntitySpawned);
             _bus.Subscribe(EventIds.BlockChanged, _gatheringCore.OnBlockChanged);
+            _bus.Subscribe(EventIds.BlockChanged, _worldCore.OnBlockChanged); // S2 拆仓廪清除投放点引用
             _bus.Subscribe(EventIds.BlockChanged, _itemCore.OnBlockChanged); // M1 建造材料消耗/返还
             _bus.Subscribe(EventIds.BlockChanged, _questCore.OnBlockChanged);
             _bus.Subscribe(EventIds.Kill, _questCore.OnKill);
