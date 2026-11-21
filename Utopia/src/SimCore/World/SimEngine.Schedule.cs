@@ -46,6 +46,7 @@ namespace SimCore.World
         /// </summary>
         private void DrainScheduledTicks()
         {
+            BeginNeighborUpdateDrain(); // B3b:本 tick 邻居通知去重集合与计数清零
             int n = _scheduledTicks.DrainDue(_tick, ScheduledTickBudget, _scheduledBuffer);
             for (int i = 0; i < n; i++)
             {
@@ -53,6 +54,9 @@ namespace SimCore.World
                 uint payload = _arena.Alloc(new ScheduledTickFiredPayload(t.X, t.Y, t.Kind, t.Data));
                 _bus.Publish(SimEvent.Broadcast(EventIds.ScheduledTickFired, default, default,
                     Fp32.Zero, payload));
+                // B3b:邻居更新类条目到期 → 按固定方向序通知四邻(handler 改块会自动登记下一层)
+                if (t.Kind == ScheduledTickKinds.NeighborUpdate)
+                    DispatchNeighborUpdate(t.X, t.Y, t.Data);
             }
         }
 
