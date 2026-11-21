@@ -451,6 +451,13 @@ namespace SimCore.Domain.AICore
             if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell)) return;
             // B2b:该目标失败冷却中 → 原地等待,不重复下单/不重复计数;冷却满再试,连续失败换目标。
             if (IsTargetCoolingDown(cell)) return;
+            // S3:接目标前先确保有匹配工具(背包已有或从工作区投放点领用);
+            // 领不到 → 不接该目标,发一次「缺工具」并按 B2b 口径记失败/放弃。
+            if (!TryAcquireToolForGather(id, cell, out byte toolReason))
+            {
+                NotifyMissingTool(id, cell, toolReason);
+                return;
+            }
             if (!TryReserveCell(id, cell)) return; // 同格已归其他队友
             if (MoveToWorkTarget(id, cell, TaskTypes.Gather, 2))
             {

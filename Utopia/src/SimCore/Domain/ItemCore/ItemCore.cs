@@ -57,6 +57,19 @@ namespace SimCore.Domain.ItemCore
         /// <summary>按工具类型/最低等级挑最优工具(0 = 无匹配;M5 斧/镐/铲)。</summary>
         ushort BestToolFor(EntityId owner, byte toolType, byte minTier);
 
+        /// <summary>S3:背包里是否有满足类型/等级的工具(队友接采集目标前的检查)。</summary>
+        bool HasMatchingTool(EntityId owner, byte toolType, byte minTier);
+
+        /// <summary>S3:工作区投放点内是否有满足类型/等级的工具(只查不领)。</summary>
+        bool DropoffHasMatchingTool(EntityId owner, byte toolType, byte minTier);
+
+        /// <summary>
+        /// S3:从所属工作区投放点领用一件满足类型/等级的工具(所有权转移到背包,可逆:
+        /// 解绑/拆区时由 ItemCore 的借出校验统一归还)。
+        /// 返回 false = 无投放点/无匹配工具/背包满,调用方不得接该采集目标。
+        /// </summary>
+        bool TryBorrowToolFromDropoff(EntityId owner, byte toolType, byte minTier, out ushort itemId);
+
         /// <summary>消耗 1 件物品(内部走 0x160;成功返回 true)。</summary>
         bool ConsumeOne(EntityId owner, ushort itemId, byte reason);
 
@@ -599,6 +612,7 @@ namespace SimCore.Domain.ItemCore
         {
             ValidateLoadedStorageAnchors(); // S1 读档仓廪:区块加载后校验锚点
             if (_pendingStorageDumps.Count > 0) FlushPendingStorageDumps(); // S1 拆除落地重试
+            ValidateBorrowedTools(); // S3:解绑/拆区/死亡后归还领用工具
 
             for (int i = _craftJobs.Count - 1; i >= 0; i--)
             {

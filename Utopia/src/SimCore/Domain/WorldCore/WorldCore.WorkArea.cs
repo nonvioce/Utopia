@@ -16,6 +16,9 @@ namespace SimCore.Domain.WorldCore
     {
         /// <summary>队友绑定的工作区若有有效投放点,返回仓廪格;否则 false。</summary>
         bool TryGetDropoffCell(EntityId npc, out Cell cell);
+
+        /// <summary>S3:队友当前是否仍绑定工作区(领用工具的解绑归还判定)。</summary>
+        bool HasWorkArea(EntityId npc);
     }
 
     /// <summary>
