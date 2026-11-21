@@ -413,7 +413,13 @@ namespace SimCore.Tests.Domain
                 $"plots={engine.FarmPlots.PlotCount} accepted={engine.WorkAcceptedCount(npc)} " +
                 $"firstTask={engine.AI.FirstTask(npc)} reserved={engine.ReservedCellOf(npc)} " +
                 $"inArea={engine.WorldCore.IsCellInWorkAreaOf(npc, treeCell)} treeBlock={engine.WorldCore.GetBlock(treeCell)}");
-            Assert.True(failures >= AICore.TargetFailuresToSkip, $"矿脉应先累积 {AICore.TargetFailuresToSkip} 次连续失败");
+            // S3 起「缺工具」对同一目标只发布一次 0x19A(限频,避免 60 tick 冷却到期后刷屏),
+            // 因此 0x19A 条数不再等于连续失败次数 —— 度量对象改为 AI 内部的失败计数,
+            // 语义不变:矿脉仍需先累积 3 次连续失败才会被放弃。
+            int veinFailures = engine.TargetFailureCount(veinCell);
+            Assert.True(veinFailures >= AICore.TargetFailuresToSkip,
+                $"矿脉应先累积 {AICore.TargetFailuresToSkip} 次连续失败" +
+                $"(实际 {veinFailures};0x19A 已按 S3 去重,收到 {failures} 条)");
         }
 
         [Fact]

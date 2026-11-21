@@ -92,6 +92,7 @@ namespace SimCore.Domain.AICore
         {
             _targetFailures.Remove(cell);
             _targetCooldown.Remove(cell);
+            _noToolNotified.Remove(cell); // S3:目标做成后清除「缺工具」提示记录
         }
 
         /// <summary>
@@ -164,6 +165,7 @@ namespace SimCore.Domain.AICore
             _targetCooldown.Clear();
             _targetFailures.Clear();
             _moveWatch.Clear();
+            _noToolNotified.Clear(); // S3:提示限频不跨档
         }
 
         /// <summary>B2b 观测:队友当前登记的作业格(无 = default)。</summary>

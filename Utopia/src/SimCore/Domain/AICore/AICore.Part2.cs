@@ -66,14 +66,13 @@ namespace SimCore.Domain.AICore
                 }
             }
 
-            // 2. 采集效用:半径内最近采集物 → 0x1C0 GatherRequest(域间协作走事件;载荷在 Infra)
+            // 2. 采集效用:半径内最近采集物 → 统一走 PublishGather。
+            // S3:这里是第二条采集发布路径(自主/兜底行为)。必须与任务路径共用同一入口,
+            // 否则工作区门控、目标冷却、工具门控会被绕过(无镐也能采矿石)。
             Cell home = _world.Get<CompPosition>(id).Cell;
             if (FindNearestGatherable(home, out Cell gatherCell))
             {
-                var payload = new GatherPayload(gatherCell, GatherPayload.AutoTool);
-                uint h = _arena.Alloc(payload);
-                _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
-                _worldCore.OnMoveTo(id, gatherCell);
+                PublishGather(id, gatherCell);
                 return;
             }
 

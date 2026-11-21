@@ -22,6 +22,7 @@ namespace SimCore.Domain.ItemCore
             _equipped.Clear();
             _knowledge.Clear();
             _craftJobs.Clear();
+            _borrowedTools.Clear();
             JsonObject? s = r.Section("items");
             if (s == null) return;
             ReadCraftJobs(s);
@@ -30,6 +31,7 @@ namespace SimCore.Domain.ItemCore
             ReadKnowledge(s);
             ReadGround(s);
             ReadStorages(s);
+            ReadBorrowedTools(s);
         }
 
         private void ReadCraftJobs(JsonObject s)

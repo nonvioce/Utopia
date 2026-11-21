@@ -295,7 +295,8 @@ namespace SimCore.Tests.Domain
             engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
             {
                 var p = engine.Arena.GetRef<GatherResultPayload>(ev.Payload);
-                if (p.Actor == npc) gathered++;
+                // 只统计目标格,避免把工作区内的天然灌木算进来(灌木无需工具,与本用例无关)。
+                if (p.Actor == npc && p.Cell == ore) gathered++;
             });
 
             // 去掉「缺工具不接活」或「同目标只提示一次」任一段(AICore.Tool.NotifyMissingTool)
@@ -323,7 +324,8 @@ namespace SimCore.Tests.Domain
             a.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
             {
                 var p = a.Arena.GetRef<GatherResultPayload>(ev.Payload);
-                if (p.Actor == npcA) gatheredA++;
+                // 只统计目标矿格,避免把工作区内的天然灌木算进来。
+                if (p.Actor == npcA && (p.Cell == ore1 || p.Cell == ore2)) gatheredA++;
             });
 
             // 去掉「耐久归零后再次领用」时,第二块矿没有工具 → gatheredA 停在 1 → 红;
@@ -345,7 +347,8 @@ namespace SimCore.Tests.Domain
             b.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
             {
                 var p = b.Arena.GetRef<GatherResultPayload>(ev.Payload);
-                if (p.Actor == npcB) gatheredB++;
+                // 只统计目标矿格,避免把工作区内的天然灌木算进来。
+                if (p.Actor == npcB && (p.Cell == oreB1 || p.Cell == oreB2)) gatheredB++;
             });
             b.Bus.Subscribe(EventIds.WorkFailed, (in SimEvent ev) =>
             {

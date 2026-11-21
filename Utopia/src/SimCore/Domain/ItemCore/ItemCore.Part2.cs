@@ -705,6 +705,7 @@ namespace SimCore.Domain.ItemCore
             WriteCraftJobs(s);
             WriteGround(s);
             WriteStorages(s);
+            WriteBorrowedTools(s);
         }
 
         private void WriteCraftJobs(JsonObject s)
