@@ -190,6 +190,7 @@ namespace SimCore.World
         {
             _entityCore.FinalizeLoad();
             _questCore.EnsureBoard();
+            RebuildDoorIndex(); // B3c:门是普通覆盖方块,读档后按覆盖层重建索引
             // 巢穴石墙是 OverlayBlock 的纯函数产物,不在 _overrides 里;跨种子读档时
             // 新引擎没跑过 StartNewGame,必须在这里重新定位,否则石墙消失。
             if (WorldContentEnabled)
@@ -285,6 +286,7 @@ namespace SimCore.World
             _aiCore.ResetForLoad();
             _autoCore.ResetForLoad();
             _scheduledTicks.Clear();
+            _doorCells.Clear();
             Player = default;
             Monster = default;
             _respawnCell = default;
@@ -373,6 +375,7 @@ namespace SimCore.World
             _farmCore.Tick();              // 顺位 6:作物生长
             _breedCore.Tick();             // 顺位 7:孵化/驯服度
             _autoCore.Tick();              // 顺位 8:机器加工
+            TickBlockActuators();          // B3c:门等方块执行件(跨边界经调度刻延迟 1 tick)
             _economyCore.Tick();           // 顺位 9:撮合/物价
             _moralityCore.Tick();          // 顺位 10:道德衰减
             _questCore.Tick();             // 顺位 11:任务完成判定

@@ -711,10 +711,11 @@ namespace SimCore.Domain.WorldCore
                 map.Remove(PackCell(c));
         }
 
-        /// <summary>方块是否阻挡移动/视线(自然石头与玩家铺设石砖阻挡;M1)。</summary>
+        /// <summary>方块是否阻挡移动/视线(自然石头与玩家铺设石砖阻挡;M1;枢门关闭态阻挡,B3c)。</summary>
         public static bool IsBlocked(ushort blockId) => blockId == BlockIds.Stone || blockId == BlockIds.PlacedStone
             || blockId == BlockIds.Water || blockId == BlockIds.Fence
-            || blockId == BlockIds.Workbench || blockId == BlockIds.QuestBoard;
+            || blockId == BlockIds.Workbench || blockId == BlockIds.QuestBoard
+            || blockId == BlockIds.Door;
 
         /// <summary>当前 tick(AmbientTemperature 等查询用)。</summary>
         private ulong _tick;
