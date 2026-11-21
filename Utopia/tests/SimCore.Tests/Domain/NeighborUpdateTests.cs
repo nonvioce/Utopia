@@ -106,6 +106,10 @@ namespace SimCore.Tests.Domain
             throw new InvalidOperationException("测试地图附近找不到连续草地(测试前提不成立)");
         }
 
+        /// <summary>是否落在用例邻域(切比雪夫 ≤2):链式通知只可能落在 A/B 的相邻格。</summary>
+        private static bool Near(Cell cell, Cell center)
+            => Math.Abs(cell.X - center.X) <= 2 && Math.Abs(cell.Y - center.Y) <= 2;
+
         // ==================== 1. 四邻固定顺序 ====================
 
         /// <summary>
@@ -209,11 +213,14 @@ namespace SimCore.Tests.Domain
             List<Notified> dedupGot = RecordNotifications(dedup);
             Cell a1 = FindGrassRow(dedup, 3);
             Cell b1 = a1 + East;
+            Cell c1 = a1 + East + East;
             Place(dedup, a1);
-            Place(dedup, a1 + East + East);            // C,同 tick 也变
+            Place(dedup, c1);                          // C,同 tick 也变
             dedup.Tick();
-            Assert.Equal(1, dedupGot.Count(n => n.Tick == 1 && n.Cell == b1)); // 同 tick 同格去重
-            Assert.Equal(7, dedupGot.Count(n => n.Tick == 1));                // 4 + 3(重复的 B 被丢弃)
+            List<Notified> firstTick = dedupGot
+                .Where(n => n.Tick == 1 && (Near(n.Cell, a1) || Near(n.Cell, c1))).ToList(); // 只看本用例邻域(AI 采集等无关变化排除)
+            Assert.Equal(1, firstTick.Count(n => n.Cell == b1));      // 同 tick 同格去重
+            Assert.Equal(7, firstTick.Count);                         // 4 + 3(重复的 B 被丢弃)
 
             // 阶段二:A↔B 互相触发,深度上限内必然收敛。
             SimEngine loop = TestSim.NewEngine();
@@ -229,12 +236,14 @@ namespace SimCore.Tests.Domain
             Place(loop, a2);
             for (int i = 0; i < 40; i++) loop.Tick();
 
-            Assert.InRange(loopGot.Count, 1, NeighborUpdateRules.MaxDepth * 4);
-            Assert.Equal((ulong)NeighborUpdateRules.MaxDepth, loopGot[loopGot.Count - 1].Tick);
+            // 只统计本用例邻域:同期 AI 采集/再生也会改块并触发无关通知,不属于互触发链。
+            List<Notified> chain = loopGot.Where(n => Near(n.Cell, a2)).ToList();
+            Assert.InRange(chain.Count, 1, NeighborUpdateRules.MaxDepth * 4);
+            Assert.Equal((ulong)NeighborUpdateRules.MaxDepth, chain[chain.Count - 1].Tick);
             Assert.True(loop.NeighborUpdatesDiscarded > 0, "超过深度上限的通知应计数");
 
             var seen = new HashSet<(ulong, Cell)>();
-            foreach (Notified n in loopGot)
+            foreach (Notified n in chain)
                 Assert.True(seen.Add((n.Tick, n.Cell)), $"同 tick 同格重复通知: tick {n.Tick} {n.Cell}");
         }
     }
