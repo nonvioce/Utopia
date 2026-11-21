@@ -174,9 +174,17 @@ namespace SimCore.Domain.AutoCore
         private bool TryPush(MachineInstance piston)
         {
             int dir = piston.Rot;
+            Cell front = Neighbor(piston.Cell, dir);
+            // B4-a:前方不是机器格时先判方块格;空/纯自然地形仍走既有伸入语义。
+            if (!_machineAtCell.ContainsKey(front))
+            {
+                ushort frontBlock = _worldQuery.GetBlock(front);
+                if (IsObjectBlock(front, frontBlock)) return TryPushBlock(piston, front, frontBlock);
+                return CanOccupy(front);
+            }
             int maxChain = Math.Max(1, _content.Automation.PistonChain);
             var chain = new List<MachineInstance>(maxChain);
-            Cell cursor = Neighbor(piston.Cell, dir);
+            Cell cursor = front;
             Cell empty = default;
             bool found = false;
             for (int i = 0; i < maxChain; i++)
@@ -207,7 +215,8 @@ namespace SimCore.Domain.AutoCore
         {
             int dir = piston.Rot;
             Cell front = Neighbor(piston.Cell, dir);
-            if (!_machineAtCell.TryGetValue(front, out uint id)) return false;
+            // B4-a:前方不是机器格 → 方块分支(拉回伸出位的方块);否则走既有机器链。
+            if (!_machineAtCell.TryGetValue(front, out uint id)) return TryPullBlock(piston, front, dir);
             Cell back = Neighbor(piston.Cell, (dir + 2) & 3);
             if (!CanOccupy(back)) return false;
             MachineInstance m = _machines[id];

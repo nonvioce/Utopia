@@ -60,6 +60,22 @@ namespace SimCore.World
                 // B3c:方块信号类条目到期 → 门执行件切换方块状态(Data = 期望方块 ID)
                 else if (t.Kind == ScheduledTickKinds.SignalPropagate)
                     ApplyBlockSignal(t.X, t.Y, t.Data);
+                // B4a:方块活塞条目到期 → 移动方块(Data = 方块 ID << 2 | 方向)
+                else if (t.Kind == ScheduledTickKinds.PistonBlockMove)
+                    ApplyPistonBlockMove(t.X, t.Y, t.Data);
+            }
+        }
+
+        /// <summary>
+        /// B4a:读档后把待执行调度刻的目标格所在区块标记为已加载。
+        /// 否则延迟中的方块活塞移动会在到期时读到 Air 而静默作废。
+        /// </summary>
+        private void EnsureScheduledTickCellsLoaded()
+        {
+            for (int i = 0; i < _scheduledTicks.Count; i++)
+            {
+                ScheduledTick t = _scheduledTicks[i];
+                _worldCore.EnsureLoaded(new Cell(t.X, t.Y));
             }
         }
 

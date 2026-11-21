@@ -211,6 +211,10 @@ namespace SimCore.World
                 _aiCore.SetPlayer(Player);
                 // 城镇 NPC 暂不启用:读档后由 SimHost 移除旧档中的 NPC。
             }
+            // B4a:机器格与待执行调度刻目标格所在区块必须可读——方块活塞/门读 GetBlock,
+            // 未加载区块返回 Air,会让读档后的方块状态与延迟动作看似丢失。
+            _autoCore.ForEachMachineCell(_worldCore.EnsureLoaded);
+            EnsureScheduledTickCellsLoaded();
             // B2a:各域重建完成后自愈工作区(丢弃幽灵区/悬空绑定,释放过期名额)。
             _worldCore.ValidateWorkAreasAfterLoad();
             BuildSnapshot();
@@ -376,6 +380,7 @@ namespace SimCore.World
             _breedCore.Tick();             // 顺位 7:孵化/驯服度
             _autoCore.Tick();              // 顺位 8:机器加工
             TickBlockActuators();          // B3c:门等方块执行件(跨边界经调度刻延迟 1 tick)
+            TickPistonBlockActuators();    // B4a:方块活塞移动意图 → 调度刻(延迟 1 tick)
             _economyCore.Tick();           // 顺位 9:撮合/物价
             _moralityCore.Tick();          // 顺位 10:道德衰减
             _questCore.Tick();             // 顺位 11:任务完成判定

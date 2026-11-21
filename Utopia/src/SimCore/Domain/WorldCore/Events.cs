@@ -87,6 +87,12 @@ namespace SimCore.Domain.WorldCore
     {
         public const byte Place = 0;
         public const byte Remove = 1;
+
+        /// <summary>
+        /// 系统清格(B4-a,仅 actor=0):把格写为 Air 覆盖。
+        /// 方块活塞把方块移走后用它留下「空」格(普通 Remove 会回落到自然地形)。
+        /// </summary>
+        public const byte ClearToAir = 2;
     }
 
     /// <summary>0x119 BlockChanged 载荷(04 §4.1)。</summary>

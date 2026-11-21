@@ -251,11 +251,22 @@ namespace SimCore.Domain.AutoCore
             _machineAtCell.Clear();
             _edges.Clear();
             _spawned.Clear();
+            ClearPendingPistonBlockMoves();
             _nextMachineId = 1;
             _machineCursor = 0;
             _dirty = true;
             InvalidateSorted();
             _pipeGraph.NodeIndex.Clear();
+        }
+
+        /// <summary>
+        /// B4a:遍历全部机器格(不分配中间集合)。读档后由 SimEngine 用来确保这些格
+        /// 所在区块已加载——跨边界执行件(活塞推方块/门)要读 <c>WorldCore.GetBlock</c>,
+        /// 未加载区块返回 Air 会让方块状态在下一 tick 前看似丢失。
+        /// </summary>
+        public void ForEachMachineCell(Action<Cell> visit)
+        {
+            foreach (MachineInstance m in _machines.Values) visit(m.Cell);
         }
 
         public void WriteSave(SaveWriter w)

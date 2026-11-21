@@ -118,6 +118,22 @@ namespace SimCore.Domain.WorldCore
             }
         }
 
+        /// <summary>
+        /// B4-a 系统清格分支:仅系统行为(actor=0)可把格写为 Air 覆盖。
+        /// 方块活塞移走方块后需要真正的空格;普通 Remove 会回落到自然地形(草/石)。
+        /// </summary>
+        private bool TryClearToAir(in BlockChangePayload payload, ushort oldId)
+        {
+            if (payload.Actor.IsValid)
+            {
+                SimLog.Debug($"0x110 拒绝:清格动作仅限系统行为(执行者 {payload.Actor})");
+                return false;
+            }
+            if (oldId == BlockIds.Air) return false;
+            SetOverride(payload.Cell, BlockIds.Air);
+            return true;
+        }
+
         /// <summary>原 OnBlockChangeRequest 事实发布段:0x119 单格变更 + 0x118 区块地形变更。</summary>
         private void PublishBlockChangeFacts(in BlockChangePayload payload, ushort oldId)
         {

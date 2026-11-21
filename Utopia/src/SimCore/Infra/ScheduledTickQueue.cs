@@ -20,6 +20,9 @@ namespace SimCore.Infra
 
         /// <summary>信号传播(B3c 预留)。</summary>
         public const ushort SignalPropagate = 3;
+
+        /// <summary>方块活塞移动(B4-a;Data = 方块 ID &lt;&lt; 2 | 移动方向)。</summary>
+        public const ushort PistonBlockMove = 4;
     }
 
     /// <summary>
