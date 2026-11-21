@@ -135,6 +135,8 @@ namespace SimCore.Infra
         public const ushort SeasonChanged = 0x11B;
         /// <summary>0x11C 天气变化事实。</summary>
         public const ushort WeatherChanged = 0x11C;
+        /// <summary>0x11D 调度刻到期执行事实(B3a;P={X,Y,Kind,Data},见 ScheduledTickFiredPayload)。</summary>
+        public const ushort ScheduledTickFired = 0x11D;
 
         // ---- CombatCore(0x120-0x12F)----
         /// <summary>0x120 技能效果请求(T=施法者)。</summary>

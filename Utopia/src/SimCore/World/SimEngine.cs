@@ -370,6 +370,7 @@ namespace SimCore.World
                 _lastAutoSaveTick = 0;
                 _lastAutoSaveAttempt = 0;
             }
+            _scheduledTicks.Clear(); // 新档不带上一局遗留的调度刻
             _arena.Reset();
             ApplyDifficulty(difficulty);
 
