@@ -284,6 +284,7 @@ namespace SimCore.World
             _combatCore.ResetForLoad();
             _aiCore.ResetForLoad();
             _autoCore.ResetForLoad();
+            _scheduledTicks.Clear();
             Player = default;
             Monster = default;
             _respawnCell = default;
@@ -302,11 +303,13 @@ namespace SimCore.World
             s["passive_rng"] = new JsonObject { ["s0"] = s0, ["s1"] = s1 };
             s["difficulty"] = string.IsNullOrEmpty(_difficultyDto.StringId)
                 ? _content.DefaultDifficulty.StringId : _difficultyDto.StringId;
+            WriteScheduledTicks(w); // B3a:延迟调度刻(独立分节,旧档缺失 = 空队列)
         }
 
         /// <summary>读回 meta(最早应用;实体重建依赖 tick)。</summary>
         public void LoadSave(SaveReader r)
         {
+            LoadScheduledTicks(r); // B3a:调度刻按绝对到期 tick 原样恢复,与 meta 先后无关
             JsonObject? s = r.Section("meta");
             if (s == null) return;
             _tick = s["tick"]?.GetValue<ulong>() ?? 0;
@@ -388,6 +391,9 @@ namespace SimCore.World
             BuildSnapshot();
 
             _tick++;
+
+            // B3a:tick 边界执行到期调度刻(预算 256,超出顺延;效果对下一 tick 域系统可见)
+            DrainScheduledTicks();
 
             // 自动存档(每游戏日;存档在 tick 边界发生,状态静止)
             if (_autoSaveSlot >= 1 && _autoSaveInterval > 0
