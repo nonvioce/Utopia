@@ -112,6 +112,7 @@ namespace SimCore.World
             _bus.Subscribe(EventIds.BlockChanged, _itemCore.OnBlockChanged); // M1 建造材料消耗/返还
             _bus.Subscribe(EventIds.BlockChanged, _questCore.OnBlockChanged);
             _bus.Subscribe(EventIds.BlockChanged, OnBlockChangedForNeighborUpdate); // B3b:登记下一 tick 邻居更新
+            _bus.Subscribe(EventIds.BlockChanged, OnBlockChangedForDoorIndex); // B3c:维护门格索引
             _bus.Subscribe(EventIds.Kill, _questCore.OnKill);
             _bus.Subscribe(EventIds.Equipped, _entityCore.OnEquippedSyncWeaponSkills); // M4 武器技能轨
             _bus.Subscribe(EventIds.LootDropped, _itemCore.OnLootDropped); // M4 地面掉落物

@@ -1,0 +1,7 @@
+{
+  "id": "block:door_open",
+  "block_id": 97,
+  "hardness": 15,
+  "tool_type": "axe",
+  "tool_tier": 0
+}

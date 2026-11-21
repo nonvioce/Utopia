@@ -125,7 +125,7 @@ namespace SimCore.Tests.Domain
 
             engine.Tick(); // 预热:信号全低,门保持关闭
             Assert.Equal(BlockIds.Door, engine.WorldCore.GetBlock(doorCell));
-            Assert.Empty(changes.Where(c => c.Cell == doorCell));
+            Assert.DoesNotContain(changes, c => c.Cell == doorCell);
 
             Toggle(engine, sw); // 机括翻转(命令当场生效,信号在下一 tick 求值)
             Assert.Equal(BlockIds.Door, engine.WorldCore.GetBlock(doorCell)); // 当场不开
@@ -137,13 +137,13 @@ namespace SimCore.Tests.Domain
             Assert.True(engine.Auto.SignalAt(wireId), "机器图内灵脉应在同一 tick 变高");
             Assert.Equal(BlockIds.DoorOpen, engine.WorldCore.GetBlock(doorCell));
 
-            Changed only = Assert.Single(changes.Where(c => c.Cell == doorCell));
+            Changed only = Assert.Single(changes, c => c.Cell == doorCell);
             Assert.Equal(before + 1, only.Tick);           // 延迟恰好 1 tick
             Assert.Equal(BlockIds.Door, only.OldId);
             Assert.Equal(BlockIds.DoorOpen, only.NewId);
 
             engine.Tick();
-            Assert.Single(changes.Where(c => c.Cell == doorCell)); // 不重复动作
+            Assert.Single(changes, c => c.Cell == doorCell); // 不重复动作
         }
 
         // ==================== 2. 断开路径不动作 ====================
@@ -168,7 +168,7 @@ namespace SimCore.Tests.Domain
             for (int i = 0; i < 5; i++) engine.Tick();
 
             Assert.Equal(BlockIds.Door, engine.WorldCore.GetBlock(doorCell)); // 门保持关闭
-            Assert.Empty(changes.Where(c => c.Cell == doorCell));             // 没有额外 BlockChanged
+            Assert.DoesNotContain(changes, c => c.Cell == doorCell);          // 没有额外 BlockChanged
         }
 
         // ==================== 3. 存档往返 ====================
@@ -212,7 +212,7 @@ namespace SimCore.Tests.Domain
 
                 Assert.False(engine.Auto.SignalAt(wireReloaded));
                 Assert.Equal(BlockIds.Door, engine.WorldCore.GetBlock(doorCell));
-                Changed only = Assert.Single(changes.Where(c => c.Cell == doorCell));
+                Changed only = Assert.Single(changes, c => c.Cell == doorCell);
                 Assert.Equal(before + 1, only.Tick);
                 Assert.Equal(BlockIds.DoorOpen, only.OldId);
                 Assert.Equal(BlockIds.Door, only.NewId);

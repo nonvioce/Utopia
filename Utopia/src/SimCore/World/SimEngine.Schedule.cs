@@ -57,6 +57,9 @@ namespace SimCore.World
                 // B3b:邻居更新类条目到期 → 按固定方向序通知四邻(handler 改块会自动登记下一层)
                 if (t.Kind == ScheduledTickKinds.NeighborUpdate)
                     DispatchNeighborUpdate(t.X, t.Y, t.Data);
+                // B3c:方块信号类条目到期 → 门执行件切换方块状态(Data = 期望方块 ID)
+                else if (t.Kind == ScheduledTickKinds.SignalPropagate)
+                    ApplyBlockSignal(t.X, t.Y, t.Data);
             }
         }
 

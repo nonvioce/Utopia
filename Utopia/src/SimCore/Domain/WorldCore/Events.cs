@@ -53,6 +53,10 @@ namespace SimCore.Domain.WorldCore
         public const ushort WorkArea = 94;
         /// <summary>仓廪(S1;阻挡移动;固定 12 槽容器,拆除时内容物落地;95,追加不重排)。</summary>
         public const ushort Storage = 95;
+        /// <summary>枢门关闭态(B3c;阻挡移动;受机器信号驱动开启;96,追加不重排)。</summary>
+        public const ushort Door = 96;
+        /// <summary>枢门开启态(B3c;可通行;信号撤销后恢复关闭;97,追加不重排)。</summary>
+        public const ushort DoorOpen = 97;
         /// <summary>泉水采集物散布地形(M1;可采集饮用水)。</summary>
         public const ushort Spring = 9;
     }
