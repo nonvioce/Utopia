@@ -255,6 +255,10 @@ namespace SimCore.Domain.WorldCore
             {
                 changed = TryRemoveBlock(in payload, oldId);
             }
+            else if (payload.Action == BlockActions.ClearToAir)
+            {
+                changed = TryClearToAir(in payload, oldId);
+            }
 
             if (!changed) return;
 
