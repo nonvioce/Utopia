@@ -588,6 +588,14 @@ namespace SimCore.Domain.WorldCore
                         _npcWorkArea[npc] = id;
                     }
                 }
+                // S2:投放点可选;旧档缺字段 = 无投放点,方块有效性由 ValidateWorkAreasAfterLoad 复核。
+                if (o["dropoff"] is JsonObject dropoff
+                    && dropoff["x"] is JsonValue dxv && dxv.TryGetValue(out int dropX)
+                    && dropoff["y"] is JsonValue dyv && dyv.TryGetValue(out int dropY))
+                {
+                    area.Dropoff = new Cell(dropX, dropY);
+                    area.HasDropoff = true;
+                }
                 _workAreas.Add(id, area);
                 if (id >= _nextWorkAreaId) _nextWorkAreaId = id + 1;
             }

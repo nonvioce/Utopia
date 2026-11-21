@@ -161,6 +161,8 @@ namespace SimCore.Domain.ItemCore
         private readonly IContent _content;
         private readonly DomainEntity.IEntityQuery _entityQuery;
         private readonly DomainWorld.IWorldQuery _worldQuery;
+        /// <summary>S2 投放点只读查询(由组合根注入;null = 未接入,投递一律退回背包)。</summary>
+        private readonly DomainWorld.IWorkAreaQuery? _workAreaQuery;
 
         /// <summary>地面掉落实体 archetype / 玩家实体 / 扫描缓冲(M4)。</summary>
         private ArchetypeId _groundArchetype;
@@ -225,7 +227,8 @@ namespace SimCore.Domain.ItemCore
         }
 
         public ItemCore(IWorld world, IEventBus bus, TickArena arena, IContent content,
-            DomainEntity.IEntityQuery entityQuery, DomainWorld.IWorldQuery worldQuery)
+            DomainEntity.IEntityQuery entityQuery, DomainWorld.IWorldQuery worldQuery,
+            DomainWorld.IWorkAreaQuery? workAreaQuery = null)
         {
             _world = world;
             _bus = bus;
@@ -233,6 +236,7 @@ namespace SimCore.Domain.ItemCore
             _content = content;
             _entityQuery = entityQuery;
             _worldQuery = worldQuery;
+            _workAreaQuery = workAreaQuery;
         }
 
         /// <summary>执行者周围 radius 格内是否存在指定工作站方块(确定性扫描,无随机)。</summary>
@@ -248,8 +252,12 @@ namespace SimCore.Domain.ItemCore
             return false;
         }
 
-        /// <summary>每 tick 起始由 SimEngine 调用(时钟口径)。</summary>
-        public void BeginTick(ulong tick) => _tick = tick;
+        /// <summary>每 tick 起始由 SimEngine 调用(时钟口径;同时清空 S2 投递提示限频表)。</summary>
+        public void BeginTick(ulong tick)
+        {
+            if (tick != _tick) _storageFullTick.Clear();
+            _tick = tick;
+        }
 
         /// <summary>注入地面掉落实体 archetype(SimEngine 装配后调用)。</summary>
         public void SetGroundItemArchetype(ArchetypeId archetype)
@@ -311,8 +319,30 @@ namespace SimCore.Domain.ItemCore
             }
 
             // 2. 目标入账(目标 Invalid = 消耗/丢弃)
+            if (DeliverToTarget(payload, item, genome, quality, removedEntries, in ev)) return;
+
+            var info = new TransferInfoPayload(payload.FromInv, payload.ToInv, payload.ItemId, payload.Qty,
+                payload.Reason, quality);
+            _pendingTransfers.Add(new PendingTransfer(in info, ev.Source));
+        }
+
+        /// <summary>
+        /// 0x160 目标入账:采集投投放点 → 背包 → (满)落地或回滚源扣减;目标 Invalid 时处理玩家丢弃。
+        /// 返回 true 表示请求已在此终结(调用方不再发 0x168)。
+        /// </summary>
+        private bool DeliverToTarget(in TransferPayload payload, ItemDto item, byte[]? genome, byte quality,
+            List<StackEntry> removedEntries, in SimEvent ev)
+        {
             if (payload.ToInv.IsValid)
             {
+                // S2:采集产出先投工作区投放点(仓廪);投放点满/不存在时退回队友背包。
+                if (payload.Reason == TransferReasons.Gather
+                    && TryDepositToDropoff(payload.ToInv, payload.ItemId, payload.Qty, item.StackSize,
+                        item.Durability, genome, quality))
+                {
+                    // 进仓廪不是实体库存转移,不发 0x168(与 S1 存取口径一致)。
+                    return true;
+                }
                 if (!TryAdd(payload.ToInv, payload.ItemId, payload.Qty, item.StackSize, item.Durability,
                         genome, quality))
                 {
@@ -322,7 +352,11 @@ namespace SimCore.Domain.ItemCore
                         // 采集/机器取货背包满:产出落到目标格地面(04 §4.5),不销毁。
                         SpawnGroundItem(EntityCell(payload.ToInv), payload.ItemId, payload.Qty, genome,
                             quality: quality);
-                        return;
+                        // S2:采集产出落地是玩家可见事实(同目标同 tick 限频;落地失败也发)。
+                        if (payload.Reason == TransferReasons.Gather)
+                            PublishStorageFull(payload.ToInv, EntityCell(payload.ToInv),
+                                payload.ItemId, payload.Qty);
+                        return true;
                     }
                     // 回滚源扣减(原子性):按被扣条目恢复耐久/基因组,而不是用模板值重建。
                     if (payload.FromInv.IsValid)
@@ -332,20 +366,18 @@ namespace SimCore.Domain.ItemCore
                             TryAdd(payload.FromInv, entry.ItemId, entry.Count, item.StackSize,
                                 entry.Durability, entry.Genome, entry.Quality);
                         }
-                    return;
+                    return true;
                 }
+                return false;
             }
-            else if (payload.Reason == TransferReasons.Drop)
+            if (payload.Reason == TransferReasons.Drop)
             {
                 // 玩家丢弃:生成地面掉落物(0x12B 链路的玩家侧入口),保留原耐久/品质。
                 SpawnGroundItem(EntityCell(ev.Target), payload.ItemId, payload.Qty, genome,
                     durability: removedEntries.Count > 0 ? removedEntries[0].Durability : -1,
                     quality: quality);
             }
-
-            var info = new TransferInfoPayload(payload.FromInv, payload.ToInv, payload.ItemId, payload.Qty,
-                payload.Reason, quality);
-            _pendingTransfers.Add(new PendingTransfer(in info, ev.Source));
+            return false;
         }
 
         /// <summary>

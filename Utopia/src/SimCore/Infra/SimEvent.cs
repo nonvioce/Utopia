@@ -333,6 +333,8 @@ namespace SimCore.Infra
         // ---- S1 仓廪(0x1F0-0x1FF)----
         /// <summary>0x1F0 仓廪拆除落地失败事实(载荷 = 格/物品/数量;物品暂存待重试,表现层提示)。</summary>
         public const ushort StorageDropFailed = 0x1F0;
+        /// <summary>0x1F1 投递落地提示事实(S2:投放点/背包都收不下,产出落在地面;同目标同 tick 限频一次)。</summary>
+        public const ushort StorageFull = 0x1F1;
     }
 
     /// <summary>
