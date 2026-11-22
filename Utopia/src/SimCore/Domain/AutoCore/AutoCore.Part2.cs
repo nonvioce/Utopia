@@ -298,11 +298,12 @@ namespace SimCore.Domain.AutoCore
                     ["clock_period"] = m.ClockPeriod, ["piston"] = m.PistonExtended,
                     ["wire_color"] = (int)m.WireColor,
                     ["spawned"] = m.SpawnedAlive, ["spawned_ids"] = spawnedIds,
-                    // B4-e:侦测器基线/脉冲与计数器累计值随存档(旧档缺字段 = 未采样/0)。
-                    ["det_block"] = m.DetectorLastBlock, ["det_count"] = m.DetectorLastCount,
+                    // B4-e:侦测器四邻基线/脉冲与计数器累计值随存档(旧档缺字段 = 未采样/0)。
+                    ["det_blocks"] = IntArrayOf(m.DetectorLastBlock),
+                    ["det_counts"] = IntArrayOf(m.DetectorLastCount),
                     ["det_out"] = m.DetectorOut,
                     ["ctr_count"] = m.CounterCount, ["ctr_last_in"] = m.CounterLastInput,
-                    ["ctr_out"] = m.CounterOut, ["ctr_pending"] = m.CounterPending,
+                    ["ctr_out"] = m.CounterOut,
                     ["inputs"] = inputs, ["outputs"] = outputs,
                 });
             }

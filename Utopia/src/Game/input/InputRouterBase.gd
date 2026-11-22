@@ -38,7 +38,7 @@ var _machine_ids := [
 	"machine:irrigator", "machine:sprinkler", "machine:collector", "machine:incubator",
 	"machine:goblin_spawner", "machine:logic_switch", "machine:logic_lamp",
 	"machine:logic_and", "machine:logic_or", "machine:logic_not", "machine:logic_mos",
-	"machine:logic_clock", "machine:piston",
+	"machine:logic_clock", "machine:piston", "machine:detector", "machine:counter",
 ]
 
 

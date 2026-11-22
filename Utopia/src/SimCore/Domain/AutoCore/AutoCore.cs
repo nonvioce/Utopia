@@ -155,16 +155,15 @@ namespace SimCore.Domain.AutoCore
             public int ClockPeriod = DefaultClockPeriod;
             public bool PistonExtended;
             public int SpawnedAlive;
-            // B4-e 侦测器:上一 tick 采样值 + 本 tick 脉冲(-1 = 尚未采样)。
-            public int DetectorLastBlock = -1;
-            public int DetectorLastCount = -1;
+            // B4-e 侦测器:四邻上一 tick 采样值(方向 0..3 = N/E/S/W;-1 = 尚未采样)+ 本 tick 脉冲。
+            public int[] DetectorLastBlock = { -1, -1, -1, -1 };
+            public int[] DetectorLastCount = { -1, -1, -1, -1 };
             public bool DetectorOut;
-            // B4-e 计数器:累计上升沿、阈值、上一 tick 输入、本 tick/下一 tick 输出。
+            // B4-e 计数器:累计上升沿、阈值、上一 tick 输入、锁存输出。
             public int CounterCount;
             public int CounterThreshold = 3;
             public bool CounterLastInput;
             public bool CounterOut;
-            public bool CounterPending;
             // 热路径缓存(避免每 tick 查表)
             public MachineCategory Category;
             public bool SignalNode;
