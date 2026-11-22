@@ -136,7 +136,9 @@ namespace SimCore.Tests.Domain
             Assert.False(engine.Auto.SignalAt(counter), "2 个脉冲仍未到阈值");
 
             SendPulse(engine, sw);
-            Assert.Equal(3, engine.Auto.CounterCountOf(counter)); // 达阈值后计数保持
+            // 契约只要求「达阈值后输出保持为真」,不要求计数在阈值处饱和;
+            // 这里只断言 ≥ 阈值,避免把 Equal(3) 这种实现细节写成契约。
+            Assert.True(engine.Auto.CounterCountOf(counter) >= 3, "达阈值后计数应 ≥ 阈值");
             Assert.True(engine.Auto.SignalAt(counter), "第 3 个脉冲应输出");
 
             engine.Tick();
@@ -263,7 +265,8 @@ namespace SimCore.Tests.Domain
                 Assert.True(engine.Auto.SignalAt(counter2), "锁存输出应随档恢复");
 
                 engine.Tick(); // 输入仍高:不是新的上升沿
-                Assert.True(engine.Auto.CounterCountOf(counter2) == 3, "高电平恢复后不得重复计数");
+                // 高电平恢复后不得重复计数(失败时给出实际值)。
+                Assert.Equal(3, engine.Auto.CounterCountOf(counter2));
                 Assert.True(engine.Auto.SignalAt(counter2), "高电平期间输出保持");
 
                 uint sw2 = engine.Auto.MachineIdAtCell(switchCell);
@@ -306,10 +309,14 @@ namespace SimCore.Tests.Domain
         }
 
         /// <summary>
-        /// 侦测器基线随存档:读档后先推进 1 tick 不应误发脉冲;随后仓廪 +1 再推进,
-        /// 必须输出(证明读档恢复的是旧基线,而不是把读档后的第一次采样当基线)。
-        /// <para>去掉哪段实现会红:<c>det_blocks</c>/<c>det_counts</c> 不落盘 → 第二次
-        /// 推进时把 6 当首次基线,不输出。</para>
+        /// 侦测器基线随存档:读档后先把仓廪 5 → 6,再推进 1 tick,必须输出
+        /// (证明恢复的是旧基线 5,而不是把读档后的第一次采样当基线)。
+        /// <para><b>可证伪性</b>:删掉 <c>AutoCore.Part2.cs:302-303</c> 的
+        /// <c>det_blocks</c>/<c>det_counts</c> 落盘 → 读档后首个 tick 的采样即
+        /// 「首次采样」(DetectorLastBlock = -1),此时仓廪已是 6,基线被重建为 6、
+        /// 本 tick 不输出,下面的 <c>Assert.True</c> 必红。旧写法在读档后先推进
+        /// 再 +1,丢失持久化时同样是「首次采样 5 → +1 变 6」,两条断言都绿,
+        /// 无法证伪。</para>
         /// </summary>
         [Fact]
         public void 侦测器_基线状态存档往返()
@@ -336,12 +343,58 @@ namespace SimCore.Tests.Domain
 
                 uint detector2 = engine.Auto.MachineIdAtCell(detectorCell);
                 Assert.NotEqual(0u, detector2);
-                engine.Tick(); // 数量未变:不得因读档误发脉冲
-                Assert.False(engine.Auto.SignalAt(detector2), "读档后数量未变不应输出");
 
+                // 先改数量、再推进:只有基线恢复成 5 才会输出。
                 StoreFromPlayer(engine, storageCell, wood, 1);
-                engine.Tick(); // 恢复的基线 5 → 6
-                Assert.True(engine.Auto.SignalAt(detector2), "读档后仍应识别出相对旧基线的变化");
+                Assert.Equal(6, CountIn(engine, storageCell, wood));
+                engine.Tick();
+                Assert.True(engine.Auto.SignalAt(detector2),
+                    "读档后基线应恢复为 5,仓廪变 6 的首次推进必须输出");
+            }
+            finally
+            {
+                if (Directory.Exists(saveRoot)) Directory.Delete(saveRoot, true);
+            }
+        }
+
+        /// <summary>
+        /// 基线往返契约的另一半:读档后数量未变,不得误发脉冲。
+        /// 与 <see cref="侦测器_基线状态存档往返"/> 是<b>不同场景</b>(那条读档后先改
+        /// 数量再推进);本条读档后不动仓廪、连续推进 2 tick,输出必须始终为假。
+        /// <para>去掉哪段实现会红:把「首次采样」当成变化(去掉
+        /// <c>AutoCore.DetectorCounter.cs:54</c> 的 <c>DetectorLastBlock[dir] &gt;= 0</c>
+        /// 守卫,或未采样的方向以 0 而非 -1 初始化)→ 读档后首个 tick 恒发一次脉冲。</para>
+        /// </summary>
+        [Fact]
+        public void 侦测器_读档后数量未变不误发脉冲()
+        {
+            string saveRoot = Path.Combine(Path.GetTempPath(),
+                "simcore_b4e_det_quiet_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                SimEngine engine = NewEngineWithSave(saveRoot);
+                Cell row = TestSim.FindGrassRun(engine, 3);
+                Cell storageCell = row;
+                Cell detectorCell = row + East;
+                TestSim.PlaceBlock(engine, storageCell, BlockIds.Storage);
+                TestSim.PlaceMachine(engine, detectorCell, "machine:detector");
+
+                ushort wood = Wood(engine);
+                StoreFromPlayer(engine, storageCell, wood, 5);
+                engine.Tick(); // 基线 5
+                Assert.False(engine.Auto.SignalAt(engine.Auto.MachineIdAtCell(detectorCell)));
+
+                Assert.True(engine.SaveGame(1));
+                Assert.True(engine.LoadGame(1));
+
+                uint detector2 = engine.Auto.MachineIdAtCell(detectorCell);
+                Assert.NotEqual(0u, detector2);
+                Assert.Equal(5, CountIn(engine, storageCell, wood)); // 读档后数量未变
+
+                engine.Tick();
+                Assert.False(engine.Auto.SignalAt(detector2), "读档后数量未变不应输出(第 1 tick)");
+                engine.Tick();
+                Assert.False(engine.Auto.SignalAt(detector2), "读档后数量未变不应输出(第 2 tick)");
             }
             finally
             {
