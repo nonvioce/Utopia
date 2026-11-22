@@ -63,6 +63,9 @@ namespace SimCore.World
                 // B4a:方块活塞条目到期 → 移动方块(Data = 方块 ID << 2 | 方向)
                 else if (t.Kind == ScheduledTickKinds.PistonBlockMove)
                     ApplyPistonBlockMove(t.X, t.Y, t.Data);
+                // B4c2:容器搬运条目到期 → 源仓廪搬 1 件到目标仓廪(Data = 目标方向)
+                else if (t.Kind == ScheduledTickKinds.ContainerHaul)
+                    ApplyContainerHaul(t.X, t.Y, t.Data);
             }
         }
 
@@ -75,7 +78,11 @@ namespace SimCore.World
             for (int i = 0; i < _scheduledTicks.Count; i++)
             {
                 ScheduledTick t = _scheduledTicks[i];
-                _worldCore.EnsureLoaded(new Cell(t.X, t.Y));
+                var source = new Cell(t.X, t.Y);
+                _worldCore.EnsureLoaded(source);
+                // B4c2:搬运条目还要读目标仓廪格。
+                if (t.Kind == ScheduledTickKinds.ContainerHaul)
+                    _worldCore.EnsureLoaded(Step(source, t.Data & 3));
             }
         }
 

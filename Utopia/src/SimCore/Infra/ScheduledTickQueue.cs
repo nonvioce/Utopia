@@ -23,6 +23,9 @@ namespace SimCore.Infra
 
         /// <summary>方块活塞移动(B4-a;Data = 方块 ID &lt;&lt; 2 | 移动方向)。</summary>
         public const ushort PistonBlockMove = 4;
+
+        /// <summary>容器互联搬运(B4-c2;键 = 源仓廪格,Data = 目标方向 N/E/S/W)。</summary>
+        public const ushort ContainerHaul = 5;
     }
 
     /// <summary>

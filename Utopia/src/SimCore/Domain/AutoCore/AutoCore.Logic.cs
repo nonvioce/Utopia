@@ -264,20 +264,7 @@ namespace SimCore.Domain.AutoCore
         /// 跨边界动作由调用方(SimEngine)经 B3a 调度刻延迟 1 tick 执行。
         /// </summary>
         public bool BlockSignalAt(Cell blockCell)
-        {
-            for (int dir = 0; dir < 4; dir++)
-            {
-                Cell n = Neighbor(blockCell, dir);
-                if (!_machineAtCell.TryGetValue(n, out uint otherId)) continue;
-                MachineInstance other = _machines[otherId];
-                if (!TryGetDto(other, out MachineDto dto) || !IsSignalNode(dto)) continue;
-                // dir 是「方块 → 机器」方向;机器输出口朝向方块 = 反方向。
-                byte outPorts = dto.Ports == 0 ? MachinePorts.AllOut : dto.Ports;
-                if ((outPorts & OutPort((dir + 2) & 3)) == 0) continue;
-                if (other.Signal) return true;
-            }
-            return false;
-        }
+            => TryGetBlockSignalDriver(blockCell, out _, out _);
 
         /// <summary>旋转机器(0..3);改变端口方向并重算边。</summary>
         public bool SetMachineRotation(uint machineId, byte rot)
