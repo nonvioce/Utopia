@@ -55,7 +55,7 @@ namespace SimCore.Tests.Domain
             Assert.NotEqual((ushort)0, first);
             Grant(engine, first, 2);
 
-            string json = MutationViewJson.Build(engine.Entities.MutationViewsOf(engine.Player));
+            string json = MutationViewJson.BuildPlayer(engine.Entities, engine.Player);
             using (JsonDocument doc = JsonDocument.Parse(json))
             {
                 JsonElement root = doc.RootElement;
@@ -68,12 +68,13 @@ namespace SimCore.Tests.Domain
                 Assert.Equal(2, row.GetProperty("source").GetInt32());
             }
 
-            // 空列表必须是可解析的 []，不能是 null 或 "null"。
+            // 空列表/无效玩家必须是可解析的 []，不能是 null 或 "null"。
             string empty = MutationViewJson.Build(Array.Empty<MutationView>());
             Assert.Equal("[]", empty);
             using JsonDocument emptyDoc = JsonDocument.Parse(empty);
             Assert.Equal(JsonValueKind.Array, emptyDoc.RootElement.ValueKind);
             Assert.Equal(0, emptyDoc.RootElement.GetArrayLength());
+            Assert.Equal("[]", MutationViewJson.BuildPlayer(engine.Entities, default));
         }
     }
 }

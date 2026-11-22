@@ -69,6 +69,7 @@ func _process(delta: float) -> void:
 			_seen_auto_tick = int(bridge.get_last_auto_save_tick())
 			_morality_seen = false
 			_last_phase = -1
+			_reset_mutation_view()
 		_consume_events(delta)
 		var phase_now := int(bridge.get_phase())
 		if _last_phase >= 0 and phase_now != _last_phase:
@@ -95,6 +96,7 @@ func _process(delta: float) -> void:
 
 ## 道德/商店/任务/成就/背包/天赋待选的低频轮询(每帧解析 JSON 没必要)。
 func _poll_world_services(delta: float) -> void:
+	_poll_mutations(delta)
 	_moral_poll -= delta
 	if _moral_poll <= 0.0:
 		_moral_poll = 0.25

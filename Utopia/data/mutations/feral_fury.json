@@ -1,5 +1,6 @@
 {
   "id": "mutation:feral_fury",
+  "name": "野性狂怒",
   "handle": 1,
   "trigger_category": "drug",
   "weight": 25,

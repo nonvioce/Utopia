@@ -2,6 +2,8 @@ extends Control
 ## HUD(07 §7.7):血蓝/生存条、时钟、技能槽、背包/装备、合成、悬停、toast、死亡提示。
 ## 只读 C2/C4 数据 + 表现状态;结果永远等模拟层事件回传。
 
+const MUTATION_VIEW := preload("res://src/Game/ui/MutationView.gd")
+
 var bridge
 var _font: Font
 var _inventory_open := false
@@ -62,6 +64,10 @@ var _morality_cache: Dictionary = {}
 var _vital_poll := 0.0
 var _draft: Dictionary = {}
 var _draft_poll := 0.0
+var _mutations_json := "[]"
+var _mutation_ids: Dictionary = {}
+var _mutation_seen := false
+var _mutation_poll := 0.0
 
 ## 天赋三选一是否待选(弹窗模态)。
 func draft_pending() -> bool:
@@ -384,6 +390,37 @@ func _npc_count() -> int:
 func _reload_sheet() -> void:
 	var parsed = JSON.parse_string(bridge.get_player_sheet_json())
 	_sheet = parsed if parsed is Dictionary else {}
+
+
+## B5-b:变异列表低频轮询;首次只建基线,之后新增一条就 toast 一次。
+func _poll_mutations(delta: float) -> void:
+	_mutation_poll -= delta
+	if _mutation_poll > 0.0:
+		return
+	_mutation_poll = 0.3
+	_mutations_json = bridge.get_player_mutations_json()
+	var seen_now: Dictionary = {}
+	for row in MUTATION_VIEW.rows(_mutations_json):
+		if not (row is Dictionary):
+			continue
+		var mid := int(row.get("id", 0))
+		if mid == 0:
+			continue
+		seen_now[mid] = true
+		if _mutation_seen and not _mutation_ids.has(mid):
+			var text: String = MUTATION_VIEW.gained_toast(_mutations_json, mid)
+			if text != "":
+				toast(text)
+	_mutation_ids = seen_now
+	_mutation_seen = true
+
+
+## 换档/重开时清空变异基线,避免把旧档变异当成"新获得"。
+func _reset_mutation_view() -> void:
+	_mutations_json = "[]"
+	_mutation_ids.clear()
+	_mutation_seen = false
+	_mutation_poll = 0.0
 
 
 func _sheet_int(stats: Dictionary, key: String) -> int:

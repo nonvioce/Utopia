@@ -1,5 +1,6 @@
 {
   "id": "mutation:iron_blood",
+  "name": "铁血",
   "handle": 3,
   "trigger_category": "env",
   "weight": 20,

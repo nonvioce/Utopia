@@ -1,5 +1,6 @@
 {
   "id": "mutation:thick_hide",
+  "name": "厚皮",
   "handle": 5,
   "trigger_category": "random",
   "weight": 50,

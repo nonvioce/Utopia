@@ -40,6 +40,9 @@ namespace SimCore.Domain.EntityCore
         /// <summary>已持有变异句柄(B5-a:变异物抽取时排除重复;无 = 空数组)。</summary>
         ushort[] MutationsOf(EntityId id);
 
+        /// <summary>当前变异只读视图(B5-b:句柄/名称/来源,顺序 = 获得顺序)。</summary>
+        MutationView[] MutationViewsOf(EntityId id);
+
         /// <summary>属性块视图(护甲/抗性/吸血/反弹/伤害输出,03 §3.5)。</summary>
         StatBlockView GetStatView(EntityId id);
 
@@ -197,6 +200,7 @@ namespace SimCore.Domain.EntityCore
             public readonly (ulong Salt, RngStream Stream)[] Streams = new (ulong, RngStream)[8]; // 每实体独立随机流缓存
             public byte StreamCount;
             public readonly List<ushort> Mutations = new List<ushort>(4); // 已持有变异(去重)
+            public readonly List<byte> MutationSources = new List<byte>(4); // 与 Mutations 同序的获得来源
         }
 
         /// <summary>永久属性修正条目(M1):来源可回滚(装备/被动),读档原样重建。</summary>
