@@ -40,6 +40,7 @@ namespace SimCore.Content
                 PipeBudgetPerTick = ReqInt(e, "pipe_budget_per_tick", errors, file),
                 SignalIterations = ReqInt(e, "signal_iterations", errors, file),
                 PistonChain = ReqInt(e, "piston_chain", errors, file),
+                WireColors = ParseWireColors(e, file, errors),
             };
             if (r.SimDistanceChunks < 0) errors.Add($"{file}: sim_distance_chunks 必须 >= 0");
             if (r.MachineBudgetPerTick < 1) errors.Add($"{file}: machine_budget_per_tick 必须 >= 1");
@@ -47,6 +48,52 @@ namespace SimCore.Content
             if (r.SignalIterations < 1) errors.Add($"{file}: signal_iterations 必须 >= 1");
             if (r.PistonChain < 1) errors.Add($"{file}: piston_chain 必须 >= 1");
             return r;
+        }
+
+        /// <summary>
+        /// 线缆颜色表(B4-c1):<c>wire_colors</c> 数组,id 从 1 起连续、key 唯一。
+        /// 缺省 = 空表(只有默认色 0,行为与旧版一致)。
+        /// </summary>
+        private static WireColorDto[] ParseWireColors(JsonElement e, string file, List<string> errors)
+        {
+            if (!e.TryGetProperty("wire_colors", out JsonElement arr)) return System.Array.Empty<WireColorDto>();
+            if (arr.ValueKind != JsonValueKind.Array)
+            {
+                errors.Add($"{file}: wire_colors 必须是数组");
+                return System.Array.Empty<WireColorDto>();
+            }
+            var colors = new List<WireColorDto>();
+            var keys = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (JsonElement row in arr.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Object)
+                {
+                    errors.Add($"{file}: wire_colors 每行必须是对象");
+                    continue;
+                }
+                int id = ReqInt(row, "id", errors, file);
+                if (id != colors.Count + 1)
+                    errors.Add($"{file}: wire_colors.id 必须从 1 起连续(期望 {colors.Count + 1},实际 {id})");
+                if (id < 1 || id > 255)
+                {
+                    errors.Add($"{file}: wire_colors.id 超出 1..255");
+                    continue;
+                }
+                if (!TryString(row, "key", out string key, errors, file) || key.Length == 0)
+                {
+                    errors.Add($"{file}: wire_colors[{id}].key 不能为空");
+                    continue;
+                }
+                if (!keys.Add(key))
+                {
+                    errors.Add($"{file}: wire_colors key 重复:{key}");
+                    continue;
+                }
+                string nameKey = OptString(row, "name_key");
+                if (nameKey.Length == 0) nameKey = "wire_color." + key;
+                colors.Add(new WireColorDto((byte)id, key, nameKey));
+            }
+            return colors.ToArray();
         }
 
         private static RawCombatRules? ParseCombatRules(JsonElement e, string file, List<string> errors)
@@ -101,7 +148,7 @@ namespace SimCore.Content
             {
                 RawAutomationRules r = kv.Value;
                 _automationRules = new AutomationRulesDto(r.SimDistanceChunks, r.MachineBudgetPerTick,
-                    r.PipeBudgetPerTick, r.SignalIterations, r.PistonChain);
+                    r.PipeBudgetPerTick, r.SignalIterations, r.PistonChain, r.WireColors);
                 return;
             }
         }

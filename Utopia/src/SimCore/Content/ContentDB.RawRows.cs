@@ -501,6 +501,7 @@ namespace SimCore.Content
             public int PipeBudgetPerTick;
             public int SignalIterations;
             public int PistonChain;
+            public WireColorDto[] WireColors = System.Array.Empty<WireColorDto>();
         }
 
         private sealed class RawCombatRules : RawRow

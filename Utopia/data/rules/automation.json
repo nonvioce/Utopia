@@ -4,5 +4,11 @@
   "machine_budget_per_tick": 1024,
   "pipe_budget_per_tick": 4096,
   "signal_iterations": 64,
-  "piston_chain": 16
+  "piston_chain": 16,
+  "wire_colors": [
+    { "id": 1, "key": "red", "name_key": "wire_color.red" },
+    { "id": 2, "key": "blue", "name_key": "wire_color.blue" },
+    { "id": 3, "key": "yellow", "name_key": "wire_color.yellow" },
+    { "id": 4, "key": "green", "name_key": "wire_color.green" }
+  ]
 }
