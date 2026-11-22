@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using GameCore;
 using GameCore.World;
 using Godot;
 using SimCore.Components;
@@ -70,18 +71,6 @@ namespace Utopia.Bridge
             }.ToJsonString();
         }
 
-        private static JsonObject MachineListRow(in MachineView v)
-        {
-            return new JsonObject
-            {
-                ["id"] = (int)v.MachineId, ["ref"] = (int)v.MachineRef,
-                ["x"] = v.Cell.X, ["y"] = v.Cell.Y, ["state"] = (int)v.State,
-                ["rot"] = (int)v.Rot, ["signal"] = v.Signal, ["reason"] = (int)v.Reason,
-                ["busy"] = v.Busy, ["logic"] = v.LogicOn,
-                ["in"] = v.InputCount, ["out"] = v.OutputCount,
-            };
-        }
-
         public string get_machines_json()
         {
             if (_engine == null) return "[]";
@@ -89,7 +78,7 @@ namespace Utopia.Bridge
             for (int i = 0; i < _engine.Auto.MachineCount; i++)
             {
                 MachineView v = _engine.Auto.MachineAt(i);
-                arr.Add(MachineListRow(v));
+                arr.Add(MachineTintRules.MachineListRow(v));
             }
             return arr.ToJsonString();
         }
@@ -102,7 +91,7 @@ namespace Utopia.Bridge
             {
                 MachineView v = _engine.Auto.MachineAt(i);
                 if (Math.Max(Math.Abs(v.Cell.X - x), Math.Abs(v.Cell.Y - y)) > range) continue;
-                arr.Add(MachineListRow(v));
+                arr.Add(MachineTintRules.MachineListRow(v));
             }
             return arr.ToJsonString();
         }
@@ -161,17 +150,17 @@ namespace Utopia.Bridge
         public string get_machine_catalog_json()
         {
             if (_engine == null) return "[]";
-            var arr = new JsonArray();
+            var rows = new List<(ushort Handle, MachineDto Dto)>();
             for (ushort h = 1; _engine.Content.TryGetMachine(h, out MachineDto dto); h++)
-            {
-                arr.Add(new JsonObject
-                {
-                    ["handle"] = (int)h, ["category"] = (int)dto.Category,
-                    ["logic_role"] = (int)dto.LogicRole, ["ports"] = (int)dto.Ports,
-                    ["default_rot"] = (int)dto.DefaultRot, ["interval"] = dto.Interval,
-                });
-            }
-            return arr.ToJsonString();
+                rows.Add((h, dto));
+            return MachineTintRules.MachineCatalogJson(rows);
+        }
+
+        /// <summary>B4-f 线缆颜色表(id → key,表现层按 key 取 machine_tint.json 的基色)。</summary>
+        public string get_wire_colors_json()
+        {
+            if (_engine == null) return "[]";
+            return MachineTintRules.WireColorsJson(_engine.Content.Automation.WireColors);
         }
 
         public string get_player_pets_json()

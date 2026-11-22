@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "machines": [
+    {
+      "id": "machine:wire",
+      "role": "wire",
+      "off": [0.55, 0.55, 0.65],
+      "on": [1.0, 0.88, 0.45]
+    },
+    {
+      "id": "machine:logic_lamp",
+      "role": "lamp",
+      "off": [0.5, 0.55, 0.6],
+      "on": [1.0, 0.95, 0.7]
+    },
+    {
+      "id": "machine:logic_switch",
+      "role": "switch",
+      "off": [0.5, 0.55, 0.65],
+      "on": [1.0, 1.0, 0.75]
+    },
+    {
+      "id": "machine:logic_and",
+      "role": "and",
+      "off": [0.5, 0.55, 0.65],
+      "on": [1.0, 1.0, 0.75]
+    },
+    {
+      "id": "machine:logic_or",
+      "role": "or",
+      "off": [0.5, 0.55, 0.65],
+      "on": [1.0, 1.0, 0.75]
+    },
+    {
+      "id": "machine:logic_not",
+      "role": "not",
+      "off": [0.5, 0.55, 0.65],
+      "on": [1.0, 1.0, 0.75]
+    },
+    {
+      "id": "machine:logic_mos",
+      "role": "mos",
+      "off": [0.5, 0.55, 0.65],
+      "on": [1.0, 1.0, 0.75]
+    },
+    {
+      "id": "machine:logic_clock",
+      "role": "clock",
+      "off": [0.45, 0.5, 0.55],
+      "on": [0.75, 1.0, 0.95]
+    },
+    {
+      "id": "machine:detector",
+      "role": "detector",
+      "off": [0.5, 0.5, 0.55],
+      "on": [1.0, 0.95, 0.75]
+    },
+    {
+      "id": "machine:counter",
+      "role": "counter",
+      "off": [0.5, 0.5, 0.55],
+      "on": [1.0, 0.95, 0.75]
+    },
+    {
+      "id": "machine:piston",
+      "role": "movement",
+      "off": [0.55, 0.55, 0.6],
+      "on": [1.0, 0.95, 0.7]
+    }
+  ],
+  "wire_colors": [
+    { "key": "red", "base": [0.85, 0.2, 0.25] },
+    { "key": "blue", "base": [0.2, 0.35, 0.9] },
+    { "key": "yellow", "base": [0.9, 0.8, 0.2] },
+    { "key": "green", "base": [0.25, 0.8, 0.35] }
+  ]
+}

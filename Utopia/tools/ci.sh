@@ -49,6 +49,15 @@ echo "== 6d. input move selftest (headless script)"
 echo "== 6e. presentation math selftest (headless script)"
 "$godot" --headless --path . --script res://tests/presentation_math_selftest.gd
 
+echo "== 6f. machine tint selftest (headless script)"
+"$godot" --headless --path . --script res://tests/machine_tint_selftest.gd
+
+echo "== 6g. machine view tint selftest (headless script)"
+"$godot" --headless --path . --script res://tests/machine_view_tint_selftest.gd
+
+echo "== 6h. appearance tint selftest (headless script)"
+"$godot" --headless --path . --script res://tests/appearance_tint_selftest.gd
+
 # Godot 的 --headless 不渲染:headless 下连截图文件都不会生成(_save_screenshot 返回
 # ERR_UNAVAILABLE,是「没有文件」而不是「一张黑图」),所以必须开真窗口(非 headless)才有画面可截。
 # 判据只有「存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白」,不做像素比对(显卡与窗口尺寸本就不同)。
