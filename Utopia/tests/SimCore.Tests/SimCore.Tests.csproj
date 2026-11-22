@@ -10,6 +10,13 @@
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!--
+      性能用例(Category=Perf)默认不随「全量」跑:墙钟计时在满载下会假红(需求池 E1),
+      trait 本身只做标记,不会自动排除。显式跑见 AGENTS_LINUX.md / AGENTS_WINDOWS.md
+      「常用命令」中的 Category=Perf 过滤示例。CLI 的 filter 作为全局属性覆盖这里的
+      默认值;不带 filter 时全量自动跳过 Perf。
+    -->
+    <VSTestTestCaseFilter Condition="'$(VSTestTestCaseFilter)' == ''">Category!=Perf</VSTestTestCaseFilter>
   </PropertyGroup>
 
   <ItemGroup>
