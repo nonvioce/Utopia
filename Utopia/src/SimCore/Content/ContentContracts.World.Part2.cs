@@ -319,9 +319,15 @@ namespace SimCore.Content
         public readonly ushort CureItemId;
         /// <summary>方向标签(0xFF = 中立)。</summary>
         public readonly byte Direction;
+        /// <summary>
+        /// 条件效果阈值(B5-c):生命百分比低于该值(0-100)时 stat_effects 才生效;
+        /// 0 = 无条件(永久生效)。
+        /// </summary>
+        public readonly int HpBelowPercent;
 
         public MutationDto(ushort id, string stringId, string name, MutationCategory category, int weight,
-            Fp32 heredityProb, StatModifier[] statEffects, uint[] passives, ushort cureItemId, byte direction)
+            Fp32 heredityProb, StatModifier[] statEffects, uint[] passives, ushort cureItemId, byte direction,
+            int hpBelowPercent)
         {
             Id = id;
             StringId = stringId;
@@ -333,6 +339,7 @@ namespace SimCore.Content
             Passives = passives;
             CureItemId = cureItemId;
             Direction = direction;
+            HpBelowPercent = hpBelowPercent;
         }
     }
 

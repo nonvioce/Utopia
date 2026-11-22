@@ -66,7 +66,7 @@ namespace SimCore.Content
                 if (r.CureItem.Length > 0 && cure == 0) errors.Add($"变异 {kv.Key} 引用未知治疗道具 {r.CureItem}");
                 string name = r.Name.Length > 0 ? r.Name : kv.Key;
                 list.Add(new MutationDto(_mutationIdByName[kv.Key], kv.Key, name, r.Category, r.Weight,
-                    r.HeredityProb, r.StatEffects, Array.Empty<uint>(), cure, r.Direction));
+                    r.HeredityProb, r.StatEffects, Array.Empty<uint>(), cure, r.Direction, r.HpBelowPercent));
             }
             _mutations = ToHandleArray(list, x => x.Id);
         }

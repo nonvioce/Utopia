@@ -495,6 +495,8 @@ namespace SimCore.Content
             m.StatEffects = mods.ToArray();
             m.CureItem = OptString(e, "cure_item");
             m.Direction = ParseDirection(e, errors, file);
+            if (e.TryGetProperty("condition", out JsonElement cond) && cond.ValueKind == JsonValueKind.Object)
+                m.HpBelowPercent = OptInt(cond, "hp_below_percent", 0);
             return m;
         }
 

@@ -17,6 +17,9 @@ namespace SimCore.Tests.Domain
         private const int ThresholdPercent = 30;
         private const int AttackBonus = 4;
 
+        /// <summary>Attack() 返回 Fp32 Raw,期望值必须同单位换算。</summary>
+        private static readonly int AttackBonusRaw = Fp32.FromInt(AttackBonus).Raw;
+
         private static string TempRoot()
             => Path.Combine(Path.GetTempPath(), "utopia_b5c_" + Guid.NewGuid().ToString("N"));
 
@@ -61,7 +64,7 @@ namespace SimCore.Tests.Domain
             Assert.Equal(baseline, Attack(engine)); // 满血:条件未满足,不加成
 
             SetHpPercent(engine, engine.Player, ThresholdPercent - 1); // 29%
-            Assert.Equal(baseline + AttackBonus, Attack(engine));
+            Assert.Equal(baseline + AttackBonusRaw, Attack(engine));
 
             SetHpPercent(engine, engine.Player, 50); // 回到 50%
             Assert.Equal(baseline, Attack(engine));
@@ -78,7 +81,7 @@ namespace SimCore.Tests.Domain
             for (int i = 0; i < 3; i++)
             {
                 SetHpPercent(engine, engine.Player, ThresholdPercent - 1);
-                Assert.Equal(baseline + AttackBonus, Attack(engine)); // 每次跨入只加一次
+                Assert.Equal(baseline + AttackBonusRaw, Attack(engine)); // 每次跨入只加一次
 
                 SetHpPercent(engine, engine.Player, 50);
                 Assert.Equal(baseline, Attack(engine)); // 每次跨出只回滚一次
@@ -98,13 +101,13 @@ namespace SimCore.Tests.Domain
 
                 Grant(a, mutation);
                 SetHpPercent(a, a.Player, ThresholdPercent - 1);
-                Assert.Equal(baseline + AttackBonus, Attack(a));
+                Assert.Equal(baseline + AttackBonusRaw, Attack(a));
                 Assert.True(a.SaveGame(1));
 
                 SimEngine b = SimEngine.Create(TestSim.DataDir(), 20261122, root);
                 Assert.True(b.LoadGame(1), b.LastLoadError);
 
-                Assert.Equal(baseline + AttackBonus, Attack(b)); // 读档后加成仍在
+                Assert.Equal(baseline + AttackBonusRaw, Attack(b)); // 读档后加成仍在
 
                 SetHpPercent(b, b.Player, 50);
                 Assert.Equal(baseline, Attack(b)); // 回血后正常回滚

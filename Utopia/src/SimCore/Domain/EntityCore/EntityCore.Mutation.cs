@@ -29,27 +29,34 @@ namespace SimCore.Domain.EntityCore
             state.Mutations.Add(mutationId);
             state.MutationSources.Add(source);
 
+            // B5-c:带条件的变异属性效应不立即生效,由 EvaluateMutationCondition 按血量挂/撤。
+            bool conditional = IsConditionalMutation(mutationId, out _);
+            if (conditional)
+                state.HasConditionalMutation = true;
+            else
+                ApplyMutationStatEffects(target, mutationId);
+            ApplyMutationPassives(target, mutationId);
+
+            var payload = new MutationPayload(mutationId, source, slot);
+            uint h = _arena.Alloc(payload);
+            _bus.Publish(SimEvent.Broadcast(EventIds.MutationGained, target, default, Fp32.FromInt(mutationId), h));
+
+            if (conditional)
+                EvaluateMutationCondition(target, state, mutationId);
+        }
+
+        /// <summary>变异承载的被动(无条件生效;B5-c 条件只约束 stat_effects)。</summary>
+        private void ApplyMutationPassives(EntityId target, ushort mutationId)
+        {
             Span<StatModifier> statMods = stackalloc StatModifier[8];
             Span<uint> passiveRefs = stackalloc uint[4];
-            (int sm, int pr) = MutationTable.Describe(mutationId, _content, statMods, passiveRefs);
-            for (int i = 0; i < sm; i++)
-            {
-                var attr = new AttrChangePayload(statMods[i].StatKey,
-                    statMods[i].Mode == StatMode.Add ? StatModes.Add : StatModes.Mult,
-                    statMods[i].Value, 0, MutationSourceRef(mutationId));
-                uint ah = _arena.Alloc(attr);
-                _bus.Publish(SimEvent.Directed(EventIds.AttributeChangeRequest, target, default, Fp32.Zero, ah));
-            }
+            (_, int pr) = MutationTable.Describe(mutationId, _content, statMods, passiveRefs);
             for (int i = 0; i < pr; i++)
             {
                 var passive = new PassiveChangePayload(passiveRefs[i], 0, (byte)PassiveSourceKind.Mutation);
                 uint ph = _arena.Alloc(passive);
                 _bus.Publish(SimEvent.Directed(EventIds.PassiveChangeRequest, target, default, Fp32.Zero, ph));
             }
-
-            var payload = new MutationPayload(mutationId, source, slot);
-            uint h = _arena.Alloc(payload);
-            _bus.Publish(SimEvent.Broadcast(EventIds.MutationGained, target, default, Fp32.FromInt(mutationId), h));
         }
 
         /// <summary>
@@ -87,6 +94,8 @@ namespace SimCore.Domain.EntityCore
                 }
             }
             if (cured == 0) return;
+
+            ForgetConditionalMutation(state, cured); // B5-c:清理激活态,避免再次获得时误判
 
             // 回滚该变异的属性修正(按来源)与被动。
             var remove = new AttrChangePayload(0, StatModes.RemoveSource, Fp32.Zero, 0, MutationSourceRef(cured));

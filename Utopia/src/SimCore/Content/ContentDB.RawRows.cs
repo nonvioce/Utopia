@@ -450,6 +450,8 @@ namespace SimCore.Content
             public uint[] Passives = Array.Empty<uint>();
             public string CureItem = string.Empty;
             public byte Direction = 0xFF;
+            /// <summary>条件效果阈值(0 = 无条件)。</summary>
+            public int HpBelowPercent;
         }
 
         private sealed class RawEconomyRow : RawRow

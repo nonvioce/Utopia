@@ -201,6 +201,10 @@ namespace SimCore.Domain.EntityCore
             public byte StreamCount;
             public readonly List<ushort> Mutations = new List<ushort>(4); // 已持有变异(去重)
             public readonly List<byte> MutationSources = new List<byte>(4); // 与 Mutations 同序的获得来源
+            /// <summary>B5-c:当前条件满足、已挂上属性修正的变异(每次跨入/跨出只增删一次)。</summary>
+            public readonly List<ushort> ActiveConditionalMutations = new List<ushort>(2);
+            /// <summary>持有带条件的变异(无 = 跳过每 tick 条件评估)。</summary>
+            public bool HasConditionalMutation;
         }
 
         /// <summary>永久属性修正条目(M1):来源可回滚(装备/被动),读档原样重建。</summary>
@@ -369,6 +373,7 @@ namespace SimCore.Domain.EntityCore
                 // 治疗:难度 heal_mult(噩梦 0.5);clamp 到上限,不发 0x108(04 §4.2)
                 Fp32 heal = _difficulty.ScaleHealing(-value);
                 stats.Hp = Fp32.Clamp(stats.Hp + heal, Fp32.Zero, maxHp);
+                EvaluateMutationConditionsAfterHpChange(target, state); // B5-c:回血跨出阈值 → 撤回
                 return;
             }
 
@@ -378,6 +383,9 @@ namespace SimCore.Domain.EntityCore
             stats.Hp = Fp32.Max(stats.Hp - value, Fp32.Zero);
             bool lethal = stats.Hp.Raw <= 0;
             if (lethal) state.Dead = true;
+
+            // B5-c:掉血跨入阈值 → 挂上条件加成(在 0x108 级联前判定,级联自愈不反复翻转)
+            EvaluateMutationConditionsAfterHpChange(target, state);
 
             var result = new DamageResultPayload(stats.Hp, dmg.Type, dmg.Flags);
             uint h = _arena.Alloc(result);
@@ -629,6 +637,7 @@ namespace SimCore.Domain.EntityCore
                         ref CompStats stats = ref _world.Get<CompStats>(target);
                         stats.Hp = Fp32.Clamp(stats.Hp + Fp32.FromRaw(newMaxHp - oldMaxHp),
                             Fp32.Zero, Fp32.FromRaw(newMaxHp));
+                        EvaluateMutationConditionsAfterHpChange(target, state); // B5-c:上限变化改变百分比
                     }
                 }
             }

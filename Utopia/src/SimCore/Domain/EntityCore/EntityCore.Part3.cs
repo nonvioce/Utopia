@@ -107,6 +107,7 @@ namespace SimCore.Domain.EntityCore
             foreach (KeyValuePair<EntityId, EntityState> kv in _states)
             {
                 if (kv.Value.Dead) continue;
+                RestoreConditionalStateForLoad(kv.Value); // B5-c:按已载入的永久修正还原激活态
                 Recompile(kv.Key);
                 RebuildPassiveSubs(kv.Key);
             }

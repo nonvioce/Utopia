@@ -1,0 +1,14 @@
+{
+  "id": "mutation:last_stand",
+  "name": "背水",
+  "handle": 6,
+  "trigger_category": "random",
+  "weight": 15,
+  "heredity_prob": "0.10",
+  "condition": { "hp_below_percent": 30 },
+  "stat_effects": [
+    { "stat": "attack", "add": "4" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}
