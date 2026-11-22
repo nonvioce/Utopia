@@ -1,5 +1,8 @@
 extends "res://src/Game/input/InputActions.gd"
 ## 拆分自 src/Game/InputRouter.gd(层 2);这里只放底层可复用的函数。
+
+const CONSUME_ACTION := preload("res://src/Game/shared/ConsumeAction.gd")
+
 func _update_ring_from_stick() -> void:
 	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
 	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
@@ -273,7 +276,7 @@ func _handle_right_click_at(cell: Vector2i) -> void:
 	# 选中的消耗品(食物/药/知识书):右键使用。
 	var consumable := _selected_consumable()
 	if consumable != 0:
-		bridge.use_item(consumable)
+		CONSUME_ACTION.use(bridge, self, consumable)
 		return
 	# 选中的种子:右键草地播种。
 	if _selected_seed_item() != 0 and _try_plant_at(cell):

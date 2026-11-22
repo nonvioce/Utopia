@@ -1,6 +1,8 @@
 extends "res://src/Game/ui/HudPanels.gd"
 ## HUD 面板开关 / 对话 / 焦点导航（从 Hud 拆出）。
 
+const CONSUME_ACTION := preload("res://src/Game/shared/ConsumeAction.gd")
+
 func initialize(b) -> void:
 	bridge = b
 	process_priority = 30
@@ -186,7 +188,7 @@ func _activate_focus(secondary: bool) -> void:
 			if secondary:
 				bridge.drop_item(int(hit["item"]), 1)
 			else:
-				bridge.use_item(int(hit["item"]))
+				CONSUME_ACTION.use(bridge, self, int(hit["item"]))
 		"equip":
 			bridge.unequip(int(hit["slot"]))
 		"recipe":

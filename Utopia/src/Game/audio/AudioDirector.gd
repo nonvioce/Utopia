@@ -24,7 +24,7 @@ func initialize(b) -> void:
 		player.volume_db = -10.0
 		add_child(player)
 		_players.append(player)
-	for sound in ["slash", "hit", "chop", "mine", "fireball", "coin", "pickup", "heal", "levelup", "gameover"]:
+	for sound in ["slash", "hit", "chop", "mine", "fireball", "coin", "pickup", "heal", "levelup", "gameover", "eat", "drink"]:
 		_streams[sound] = AssetManager.audio_stream(AssetKeys.audio(sound))
 	# 采集音效分流:Ninja Adventure 补充的砍伐/采矿音效(其余仍用 pickup)
 	for item in ["item:wood", "item:birch_bark", "item:resin", "item:pinecone", "item:acorn"]:
@@ -120,6 +120,25 @@ func _process(_delta: float) -> void:
 			_music.stop()
 	elif not _music.playing:
 		_music.play()
+
+
+## 消耗品使用成功音(kind: 0=进食 1=饮水);走现有 _players 通道,不新建音轨。
+func play_consume(kind: int) -> void:
+	if kind == 0:
+		_play_once("eat_at", _streams.get("eat"), -10.0, 80)
+	elif kind == 1:
+		_play_once("drink_at", _streams.get("drink"), -10.0, 80)
+
+
+## 场景内 AudioDirector(不建单例):从表现层节点沿祖先链找持有 audio 的 MainCore。
+static func find(node: Node) -> Node:
+	var n := node
+	while n != null:
+		var held = n.get("audio")
+		if held is Node:
+			return held
+		n = n.get_parent()
+	return null
 
 
 func _play_once(key: String, stream: AudioStream, volume_db: float = -10.0,

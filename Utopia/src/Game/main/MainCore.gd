@@ -34,6 +34,7 @@ var crops_view
 var eggs_view
 var machines_view
 var camera
+var audio
 var hud
 var input_router
 var menu
@@ -257,7 +258,7 @@ func _create_world_layers() -> void:
 	if _setting_bool("render_glow", true):
 		RENDER_BOOTSTRAP.create_environment(self)
 
-	var audio = AUDIO_DIRECTOR.new()
+	audio = AUDIO_DIRECTOR.new()
 	audio.name = "Audio"
 	add_child(audio)
 	audio.initialize(bridge)

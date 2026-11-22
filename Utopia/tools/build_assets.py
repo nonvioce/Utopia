@@ -539,7 +539,9 @@ ITEM_ICON_SOURCES = {
     "_drink": (NA, "Ninja Adventure - Asset Pack/Items/Potion/WaterPot.png", 0, 0),
     "forge_kit": (CF, "Cute_Fantasy/Buildings/House_Decor/Anvil_Anim.png", 0, 0),
 }
-ITEM_ICON_ATLAS = {"bed": 39, "fence": 40, "_block": 16}
+# 木地板/石地板必须各有专属图标:两者都曾落到通用 _block(鹅卵石),看起来一模一样。
+# 16 = 鹅卵石内部块(石地板),18 = 木地板内部无缝块(19 是第二变体;8/7 带暗边不可用)。
+ITEM_ICON_ATLAS = {"bed": 39, "fence": 40, "_block": 16, "stone_floor": 16, "wood_floor": 18}
 
 
 def _pad_icon(img):
