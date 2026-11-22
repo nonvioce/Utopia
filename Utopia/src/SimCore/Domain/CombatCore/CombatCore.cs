@@ -25,6 +25,9 @@ namespace SimCore.Domain.CombatCore
 
         /// <summary>是否正在施法(M0 施法时间恒 0,恒 false)。</summary>
         bool IsCasting(EntityId id);
+
+        /// <summary>平 A 射程(整数格):基础/武器/变异加成的同一计算入口(B5-e)。</summary>
+        int BasicAttackRange(EntityId id);
     }
 
     /// <summary>
@@ -268,18 +271,6 @@ namespace SimCore.Domain.CombatCore
                     SetBasicAttackCooldown(attacker, ref timers);
                 }
             }
-        }
-
-        /// <summary>平 A 射程:近战 1 格;弓等远程武器读物品 attack_range。</summary>
-        private int BasicAttackRange(EntityId attacker)
-        {
-            int range = 1;
-            if (_itemQuery != null && _content.TryGetItem(_itemQuery.GetEquipped(attacker, 1), out ItemDto weapon)
-                && weapon.AttackRange > range)
-            {
-                range = weapon.AttackRange;
-            }
-            return range;
         }
 
         private void SetBasicAttackCooldown(EntityId attacker, ref CompTimers timers)

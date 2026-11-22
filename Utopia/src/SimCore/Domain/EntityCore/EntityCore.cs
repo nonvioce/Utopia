@@ -40,6 +40,9 @@ namespace SimCore.Domain.EntityCore
         /// <summary>已持有变异句柄(B5-a:变异物抽取时排除重复;无 = 空数组)。</summary>
         ushort[] MutationsOf(EntityId id);
 
+        /// <summary>变异附加平 A 射程(B5-e,整数格;无变异/无加成 = 0)。</summary>
+        int MutationReachBonus(EntityId id);
+
         /// <summary>当前变异只读视图(B5-b:句柄/名称/来源,顺序 = 获得顺序)。</summary>
         MutationView[] MutationViewsOf(EntityId id);
 

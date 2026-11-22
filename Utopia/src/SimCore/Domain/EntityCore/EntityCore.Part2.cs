@@ -749,6 +749,21 @@ namespace SimCore.Domain.EntityCore
         public ushort[] MutationsOf(EntityId id)
             => _states.TryGetValue(id, out EntityState? state) ? state.Mutations.ToArray() : Array.Empty<ushort>();
 
+        public int MutationReachBonus(EntityId id)
+        {
+            if (!_states.TryGetValue(id, out EntityState? state) || state.Mutations.Count == 0) return 0;
+            int bonus = 0;
+            for (int i = 0; i < state.Mutations.Count; i++)
+            {
+                ushort mutation = state.Mutations[i];
+                if (!_content.TryGetMutation(mutation, out MutationDto dto)) continue;
+                // 条件变异的 reach_bonus 同样只在条件满足(已激活)时生效。
+                if (IsConditionalMutation(mutation, out _) && !IsActiveConditional(state, mutation)) continue;
+                bonus += dto.ReachBonus;
+            }
+            return bonus;
+        }
+
         public StatBlockView GetStatView(EntityId id)
         {
             EntityState state = _states[id];

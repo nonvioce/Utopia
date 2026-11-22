@@ -1,0 +1,15 @@
+{
+  "id": "mutation:long_arm",
+  "name": "长臂",
+  "handle": 7,
+  "trigger_category": "heredity",
+  "weight": 20,
+  "heredity_prob": "0.12",
+  "tint": [1.0, 0.86, 0.62],
+  "reach_bonus": 1,
+  "stat_effects": [
+    { "stat": "agility", "add": "1" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

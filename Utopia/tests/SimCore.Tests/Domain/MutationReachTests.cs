@@ -39,19 +39,19 @@ namespace SimCore.Tests.Domain
         private static void MoveTo(SimEngine engine, EntityId id, Cell cell)
             => engine.World.Get<CompPosition>(id).Cell = cell;
 
-        private static int MonsterHp(SimEngine engine)
-            => engine.World.Get<CompStats>(engine.Monster).Hp.Raw;
+        private static int HpOf(SimEngine engine, EntityId id)
+            => engine.World.Get<CompStats>(id).Hp.Raw;
 
-        /// <summary>把怪物放到玩家 Chebyshev 距离 2 格,单击平 A 一次,返回是否掉血。</summary>
-        private static bool AttackFromTwoCells(SimEngine engine)
+        /// <summary>把目标放到玩家 Chebyshev 距离 2 格,单击平 A 一次,返回是否掉血。</summary>
+        private static bool AttackFromTwoCells(SimEngine engine, EntityId target)
         {
             MoveTo(engine, engine.Player, new Cell(0, 0));
-            MoveTo(engine, engine.Monster, new Cell(2, 0));
-            int hpBefore = MonsterHp(engine);
+            MoveTo(engine, target, new Cell(2, 0));
+            int hpBefore = HpOf(engine, target);
             engine.EnqueueCommand(new SimCommand(CommandIds.BasicAttackNow, engine.Player,
-                (int)engine.Monster.Value, 0));
+                (int)target.Value, 0));
             engine.Tick();
-            return MonsterHp(engine) < hpBefore;
+            return HpOf(engine, target) < hpBefore;
         }
 
         [Fact]
@@ -73,7 +73,7 @@ namespace SimCore.Tests.Domain
 
             Assert.Equal(BaselineRange + ReachBonus, engine.Combat.BasicAttackRange(engine.Player));
             Assert.Equal(ReachBonus, engine.Entities.MutationReachBonus(engine.Player));
-            Assert.True(AttackFromTwoCells(engine), "两格外的目标应被长臂平 A 命中(不是只改了字段)");
+            Assert.True(AttackFromTwoCells(engine, engine.Monster), "两格外的目标应被长臂平 A 命中(不是只改了字段)");
         }
 
         [Fact]
@@ -95,7 +95,10 @@ namespace SimCore.Tests.Domain
 
                 Assert.Equal(BaselineRange + ReachBonus, b.Combat.BasicAttackRange(b.Player));
                 Assert.Equal(ReachBonus, b.Entities.MutationReachBonus(b.Player));
-                Assert.True(AttackFromTwoCells(b), "读档后两格外的目标仍应被长臂平 A 命中");
+                // 读档只恢复玩家;另生成一只目标怪验证两格外仍能命中。
+                EntityId target = b.SpawnMonster(new Cell(2, 0));
+                Assert.True(target.IsValid);
+                Assert.True(AttackFromTwoCells(b, target), "读档后两格外的目标仍应被长臂平 A 命中");
             }
             finally
             {
