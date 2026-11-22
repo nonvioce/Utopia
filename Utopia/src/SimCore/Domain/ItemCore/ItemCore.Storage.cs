@@ -67,6 +67,18 @@ namespace SimCore.Domain.ItemCore
         public int StorageSlotUsed(Cell cell)
             => _storages.TryGetValue(cell, out List<StackEntry>? stacks) ? stacks.Count : 0;
 
+        /// <summary>
+        /// B4-e 侦测器只读查询:仓廪内物品总件数(所有堆的数量之和;未登记 = 0)。
+        /// 不触碰容器内容,也不触发任何事件。
+        /// </summary>
+        public int StorageItemCount(Cell cell)
+        {
+            if (!_storages.TryGetValue(cell, out List<StackEntry>? stacks)) return 0;
+            int total = 0;
+            for (int i = 0; i < stacks.Count; i++) total += stacks[i].Count;
+            return total;
+        }
+
         /// <summary>复制仓廪内容到缓冲区(slot 升序;返回总栈数)。</summary>
         public int CopyStorageInventory(Cell cell, Span<ItemStackView> buffer)
         {

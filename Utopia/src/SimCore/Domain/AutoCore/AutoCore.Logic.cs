@@ -61,6 +61,12 @@ namespace SimCore.Domain.AutoCore
                 }
                 case LogicRole.Lamp:
                     return AnyInput(machine);
+                // B4-e:有状态元件在 UpdateStatefulSources 中已锁存本 tick 输出,
+                // 固定点迭代期间只当常量源读取,不参与组合求值(避免迭代重复计数)。
+                case LogicRole.Detector:
+                    return machine.DetectorOut;
+                case LogicRole.Counter:
+                    return machine.CounterOut;
                 case LogicRole.And:
                 {
                     int inputs = 0;

@@ -407,6 +407,7 @@ namespace SimCore.Content
             public byte Ports;
             public byte DefaultRot;
             public byte ToolTier;
+            public int Threshold = 3;
         }
 
         private sealed class RawQuest : RawRow

@@ -155,6 +155,16 @@ namespace SimCore.Domain.AutoCore
             public int ClockPeriod = DefaultClockPeriod;
             public bool PistonExtended;
             public int SpawnedAlive;
+            // B4-e 侦测器:上一 tick 采样值 + 本 tick 脉冲(-1 = 尚未采样)。
+            public int DetectorLastBlock = -1;
+            public int DetectorLastCount = -1;
+            public bool DetectorOut;
+            // B4-e 计数器:累计上升沿、阈值、上一 tick 输入、本 tick/下一 tick 输出。
+            public int CounterCount;
+            public int CounterThreshold = 3;
+            public bool CounterLastInput;
+            public bool CounterOut;
+            public bool CounterPending;
             // 热路径缓存(避免每 tick 查表)
             public MachineCategory Category;
             public bool SignalNode;
@@ -324,7 +334,10 @@ namespace SimCore.Domain.AutoCore
         public void Tick()
         {
             if (_dirty) RebuildGraphs();
+            // B4-e:有状态元件在固定点求值前锁存本 tick 输出,求值后采样输入边沿。
+            UpdateStatefulSources();
             EvaluateSignals();
+            CaptureCounterInputs();
             ProcessMachines();
             TransferThroughPipes();
             TickAutoHarvest();
@@ -498,6 +511,7 @@ namespace SimCore.Domain.AutoCore
                 Id = id, Ref = machineRef, Cell = cell, Owner = owner, Rot = (byte)(rot & 3),
                 State = MachineState.Idle, NextActionTick = _tick,
                 ClockPeriod = DefaultClockPeriod,
+                CounterThreshold = dto.Threshold > 0 ? dto.Threshold : 3,
                 Category = dto.Category, SignalNode = IsSignalNode(dto),
                 Interval = dto.Interval > 0 ? dto.Interval
                     : (dto.Category == MachineCategory.Farm ? DefaultFarmInterval : DefaultMachineInterval),

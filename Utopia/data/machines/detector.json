@@ -1,0 +1,16 @@
+{
+  "id": "machine:detector",
+  "handle": 18,
+  "name_key": "machine.detector",
+  "category": "logic",
+  "logic_fn": {
+    "role": "detector"
+  },
+  "ports": [
+    "n_out",
+    "e_out",
+    "s_out",
+    "w_out"
+  ],
+  "interval": 1
+}
