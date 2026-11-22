@@ -31,6 +31,9 @@ namespace SimCore.Domain.AICore
 
         /// <summary>小队指令(无小队 = 0xFF;M3 表现层)。</summary>
         byte SquadOrder(EntityId id);
+
+        /// <summary>任务队列队首优先级(无/空 = 0;显式派令 &gt;0;B2b-1c)。</summary>
+        byte QueueHeadPriority(EntityId id);
     }
 
     /// <summary>任务类型常量(04 §4.11 任务表;第一版内置)。</summary>
@@ -136,6 +139,7 @@ namespace SimCore.Domain.AICore
         {
             _tick = tick;
             PruneWorkState();
+            PruneExplicitBudget();
         }
 
         /// <summary>设置玩家实体(索敌/跟随基准)。</summary>
@@ -188,8 +192,9 @@ namespace SimCore.Domain.AICore
                 SimLog.Debug($"0x190 拒绝:{target} 任务队列满");
         }
 
-        /// <summary>任务失败回滚:移除队首任务并广播 0x198(success=false)。</summary>
-        private void DropTask(EntityId worker, ref CompTaskQueue queue, ushort type, bool success)
+        /// <summary>任务回滚/完成:移除队首任务并广播 0x198(失败时携带原因)。</summary>
+        private void DropTask(EntityId worker, ref CompTaskQueue queue, ushort type, bool success,
+            byte reason = 0)
         {
             if (queue.Count == 0) return;
             for (int i = 0; i < queue.Count - 1; i++)
@@ -198,7 +203,8 @@ namespace SimCore.Domain.AICore
                 queue.Priorities[i] = queue.Priorities[i + 1];
             }
             queue.Count--;
-            var done = new TaskResultPayload(type, worker, success);
+            _explicitBudget.Remove(worker); // 队首变化:预算随任务一起结束
+            var done = new TaskResultPayload(type, worker, success, reason);
             uint h = _arena.Alloc(done);
             _bus.Publish(SimEvent.Broadcast(EventIds.TaskCompleted, worker, worker,
                 success ? Fp32.One : Fp32.Zero, h));
@@ -445,33 +451,34 @@ namespace SimCore.Domain.AICore
             return false;
         }
 
-        private void PublishGather(EntityId id, Cell cell)
+        /// <summary>发出采集请求;返回 true = 已接活(走到目标并发布 0x1C0)。</summary>
+        private bool PublishGather(EntityId id, Cell cell)
         {
             // B2b:队友的采集目标必须过工作区门控(兜底;选目标处已过滤)。
-            if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell)) return;
+            if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell)) return false;
             // B2b:该目标失败冷却中 → 原地等待,不重复下单/不重复计数;冷却满再试,连续失败换目标。
-            if (IsTargetCoolingDown(cell)) return;
+            if (IsTargetCoolingDown(cell)) return false;
             // S3:接目标前先确保有匹配工具(背包已有或从工作区投放点领用);
             // 领不到 → 不接该目标,发一次「缺工具」并按 B2b 口径记失败/放弃。
             if (!TryAcquireToolForGather(id, cell, out byte toolReason))
             {
                 NotifyMissingTool(id, cell, toolReason);
-                return;
+                return false;
             }
-            if (!TryReserveCell(id, cell)) return; // 同格已归其他队友
-            if (MoveToWorkTarget(id, cell, TaskTypes.Gather, 2))
+            if (!TryReserveCell(id, cell)) return false; // 同格已归其他队友
+            if (!MoveToWorkTarget(id, cell, TaskTypes.Gather, 2)) return false;
+            NoteWork(id, accepted: true);
+            ClearExplicitAttempts(id); // B2b-1c:成功生产动作清零显式派令尝试
+            var payload = new GatherPayload(cell, GatherPayload.AutoTool);
+            uint h = _arena.Alloc(payload);
+            _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
+            // 节点采空(0x1C0 同步结算)→ 目标完成,释放占用并清冷却。
+            if (_content.GatherableOfTerrain(_worldQuery.GetBlock(cell)) == 0)
             {
-                NoteWork(id, accepted: true);
-                var payload = new GatherPayload(cell, GatherPayload.AutoTool);
-                uint h = _arena.Alloc(payload);
-                _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
-                // 节点采空(0x1C0 同步结算)→ 目标完成,释放占用并清冷却。
-                if (_content.GatherableOfTerrain(_worldQuery.GetBlock(cell)) == 0)
-                {
-                    NoteTargetSuccess(cell);
-                    ReleaseCell(id);
-                }
+                NoteTargetSuccess(cell);
+                ReleaseCell(id);
             }
+            return true;
         }
 
         private void MoveAwayFrom(EntityId id, Cell threat)
@@ -578,11 +585,16 @@ namespace SimCore.Domain.AICore
             }
 
             // NPC 自身也受小队指令/任务队列驱动(队长派发的农活最终由这里执行)。
+            // B2b-1c:小队指令优先级不变(被小队指令占用的队友收不到派令收益)。
             if (TickSquad(id)) return;
-            if (npc.Role == NpcRoles.Farmer)
+            if (QueueHeadPriority(id) > 0)
             {
-                // B2b-1:单一执行顺序——区内农活(收成熟/浇水/播种)优先;确实无事可做才执行
-                // 采集任务。显式派令优先级延后到 B2b-1c,当前玩家指令与自主采集同优先级。
+                // 显式派令:1/5 决策让位农活,其余显式优先;预算耗尽由 TickExplicitTask 终止。
+                if (TickExplicitTask(id)) return;
+            }
+            else if (npc.Role == NpcRoles.Farmer)
+            {
+                // 自动口径顺序不变:区内农活(收成熟/浇水/播种)优先,确实无事才执行采集任务。
                 if (TickFarmer(id)) return;
                 // 绑定工作区的农户按区自动持有一条采集任务(玩家指派即队长),完成后续派。
                 EnsureGatherTask(id, _player);
@@ -730,64 +742,5 @@ namespace SimCore.Domain.AICore
             return false;
         }
 
-    }
-
-    /// <summary>0x190 TaskAssignRequest 载荷(04 §4.11)。</summary>
-    public readonly struct TaskAssignPayload
-    {
-        /// <summary>任务类型(<see cref="TaskTypes"/>)。</summary>
-        public readonly ushort TaskType;
-        /// <summary>任务目标(实体/格打包;第一版:目标实体)。</summary>
-        public readonly EntityId Target;
-        /// <summary>分配者。</summary>
-        public readonly EntityId Assigner;
-        /// <summary>优先级(M4;数值越大越先执行,默认 0 = 当前唯一口径)。</summary>
-        public readonly byte Priority;
-
-        public TaskAssignPayload(ushort taskType, EntityId target, EntityId assigner,
-            byte priority = 0)
-        {
-            TaskType = taskType;
-            Target = target;
-            Assigner = assigner;
-            Priority = priority;
-        }
-    }
-
-    /// <summary>0x191 SquadOrderRequest 载荷(M3)。</summary>
-    public readonly struct SquadOrderPayload
-    {
-        /// <summary>0 跟随 / 1 停留 / 2 攻击 / 3 移动到目标格。</summary>
-        public readonly byte Order;
-        /// <summary>目标实体(攻击/移动目的地)。</summary>
-        public readonly EntityId Target;
-        /// <summary>显式目标格(M4;HasTargetCell = true 时优先于 Target 实体所在格)。</summary>
-        public readonly Cell TargetCell;
-        /// <summary>是否携带显式目标格。</summary>
-        public readonly bool HasTargetCell;
-
-        public SquadOrderPayload(byte order, EntityId target, Cell targetCell = default,
-            bool hasTargetCell = false)
-        {
-            Order = order;
-            Target = target;
-            TargetCell = targetCell;
-            HasTargetCell = hasTargetCell;
-        }
-    }
-
-    /// <summary>0x198 TaskCompleted 载荷(M3)。</summary>
-    public readonly struct TaskResultPayload
-    {
-        public readonly ushort TaskType;
-        public readonly EntityId Worker;
-        public readonly bool Success;
-
-        public TaskResultPayload(ushort taskType, EntityId worker, bool success)
-        {
-            TaskType = taskType;
-            Worker = worker;
-            Success = success;
-        }
     }
 }

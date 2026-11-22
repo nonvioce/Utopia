@@ -172,19 +172,30 @@ namespace SimCore.Domain.AICore
         private bool TickGatherTask(EntityId id, ref CompTaskQueue queue, ushort type)
         {
             Cell pos = _world.Get<CompPosition>(id).Cell;
-            if (!FindNearestGatherable(pos, out Cell gatherCell, GatherSearchRadius, id))
+            bool found = FindNearestGatherable(pos, out Cell gatherCell, GatherSearchRadius, id);
+            SimLog.Warn($"DBG gatherTask id={id} t={_tick} pos={pos} found={found} cell={gatherCell} " +
+                $"usable={HasUsableGatherableInWorkArea(id)}");
+            if (!found)
             {
                 // B2b:区内仍有可取用目标但被占用/短期冷却 → 等待,不丢任务、不重复计数。
-                if (HasUsableGatherableInWorkArea(id)) return true;
+                // B2b-1c:显式任务每次等待计一次尝试,累计达上限后由调度层带「目标被占」终止。
+                if (HasUsableGatherableInWorkArea(id))
+                {
+                    NoteExplicitAttempt(id, ExplicitDropReasons.TargetOccupied);
+                    return true;
+                }
                 // 区内已无可取用目标(含被放弃的永久失败格):显式任务在此结束,
                 // 自动任务也先放弃,让 TickFarmer 接着干农活(长冷却到期后会重新派发)。
+                NoteExplicitAttempt(id, ExplicitDropReasons.NoTarget);
                 ReleaseCell(id);
                 NoteWork(id, accepted: false);
-                DropTask(id, ref queue, type, success: false);
+                DropTask(id, ref queue, type, success: false, ExplicitDropReasons.NoTarget);
                 return false;
             }
             // 选目标即登记占用(走到再采,防 4 名队友同 tick 抢同一格)。
-            PublishGather(id, gatherCell);
+            // 预留失败/冷却/缺工具 = 本次尝试失败,交由预算兜底(自动任务不计数)。
+            if (!PublishGather(id, gatherCell))
+                NoteExplicitAttempt(id, ExplicitDropReasons.TargetOccupied);
             return true;
         }
 
