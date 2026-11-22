@@ -4,6 +4,7 @@ using System.IO;
 using SimCore.Domain.AutoCore;
 using SimCore.Domain.ItemCore;
 using SimCore.Domain.WorldCore;
+using SimCore.Infra;
 using SimCore.World;
 using Xunit;
 
@@ -72,7 +73,7 @@ namespace SimCore.Tests.Domain
             return total;
         }
 
-        private static int Wood(SimEngine engine) => engine.Content.ItemIdOf("item:wood");
+        private static ushort Wood(SimEngine engine) => engine.Content.ItemIdOf("item:wood");
 
         // ==================== 1. 每 tick 最多搬 1 件 ====================
 

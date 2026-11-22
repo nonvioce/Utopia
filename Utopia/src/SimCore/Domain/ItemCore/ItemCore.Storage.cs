@@ -288,6 +288,7 @@ namespace SimCore.Domain.ItemCore
             _storages.Clear();
             _pendingStorageDumps.Clear();
             _unvalidatedStorageAnchors.Clear();
+            ResetContainerHaulDiagnostics(); // B4-c2:搬运计数不跨档
             if (section["storages"] is not JsonArray arr) return;
             foreach (JsonNode? node in arr)
             {
