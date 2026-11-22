@@ -1,6 +1,14 @@
 extends "res://src/Game/input/InputRouterBase.gd"
 ## 输入动作（挖掘/施法/机器/存档快捷键/调试，从 InputRouterBase 拆出）。
 
+const APPEARANCE_TINT := preload("res://src/Game/shared/AppearanceTint.gd")
+
+
+## B6-a:轮换外观预设并提示古风名;乘色由 EntitiesView 轮询预设编号后应用。
+func _cycle_appearance() -> void:
+	var preset: int = bridge.cycle_player_appearance()
+	hud.toast("外观:%s" % APPEARANCE_TINT.preset_name(preset))
+
 func _cast_skill(slot: int) -> void:
 	if slot >= bridge.get_player_skill_count():
 		return

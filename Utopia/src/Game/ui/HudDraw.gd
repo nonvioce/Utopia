@@ -174,7 +174,7 @@ func _draw_hints(vp: Vector2) -> void:
 	elif _input_gamepad:
 		hint = "左摇杆 移动 · 十字键左右 选快捷栏 · A 交互(工坊台/悬赏牌/机器/行商) · X/RT 攻击 · Y 背包 · LB 技能环 · LT 农活 · B 取消"
 	else:
-		hint = "WASD 移动 · Shift 翻滚 · 1-9/滚轮 选快捷栏 · 左键长按 攻击/采集 · 右键使用/放置/播种/浇水/施肥/除虫/对话/工坊台/悬赏牌/机器 · QERF 技能 · Tab 背包/角色 · M/N 机器放置"
+		hint = "WASD 移动 · Shift 翻滚 · 1-9/滚轮 选快捷栏 · 左键长按 攻击/采集 · 右键使用/放置/播种/浇水/施肥/除虫/对话/工坊台/悬赏牌/机器 · QERF 技能 · G 外观 · Tab 背包/角色 · M/N 机器放置"
 	var r := Rect2(vp.x * 0.5 - 380, vp.y - 26, 900, 20)
 	draw_rect(r, Color(0, 0, 0, 0.35))
 	_text(Vector2(r.position.x + 10, r.position.y + 2), hint, 12, UiStyle.TEXT_DIM)

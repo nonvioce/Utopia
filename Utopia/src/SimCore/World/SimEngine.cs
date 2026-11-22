@@ -18,6 +18,7 @@ using DomainItem = SimCore.Domain.ItemCore;
 using DomainMorality = SimCore.Domain.MoralityCore;
 using DomainQuest = SimCore.Domain.QuestCore;
 using DomainAchievements = SimCore.Domain.AchievementCore;
+using DomainAppearance = SimCore.Domain.AppearanceCore;
 using DomainSurvival = SimCore.Domain.SurvivalCore;
 using DomainWorld = SimCore.Domain.WorldCore;
 using SimCore.Save;
@@ -97,6 +98,7 @@ namespace SimCore.World
         private readonly DomainAuto.AutoCore _autoCore;
         private readonly DomainQuest.QuestCore _questCore;
         private readonly DomainAchievements.AchievementCore _achievementCore;
+        private readonly DomainAppearance.AppearanceCore _appearanceCore;
         private readonly RequestSink _sink;
         private readonly ulong _worldSeed;
 
@@ -201,6 +203,9 @@ namespace SimCore.World
         /// <summary>成就域(M5;3 条主线/生活/探索)。</summary>
         public DomainAchievements.AchievementCore Achievements => _achievementCore;
 
+        /// <summary>外观域(B6-a;预设编号 + 版本号,不参与 tick)。</summary>
+        public DomainAppearance.AppearanceCore Appearance => _appearanceCore;
+
         /// <summary>自动化域(M3:机器/网络只读视图;写操作走请求)。</summary>
         public DomainAuto.AutoCore Auto => _autoCore;
 
@@ -246,6 +251,8 @@ namespace SimCore.World
         {
             // 1. ContentDB:加载 → 引用完整性校验 → 失败 = 报错退出(架构 6.5)
             ContentDB content = LoadValidatedContent(dataDir);
+            // 1b. 外观预设表(纯表现层):SimCore 只用条目数做轮换边界,坏表同样拒绝启动。
+            AppearancePresetTable appearancePresets = AppearancePresetTable.Load(dataDir);
 
             // 2. 基础设施
             var world = new World();
@@ -293,11 +300,12 @@ namespace SimCore.World
             var achievementCore = new DomainAchievements.AchievementCore(world, bus, arena, content, worldCore,
                 entityCore);
             achievementCore.Subscribe(bus);
+            var appearanceCore = new DomainAppearance.AppearanceCore(appearancePresets.Count);
 
             var engine = new SimEngine(world, bus, arena, content, registry, dispatcher,
                 worldCore, entityCore, combatCore, itemCore, survivalCore, gatheringCore,
                 farmCore, breedCore, economyCore, moralityCore, aiCore, autoCore, questCore,
-                achievementCore, sink, worldSeed);
+                achievementCore, appearanceCore, sink, worldSeed);
 
             // 6a. 存档系统:后端(宿主可换 SQLite)+ 备份轮转 + 域模块存档源(固定注册序,06 §6.9)
             engine.InitializeSaveSystem(dataDir, saveRoot, saveBackend);
@@ -321,7 +329,7 @@ namespace SimCore.World
             DomainFarm.FarmCore farmCore, DomainBreed.BreedCore breedCore, DomainEconomy.EconomyCore economyCore,
             DomainMorality.MoralityCore moralityCore, DomainAi.AICore aiCore, DomainAuto.AutoCore autoCore,
             DomainQuest.QuestCore questCore, DomainAchievements.AchievementCore achievementCore,
-            RequestSink sink, ulong worldSeed)
+            DomainAppearance.AppearanceCore appearanceCore, RequestSink sink, ulong worldSeed)
         {
             _world = world;
             _bus = bus;
@@ -347,6 +355,7 @@ namespace SimCore.World
             _autoCore = autoCore;
             _questCore = questCore;
             _achievementCore = achievementCore;
+            _appearanceCore = appearanceCore;
             _sink = sink;
             _worldSeed = worldSeed;
             _passiveRng = RngStream.Create(worldSeed).Fork(RngSalts.Passive);

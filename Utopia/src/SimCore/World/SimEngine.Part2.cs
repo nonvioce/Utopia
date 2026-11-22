@@ -291,6 +291,7 @@ namespace SimCore.World
             _combatCore.ResetForLoad();
             _aiCore.ResetForLoad();
             _autoCore.ResetForLoad();
+            _appearanceCore.Reset();
             _scheduledTicks.Clear();
             _doorCells.Clear();
             Player = default;
