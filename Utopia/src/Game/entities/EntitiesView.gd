@@ -2,6 +2,7 @@ extends Node2D
 ## 实体视图(07 §7.1):C2 快照双缓冲插值 + C3 事件动画。
 
 const ENTITY_VIEW := preload("res://src/Game/entities/EntityView.gd")
+const MUTATION_TINT := preload("res://src/Game/shared/MutationTint.gd")
 const NORMAL_ATLAS := preload("res://src/Game/assets/NormalAtlas.gd")
 const SPRITE_LIGHT_SHADER := preload("res://shaders/decor.gdshader")
 
@@ -12,6 +13,8 @@ var _goblin_race := 0
 var _views: Dictionary = {}
 var _sprite_materials: Dictionary = {}
 var _world_version := -1
+var _mutation_tint := Color.WHITE
+var _mutation_poll := 0.0
 
 
 func initialize(b) -> void:
@@ -27,6 +30,17 @@ func _clear_all() -> void:
 	for view in _views.values():
 		view.queue_free()
 	_views.clear()
+	_mutation_tint = Color.WHITE
+	_mutation_poll = 0.0
+
+
+## 变异染色低频轮询(与 HUD 的 0.3s 同频);换档后 _clear_all 会立即重取。
+func _poll_mutation_tint(delta: float) -> void:
+	_mutation_poll -= delta
+	if _mutation_poll > 0.0:
+		return
+	_mutation_poll = 0.3
+	_mutation_tint = MUTATION_TINT.from_json(bridge.get_player_mutations_json())
 
 
 func _process(delta: float) -> void:
@@ -38,6 +52,7 @@ func _process(delta: float) -> void:
 		_clear_all()
 
 	_consume_events()
+	_poll_mutation_tint(delta)
 
 	var snap: Dictionary = bridge.get_snapshot()
 	var count := int(snap["count"])
@@ -99,6 +114,7 @@ func _process(delta: float) -> void:
 		var pos := PresentationMath.interpolate_entity(px, py, cx, cy, alpha)
 		_views[id].sync(delta, pos, facing, px != cx or py != cy, hp_pct,
 			cur_stat[i], is_player, tamed)
+		_views[id].set_mutation_tint(_mutation_tint if is_player else Color.WHITE)
 
 	_cull_stale_views(delta, present)
 

@@ -1,7 +1,11 @@
 extends Node2D
 ## 单个实体视图:精灵 + 血条 + 受击/攻击/死亡表现(与 M1 C# EntityView 对齐)。
 
+const MUTATION_TINT := preload("res://src/Game/shared/MutationTint.gd")
+
 var _sprite: Sprite2D
+var _base_self_modulate := Color.WHITE
+var _mutation_tint := Color.WHITE
 var _is_player := false
 var _npc_role := 0
 var _tamed := false
@@ -43,8 +47,23 @@ func setup(is_player: bool, sheet: Texture2D, stat_hash: int, tamed: bool,
 			2: _sprite.self_modulate = Color(1.0, 0.9, 0.7)
 			3: _sprite.self_modulate = Color(0.8, 0.9, 1.0)
 			_: _sprite.self_modulate = Color(0.9, 0.95, 1.0)
+	# B5-d:阵营底色先记下,变异色在其上相乘;受击闪红/死亡淡出走 modulate,不受影响。
+	_base_self_modulate = _sprite.self_modulate
+	_apply_mutation_tint()
 	add_child(_sprite)
 	z_index = 0
+
+
+## 染色因子由 MutationTint.compose 得出(B5-d);WHITE = 保持原观感。
+func set_mutation_tint(tint: Color) -> void:
+	if tint == _mutation_tint:
+		return
+	_mutation_tint = tint
+	_apply_mutation_tint()
+
+
+func _apply_mutation_tint() -> void:
+	_sprite.self_modulate = MUTATION_TINT.apply_color(_base_self_modulate, _mutation_tint)
 
 
 func play_attack() -> void:

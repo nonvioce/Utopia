@@ -5,6 +5,7 @@
   "trigger_category": "heredity",
   "weight": 10,
   "heredity_prob": "0.40",
+  "tint": [0.78, 1.0, 0.76],
   "stat_effects": [
     { "stat": "strength", "add": "1" }
   ],

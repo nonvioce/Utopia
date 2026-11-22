@@ -5,6 +5,7 @@
   "trigger_category": "random",
   "weight": 15,
   "heredity_prob": "0.10",
+  "tint": [1.0, 0.62, 0.55],
   "condition": { "hp_below_percent": 30 },
   "stat_effects": [
     { "stat": "attack", "add": "4" }

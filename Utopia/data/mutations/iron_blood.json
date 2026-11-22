@@ -5,6 +5,7 @@
   "trigger_category": "env",
   "weight": 20,
   "heredity_prob": "0.10",
+  "tint": [0.82, 0.88, 1.0],
   "stat_effects": [
     { "stat": "armor", "add": "3" }
   ],
