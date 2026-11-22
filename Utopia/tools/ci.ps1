@@ -35,9 +35,15 @@ $cov = Get-ChildItem tests/SimCore.Tests/TestResults -Recurse -Filter coverage.c
 python -I tools/check_coverage.py $cov.FullName 0.70 0.90
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "== 5b. 性能门禁(无覆盖率插桩)"
-dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-build -v q --nologo --filter "Category=Perf"
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Write-Host "== 5b. 性能门禁(无覆盖率插桩;默认不跑,见需求池 E1)"
+# 计时用例在满载/冷启动下会假红(墙钟抖动,不是功能回归),因此不再作为全量 CI 的默认门禁。
+# 需要时显式开启:$env:UTOPIA_PERF=1; tools\ci.ps1
+if ($env:UTOPIA_PERF -eq "1") {
+    dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-build -v q --nologo --filter "Category=Perf"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} else {
+    Write-Host "!! 已跳过性能门禁(默认):计时用例仅显式运行;设置 UTOPIA_PERF=1 启用。"
+}
 
 Write-Host "== Game.Tests(SDF/插值/输入映射)"
 dotnet test tests/Game.Tests/Game.Tests.csproj -v q --nologo

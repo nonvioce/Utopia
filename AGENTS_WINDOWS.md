@@ -60,11 +60,14 @@ dotnet test tests\Game.Tests\Game.Tests.csproj
 :: 单个测试（xUnit 名称过滤；测试名多为中文）
 dotnet test tests\SimCore.Tests\SimCore.Tests.csproj --filter "FullyQualifiedName~Fp32Tests"
 
+:: 性能用例（Category=Perf）默认不随全量跑（墙钟计时在满载/冷启动下假红，见需求池 E1）；显式跑：
+dotnet test tests\SimCore.Tests\SimCore.Tests.csproj --filter "Category=Perf"
+
 :: 数据表引用完整性校验（失败 = 非 0 退出）
 dotnet run --project tools\ContentValidate\ContentValidate.csproj -- data
 
 :: 完整 CI：content-validate → 尺寸门禁 → build+analyzer → 警告棘轮(4b) → 重复率棘轮(4c)
-::          → 测试+覆盖率门禁（总 ≥70% / Mech ≥90%）→ 性能门禁 → Game.Tests
+::          → 测试+覆盖率门禁（总 ≥70% / Mech ≥90%；性能用例默认不跑，UTOPIA_PERF=1 开启）→ Game.Tests
 ::          → Godot import + headless 冒烟 → 窗口截图冒烟(6b；无显示设备用 UTOPIA_SKIP_SHOTS=1)
 powershell -ExecutionPolicy Bypass -File tools\ci.ps1
 ```

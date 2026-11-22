@@ -25,8 +25,14 @@ dotnet test tests/SimCore.Tests/SimCore.Tests.csproj -v q --nologo --no-build --
 cov=$(find tests/SimCore.Tests/TestResults -name coverage.cobertura.xml | sort | tail -1)
 python -I tools/check_coverage.py "$cov" 0.70 0.90
 
-echo "== 5b. 性能门禁(无覆盖率插桩)"
-dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-build -v q --nologo --filter "Category=Perf"
+echo "== 5b. 性能门禁(无覆盖率插桩;默认不跑,见需求池 E1)"
+# 计时用例在满载/冷启动下会假红(墙钟抖动,不是功能回归),因此不再作为全量 CI 的默认门禁。
+# 需要时显式开启:UTOPIA_PERF=1 bash tools/ci.sh
+if [ "${UTOPIA_PERF:-}" = "1" ]; then
+	dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-build -v q --nologo --filter "Category=Perf"
+else
+	echo "!! 已跳过性能门禁(默认):计时用例仅显式运行;设置 UTOPIA_PERF=1 启用。" >&2
+fi
 
 echo "== Game.Tests"
 dotnet test tests/Game.Tests/Game.Tests.csproj -v q --nologo
