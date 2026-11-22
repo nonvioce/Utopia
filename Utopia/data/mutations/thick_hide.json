@@ -5,6 +5,7 @@
   "trigger_category": "random",
   "weight": 50,
   "heredity_prob": "0.25",
+  "tint": [1.0, 0.9, 0.78],
   "stat_effects": [
     { "stat": "constitution", "add": "2" }
   ],

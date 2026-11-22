@@ -5,6 +5,7 @@
   "trigger_category": "drug",
   "weight": 25,
   "heredity_prob": "0.05",
+  "tint": [1.0, 0.72, 0.68],
   "stat_effects": [
     { "stat": "attack", "add": "2" }
   ],

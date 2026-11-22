@@ -5,6 +5,7 @@
   "trigger_category": "random",
   "weight": 30,
   "heredity_prob": "0.15",
+  "tint": [0.72, 0.85, 1.0],
   "stat_effects": [
     { "stat": "agility", "add": "1" }
   ],
