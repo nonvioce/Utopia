@@ -115,6 +115,9 @@ namespace SimCore.Domain.ItemCore
 
         /// <summary>丢弃手中物品到脚下(Minecraft 点击背包外);返回是否成功。</summary>
         bool DropStackJson(EntityId owner, string stackJson);
+
+        /// <summary>B4-e:该格仓廪内的物品总件数(未登记/空仓 = 0;只读,不改容器)。</summary>
+        int StorageItemCount(Cell cell);
     }
 
     /// <summary>库存栈条目只读视图(C2 表现层查询;不入模拟状态)。</summary>

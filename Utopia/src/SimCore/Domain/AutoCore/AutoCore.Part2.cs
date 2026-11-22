@@ -298,6 +298,12 @@ namespace SimCore.Domain.AutoCore
                     ["clock_period"] = m.ClockPeriod, ["piston"] = m.PistonExtended,
                     ["wire_color"] = (int)m.WireColor,
                     ["spawned"] = m.SpawnedAlive, ["spawned_ids"] = spawnedIds,
+                    // B4-e:侦测器四邻基线/脉冲与计数器累计值随存档(旧档缺字段 = 未采样/0)。
+                    ["det_blocks"] = IntArrayOf(m.DetectorLastBlock),
+                    ["det_counts"] = IntArrayOf(m.DetectorLastCount),
+                    ["det_out"] = m.DetectorOut,
+                    ["ctr_count"] = m.CounterCount, ["ctr_last_in"] = m.CounterLastInput,
+                    ["ctr_out"] = m.CounterOut,
                     ["inputs"] = inputs, ["outputs"] = outputs,
                 });
             }
@@ -345,7 +351,9 @@ namespace SimCore.Domain.AutoCore
                         WireColor = (byte)Math.Clamp(o["wire_color"]?.GetValue<int>() ?? 0, 0, 255),
                         SpawnedAlive = o["spawned"]?.GetValue<int>() ?? 0,
                     };
+                    ApplyStatefulSave(o, m);
                     _content.TryGetMachine(m.Ref, out MachineDto dto);
+                    m.CounterThreshold = dto.Threshold > 0 ? dto.Threshold : 3;
                     m.Category = dto.Category;
                     m.SignalNode = dto.Category == MachineCategory.Wire || dto.Category == MachineCategory.Logic
                                    || dto.Category == MachineCategory.Movement;

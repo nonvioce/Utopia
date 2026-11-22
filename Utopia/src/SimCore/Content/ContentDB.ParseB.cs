@@ -351,6 +351,7 @@ namespace SimCore.Content
             m.SpawnMax = OptInt(e, "spawn_max", 4);
             m.Interval = Math.Max(0, OptInt(e, "interval", 0));
             m.Range = Math.Max(1, OptInt(e, "range", 1));
+            m.Threshold = Math.Max(1, OptInt(e, "threshold", 3)); // B4-e 计数器阈值
             m.DefaultRot = (byte)Math.Clamp(OptInt(e, "rot", 0), 0, 3);
             m.ToolTier = (byte)Math.Clamp(OptInt(e, "tool_tier", 0), 0, 3);
             m.Ports = ParseMachinePorts(e, file, errors);
@@ -373,6 +374,8 @@ namespace SimCore.Content
                     "not" => LogicRole.Not,
                     "mos" => LogicRole.Mos,
                     "clock" => LogicRole.Clock,
+                    "detector" => LogicRole.Detector,
+                    "counter" => LogicRole.Counter,
                     _ => LogicRole.None,
                 };
             }
