@@ -258,5 +258,8 @@ namespace SimCore.Infra
 
         /// <summary>NPC 经济补货/需求波动(EconomyCore,M2)。</summary>
         public const ulong Economy = 0x45434F4E00000013;
+
+        /// <summary>变异物食用后的变异抽取(SurvivalCore,B5-a)。</summary>
+        public const ulong Mutagen = 0x4D55544700000014;
     }
 }

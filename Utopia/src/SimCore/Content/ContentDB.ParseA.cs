@@ -123,7 +123,7 @@ namespace SimCore.Content
                     "seed" => ItemTags.Seed,
                     "fertilizer" => ItemTags.Fertilizer,
                     "pesticide" => ItemTags.Pesticide,
-                    "watering_can" => ItemTags.WateringCan,
+                    "watering_can" => ItemTags.WateringCan, "mutagen" => ItemTags.Mutagen,
                     _ => ItemTags.None,
                 };
                 if (t.GetString() is string s && !TagNames.Contains(s))
@@ -136,7 +136,7 @@ namespace SimCore.Content
         private static readonly System.Collections.Generic.HashSet<string> TagNames =
             new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal)
             { "edible", "drinkable", "throwable", "fuel", "interactable", "capture", "currency", "medicine", "seed",
-              "fertilizer", "pesticide", "watering_can" };
+              "fertilizer", "pesticide", "watering_can", "mutagen" };
 
         /// <summary>equip_slot 字符串 → 槽位编号(0 = none)。</summary>
         private static byte ParseEquipSlot(JsonElement e, List<string> errors, string file)

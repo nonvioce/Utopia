@@ -276,7 +276,7 @@ namespace SimCore.World
             combatCore.SetItemQuery(itemCore);
             worldCore.SetItemQuery(itemCore);
             var survivalCore = new DomainSurvival.SurvivalCore(world, bus, arena, content, worldCore, entityCore, itemCore,
-                registry, sink);
+                registry, sink, worldSeed);
             var gatheringCore = new DomainGather.GatheringCore(world, bus, arena, content, worldCore, entityCore, itemCore);
             var farmCore = new DomainFarm.FarmCore(world, bus, arena, content, worldCore, entityCore, itemCore, worldSeed);
             var breedCore = new DomainBreed.BreedCore(world, bus, arena, content, entityCore, itemCore, worldSeed,

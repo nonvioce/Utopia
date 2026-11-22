@@ -1,0 +1,18 @@
+{
+  "id": "item:mutagen",
+  "handle": 144,
+  "name_key": "item.mutagen",
+  "main_category": "consumable",
+  "tags": [
+    "edible",
+    "mutagen"
+  ],
+  "direction": "combat",
+  "stack_size": 10,
+  "tool_tier": 0,
+  "equip_slot": "none",
+  "knowledge_req": "",
+  "price_base": "60",
+  "capture_power": 0,
+  "use_effects": []
+}
