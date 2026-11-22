@@ -1,10 +1,14 @@
 extends Node2D
 ## 自动化视图(M3):机器方块/状态/网络连线。
+## B4-f:按 role 从 machine_tint.json 取断电/通电乘色因子;线缆按 WireColor 取基色。
+
+const MACHINE_TINT := preload("res://src/Game/shared/MachineTint.gd")
 
 var bridge
 var _machines: Array = []
 var _edges: Array = []
 var _catalog: Dictionary = {}
+var _wire_keys: Dictionary = {}  # WireColor id -> automation.json 的 key
 var _font: Font
 var _poll := 0.0
 var _world_version := -1
@@ -18,6 +22,10 @@ func initialize(b) -> void:
 	if catalog is Array:
 		for row in catalog:
 			_catalog[int(row.get("handle", 0))] = row
+	var wire_colors = JSON.parse_string(bridge.get_wire_colors_json())
+	if wire_colors is Array:
+		for row in wire_colors:
+			_wire_keys[int(row.get("id", 0))] = str(row.get("key", ""))
 
 
 func _process(delta: float) -> void:
@@ -50,8 +58,10 @@ func _draw() -> void:
 	for m in _machines:
 		var ref := int(m.get("ref", 0))
 		var info: Dictionary = _catalog.get(ref, {})
+		var role := str(info.get("role", ""))
 		var cat := int(info.get("category", 3))
 		var state := int(m.get("state", 0))
+		var powered := bool(m.get("signal", false))
 		var center := PresentationMath.cell_center(Vector2i(int(m["x"]), int(m["y"])))
 		var base := Color(0.35, 0.33, 0.3)
 		match cat:
@@ -61,6 +71,11 @@ func _draw() -> void:
 			4: base = Color(0.35, 0.75, 0.4)  # farm
 			5: base = Color(0.8, 0.25, 0.3)   # spawner
 			0: base = Color(0.45, 0.65, 0.95) # logic
+		if cat == 1:
+			var wkey := str(_wire_keys.get(int(m.get("wire_color", 0)), ""))
+			if wkey != "" and MACHINE_TINT.has_wire_color(wkey):
+				base = MACHINE_TINT.wire_base(wkey)
+		base = MACHINE_TINT.apply_color(base, MACHINE_TINT.factor_for(role, powered))
 		draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color(0.05, 0.05, 0.07, 0.9))
 		draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), base)
 		var state_color := Color(0.5, 0.5, 0.5)
@@ -68,7 +83,7 @@ func _draw() -> void:
 		elif state == 2: state_color = Color(1.0, 0.85, 0.25)
 		elif state == 3: state_color = Color(1.0, 0.35, 0.25)
 		draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), state_color, false, 1.0)
-		if bool(m.get("powered", false)):
+		if powered:
 			draw_circle(center + Vector2(5, -6), 1.5, Color(1.0, 0.95, 0.5))
 		draw_string(_font, center + Vector2(-14, -9),
 			GameText.machine_name(bridge, ref), HORIZONTAL_ALIGNMENT_CENTER, 28, 8,
