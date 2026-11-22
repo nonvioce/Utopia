@@ -142,10 +142,12 @@ namespace SimCore.Domain.AutoCore
         public readonly int InputCount;
         public readonly int OutputCount;
         public readonly bool LogicOn;
+        /// <summary>B4-c1 信号颜色(0 = 默认色)。</summary>
+        public readonly byte WireColor;
 
         public MachineView(uint machineId, ushort machineRef, Cell cell, MachineState state,
             byte rot, byte reason, bool signal, int clockPeriod, bool pistonExtended,
-            bool busy, int inputCount, int outputCount, bool logicOn)
+            bool busy, int inputCount, int outputCount, bool logicOn, byte wireColor = 0)
         {
             MachineId = machineId;
             MachineRef = machineRef;
@@ -160,6 +162,7 @@ namespace SimCore.Domain.AutoCore
             InputCount = inputCount;
             OutputCount = outputCount;
             LogicOn = logicOn;
+            WireColor = wireColor;
         }
     }
 }

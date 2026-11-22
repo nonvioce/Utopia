@@ -108,7 +108,8 @@ namespace SimCore.Domain.AutoCore
             if (!TryGetDto(machine, out MachineDto self)) return;
             for (int dir = 0; dir < 4; dir++)
             {
-                if (!TryGetSignalNeighbor(machine.Cell, self, machine.Rot, dir, out MachineInstance other)) continue;
+                if (!TryGetSignalNeighbor(machine.Cell, self, machine.Rot, machine.WireColor,
+                        dir, out MachineInstance other)) continue;
                 visit(other.Signal);
             }
             // 显式连接 0x1A1(同类型网络):不要求相邻,按边表读取(确定性按边序)。
@@ -121,6 +122,7 @@ namespace SimCore.Domain.AutoCore
                 // 相邻邻居已由上面的位置扫描计入,避免显式边重复计数。
                 if (GridMath.Chebyshev(machine.Cell, other.Cell) <= 1) continue;
                 if (!TryGetDto(other, out MachineDto odto) || !IsSignalNode(odto)) continue;
+                if (!SameSignalColor(machine, other)) continue; // B4-c1:异色不导通
                 visit(other.Signal);
             }
         }
@@ -128,12 +130,13 @@ namespace SimCore.Domain.AutoCore
         private bool SignalFrom(MachineInstance machine, int dir)
         {
             if (!TryGetDto(machine, out MachineDto self)) return false;
-            return TryGetSignalNeighbor(machine.Cell, self, machine.Rot, dir, out MachineInstance other)
+            return TryGetSignalNeighbor(machine.Cell, self, machine.Rot, machine.WireColor,
+                       dir, out MachineInstance other)
                    && other.Signal;
         }
 
         private bool TryGetSignalNeighbor(Cell cell, in MachineDto self, byte selfRot,
-            int dir, out MachineInstance other)
+            byte selfColor, int dir, out MachineInstance other)
         {
             other = null!;
             Cell n = Neighbor(cell, dir);
@@ -141,6 +144,7 @@ namespace SimCore.Domain.AutoCore
             MachineInstance candidate = _machines[otherId];
             if (!TryGetDto(candidate, out MachineDto odto)) return false;
             if (!IsSignalNode(odto)) return false;
+            if (candidate.WireColor != selfColor) return false; // B4-c1:异色不导通
             if (!PortConnected(odto, candidate.Rot, self, selfRot, (dir + 2) & 3)) return false;
             other = candidate;
             return true;

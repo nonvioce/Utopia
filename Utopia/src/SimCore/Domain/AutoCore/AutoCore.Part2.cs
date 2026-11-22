@@ -187,7 +187,8 @@ namespace SimCore.Domain.AutoCore
             if (m.Inputs != null) foreach (int q in m.Inputs.Values) inputs += q;
             if (m.Outputs != null) foreach (int q in m.Outputs.Values) outputs += q;
             return new MachineView(m.Id, m.Ref, m.Cell, m.State, m.Rot, m.Reason,
-                m.Signal, m.ClockPeriod, m.PistonExtended, m.Busy, inputs, outputs, m.LogicOn);
+                m.Signal, m.ClockPeriod, m.PistonExtended, m.Busy, inputs, outputs, m.LogicOn,
+                m.WireColor);
         }
 
         public int InputCount(uint id)
@@ -295,6 +296,7 @@ namespace SimCore.Domain.AutoCore
                     ["complete"] = m.CompleteTick, ["next"] = m.NextActionTick,
                     ["logic"] = m.LogicOn, ["signal"] = m.Signal,
                     ["clock_period"] = m.ClockPeriod, ["piston"] = m.PistonExtended,
+                    ["wire_color"] = (int)m.WireColor,
                     ["spawned"] = m.SpawnedAlive, ["spawned_ids"] = spawnedIds,
                     ["inputs"] = inputs, ["outputs"] = outputs,
                 });
@@ -339,6 +341,8 @@ namespace SimCore.Domain.AutoCore
                         Signal = o["signal"]?.GetValue<bool>() ?? false,
                         ClockPeriod = Math.Clamp(o["clock_period"]?.GetValue<int>() ?? DefaultClockPeriod, 2, 9000),
                         PistonExtended = o["piston"]?.GetValue<bool>() ?? false,
+                        // B4-c1:旧档没有 wire_color,按默认色 0 读取(不抛异常)。
+                        WireColor = (byte)Math.Clamp(o["wire_color"]?.GetValue<int>() ?? 0, 0, 255),
                         SpawnedAlive = o["spawned"]?.GetValue<int>() ?? 0,
                     };
                     _content.TryGetMachine(m.Ref, out MachineDto dto);

@@ -150,6 +150,8 @@ namespace SimCore.Domain.AutoCore
             public bool LogicOn;
             public bool Signal;
             public bool NextSignal;
+            /// <summary>B4-c1 信号颜色(0 = 默认色;仅同色导通)。</summary>
+            public byte WireColor;
             public int ClockPeriod = DefaultClockPeriod;
             public bool PistonExtended;
             public int SpawnedAlive;
@@ -535,7 +537,8 @@ namespace SimCore.Domain.AutoCore
                 bool pipe = self.Category == MachineCategory.Pipe || odto.Category == MachineCategory.Pipe;
                 if (pipe && (self.Category == MachineCategory.Pipe || odto.Category == MachineCategory.Pipe))
                     AddEdge(machine.Id, otherId, NetworkKinds.Pipe);
-                if (IsSignalNode(self) && IsSignalNode(odto) && PortConnected(self, machine.Rot, odto, other.Rot, dir))
+                if (IsSignalNode(self) && IsSignalNode(odto) && SameSignalColor(machine, other)
+                    && PortConnected(self, machine.Rot, odto, other.Rot, dir))
                     AddEdge(machine.Id, otherId, NetworkKinds.Logic);
             }
         }
@@ -551,7 +554,7 @@ namespace SimCore.Domain.AutoCore
             return kind switch
             {
                 NetworkKinds.Pipe => ad.Category == MachineCategory.Pipe || bd.Category == MachineCategory.Pipe,
-                NetworkKinds.Logic => IsSignalNode(ad) && IsSignalNode(bd),
+                NetworkKinds.Logic => IsSignalNode(ad) && IsSignalNode(bd) && SameSignalColor(a, b),
                 _ => false,
             };
         }
