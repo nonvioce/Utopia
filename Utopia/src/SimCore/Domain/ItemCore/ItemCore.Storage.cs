@@ -194,6 +194,7 @@ namespace SimCore.Domain.ItemCore
         /// <summary>拆除:把内容物移入待落地队列并立即尝试落地。</summary>
         private void BeginStorageDump(Cell cell)
         {
+            ClearContainerHaulFilter(cell); // B4-d:容器拆除时筛选一起失效
             if (!_storages.TryGetValue(cell, out List<StackEntry>? stacks)) return;
             _storages.Remove(cell);
             if (stacks.Count == 0) return;
@@ -276,6 +277,7 @@ namespace SimCore.Domain.ItemCore
                 arr.Add(new JsonObject { ["x"] = cell.X, ["y"] = cell.Y, ["stacks"] = stackArr });
             }
             section["storages"] = arr;
+            WriteContainerHaulFilters(section); // B4-d:搬运筛选随仓廪分节保存
         }
 
         /// <summary>
@@ -288,7 +290,9 @@ namespace SimCore.Domain.ItemCore
             _storages.Clear();
             _pendingStorageDumps.Clear();
             _unvalidatedStorageAnchors.Clear();
+            _containerHaulFilters.Clear(); // B4-d:筛选以存档为准(新格式)
             ResetContainerHaulDiagnostics(); // B4-c2:搬运计数不跨档
+            ReadContainerHaulFilters(section);
             if (section["storages"] is not JsonArray arr) return;
             foreach (JsonNode? node in arr)
             {

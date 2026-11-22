@@ -13,6 +13,10 @@ namespace SimCore.Domain.ItemCore
     ///
     /// <para><b>容量</b>:目标仓廪满(槽位用尽且无法并入已有栈)时拒绝,物品留在源容器,
     /// 并置 <see cref="LastContainerHaulBlocked"/> / 累加 <see cref="ContainerHaulBlockedTotal"/>。</para>
+    ///
+    /// <para><b>筛选(B4-d)</b>:按源容器格挂 <see cref="ContainerHaulFilter"/>,取第一堆
+    /// 允许搬运的物品;全部不匹配时置 <see cref="LastContainerHaulNoMatched"/> /
+    /// 累加 <see cref="ContainerHaulNoMatchTotal"/>,与「目标满」区分。</para>
     /// </summary>
     public sealed partial class ItemCore
     {
@@ -21,6 +25,7 @@ namespace SimCore.Domain.ItemCore
 
         private int _containerHauledTotal;
         private int _containerHaulBlockedTotal;
+        private int _containerHaulNoMatchTotal;
 
         /// <summary>累计成功搬运件数(诊断/测试;不随档保存)。</summary>
         public int ContainerHauledTotal => _containerHauledTotal;
@@ -28,8 +33,14 @@ namespace SimCore.Domain.ItemCore
         /// <summary>累计因目标满被拒绝的次数(诊断/测试;不随档保存)。</summary>
         public int ContainerHaulBlockedTotal => _containerHaulBlockedTotal;
 
+        /// <summary>累计因源容器无匹配筛选物品而跳过的次数(诊断/测试;不随档保存)。</summary>
+        public int ContainerHaulNoMatchTotal => _containerHaulNoMatchTotal;
+
         /// <summary>最近一次搬运是否因目标仓廪已满被拒绝。</summary>
         public bool LastContainerHaulBlocked { get; private set; }
+
+        /// <summary>最近一次搬运是否因源容器没有匹配筛选的物品而跳过(与目标满区分)。</summary>
+        public bool LastContainerHaulNoMatched { get; private set; }
 
         /// <summary>最近一次搬运的可读失败理由(成功时为空)。</summary>
         public string LastContainerHaulError { get; private set; } = string.Empty;
@@ -39,7 +50,7 @@ namespace SimCore.Domain.ItemCore
 
         /// <summary>
         /// 从 <paramref name="from"/> 仓廪搬 <see cref="ContainerHaulPerTick"/> 件到
-        /// <paramref name="to"/> 仓廪(slot 最小的一堆)。成功时源扣减、目标入账,
+        /// <paramref name="to"/> 仓廪(slot 升序中第一堆通过筛选的物品)。成功时源扣减、目标入账,
         /// 耐久/品质/种子基因原样保留;目标满则拒绝且源不变。
         /// </summary>
         public bool TryHaulOne(Cell from, Cell to, out ushort itemId, out int count)
@@ -47,6 +58,7 @@ namespace SimCore.Domain.ItemCore
             itemId = 0;
             count = 0;
             LastContainerHaulBlocked = false;
+            LastContainerHaulNoMatched = false;
             LastContainerHaulError = string.Empty;
             if (from == to)
             {
@@ -63,7 +75,15 @@ namespace SimCore.Domain.ItemCore
                 LastContainerHaulError = "目标格不是仓廪";
                 return false;
             }
-            StackEntry stack = source[0];
+            int haulIndex = FindHaulableStack(from, source);
+            if (haulIndex < 0)
+            {
+                LastContainerHaulNoMatched = true;
+                _containerHaulNoMatchTotal++;
+                LastContainerHaulError = "源仓廪没有匹配筛选的物品";
+                return false;
+            }
+            StackEntry stack = source[haulIndex];
             if (!_content.TryGetItem(stack.ItemId, out ItemDto def))
             {
                 LastContainerHaulError = $"物品 {stack.ItemId} 定义缺失";
@@ -80,11 +100,11 @@ namespace SimCore.Domain.ItemCore
                 return false;
             }
             _storages[to] = merged;
-            if (stack.Count <= qty) source.RemoveAt(0);
+            if (stack.Count <= qty) source.RemoveAt(haulIndex);
             else
             {
                 stack.Count -= qty;
-                source[0] = stack;
+                source[haulIndex] = stack;
             }
             _containerHauledTotal++;
             itemId = stack.ItemId;
@@ -97,7 +117,9 @@ namespace SimCore.Domain.ItemCore
         {
             _containerHauledTotal = 0;
             _containerHaulBlockedTotal = 0;
+            _containerHaulNoMatchTotal = 0;
             LastContainerHaulBlocked = false;
+            LastContainerHaulNoMatched = false;
             LastContainerHaulError = string.Empty;
         }
     }
