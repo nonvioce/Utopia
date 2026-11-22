@@ -179,9 +179,14 @@ namespace SimCore.Domain.EntityCore
             e["proficiencies"] = profs;
 
             var mutations = new System.Text.Json.Nodes.JsonArray();
+            var mutationSources = new System.Text.Json.Nodes.JsonArray();
             for (int i = 0; i < state.Mutations.Count; i++)
+            {
                 mutations.Add((int)state.Mutations[i]);
+                mutationSources.Add(i < state.MutationSources.Count ? (int)state.MutationSources[i] : 0);
+            }
             e["mutations"] = mutations;
+            e["mutation_sources"] = mutationSources;
 
             if (state.PermanentMods != null && state.PermanentMods.Count > 0)
             {
@@ -402,8 +407,7 @@ namespace SimCore.Domain.EntityCore
             if (e["proficiencies"] is JsonObject profs)
                 foreach (KeyValuePair<string, JsonNode?> p in profs)
                     state.Proficiencies[ushort.Parse(p.Key)] = p.Value!.GetValue<int>();
-            if (e["mutations"] is System.Text.Json.Nodes.JsonArray mutations)
-                foreach (JsonNode? m in mutations) state.Mutations.Add((ushort)m!.GetValue<int>());
+            ReadMutations(e, state, clear: false);
 
             // 永久修正(装备/被动/变异)
             if (e["mods"] is System.Text.Json.Nodes.JsonArray mods)
@@ -421,6 +425,27 @@ namespace SimCore.Domain.EntityCore
                     });
                 }
             }
+        }
+
+        /// <summary>变异句柄 + 同序来源(B5-b;旧档缺来源时补 0)。</summary>
+        private static void ReadMutations(JsonObject e, EntityState state, bool clear)
+        {
+            if (clear)
+            {
+                state.Mutations.Clear();
+                state.MutationSources.Clear();
+            }
+            if (e["mutations"] is System.Text.Json.Nodes.JsonArray mutations)
+                foreach (JsonNode? m in mutations) state.Mutations.Add((ushort)m!.GetValue<int>());
+            if (e["mutation_sources"] is System.Text.Json.Nodes.JsonArray sources)
+            {
+                foreach (JsonNode? s in sources)
+                {
+                    if (state.MutationSources.Count >= state.Mutations.Count) break;
+                    state.MutationSources.Add((byte)s!.GetValue<int>());
+                }
+            }
+            while (state.MutationSources.Count < state.Mutations.Count) state.MutationSources.Add(0);
         }
 
         private void ReadStatusTimers(JsonObject e, EntityId stored)
@@ -574,10 +599,7 @@ namespace SimCore.Domain.EntityCore
             if (e["proficiencies"] is JsonObject profs)
                 foreach (KeyValuePair<string, JsonNode?> p in profs)
                     state.Proficiencies[ushort.Parse(p.Key)] = p.Value!.GetValue<int>();
-            state.Mutations.Clear();
-            if (e["mutations"] is System.Text.Json.Nodes.JsonArray mutations)
-                foreach (JsonNode? m in mutations)
-                    state.Mutations.Add((ushort)m!.GetValue<int>());
+            ReadMutations(e, state, clear: true);
             state.DirectionDirty = true;
             RecomputeDirection(id, state);
         }

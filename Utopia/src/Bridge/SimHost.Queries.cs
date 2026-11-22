@@ -245,6 +245,16 @@ namespace Utopia.Bridge
         public int get_player_stat_raw(int statKey) => _engine != null && _engine.Entities.IsAlive(_engine.Player)
             ? _engine.Entities.GetStat(_engine.Player, (StatKey)statKey).Raw : 0;
 
+        /// <summary>
+        /// B5-b 玩家当前变异:[{id,string_id,name,source}]，顺序 = 获得顺序；无变异 = "[]"。
+        /// 名称由 data/mutations 的 name 提供，表现层不再维护中文名表。
+        /// </summary>
+        public string get_player_mutations_json()
+        {
+            if (_engine == null) return "[]";
+            return MutationViewJson.BuildPlayer(_engine.Entities, _engine.Player);
+        }
+
         /// <summary>主动快捷槽数量(S-09:固定 2 个;HUD 只显示可用槽)。</summary>
         public int get_player_skill_count()
         {

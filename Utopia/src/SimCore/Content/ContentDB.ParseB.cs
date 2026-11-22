@@ -471,6 +471,7 @@ namespace SimCore.Content
         {
             if (!TryString(e, "id", out string id, errors, file)) return null;
             var m = new RawMutation { Id = id };
+            m.Name = OptString(e, "name");
             m.Category = ParseEnum(e, "trigger_category", MutationCategory.Random, errors, file);
             m.Weight = OptInt(e, "weight", 1);
             m.HeredityProb = OptFp(e, "heredity_prob", Fp32.Zero, errors, file);

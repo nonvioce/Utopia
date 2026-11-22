@@ -301,6 +301,10 @@ namespace SimCore.Content
     {
         /// <summary>句柄。</summary>
         public readonly ushort Id;
+        /// <summary>内容 ID(如 mutation:thick_hide;表现层按 ID 查本地化/日志)。</summary>
+        public readonly string StringId;
+        /// <summary>显示名(取自 data/mutations 的 name;缺省回退 StringId)。</summary>
+        public readonly string Name;
         /// <summary>触发类别。</summary>
         public readonly MutationCategory Category;
         /// <summary>抽取权重。</summary>
@@ -316,10 +320,12 @@ namespace SimCore.Content
         /// <summary>方向标签(0xFF = 中立)。</summary>
         public readonly byte Direction;
 
-        public MutationDto(ushort id, MutationCategory category, int weight, Fp32 heredityProb,
-            StatModifier[] statEffects, uint[] passives, ushort cureItemId, byte direction)
+        public MutationDto(ushort id, string stringId, string name, MutationCategory category, int weight,
+            Fp32 heredityProb, StatModifier[] statEffects, uint[] passives, ushort cureItemId, byte direction)
         {
             Id = id;
+            StringId = stringId;
+            Name = name;
             Category = category;
             Weight = weight;
             HeredityProb = heredityProb;

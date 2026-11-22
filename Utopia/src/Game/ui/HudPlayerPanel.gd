@@ -11,8 +11,22 @@ func _draw_player_panel(vp: Vector2) -> void:
 		_text(Vector2(r.position.x + 24, r.position.y + 60), "(尚未就绪)", 13, UiStyle.TEXT_DIM)
 		return
 	_draw_player_stats(r, stats)
+	_draw_player_mutations(r)
 	_draw_player_passives(r)
 	_draw_player_skills(r)
+
+
+## B5-b:左栏底部的变异显示区(名称来自 Bridge JSON;空状态有文案)。
+func _draw_player_mutations(r: Rect2) -> void:
+	var x := r.position.x + 24
+	var y := r.position.y + 330
+	var rows: Array = MUTATION_VIEW.rows(_mutations_json)
+	_text(Vector2(x, y), "变异(%d)" % rows.size(), 15, UiStyle.GOLD)
+	y += 20
+	for line in MUTATION_VIEW.display_lines(_mutations_json):
+		_text(Vector2(x + 8, y), str(line), 13,
+			UiStyle.TEXT if not rows.is_empty() else UiStyle.TEXT_DIM)
+		y += 18
 
 func _draw_player_stats(r: Rect2, stats: Dictionary) -> void:
 	# ---- 左栏:种族/职业/等级/属性 ----

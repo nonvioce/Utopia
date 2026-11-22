@@ -442,6 +442,7 @@ namespace SimCore.Content
 
         private sealed class RawMutation : RawRow
         {
+            public string Name = string.Empty;
             public MutationCategory Category;
             public int Weight;
             public Fp32 HeredityProb;

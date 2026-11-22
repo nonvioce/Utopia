@@ -1,5 +1,6 @@
 {
   "id": "mutation:goblin_heritage",
+  "name": "哥布林血脉",
   "handle": 2,
   "trigger_category": "heredity",
   "weight": 10,

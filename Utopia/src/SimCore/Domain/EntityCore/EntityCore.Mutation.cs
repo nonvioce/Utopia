@@ -27,6 +27,7 @@ namespace SimCore.Domain.EntityCore
         {
             if (state.Mutations.Contains(mutationId)) return; // 同一变异不重复获得
             state.Mutations.Add(mutationId);
+            state.MutationSources.Add(source);
 
             Span<StatModifier> statMods = stackalloc StatModifier[8];
             Span<uint> passiveRefs = stackalloc uint[4];
@@ -81,6 +82,7 @@ namespace SimCore.Domain.EntityCore
                 {
                     cured = state.Mutations[i];
                     state.Mutations.RemoveAt(i);
+                    if (i < state.MutationSources.Count) state.MutationSources.RemoveAt(i);
                     break;
                 }
             }
@@ -102,6 +104,23 @@ namespace SimCore.Domain.EntityCore
             }
 
             _bus.Publish(SimEvent.Broadcast(EventIds.MutationCured, target, default, Fp32.FromInt(cured), 0));
+        }
+
+        /// <summary>当前变异只读视图(B5-b):顺序 = 获得顺序;无变异 = 空数组。</summary>
+        public MutationView[] MutationViewsOf(EntityId id)
+        {
+            if (!_states.TryGetValue(id, out EntityState? state) || state.Mutations.Count == 0)
+                return Array.Empty<MutationView>();
+
+            var views = new MutationView[state.Mutations.Count];
+            for (int i = 0; i < views.Length; i++)
+            {
+                ushort mutation = state.Mutations[i];
+                _content.TryGetMutation(mutation, out MutationDto dto);
+                byte source = i < state.MutationSources.Count ? state.MutationSources[i] : (byte)0;
+                views[i] = new MutationView(mutation, dto.StringId, dto.Name, source);
+            }
+            return views;
         }
     }
 }

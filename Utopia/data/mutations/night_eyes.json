@@ -1,5 +1,6 @@
 {
   "id": "mutation:night_eyes",
+  "name": "夜眼",
   "handle": 4,
   "trigger_category": "random",
   "weight": 30,
