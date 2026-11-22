@@ -746,6 +746,9 @@ namespace SimCore.Domain.EntityCore
         public bool HasMutation(EntityId id, ushort mutationRef)
             => _states.TryGetValue(id, out EntityState? state) && state.Mutations.Contains(mutationRef);
 
+        public ushort[] MutationsOf(EntityId id)
+            => _states.TryGetValue(id, out EntityState? state) ? state.Mutations.ToArray() : Array.Empty<ushort>();
+
         public StatBlockView GetStatView(EntityId id)
         {
             EntityState state = _states[id];

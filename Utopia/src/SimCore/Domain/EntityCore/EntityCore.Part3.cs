@@ -16,7 +16,15 @@ namespace SimCore.Domain.EntityCore
 {
     public sealed partial class EntityCore : IEntityQuery, IPassiveQuery, Save.ISaveSource
     {
-        public Fp32 GetStat(EntityId id, StatKey key) => Fp32.FromRaw(_states[id].Compiled[(int)key]);
+        /// <summary>
+        /// 读取编译后属性。越界键(未注册的未来属性)读作 0:写入侧已拒绝非法键,
+        /// 只读查询做防御性兜底,避免快照/UI 扫描把模拟打崩(B5-a)。
+        /// </summary>
+        public Fp32 GetStat(EntityId id, StatKey key)
+        {
+            int k = (int)key;
+            return Fp32.FromRaw(k > 0 && k < StatCount ? _states[id].Compiled[k] : 0);
+        }
 
         public Fp32 GetMaxHp(EntityId id) => Fp32.FromRaw(_states[id].Compiled[(int)StatKey.MaxHp]);
 

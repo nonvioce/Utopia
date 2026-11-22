@@ -84,6 +84,9 @@ namespace SimCore.Domain.SurvivalCore
         private readonly EffectRegistry _registry;
         private readonly IRequestSink _sink;
 
+        /// <summary>变异物食用后的加权抽取流(worldSeed.Fork(RngSalts.Mutagen);随存档保存)。</summary>
+        private RngStream _mutagenRng;
+
         /// <summary>疾病实例表:实体 → 疾病(潜伏到期后为活动态)。</summary>
         private readonly Dictionary<EntityId, List<DiseaseInstance>> _diseases = new Dictionary<EntityId, List<DiseaseInstance>>();
 
@@ -138,7 +141,7 @@ namespace SimCore.Domain.SurvivalCore
 
         public SurvivalCore(IWorld world, IEventBus bus, TickArena arena, IContent content,
             DomainWorld.IWorldQuery worldQuery, DomainEntity.IEntityQuery entityQuery, DomainItem.IItemQuery itemQuery,
-            EffectRegistry registry, IRequestSink sink)
+            EffectRegistry registry, IRequestSink sink, ulong worldSeed)
         {
             _world = world;
             _bus = bus;
@@ -149,6 +152,7 @@ namespace SimCore.Domain.SurvivalCore
             _itemQuery = itemQuery;
             _registry = registry;
             _sink = sink;
+            _mutagenRng = RngStream.Create(worldSeed).Fork(RngSalts.Mutagen);
             _starvingStatusId = content.StatusIdOf("status:starving");
             _dehydratedStatusId = content.StatusIdOf("status:dehydrated");
             _coldStatusId = content.StatusIdOf("status:cold");
@@ -215,6 +219,7 @@ namespace SimCore.Domain.SurvivalCore
                     needs.Hunger = Fp32.Clamp(needs.Hunger + FoodRestore, Fp32.Zero, Fp32.One);
                     PublishNeedChanged(actor, NeedKinds.Hunger, oldBucket, Bucket(needs.Hunger), 1);
                     ClearCritical(actor, NeedKinds.Hunger);
+                    if ((item.Tags & ItemTags.Mutagen) != 0) GrantRandomMutation(actor);
                     break;
                 }
                 case ConsumeKinds.Drink:
@@ -250,6 +255,21 @@ namespace SimCore.Domain.SurvivalCore
                     return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// 变异物食用(B5-a):按 data/mutations 的 weight 全表加权抽取,排除已持有,
+        /// 经 0x106 Grant 交 EntityCore 落地属性/被动。无可用变异时不消耗随机数。
+        /// </summary>
+        private void GrantRandomMutation(EntityId actor)
+        {
+            var ctx = new MutationContext(0, 0, _entityQuery.LevelOf(actor), null, 0,
+                _entityQuery.MutationsOf(actor));
+            ushort mutation = MutationTable.RollWeighted(ref _mutagenRng, in ctx, _content);
+            if (mutation == 0) return;
+            var grant = new MutationChangePayload(mutation, MutationModes.Grant, 0, 1);
+            uint h = _arena.Alloc(grant);
+            _bus.Publish(SimEvent.Directed(EventIds.MutationChangeRequest, actor, actor, Fp32.Zero, h));
         }
 
         /// <summary>执行消耗品 use_effects(行序固定;每实体 Consume 独立随机流)。</summary>

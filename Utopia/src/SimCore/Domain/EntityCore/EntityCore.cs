@@ -37,6 +37,9 @@ namespace SimCore.Domain.EntityCore
         /// <summary>是否持有指定变异(M4:药物治愈/UI 查询)。</summary>
         bool HasMutation(EntityId id, ushort mutationRef);
 
+        /// <summary>已持有变异句柄(B5-a:变异物抽取时排除重复;无 = 空数组)。</summary>
+        ushort[] MutationsOf(EntityId id);
+
         /// <summary>属性块视图(护甲/抗性/吸血/反弹/伤害输出,03 §3.5)。</summary>
         StatBlockView GetStatView(EntityId id);
 

@@ -46,6 +46,8 @@ namespace SimCore.Content
         Pesticide = 1 << 10,
         /// <summary>浇水工具(0x141 手动浇水需携带;M4)。</summary>
         WateringCan = 1 << 11,
+        /// <summary>变异物(0x130 食用后按权重随机授予一条变异;B5-a)。</summary>
+        Mutagen = 1 << 12,
     }
 
     /// <summary>物品交互类型(05 items.interact_kind,表现层按此注册交互逻辑;需 Interactable 标签)。</summary>

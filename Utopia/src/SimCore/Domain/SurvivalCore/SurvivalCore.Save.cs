@@ -48,6 +48,10 @@ namespace SimCore.Domain.SurvivalCore
             // 难度衰减残差(读档后继续累加,避免分数衰减相位漂移)。
             s["hunger_carry"] = _hungerCarry;
             s["thirst_carry"] = _thirstCarry;
+
+            // 变异物抽取流状态(B5-a):读档后随机序列从原位置继续。
+            (ulong ms0, ulong ms1) = _mutagenRng.State;
+            s["mutagen_rng"] = new JsonObject { ["s0"] = ms0, ["s1"] = ms1 };
         }
 
         /// <summary>读回:覆盖实体需求与疾病表(实体须已由 EntityCore 重建)。</summary>
@@ -111,6 +115,9 @@ namespace SimCore.Domain.SurvivalCore
             // 难度衰减残差(SetDifficulty 已在 meta 载入时清零,此处恢复存档值)。
             _hungerCarry = s["hunger_carry"]?.GetValue<long>() ?? 0;
             _thirstCarry = s["thirst_carry"]?.GetValue<long>() ?? 0;
+
+            if (s["mutagen_rng"] is JsonObject mr)
+                _mutagenRng = RngStream.FromState(mr["s0"]!.GetValue<ulong>(), mr["s1"]!.GetValue<ulong>());
         }
 
         /// <summary>需求快照(实体 ID 升序,确定性写出序)。</summary>

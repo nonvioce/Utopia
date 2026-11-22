@@ -54,16 +54,24 @@ namespace SimCore.Mech
         /// 返回变异句柄;无可用变异返回 0(不消耗随机数——total=0 时直接返回)。
         /// </summary>
         public static ushort RollMutation(ref RngStream rng, MutationCategory category, in MutationContext ctx, IContent content)
+            => RollCore(ref rng, category, in ctx, content);
+
+        /// <summary>
+        /// 变异物食用(B5-a):全表加权抽取,不限 trigger_category;排除已持有。
+        /// 与 <see cref="RollMutation"/> 同一行序与随机消耗规则。
+        /// </summary>
+        public static ushort RollWeighted(ref RngStream rng, in MutationContext ctx, IContent content)
+            => RollCore(ref rng, null, in ctx, content);
+
+        private static ushort RollCore(ref RngStream rng, MutationCategory? category,
+            in MutationContext ctx, IContent content)
         {
-            // 1. 累计该类别有效权重(排除已持有;drug 途径要求携带药物)
+            // 1. 累计有效权重(排除已持有;drug 途径要求携带药物)
             int total = 0;
             // 变异句柄允许稀疏:不能以 TryGetMutation 失败作为遍历终止条件。
             for (ushort h = 1; h < 256; h++)
             {
-                if (!content.TryGetMutation(h, out MutationDto m)) continue;
-                if (m.Category != category || m.Weight <= 0) continue;
-                if (category == MutationCategory.Drug && ctx.DrugItemId == 0) continue;
-                if (Contains(ctx.ExistingMutations, h)) continue;
+                if (!content.TryGetMutation(h, out MutationDto m) || !Eligible(in m, category, in ctx, h)) continue;
                 total += m.Weight;
             }
             if (total <= 0) return 0; // 无可用变异:不消耗随机数(03 §3.15 边界规则)
@@ -73,14 +81,21 @@ namespace SimCore.Mech
             int cum = 0;
             for (ushort h = 1; h < 256; h++)
             {
-                if (!content.TryGetMutation(h, out MutationDto m)) continue;
-                if (m.Category != category || m.Weight <= 0) continue;
-                if (category == MutationCategory.Drug && ctx.DrugItemId == 0) continue;
-                if (Contains(ctx.ExistingMutations, h)) continue;
+                if (!content.TryGetMutation(h, out MutationDto m) || !Eligible(in m, category, in ctx, h)) continue;
                 cum += m.Weight;
                 if (roll < cum) return h;
             }
             return 0; // 不可达(权重守恒)
+        }
+
+        /// <summary>该行是否进入本次抽取表(category=null 表示不限类别)。</summary>
+        private static bool Eligible(in MutationDto m, MutationCategory? category,
+            in MutationContext ctx, ushort h)
+        {
+            if (m.Weight <= 0) return false;
+            if (category.HasValue && m.Category != category.Value) return false;
+            if (category == MutationCategory.Drug && ctx.DrugItemId == 0) return false;
+            return !Contains(ctx.ExistingMutations, h);
         }
 
         /// <summary>
