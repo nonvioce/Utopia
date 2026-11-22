@@ -255,6 +255,18 @@ namespace Utopia.Bridge
             return MutationViewJson.BuildPlayer(_engine.Entities, _engine.Player);
         }
 
+        /// <summary>B6-a 当前外观预设编号(0 = 默认/无换色;表现层据此取色)。</summary>
+        public int get_player_appearance() => _engine?.Appearance.Preset ?? 0;
+
+        /// <summary>B6-a 外观变更版本号(每次轮换 +1;预览层可据此即时刷新)。</summary>
+        public int get_player_appearance_version() => _engine?.Appearance.Version ?? 0;
+
+        /// <summary>B6-a 外观预设总数(数据表驱动)。</summary>
+        public int get_player_appearance_count() => _engine?.Appearance.PresetCount ?? 0;
+
+        /// <summary>B6-a 轮换到下一套外观;返回新预设编号(无引擎 = 0)。</summary>
+        public int cycle_player_appearance() => _engine?.Appearance.Next() ?? 0;
+
         /// <summary>主动快捷槽数量(S-09:固定 2 个;HUD 只显示可用槽)。</summary>
         public int get_player_skill_count()
         {

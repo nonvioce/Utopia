@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using SimCore.Components;
+using SimCore.Infra;
 using SimCore.World;
 using Xunit;
 

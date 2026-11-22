@@ -204,6 +204,9 @@ func _handle_key(key: int) -> void:
 		KEY_F3:
 			world.toggle_debug()
 			return
+		KEY_G:
+			_cycle_appearance()
+			return
 		KEY_TAB:
 			hud.toggle_inventory()
 			return

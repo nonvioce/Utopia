@@ -3,6 +3,7 @@ extends Node2D
 
 const ENTITY_VIEW := preload("res://src/Game/entities/EntityView.gd")
 const MUTATION_TINT := preload("res://src/Game/shared/MutationTint.gd")
+const APPEARANCE_TINT := preload("res://src/Game/shared/AppearanceTint.gd")
 const NORMAL_ATLAS := preload("res://src/Game/assets/NormalAtlas.gd")
 const SPRITE_LIGHT_SHADER := preload("res://shaders/decor.gdshader")
 
@@ -15,6 +16,8 @@ var _sprite_materials: Dictionary = {}
 var _world_version := -1
 var _mutation_tint := Color.WHITE
 var _mutation_poll := 0.0
+var _appearance_preset := -1
+var _appearance_tint := Color.WHITE
 
 
 func initialize(b) -> void:
@@ -32,6 +35,8 @@ func _clear_all() -> void:
 	_views.clear()
 	_mutation_tint = Color.WHITE
 	_mutation_poll = 0.0
+	_appearance_preset = -1
+	_appearance_tint = Color.WHITE
 
 
 ## 变异染色低频轮询(与 HUD 的 0.3s 同频);换档后 _clear_all 会立即重取。
@@ -41,6 +46,15 @@ func _poll_mutation_tint(delta: float) -> void:
 		return
 	_mutation_poll = 0.3
 	_mutation_tint = MUTATION_TINT.from_json(bridge.get_player_mutations_json())
+
+
+## 外观预设变化才重算乘色因子(B6-a);存档读回时 _clear_all 会把缓存重置。
+func _poll_appearance_tint() -> void:
+	var preset: int = bridge.get_player_appearance()
+	if preset == _appearance_preset:
+		return
+	_appearance_preset = preset
+	_appearance_tint = APPEARANCE_TINT.tint_of(preset)
 
 
 func _process(delta: float) -> void:
@@ -53,6 +67,7 @@ func _process(delta: float) -> void:
 
 	_consume_events()
 	_poll_mutation_tint(delta)
+	_poll_appearance_tint()
 
 	var snap: Dictionary = bridge.get_snapshot()
 	var count := int(snap["count"])
@@ -115,6 +130,7 @@ func _process(delta: float) -> void:
 		_views[id].sync(delta, pos, facing, px != cx or py != cy, hp_pct,
 			cur_stat[i], is_player, tamed)
 		_views[id].set_mutation_tint(_mutation_tint if is_player else Color.WHITE)
+		_views[id].set_appearance_tint(_appearance_tint if is_player else Color.WHITE)
 
 	_cull_stale_views(delta, present)
 

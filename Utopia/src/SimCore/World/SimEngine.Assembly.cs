@@ -45,6 +45,7 @@ namespace SimCore.World
             saveSystem.Register(_moralityCore);
             saveSystem.Register(_questCore);
             saveSystem.Register(_achievementCore);
+            saveSystem.Register(_appearanceCore); // B6-a:外观预设(独立分节,旧档缺失 = 默认)
             _saveSystem = saveSystem;
         }
 

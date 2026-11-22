@@ -1,0 +1,39 @@
+{
+  "presets": [
+    {
+      "id": "appearance:plain",
+      "name": "素心",
+      "hair": [255, 255, 255],
+      "skin": [255, 255, 255],
+      "cloth": [255, 255, 255]
+    },
+    {
+      "id": "appearance:qingdai",
+      "name": "青黛",
+      "hair": [210, 225, 255],
+      "skin": [255, 235, 215],
+      "cloth": [170, 210, 235]
+    },
+    {
+      "id": "appearance:chixia",
+      "name": "赤霞",
+      "hair": [255, 190, 170],
+      "skin": [255, 220, 200],
+      "cloth": [230, 120, 110]
+    },
+    {
+      "id": "appearance:xuanmo",
+      "name": "玄墨",
+      "hair": [120, 120, 135],
+      "skin": [200, 190, 180],
+      "cloth": [90, 95, 115]
+    },
+    {
+      "id": "appearance:jingui",
+      "name": "金桂",
+      "hair": [255, 225, 140],
+      "skin": [255, 235, 200],
+      "cloth": [230, 180, 80]
+    }
+  ]
+}
