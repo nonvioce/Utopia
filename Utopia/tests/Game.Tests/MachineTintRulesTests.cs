@@ -1,0 +1,109 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using GameCore;
+using SimCore.Content;
+using SimCore.Domain.AutoCore;
+using SimCore.Infra;
+using Xunit;
+
+namespace Game.Tests
+{
+    /// <summary>
+    /// B4-f 机器配色规则的接线测试:role 映射、线缆颜色表、快照行。
+    /// 这些函数被 SimHost 直接调用,删掉任何一处接线这里都会变红。
+    /// </summary>
+    public class MachineTintRulesTests
+    {
+        [Theory]
+        [InlineData(MachineCategory.Logic, LogicRole.Switch, "switch")]
+        [InlineData(MachineCategory.Logic, LogicRole.Lamp, "lamp")]
+        [InlineData(MachineCategory.Logic, LogicRole.And, "and")]
+        [InlineData(MachineCategory.Logic, LogicRole.Or, "or")]
+        [InlineData(MachineCategory.Logic, LogicRole.Not, "not")]
+        [InlineData(MachineCategory.Logic, LogicRole.Mos, "mos")]
+        [InlineData(MachineCategory.Logic, LogicRole.Clock, "clock")]
+        [InlineData(MachineCategory.Logic, LogicRole.Detector, "detector")]
+        [InlineData(MachineCategory.Logic, LogicRole.Counter, "counter")]
+        [InlineData(MachineCategory.Wire, LogicRole.None, "wire")]
+        [InlineData(MachineCategory.Pipe, LogicRole.None, "pipe")]
+        [InlineData(MachineCategory.Crafter, LogicRole.None, "crafter")]
+        [InlineData(MachineCategory.Farm, LogicRole.None, "farm")]
+        [InlineData(MachineCategory.Spawner, LogicRole.None, "spawner")]
+        [InlineData(MachineCategory.Movement, LogicRole.None, "movement")]
+        public void RoleName_MapsEveryEnumeratedRole(
+            MachineCategory category, LogicRole logicRole, string want)
+        {
+            Assert.Equal(want, MachineTintRules.RoleName(category, logicRole));
+        }
+
+        [Fact]
+        public void RoleName_UnknownRole_ReturnsEmptyInsteadOfThrowing()
+        {
+            Assert.Equal(string.Empty,
+                MachineTintRules.RoleName((MachineCategory)200, LogicRole.None));
+            Assert.Equal(string.Empty,
+                MachineTintRules.RoleName(MachineCategory.Logic, (LogicRole)200));
+            // Logic + None(未配置角色)同样按「无配色」处理。
+            Assert.Equal(string.Empty,
+                MachineTintRules.RoleName(MachineCategory.Logic, LogicRole.None));
+        }
+
+        [Fact]
+        public void MachineCatalogJson_EmitsRoleForEveryRow()
+        {
+            var rows = new List<(ushort Handle, MachineDto Dto)>
+            {
+                (1, new MachineDto(1, MachineCategory.Logic, null,
+                    logicRole: LogicRole.Lamp)),
+                (2, new MachineDto(2, MachineCategory.Wire, null)),
+            };
+
+            JsonArray arr = JsonNode.Parse(MachineTintRules.MachineCatalogJson(rows))!.AsArray();
+
+            Assert.Equal(2, arr.Count);
+            Assert.Equal(1, (int)arr[0]!["handle"]!);
+            Assert.Equal("lamp", (string)arr[0]!["role"]!);
+            Assert.Equal("wire", (string)arr[1]!["role"]!);
+        }
+
+        [Fact]
+        public void WireColorsJson_KeepsAllFourConfiguredKeys()
+        {
+            var colors = new[]
+            {
+                new WireColorDto(1, "red", "wire_color.red"),
+                new WireColorDto(2, "blue", "wire_color.blue"),
+                new WireColorDto(3, "yellow", "wire_color.yellow"),
+                new WireColorDto(4, "green", "wire_color.green"),
+            };
+
+            JsonArray arr = JsonNode.Parse(
+                MachineTintRules.WireColorsJson(colors))!.AsArray();
+
+            string[] keys = arr.Select(n => (string)n!["key"]!).ToArray();
+            Assert.Equal(new[] { "red", "blue", "yellow", "green" }, keys);
+            Assert.Equal(new[] { 1, 2, 3, 4 },
+                arr.Select(n => (int)n!["id"]!).ToArray());
+            Assert.All(arr, n => Assert.False(string.IsNullOrEmpty(
+                (string)n!["name_key"]!)));
+        }
+
+        [Fact]
+        public void MachineListRow_EmitsWireColorAndSignal()
+        {
+            var view = new MachineView(
+                machineId: 7, machineRef: 2, cell: new Cell(3, 4),
+                state: MachineState.Working, rot: 1, reason: 0, signal: true,
+                clockPeriod: 0, pistonExtended: false, busy: false,
+                inputCount: 1, outputCount: 2, logicOn: true, wireColor: 3);
+
+            JsonObject row = MachineTintRules.MachineListRow(view);
+
+            Assert.Equal(3, (int)row["wire_color"]!);
+            Assert.True((bool)row["signal"]!);
+            Assert.Equal(3, (int)row["x"]!);
+            Assert.Equal(4, (int)row["y"]!);
+        }
+    }
+}

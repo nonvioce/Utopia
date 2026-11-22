@@ -57,25 +57,9 @@ func _draw() -> void:
 
 	for m in _machines:
 		var ref := int(m.get("ref", 0))
-		var info: Dictionary = _catalog.get(ref, {})
-		var role := str(info.get("role", ""))
-		var cat := int(info.get("category", 3))
 		var state := int(m.get("state", 0))
-		var powered := bool(m.get("signal", false))
 		var center := PresentationMath.cell_center(Vector2i(int(m["x"]), int(m["y"])))
-		var base := Color(0.35, 0.33, 0.3)
-		match cat:
-			1: base = Color(0.85, 0.7, 0.2)   # energy
-			2: base = Color(0.55, 0.55, 0.58) # pipe
-			3: base = Color(0.8, 0.45, 0.25)  # crafter
-			4: base = Color(0.35, 0.75, 0.4)  # farm
-			5: base = Color(0.8, 0.25, 0.3)   # spawner
-			0: base = Color(0.45, 0.65, 0.95) # logic
-		if cat == 1:
-			var wkey := str(_wire_keys.get(int(m.get("wire_color", 0)), ""))
-			if wkey != "" and MACHINE_TINT.has_wire_color(wkey):
-				base = MACHINE_TINT.wire_base(wkey)
-		base = MACHINE_TINT.apply_color(base, MACHINE_TINT.factor_for(role, powered))
+		var base := resolve_machine_color(m)
 		draw_rect(Rect2(center - Vector2(6, 6), Vector2(12, 12)), Color(0.05, 0.05, 0.07, 0.9))
 		draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), base)
 		var state_color := Color(0.5, 0.5, 0.5)
@@ -83,8 +67,33 @@ func _draw() -> void:
 		elif state == 2: state_color = Color(1.0, 0.85, 0.25)
 		elif state == 3: state_color = Color(1.0, 0.35, 0.25)
 		draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), state_color, false, 1.0)
-		if powered:
+		# 旧条件保持:SimCore 快照没有 powered 字段,电源点恒不画(「电源点常显」见需求池待排期)。
+		if bool(m.get("powered", false)):
 			draw_circle(center + Vector2(5, -6), 1.5, Color(1.0, 0.95, 0.5))
 		draw_string(_font, center + Vector2(-14, -9),
 			GameText.machine_name(bridge, ref), HORIZONTAL_ALIGNMENT_CENTER, 28, 8,
 			Color(0.9, 0.88, 0.8, 0.9))
+
+
+## B4-f 机器底色:类别底色 → 染色线缆本色 → 按 role 取通电乘色因子。
+## 抽成公开方法:headless 自测可直接断言 role/wire_color 真的接进了颜色结果(不依赖渲染上下文)。
+## 通电态取快照的 signal;没有配色配置时因子为 WHITE,画面与改动前一致。
+func resolve_machine_color(m: Dictionary) -> Color:
+	var ref := int(m.get("ref", 0))
+	var info: Dictionary = _catalog.get(ref, {})
+	var role := str(info.get("role", ""))
+	var cat := int(info.get("category", 3))
+	var lit := bool(m.get("signal", false))
+	var base := Color(0.35, 0.33, 0.3)
+	match cat:
+		1: base = Color(0.85, 0.7, 0.2)   # energy
+		2: base = Color(0.55, 0.55, 0.58) # pipe
+		3: base = Color(0.8, 0.45, 0.25)  # crafter
+		4: base = Color(0.35, 0.75, 0.4)  # farm
+		5: base = Color(0.8, 0.25, 0.3)   # spawner
+		0: base = Color(0.45, 0.65, 0.95) # logic
+	if cat == 1:
+		var wkey := str(_wire_keys.get(int(m.get("wire_color", 0)), ""))
+		if wkey != "" and MACHINE_TINT.has_wire_color(wkey):
+			base = MACHINE_TINT.wire_base(wkey)
+	return MACHINE_TINT.apply_color(base, MACHINE_TINT.factor_for(role, lit))

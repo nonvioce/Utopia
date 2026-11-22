@@ -19,6 +19,8 @@ func _init() -> void:
 		return
 	if not _case_unknown_unchanged(tint):
 		return
+	if not _case_all_rows_channels_differ(tint):
+		return
 	print("[MachineTintSelftest] OK")
 	quit(0)
 
@@ -121,6 +123,31 @@ func _case_unknown_unchanged(tint) -> bool:
 	if _near(tint.factor_for("lamp", true), Color.WHITE, 0.0):
 		return _fail(title, "已配置的 lamp 通电因子为白,配置未生效")
 	print("[MachineTintSelftest] %s OK" % title)
+	return true
+
+
+## 4) 全表循环:每一行配色的通电/断电因子都必须逐通道不同。
+##    新增一行忘记区分时(某通道 off == on)自动变红,不再只锁 lamp 一行。
+func _case_all_rows_channels_differ(tint) -> bool:
+	var title := "机器变色_全表逐通道区分"
+	var rows = _load_def().get("machines", null)
+	if not (rows is Array) or rows.is_empty():
+		return _fail(title, "machine_tint.json 缺 machines 或为空")
+	for row in rows:
+		if not (row is Dictionary):
+			return _fail(title, "存在非对象行: %s" % str(row))
+		var key := str(row.get("id", ""))
+		if key == "":
+			key = str(row.get("role", ""))
+		if key == "":
+			return _fail(title, "行缺少 id/role: %s" % str(row))
+		var off: Color = tint.factor_for(key, false)
+		var on: Color = tint.factor_for(key, true)
+		if is_equal_approx(off.r, on.r) or is_equal_approx(off.g, on.g) \
+				or is_equal_approx(off.b, on.b):
+			return _fail(title, "%s 存在同通道同值: off=%s on=%s"
+				% [key, str(off), str(on)])
+	print("[MachineTintSelftest] %s OK(%d 行)" % [title, rows.size()])
 	return true
 
 

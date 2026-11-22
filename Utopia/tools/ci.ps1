@@ -65,6 +65,18 @@ Write-Host "== 6e. presentation math selftest (headless script)"
 & $godot --headless --path . --script res://tests/presentation_math_selftest.gd
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "== 6f. machine tint selftest (headless script)"
+& $godot --headless --path . --script res://tests/machine_tint_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "== 6g. machine view tint selftest (headless script)"
+& $godot --headless --path . --script res://tests/machine_view_tint_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "== 6h. appearance tint selftest (headless script)"
+& $godot --headless --path . --script res://tests/appearance_tint_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 # Godot's --headless does not render: under headless the shot is never written at
 # all (_save_screenshot returns ERR_UNAVAILABLE, so no file exists -- not a black
 # image, no file). This step therefore MUST run windowed (no --headless).

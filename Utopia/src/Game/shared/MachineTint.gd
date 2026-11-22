@@ -49,10 +49,10 @@ static func has_wire_color(key: String) -> bool:
 
 
 ## 首次调用读取配置;坏行跳过,不影响其它机器,也不把整张表刷成灰色。
+## 只有整表解析完成才置 _loaded:文件缺失/解析失败时下次调用重试,不把空表缓存成「已加载」。
 static func _ensure_catalog() -> void:
 	if _loaded:
 		return
-	_loaded = true
 	if not FileAccess.file_exists(DATA_PATH):
 		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
@@ -84,6 +84,7 @@ static func _ensure_catalog() -> void:
 			if key == "" or base.is_empty():
 				continue
 			_wire_colors[key] = _to_color(base)
+	_loaded = true
 
 
 ## 长度 3 的数字数组 → 裁剪后的 0..2 浮点数组;非法返回空数组。
