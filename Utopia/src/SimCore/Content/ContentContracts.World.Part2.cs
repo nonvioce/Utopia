@@ -324,10 +324,14 @@ namespace SimCore.Content
         /// 0 = 无条件(永久生效)。
         /// </summary>
         public readonly int HpBelowPercent;
+        /// <summary>
+        /// 变异附加平 A 射程(B5-e,整数格):叠加在基础/武器射程之上;0 = 无加成。
+        /// </summary>
+        public readonly int ReachBonus;
 
         public MutationDto(ushort id, string stringId, string name, MutationCategory category, int weight,
             Fp32 heredityProb, StatModifier[] statEffects, uint[] passives, ushort cureItemId, byte direction,
-            int hpBelowPercent)
+            int hpBelowPercent, int reachBonus)
         {
             Id = id;
             StringId = stringId;
@@ -340,6 +344,7 @@ namespace SimCore.Content
             CureItemId = cureItemId;
             Direction = direction;
             HpBelowPercent = hpBelowPercent;
+            ReachBonus = reachBonus;
         }
     }
 

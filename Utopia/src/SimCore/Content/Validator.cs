@@ -151,6 +151,8 @@ namespace SimCore.Content
                     errors.Add($"{owner}:heredity_prob 越界");
                 if (m.HpBelowPercent < 0 || m.HpBelowPercent > 100)
                     errors.Add($"{owner}:condition.hp_below_percent 越界(0-100)");
+                if (m.ReachBonus < 0)
+                    errors.Add($"{owner}:reach_bonus 为负");
             }
         }
 

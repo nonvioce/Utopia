@@ -452,6 +452,8 @@ namespace SimCore.Content
             public byte Direction = 0xFF;
             /// <summary>条件效果阈值(0 = 无条件)。</summary>
             public int HpBelowPercent;
+            /// <summary>附加平 A 射程(B5-e;0 = 无)。</summary>
+            public int ReachBonus;
         }
 
         private sealed class RawEconomyRow : RawRow

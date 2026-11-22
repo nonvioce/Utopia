@@ -497,6 +497,7 @@ namespace SimCore.Content
             m.Direction = ParseDirection(e, errors, file);
             if (e.TryGetProperty("condition", out JsonElement cond) && cond.ValueKind == JsonValueKind.Object)
                 m.HpBelowPercent = OptInt(cond, "hp_below_percent", 0);
+            m.ReachBonus = OptInt(e, "reach_bonus", 0);
             return m;
         }
 
