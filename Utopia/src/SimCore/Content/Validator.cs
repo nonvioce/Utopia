@@ -149,6 +149,8 @@ namespace SimCore.Content
                 if (m.Weight < 0) errors.Add($"{owner}:weight 为负");
                 if (m.HeredityProb.Raw < 0 || m.HeredityProb.Raw > Fp32.OneRaw)
                     errors.Add($"{owner}:heredity_prob 越界");
+                if (m.HpBelowPercent < 0 || m.HpBelowPercent > 100)
+                    errors.Add($"{owner}:condition.hp_below_percent 越界(0-100)");
             }
         }
 
