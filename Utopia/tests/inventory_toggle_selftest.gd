@@ -32,6 +32,15 @@ class FakeBridge:
 	func get_inventory_json(_player: int) -> String:
 		return inventory
 
+	func is_cell_loaded(_x: int, _y: int) -> bool:
+		return true
+
+	func get_block(_x: int, _y: int) -> int:
+		return 0
+
+	func move_to(_x: int, _y: int) -> void:
+		pass
+
 	func stop_attack() -> void:
 		pass
 
@@ -41,6 +50,9 @@ class FakeBridge:
 
 class FakeWorld:
 	func clear_hover() -> void:
+		pass
+
+	func set_hover_cell(_cell: Vector2i, _valid: bool) -> void:
 		pass
 
 
@@ -186,6 +198,13 @@ func _send_key(code: int) -> void:
 	Input.parse_input_event(event)
 	await process_frame
 	await process_frame
+	# 松开,避免 _process 的轮询把测试按键当成真实按住(污染后续用例)。
+	var release := InputEventKey.new()
+	release.keycode = code
+	release.physical_keycode = code
+	release.pressed = false
+	Input.parse_input_event(release)
+	await process_frame
 
 
 func _send_pad(button: int) -> void:
@@ -194,6 +213,11 @@ func _send_pad(button: int) -> void:
 	event.pressed = true
 	Input.parse_input_event(event)
 	await process_frame
+	await process_frame
+	var release := InputEventJoypadButton.new()
+	release.button_index = button
+	release.pressed = false
+	Input.parse_input_event(release)
 	await process_frame
 
 
