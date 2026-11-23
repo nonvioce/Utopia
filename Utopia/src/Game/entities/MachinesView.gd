@@ -67,12 +67,22 @@ func _draw() -> void:
 		elif state == 2: state_color = Color(1.0, 0.85, 0.25)
 		elif state == 3: state_color = Color(1.0, 0.35, 0.25)
 		draw_rect(Rect2(center - Vector2(5, 5), Vector2(10, 10)), state_color, false, 1.0)
-		# 旧条件保持:SimCore 快照没有 powered 字段,电源点恒不画(「电源点常显」见需求池待排期)。
-		if bool(m.get("powered", false)):
-			draw_circle(center + Vector2(5, -6), 1.5, Color(1.0, 0.95, 0.5))
+		# N-008 电源点:机器当前有信号才画;无信号/字段缺失保持旧观感(不画)。
+		var dot := power_dot_color(m)
+		if dot.a > 0.0:
+			draw_circle(center + Vector2(5, -6), 1.5, dot)
 		draw_string(_font, center + Vector2(-14, -9),
 			GameText.machine_name(bridge, ref), HORIZONTAL_ALIGNMENT_CENTER, 28, 8,
 			Color(0.9, 0.88, 0.8, 0.9))
+
+
+## N-008 电源点决策:机器当前信号为真才画。数据源是机器列表已有的 signal 字段
+## (不新增快照字段);无信号/字段缺失返回 alpha=0,调用方据此不画,保持旧观感。
+## 抽成公开方法:headless 自测直接断言该决策(不依赖渲染上下文)。
+func power_dot_color(m: Dictionary) -> Color:
+	if bool(m.get("signal", false)):
+		return Color(1.0, 0.95, 0.5)
+	return Color(0.0, 0.0, 0.0, 0.0)
 
 
 ## B4-f 机器底色:类别底色 → 染色线缆本色 → 按 role 取通电乘色因子。
@@ -86,7 +96,7 @@ func resolve_machine_color(m: Dictionary) -> Color:
 	var lit := bool(m.get("signal", false))
 	var base := Color(0.35, 0.33, 0.3)
 	match cat:
-		1: base = Color(0.85, 0.7, 0.2)   # energy
+		1: base = Color(0.85, 0.7, 0.2)   # wire
 		2: base = Color(0.55, 0.55, 0.58) # pipe
 		3: base = Color(0.8, 0.45, 0.25)  # crafter
 		4: base = Color(0.35, 0.75, 0.4)  # farm

@@ -2,6 +2,7 @@ extends SceneTree
 ## B4-f 接线回归:不测 MachineTint 纯函数,而是用假 bridge 走一遍
 ## MachinesView.initialize → _catalog/_wire_keys → resolve_machine_color。
 ## 删掉 apply_color(...)、role 查表或 wire_color 取用,本自测立即变红。
+## B4-g(N-008):追加电源点决策用例,锁住「只有 signal 为真才画」。
 ## CI 以 --headless --script 运行,不启动模拟/渲染。
 
 const VIEW_SCRIPT := "res://src/Game/entities/MachinesView.gd"
@@ -39,6 +40,8 @@ func _init() -> void:
 	if not _case_wire_color_reaches_base(view):
 		return
 	if not _case_unknown_role_keeps_base(view):
+		return
+	if not _case_power_dot_follows_signal(view):
 		return
 	print("[MachineViewTintSelftest] OK")
 	quit(0)
@@ -93,6 +96,34 @@ func _case_unknown_role_keeps_base(view) -> bool:
 		_with_signal({"ref": 3, "x": 0, "y": 0}, true))
 	if not _near(got, base):
 		return _fail(title, "未知 role 改了底色: got=%s want=%s" % [str(got), str(base)])
+	print("[MachineViewTintSelftest] %s OK" % title)
+	return true
+
+
+## 4) N-008 电源点:机器当前信号为真才画;无信号/字段缺失保持旧观感(不画)。
+## 可证伪性:
+##   - 删掉 power_dot_color 里的 `bool(m.get("signal", false))` 判断,或把无信号分支改成
+##     返回亮色 → 下方「无信号仍画」断言立即红;
+##   - 删掉 power_dot_color 方法本身 → has_method 检查立即红。
+## _draw 里的 `if dot.a > 0.0` 是同一决策的消费点(alpha=0 即不画),headless 拦不到
+## draw_circle,故由本用例锁住决策函数、_draw 只消费它的返回值。
+func _case_power_dot_follows_signal(view) -> bool:
+	var title := "电源点_有信号才画"
+	if not view.has_method("power_dot_color"):
+		return _fail(title, "MachinesView 缺少 power_dot_color(电源点未接入绘制决策)")
+	var bg := Color(0.05, 0.05, 0.07, 0.9)  # 机器方块外框背景
+	var on: Color = view.power_dot_color(
+		{"ref": 2, "x": 0, "y": 0, "state": 1, "signal": true})
+	if on.a <= 0.0:
+		return _fail(title, "有信号的机器没画电源点: %s" % str(on))
+	if _near(on, bg):
+		return _fail(title, "电源点颜色等于背景色: %s" % str(bg))
+	var off: Color = view.power_dot_color(
+		{"ref": 2, "x": 0, "y": 0, "state": 0, "signal": false})
+	var missing: Color = view.power_dot_color({"ref": 2, "x": 0, "y": 0, "state": 0})
+	if off.a > 0.0 or missing.a > 0.0:
+		return _fail(title, "无信号/缺字段仍画电源点: off=%s missing=%s"
+			% [str(off), str(missing)])
 	print("[MachineViewTintSelftest] %s OK" % title)
 	return true
 

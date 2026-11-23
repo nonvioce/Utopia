@@ -12,8 +12,11 @@ namespace GameCore
 	public static class MachineTintRules
 	{
 		/// <summary>
-		/// 逻辑机用逻辑角色,其余用类别名(与 machine_tint.json 的 role 对齐)。
-		/// 未识别的类别/角色返回空串(不抛异常;表现层按「无配色」= WHITE 处理)。
+		/// 机器的配色 role。契约:只有 data/appearance/machine_tint.json 里实际存在条目的类别
+		/// 才允许返回非空 role(logic 系 9 种 + wire + movement);其余(pipe/crafter/farm/
+		/// spawner 等尚无配色条目)返回空串,表现层按「无配色」= WHITE 处理,不抛异常。
+		/// 新增配色条目时,这里和 machine_tint.json 必须同批改,并由
+		/// RoleName_CategoriesWithoutTintEntry_ReturnEmpty 的对照用例守住。
 		/// </summary>
 		public static string RoleName(MachineCategory category, LogicRole logicRole)
 		{
@@ -34,10 +37,6 @@ namespace GameCore
 						default: return string.Empty;
 					}
 				case MachineCategory.Wire: return "wire";
-				case MachineCategory.Pipe: return "pipe";
-				case MachineCategory.Crafter: return "crafter";
-				case MachineCategory.Farm: return "farm";
-				case MachineCategory.Spawner: return "spawner";
 				case MachineCategory.Movement: return "movement";
 				default: return string.Empty;
 			}
