@@ -15,6 +15,9 @@ namespace Game.Tests
     /// </summary>
     public class MachineTintRulesTests
     {
+        // 契约(B4-g 与数据对齐后):只有 data/appearance/machine_tint.json 里存在配色条目的
+        // role 才允许非空。本组 11 条 = logic 系 9 条 + wire + movement(活塞),
+        // 都能在 machine_tint.json 找到同名的 "role" 字段。
         [Theory]
         [InlineData(MachineCategory.Logic, LogicRole.Switch, "switch")]
         [InlineData(MachineCategory.Logic, LogicRole.Lamp, "lamp")]
@@ -26,15 +29,26 @@ namespace Game.Tests
         [InlineData(MachineCategory.Logic, LogicRole.Detector, "detector")]
         [InlineData(MachineCategory.Logic, LogicRole.Counter, "counter")]
         [InlineData(MachineCategory.Wire, LogicRole.None, "wire")]
-        [InlineData(MachineCategory.Pipe, LogicRole.None, "pipe")]
-        [InlineData(MachineCategory.Crafter, LogicRole.None, "crafter")]
-        [InlineData(MachineCategory.Farm, LogicRole.None, "farm")]
-        [InlineData(MachineCategory.Spawner, LogicRole.None, "spawner")]
         [InlineData(MachineCategory.Movement, LogicRole.None, "movement")]
-        public void RoleName_MapsEveryEnumeratedRole(
+        public void RoleName_TintedCategories_ReturnConfiguredRole(
             MachineCategory category, LogicRole logicRole, string want)
         {
             Assert.Equal(want, MachineTintRules.RoleName(category, logicRole));
+        }
+
+        /// <summary>
+        /// machine_tint.json 没有 pipe/crafter/farm/spawner 条目。这几个类别必须返回空串,
+        /// 否则表现层拿着查不到的 role 去查表,桥接契约与数据不一致(评审 B4-f 遗留)。
+        /// </summary>
+        [Theory]
+        [InlineData(MachineCategory.Pipe)]
+        [InlineData(MachineCategory.Crafter)]
+        [InlineData(MachineCategory.Farm)]
+        [InlineData(MachineCategory.Spawner)]
+        public void RoleName_CategoriesWithoutTintEntry_ReturnEmpty(MachineCategory category)
+        {
+            Assert.Equal(string.Empty,
+                MachineTintRules.RoleName(category, LogicRole.None));
         }
 
         [Fact]
