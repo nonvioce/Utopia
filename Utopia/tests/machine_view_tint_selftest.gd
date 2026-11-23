@@ -43,6 +43,8 @@ func _init() -> void:
 		return
 	if not _case_power_dot_follows_signal(view):
 		return
+	if not _case_draw_consumes_power_dot():
+		return
 	print("[MachineViewTintSelftest] OK")
 	quit(0)
 
@@ -108,22 +110,43 @@ func _case_unknown_role_keeps_base(view) -> bool:
 ## _draw 里的 `if dot.a > 0.0` 是同一决策的消费点(alpha=0 即不画),headless 拦不到
 ## draw_circle,故由本用例锁住决策函数、_draw 只消费它的返回值。
 func _case_power_dot_follows_signal(view) -> bool:
-	var title := "电源点_有信号才画"
+	var title := "电源点决策_有信号才亮"
 	if not view.has_method("power_dot_color"):
 		return _fail(title, "MachinesView 缺少 power_dot_color(电源点未接入绘制决策)")
-	var bg := Color(0.05, 0.05, 0.07, 0.9)  # 机器方块外框背景
 	var on: Color = view.power_dot_color(
 		{"ref": 2, "x": 0, "y": 0, "state": 1, "signal": true})
 	if on.a <= 0.0:
 		return _fail(title, "有信号的机器没画电源点: %s" % str(on))
-	if _near(on, bg):
-		return _fail(title, "电源点颜色等于背景色: %s" % str(bg))
+	# 精确颜色断言:亮色必须是固定值;漂成背景色/半透明/任意色都立即红。
+	if on != Color(1.0, 0.95, 0.5):
+		return _fail(title, "电源点亮色不是约定值 %s: got=%s"
+			% [str(Color(1.0, 0.95, 0.5)), str(on)])
 	var off: Color = view.power_dot_color(
 		{"ref": 2, "x": 0, "y": 0, "state": 0, "signal": false})
 	var missing: Color = view.power_dot_color({"ref": 2, "x": 0, "y": 0, "state": 0})
 	if off.a > 0.0 or missing.a > 0.0:
 		return _fail(title, "无信号/缺字段仍画电源点: off=%s missing=%s"
 			% [str(off), str(missing)])
+	print("[MachineViewTintSelftest] %s OK" % title)
+	return true
+
+
+## 5) 源码级断言:_draw 必须真的调用 power_dot_color。
+## 防的回归:只删掉 _draw 里的 `var dot := power_dot_color(m)` 消费点,决策函数本身
+## 仍然返回正确颜色 → 上面第 4 条纯函数用例照旧全绿,但画面上电源点消失。
+## headless 拦不到 draw_circle,只能直接读源码断言 _draw 函数体内存在该调用。
+func _case_draw_consumes_power_dot() -> bool:
+	var title := "电源点绘制_源码确实消费"
+	var src := FileAccess.get_file_as_string(VIEW_SCRIPT)
+	if src == "":
+		return _fail(title, "读不到 MachinesView.gd 源码")
+	var draw_at := src.find("func _draw(")
+	if draw_at < 0:
+		return _fail(title, "MachinesView.gd 缺少 _draw")
+	var next_func := src.find("\nfunc ", draw_at + 1)
+	var draw_body := src.substr(draw_at, -1 if next_func < 0 else next_func - draw_at)
+	if draw_body.find("power_dot_color(") < 0:
+		return _fail(title, "_draw 函数体缺少 power_dot_color( 调用(绘制消费被删)")
 	print("[MachineViewTintSelftest] %s OK" % title)
 	return true
 

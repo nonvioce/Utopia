@@ -59,9 +59,10 @@ namespace SimCore.Tests.Mech
 
             // 被动型 2 条:走通用 passives 解析路径,引用解析为非 0 被动句柄。
             Assert.True(content.TryGetMutation(content.MutationIdOf("mutation:stone_skin"), out MutationDto stone));
-            Assert.NotEmpty(stone.Passives);
+            // 被动句柄必须真的解析成非 0 句柄;空数组/0 句柄都说明引用没接上。
+            Assert.NotEqual(0u, stone.Passives[0]);
             Assert.True(content.TryGetMutation(content.MutationIdOf("mutation:beast_blood"), out MutationDto beast));
-            Assert.NotEmpty(beast.Passives);
+            Assert.NotEqual(0u, beast.Passives[0]);
 
             // 条件型 2 条:阈值来自数据(50% / 15%)。
             Assert.True(content.TryGetMutation(content.MutationIdOf("mutation:blood_moon"), out MutationDto moon));
@@ -75,7 +76,8 @@ namespace SimCore.Tests.Mech
         {
             ContentDB content = Load();
             List<ushort> all = Handles(content);
-            Assert.True(all.Count > NewMutationIds.Length);
+            // 钉死条目数:增删变异必须同批改这里与内容手册,防止「少加载了条目仍全绿」。
+            Assert.Equal(13, all.Count);
 
             const int draws = 10000;
             var hits = new Dictionary<ushort, int>();

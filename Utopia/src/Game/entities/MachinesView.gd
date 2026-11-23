@@ -79,6 +79,7 @@ func _draw() -> void:
 ## N-008 电源点决策:机器当前信号为真才画。数据源是机器列表已有的 signal 字段
 ## (不新增快照字段);无信号/字段缺失返回 alpha=0,调用方据此不画,保持旧观感。
 ## 抽成公开方法:headless 自测直接断言该决策(不依赖渲染上下文)。
+## 时效:signal 来自 _machines 列表,受 0.4s 列表轮询约束,电源点最多滞后约 0.4s。
 func power_dot_color(m: Dictionary) -> Color:
 	if bool(m.get("signal", false)):
 		return Color(1.0, 0.95, 0.5)

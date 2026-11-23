@@ -21,6 +21,8 @@ func _init() -> void:
 		return
 	if not _case_all_rows_channels_differ(tint):
 		return
+	if not _case_loaded_set_after_parse():
+		return
 	print("[MachineTintSelftest] OK")
 	quit(0)
 
@@ -148,6 +150,25 @@ func _case_all_rows_channels_differ(tint) -> bool:
 			return _fail(title, "%s 存在同通道同值: off=%s on=%s"
 				% [key, str(off), str(on)])
 	print("[MachineTintSelftest] %s OK(%d 行)" % [title, rows.size()])
+	return true
+
+
+## 5) 源码级时序:_loaded = true 必须出现在 JSON.parse_string 之后。
+## 防的回归:解析前就置位 → 首帧读文件失败/读到半截即把空表缓存成「已加载」,
+## 配色整个生命周期失效(且纯函数用例在其它场景仍可能全绿)。B4-f 评审非阻塞 3。
+func _case_loaded_set_after_parse() -> bool:
+	var title := "机器变色_解析成功后才标记已加载"
+	var src := FileAccess.get_file_as_string(TINT_SCRIPT)
+	if src == "":
+		return _fail(title, "读不到 MachineTint.gd 源码")
+	var parse_at := src.find("JSON.parse_string(")
+	var loaded_at := src.find("_loaded = true")
+	if parse_at < 0 or loaded_at < 0:
+		return _fail(title, "缺少 parse_string 或 _loaded 置位: parse=%d loaded=%d"
+			% [parse_at, loaded_at])
+	if loaded_at < parse_at:
+		return _fail(title, "_loaded 在解析前置位,读文件失败会永久缓存空表")
+	print("[MachineTintSelftest] %s OK" % title)
 	return true
 
 
