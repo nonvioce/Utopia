@@ -261,5 +261,8 @@ namespace SimCore.Infra
 
         /// <summary>变异物食用后的变异抽取(SurvivalCore,B5-a)。</summary>
         public const ulong Mutagen = 0x4D55544700000014;
+
+        /// <summary>变异遗传继承判定(BreedCore,B5-h;状态随 BreedCore 存档)。</summary>
+        public const ulong Heredity = 0x4845524500000015;
     }
 }

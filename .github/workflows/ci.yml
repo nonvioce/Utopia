@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [master, 'wip/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup dotnet 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        working-directory: Utopia
+        run: dotnet restore Utopia.sln
+
+      - name: Size gate
+        working-directory: Utopia
+        run: python3 -I tools/check_size.py
+
+      - name: Build
+        working-directory: Utopia
+        run: dotnet build Utopia.csproj --no-restore -p:UseAppHost=false
+
+      - name: Content validate
+        working-directory: Utopia
+        run: dotnet run --project tools/ContentValidate/ContentValidate.csproj --no-restore -- data
+
+      - name: Test Game.Tests
+        working-directory: Utopia
+        run: dotnet test tests/Game.Tests/Game.Tests.csproj --no-restore
+
+      - name: Test SimCore.Tests
+        working-directory: Utopia
+        run: dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-restore
