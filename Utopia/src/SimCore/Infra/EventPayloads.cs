@@ -284,6 +284,21 @@ namespace SimCore.Infra
         public const byte Cure = 1;
     }
 
+    /// <summary>变异来源标签(0x106 Source 字段,同时进入 MutationView.Source)。</summary>
+    public static class MutationSources
+    {
+        /// <summary>随机事件途径。</summary>
+        public const byte Random = 0;
+        /// <summary>药物/变异物途径。</summary>
+        public const byte Drug = 1;
+        /// <summary>环境途径。</summary>
+        public const byte Env = 2;
+        /// <summary>调试授予。</summary>
+        public const byte Debug = 3;
+        /// <summary>繁殖遗传(B5-h:BreedCore 在 Cross 时定下,孵化后经 0x106 落地)。</summary>
+        public const byte Heredity = 4;
+    }
+
     /// <summary>0x106 MutationChangeRequest 载荷(跨域:SurvivalCore 药物/调试授予 → EntityCore)。</summary>
     public readonly struct MutationChangePayload
     {
@@ -293,7 +308,7 @@ namespace SimCore.Infra
         public readonly byte Mode;
         /// <summary>药物物品句柄(Cure 使用)。</summary>
         public readonly ushort ItemRef;
-        /// <summary>来源(0 随机 / 1 药物 / 2 环境 / 3 调试)。</summary>
+        /// <summary>来源(<see cref="MutationSources"/>:0 随机 / 1 药物 / 2 环境 / 3 调试 / 4 遗传)。</summary>
         public readonly byte Source;
 
         public MutationChangePayload(ushort mutationRef, byte mode, ushort itemRef, byte source)

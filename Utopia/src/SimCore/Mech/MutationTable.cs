@@ -101,20 +101,49 @@ namespace SimCore.Mech
         /// <summary>
         /// 遗传继承(heredity 途径,03 §3.15):双亲已变异集合去重后按数组序逐个
         /// NextChance(heredity_prob),命中即继承;全未命中再走 random 类随机表。
+        /// 只取第一条结果(首个命中或随机表兜底)。
         /// </summary>
         public static ushort RollHeredity(ref RngStream rng, in MutationContext ctx, IContent content)
         {
+            Span<ushort> rolled = stackalloc ushort[MaxHeredityResults];
+            int count = RollHeredityAll(ref rng, in ctx, content, rolled);
+            return count == 0 ? (ushort)0 : rolled[0];
+        }
+
+        /// <summary>一次遗传判定最多产出的结果数(父代变异去重后上限按变异表句柄空间取小值)。</summary>
+        public const int MaxHeredityResults = 16;
+
+        /// <summary>
+        /// 遗传继承·多结果(B5-h):双亲已变异集合去重(保留首次出现序)后,<b>每条</b>变异按自身
+        /// heredity_prob 独立 NextChance,命中即列入结果;互不影响(同名不叠加、不同名各自掷)。
+        /// 全部未命中再走 random 类随机表兜底(与 <see cref="RollHeredity"/> 同一契约)。
+        /// 返回写入 results 的条数(超出容量部分丢弃)。
+        /// </summary>
+        public static int RollHeredityAll(ref RngStream rng, in MutationContext ctx, IContent content,
+            Span<ushort> results)
+        {
+            int count = 0;
             if (ctx.ParentMutations != null)
             {
-                for (int i = 0; i < ctx.ParentMutations.Length; i++)
+                ReadOnlySpan<ushort> parents = ctx.ParentMutations;
+                for (int i = 0; i < parents.Length; i++)
                 {
-                    ushort h = ctx.ParentMutations[i];
+                    ushort h = parents[i];
+                    if (Contains(parents.Slice(0, i), h)) continue; // 同名变异只掷一次
                     if (Contains(ctx.ExistingMutations, h)) continue;
-                    if (!content.TryGetMutation(h, out MutationDto m) || m.Category != MutationCategory.Heredity) continue;
-                    if (rng.NextChance(m.HeredityProb.Raw, Fp32.OneRaw)) return h;
+                    if (!content.TryGetMutation(h, out MutationDto m)) continue;
+                    if (m.HeredityProb.Raw <= 0) continue;
+                    if (!rng.NextChance(m.HeredityProb.Raw, Fp32.OneRaw)) continue;
+                    if (count < results.Length) results[count] = h;
+                    count++;
                 }
             }
-            return RollMutation(ref rng, MutationCategory.Random, in ctx, content);
+            if (count > 0) return Math.Min(count, results.Length);
+
+            ushort fallback = RollMutation(ref rng, MutationCategory.Random, in ctx, content);
+            if (fallback == 0 || results.Length == 0) return 0;
+            results[0] = fallback;
+            return 1;
         }
 
         /// <summary>治疗道具反查:返回该变异的治疗道具句柄(0 = 不可治)。</summary>
@@ -147,10 +176,12 @@ namespace SimCore.Mech
         }
 
         private static bool Contains(ushort[]? array, ushort value)
+            => array != null && Contains(array.AsSpan(), value);
+
+        private static bool Contains(ReadOnlySpan<ushort> span, ushort value)
         {
-            if (array == null) return false;
-            for (int i = 0; i < array.Length; i++)
-                if (array[i] == value) return true;
+            for (int i = 0; i < span.Length; i++)
+                if (span[i] == value) return true;
             return false;
         }
     }
