@@ -55,8 +55,10 @@ jobs:
         run: |
           curl -sL -o /tmp/godot.zip \
             https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
-          cd /tmp && unzip -q godot.zip && sudo mv Godot_v4.7.2-stable_mono_linux_x86_64 /opt/godot
-          sudo ln -s /opt/godot/Godot_v4.7.2-stable_mono_linux_x86_64 /usr/local/bin/godot
+          cd /tmp && unzip -q godot.zip
+          BIN=$(find /tmp -maxdepth 2 -type f -name 'Godot_v*' -perm -u+x | head -1)
+          test -n "$BIN" || { echo 'godot binary not found in zip'; exit 1; }
+          sudo install -m755 "$BIN" /usr/local/bin/godot
 
       - name: Import project assets
         working-directory: Utopia
