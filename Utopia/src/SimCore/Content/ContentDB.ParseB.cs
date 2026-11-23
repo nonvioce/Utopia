@@ -496,6 +496,7 @@ namespace SimCore.Content
                 }
             }
             m.StatEffects = mods.ToArray();
+            m.Passives = OptStringArray(e, "passives");
             m.CureItem = OptString(e, "cure_item");
             m.Direction = ParseDirection(e, errors, file);
             if (e.TryGetProperty("condition", out JsonElement cond) && cond.ValueKind == JsonValueKind.Object)

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using SimCore.Components;
+using SimCore.Content;
 using SimCore.Infra;
 using SimCore.World;
 using Xunit;
@@ -19,6 +20,11 @@ namespace SimCore.Tests.Domain
 
         /// <summary>Attack() 返回 Fp32 Raw,期望值必须同单位换算。</summary>
         private static readonly int AttackBonusRaw = Fp32.FromInt(AttackBonus).Raw;
+
+        /// <summary>data/mutations/blood_moon.json 的契约:50% 阈值 + 攻击 +3。</summary>
+        private const int BloodMoonThresholdPercent = 50;
+        private const int BloodMoonAttackBonus = 3;
+        private static readonly int BloodMoonAttackBonusRaw = Fp32.FromInt(BloodMoonAttackBonus).Raw;
 
         private static string TempRoot()
             => Path.Combine(Path.GetTempPath(), "utopia_b5c_" + Guid.NewGuid().ToString("N"));
@@ -86,6 +92,36 @@ namespace SimCore.Tests.Domain
                 SetHpPercent(engine, engine.Player, 50);
                 Assert.Equal(baseline, Attack(engine)); // 每次跨出只回滚一次
             }
+        }
+
+        [Fact]
+        public void 变异内容_条件型新条目阈值生效()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            ushort mutation = engine.Content.MutationIdOf("mutation:blood_moon");
+            Assert.NotEqual((ushort)0, mutation);
+            Assert.True(engine.Content.TryGetMutation(mutation, out MutationDto dto));
+            Assert.Equal(BloodMoonThresholdPercent, dto.HpBelowPercent);
+
+            // 内容 DTO 与实际加成双向核对,避免数据漂移时测试跟着漂。
+            int bonusRaw = 0;
+            for (int i = 0; i < dto.StatEffects.Length; i++)
+            {
+                StatModifier effect = dto.StatEffects[i];
+                if ((StatKey)effect.StatKey == StatKey.Attack && effect.Mode == StatMode.Add)
+                    bonusRaw += effect.Value.Raw;
+            }
+            Assert.Equal(BloodMoonAttackBonusRaw, bonusRaw);
+
+            int baseline = Attack(engine);
+            Grant(engine, mutation);
+            Assert.Equal(baseline, Attack(engine)); // 满血:条件未满足,不加成
+
+            SetHpPercent(engine, engine.Player, BloodMoonThresholdPercent - 1); // 49%:跨入阈值
+            Assert.Equal(baseline + BloodMoonAttackBonusRaw, Attack(engine));
+
+            SetHpPercent(engine, engine.Player, BloodMoonThresholdPercent); // 恰好 50%:不满足“低于”,回滚
+            Assert.Equal(baseline, Attack(engine));
         }
 
         [Fact]

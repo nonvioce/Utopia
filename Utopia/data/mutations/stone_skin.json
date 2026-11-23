@@ -1,0 +1,16 @@
+{
+  "id": "mutation:stone_skin",
+  "name": "石肤",
+  "handle": 12,
+  "trigger_category": "random",
+  "weight": 1,
+  "heredity_prob": "0.05",
+  "tint": [0.74, 0.78, 0.70],
+  "description": "肌肤石化，获得铁皮被动，体质 +1。",
+  "stat_effects": [
+    { "stat": "constitution", "add": "1" }
+  ],
+  "passives": ["passive:combat_iron_skin"],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

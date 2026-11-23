@@ -1,0 +1,16 @@
+{
+  "id": "mutation:ember_heart",
+  "name": "烬心",
+  "handle": 11,
+  "trigger_category": "heredity",
+  "weight": 2,
+  "heredity_prob": "0.12",
+  "tint": [1.0, 0.48, 0.30],
+  "description": "心藏余烬，生命低于 15% 时攻击 +5。",
+  "condition": { "hp_below_percent": 15 },
+  "stat_effects": [
+    { "stat": "attack", "add": "5" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

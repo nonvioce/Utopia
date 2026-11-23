@@ -1,0 +1,16 @@
+{
+  "id": "mutation:boulder_bones",
+  "name": "磐石骨",
+  "handle": 8,
+  "trigger_category": "random",
+  "weight": 5,
+  "heredity_prob": "0.08",
+  "tint": [0.66, 0.72, 0.80],
+  "description": "骨骼坚如磐石，护甲 +2、体质 +1。",
+  "stat_effects": [
+    { "stat": "armor", "add": "2" },
+    { "stat": "constitution", "add": "1" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

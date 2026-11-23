@@ -448,7 +448,7 @@ namespace SimCore.Content
             public int Weight;
             public Fp32 HeredityProb;
             public StatModifier[] StatEffects = Array.Empty<StatModifier>();
-            public uint[] Passives = Array.Empty<uint>();
+            public string[] Passives = Array.Empty<string>();
             public string CureItem = string.Empty;
             public byte Direction = 0xFF;
             /// <summary>条件效果阈值(0 = 无条件)。</summary>
