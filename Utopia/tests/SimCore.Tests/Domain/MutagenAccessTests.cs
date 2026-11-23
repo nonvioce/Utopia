@@ -50,6 +50,8 @@ namespace SimCore.Tests.Domain
             return -1;
         }
 
+        // 红点:去掉 data/recipes/mutagen.json → RecipeIdOf("recipe:mutagen")==0;
+        // 去掉 ItemCore 的 0x161 材料检查/拒绝分支 → 材料不足用例合成成功或日志不符。
         [Fact]
         public void 变异物_配方可合成()
         {
@@ -106,6 +108,14 @@ namespace SimCore.Tests.Domain
             }
         }
 
+        // 红点:从 shroom_crystal_vein 掉落表删掉 item:mutagen 条目 → IndexOf==-1;
+        // 把条目 weight 改为 0 → 抽取永不出货;把 weight 调离谱 → 频次/权重比断言超界。
+        //
+        // 种子与期望次数换算(luck=0、drop_rate=0,rare 不改有效权重):
+        //   shroom_crystal_vein 权重 = 100(crystal) + 30(amethyst) + 20(emerald) + 5(mutagen) = 155;
+        //   每次抽取命中变异物概率 = 5/155 ≈ 3.226%;
+        //   固定种子 20261123 抽 5000 次,期望命中 = 5000 × 5 / 155 ≈ 161 次(sd≈12.5);
+        //   断言区间取期望 ±30% = [112, 209],约 4σ,既排除 0 次也排除权重失效。
         [Fact]
         public void 变异物_掉落表可用且权重生效()
         {
@@ -168,6 +178,9 @@ namespace SimCore.Tests.Domain
             Assert.InRange(lhs, rhs - tolerance, rhs + tolerance);
         }
 
+        // 红点:掉落表删掉 mutagen 条目 → 5000 抽拿不到;去掉 SurvivalCore 的 mutagen 标签分支
+        // (0x130 Consume 后 GrantRandomMutation)→ 食用不产生变异,newCount==0;
+        // 去掉 EntityCore 的 0x106 Grant 落地 → 变异计数 +1 但属性修正未生效。
         [Fact]
         public void 变异物_全链路()
         {
