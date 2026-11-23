@@ -77,6 +77,10 @@ Write-Host "== 6h. appearance tint selftest (headless script)"
 & $godot --headless --path . --script res://tests/appearance_tint_selftest.gd
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "== 6i. inventory toggle selftest (headless script)"
+& $godot --headless --path . --script res://tests/inventory_toggle_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 # Godot's --headless does not render: under headless the shot is never written at
 # all (_save_screenshot returns ERR_UNAVAILABLE, so no file exists -- not a black
 # image, no file). This step therefore MUST run windowed (no --headless).
