@@ -1,0 +1,16 @@
+{
+  "id": "mutation:blood_moon",
+  "name": "血月",
+  "handle": 10,
+  "trigger_category": "random",
+  "weight": 4,
+  "heredity_prob": "0.10",
+  "tint": [0.95, 0.55, 0.62],
+  "description": "月染血色，生命低于 50% 时攻击 +3。",
+  "condition": { "hp_below_percent": 50 },
+  "stat_effects": [
+    { "stat": "attack", "add": "3" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}

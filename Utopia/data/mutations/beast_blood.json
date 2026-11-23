@@ -1,0 +1,16 @@
+{
+  "id": "mutation:beast_blood",
+  "name": "蛮血",
+  "handle": 13,
+  "trigger_category": "heredity",
+  "weight": 5,
+  "heredity_prob": "0.12",
+  "tint": [0.88, 0.70, 0.55],
+  "description": "血脉贲张，获得嗜血被动，力量 +1。",
+  "stat_effects": [
+    { "stat": "strength", "add": "1" }
+  ],
+  "passives": ["passive:combat_bloodthirst"],
+  "cure_item": "item:herbal_salve",
+  "direction": "combat"
+}
