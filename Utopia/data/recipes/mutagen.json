@@ -1,0 +1,26 @@
+{
+  "id": "recipe:mutagen",
+  "handle": 49,
+  "inputs": [
+    {
+      "item": "item:herb",
+      "count": 1
+    },
+    {
+      "item": "item:mushroom",
+      "count": 1
+    },
+    {
+      "item": "item:spring_water",
+      "count": 1
+    }
+  ],
+  "output": {
+    "item": "item:mutagen",
+    "count": 1
+  },
+  "station": "",
+  "knowledge_req": "",
+  "time_ticks": 120,
+  "direction": "farm"
+}
