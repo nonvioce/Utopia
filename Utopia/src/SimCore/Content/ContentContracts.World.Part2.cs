@@ -316,7 +316,7 @@ namespace SimCore.Content
         public readonly MutationCategory Category;
         /// <summary>抽取权重。</summary>
         public readonly int Weight;
-        /// <summary>遗传继承概率(heredity 类使用)。</summary>
+        /// <summary>遗传继承概率:所有 trigger_category 均参与,>0 即掷。</summary>
         public readonly Fp32 HeredityProb;
         /// <summary>属性效应。</summary>
         public readonly StatModifier[] StatEffects;

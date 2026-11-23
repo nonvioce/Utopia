@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json.Nodes;
 using SimCore.Components;
+using SimCore.Content;
 using SimCore.Domain.BreedCore;
 using SimCore.Infra;
 using SimCore.World;
@@ -196,6 +197,31 @@ namespace SimCore.Tests.Domain
             finally
             {
                 Directory.Delete(data, true);
+            }
+        }
+
+        [Fact]
+        public void 遗传_非heredity类别_概率大于零即参与()
+        {
+            // 语义(PM 2026-11-23):trigger_category 只表示获取途径,与能否遗传无关;
+            // 任何类别只要 heredity_prob > 0 都参与遗传判定。night_eyes 的 trigger_category 为 random。
+            const string mutationId = "mutation:night_eyes";
+            SimEngine probe = SimEngine.Create(DataDir(), 1);
+            Assert.True(probe.Content.TryGetMutation(probe.Content.MutationIdOf(mutationId), out MutationDto dto));
+            Assert.Equal(MutationCategory.Random, dto.Category);
+
+            string[] single = { mutationId };
+            string always = TempData("1.0");
+            string never = TempData("0.0");
+            try
+            {
+                Assert.Equal(mutationId, RunOnePair(always, 20261123, single));
+                Assert.Equal("", RunOnePair(never, 20261123, single));
+            }
+            finally
+            {
+                Directory.Delete(always, true);
+                Directory.Delete(never, true);
             }
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using SimCore.Components;
 using SimCore.Content;
 using SimCore.Infra;
@@ -656,6 +657,15 @@ namespace SimCore.Domain.BreedCore
         /// <summary>写出:繁殖冷却表与蛋记录(绝对 tick;pending 基因组为同 tick 瞬态,不存)。</summary>
         public void WriteSave(SaveWriter w)
         {
+            // 不变量:存档帧不应残留待发授予(正常流程已在 Tick 末尾清空)。
+            // 防御:若从 tick 中途保存,先落地已判定的遗传授予,避免子代继承结果丢失。
+            Debug.Assert(_deferredGrants.Count == 0, "存档时不应残留待发遗传授予");
+            if (_deferredGrants.Count != 0)
+            {
+                SimLog.Warn($"存档时残留 {_deferredGrants.Count} 条待发遗传授予,先落地再写档");
+                FlushDeferredGrants();
+            }
+
             JsonObject s = w.Section("breed");
             var cooldowns = new JsonObject();
             foreach (KeyValuePair<EntityId, ulong> kv in _breedCooldownUntil)
@@ -691,6 +701,7 @@ namespace SimCore.Domain.BreedCore
         {
             _breedCooldownUntil.Clear();
             _eggs.Clear();
+            _deferredGrants.Clear(); // 读档从干净状态开始,不继承上一局的瞬态授予队列
             JsonObject? s = r.Section("breed");
             if (s == null) return;
             if (s["cooldowns"] is JsonObject cooldowns)

@@ -263,7 +263,7 @@ data/
 | id / name_key | string | ✓ | `mutation:*` |
 | trigger_category | enum: random / env / drug / heredity | ✓ | 四触发途径（已确认） |
 | weight | int | ✓ | 抽取权重 |
-| heredity_prob | Fp32 | ✓ | 遗传继承概率（heredity 类使用，03 §3.15） |
+| heredity_prob | Fp32 | ✓ | 每条变异自身的遗传概率；所有 trigger_category 均参与遗传判定（03 §3.15） |
 | stat_effects | [{stat, add?, mult?}] | — | 好/坏变异 |
 | passives | string[] | — | 变异承载的被动 |
 | cure_item | string | — | 治疗道具（伊洛纳式） |
