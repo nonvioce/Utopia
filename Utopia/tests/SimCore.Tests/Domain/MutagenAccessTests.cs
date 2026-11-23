@@ -140,6 +140,8 @@ namespace SimCore.Tests.Domain
             LootTableDto table = tables[0];
             int mutagenIndex = IndexOf(table, mutagen);
             int mutagenWeight = table.Entries[mutagenIndex].Weight;
+            // 钉死调参:权重改成别的值时,必须同批更新期望区间与数据手册,不允许静默漂移。
+            Assert.Equal(5, mutagenWeight);
             int otherIndex = -1;
             long total = 0;
             for (int i = 0; i < table.Entries.Length; i++)

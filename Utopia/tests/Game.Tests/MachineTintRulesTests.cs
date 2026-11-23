@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using GameCore;
@@ -49,6 +51,36 @@ namespace Game.Tests
         {
             Assert.Equal(string.Empty,
                 MachineTintRules.RoleName(category, LogicRole.None));
+        }
+
+        /// <summary>
+        /// 反向契约(从数据反推):RoleName 产出的每个非空 role 都必须真实存在于
+        /// data/appearance/machine_tint.json 的 machines[].role 中,且两边集合一一对应。
+        /// 防的回归:只改 C# 映射、忘了同批改数据(或反之)。这类漂移不会抛异常:
+        /// 表现层查不到 role 会静默退回 WHITE,画面无声变灰,正向用例依然全绿。
+        /// </summary>
+        [Fact]
+        public void RoleName_NonEmptyRoles_MatchTintDataRoles()
+        {
+            string dataPath = Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "../../../../../data/appearance/machine_tint.json"));
+            JsonNode root = JsonNode.Parse(File.ReadAllText(dataPath))!;
+            var configured = new HashSet<string>(
+                root["machines"]!.AsArray()
+                    .Select(n => (string?)n!["role"])
+                    .Where(role => !string.IsNullOrEmpty(role))!);
+            Assert.Equal(11, configured.Count); // 9 logic + wire + movement;新增配色需同批改此断言
+
+            var emitted = new HashSet<string>();
+            foreach (MachineCategory category in Enum.GetValues<MachineCategory>())
+                foreach (LogicRole logicRole in Enum.GetValues<LogicRole>())
+                {
+                    string role = MachineTintRules.RoleName(category, logicRole);
+                    if (role.Length > 0) emitted.Add(role);
+                }
+
+            Assert.All(emitted, role => Assert.Contains(role, configured));
+            Assert.Equal(configured.Count, emitted.Count);
         }
 
         [Fact]
