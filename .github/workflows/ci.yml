@@ -44,3 +44,29 @@ jobs:
       - name: Test SimCore.Tests
         working-directory: Utopia
         run: dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-restore
+
+  godot-selftests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Godot 4.7.2 mono (linux x86_64)
+        run: |
+          curl -sL -o /tmp/godot.zip \
+            https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
+          cd /tmp && unzip -q godot.zip && sudo mv Godot_v4.7.2-stable_mono_linux_x86_64 /opt/godot
+          sudo ln -s /opt/godot/godot /usr/local/bin/godot
+
+      - name: Import project assets
+        working-directory: Utopia
+        run: timeout 300 godot --headless --import . || echo "import 未完成，按现有缓存继续"
+
+      - name: Run GDScript selftests
+        working-directory: Utopia
+        run: |
+          set -e
+          for t in input_move presentation_math machine_tint machine_view_tint mutation_tint mutation_view appearance_tint; do
+            echo "== selftest: $t =="
+            timeout 180 godot --headless --script "res://tests/${t}_selftest.gd"
+          done
