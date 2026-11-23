@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using SimCore.Components;
+using SimCore.Content;
 using SimCore.Infra;
 using SimCore.World;
 using Xunit;
@@ -86,6 +87,36 @@ namespace SimCore.Tests.Domain
                 SetHpPercent(engine, engine.Player, 50);
                 Assert.Equal(baseline, Attack(engine)); // 每次跨出只回滚一次
             }
+        }
+
+        [Fact]
+        public void 变异内容_条件型新条目阈值生效()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            ushort mutation = engine.Content.MutationIdOf("mutation:blood_moon");
+            Assert.NotEqual((ushort)0, mutation);
+            Assert.True(engine.Content.TryGetMutation(mutation, out MutationDto dto));
+            Assert.Equal(50, dto.HpBelowPercent);
+
+            // 加成数值直接取自内容 DTO,不在测试里重复写死。
+            int bonusRaw = 0;
+            for (int i = 0; i < dto.StatEffects.Length; i++)
+            {
+                StatModifier effect = dto.StatEffects[i];
+                if ((StatKey)effect.StatKey == StatKey.Attack && effect.Mode == StatMode.Add)
+                    bonusRaw += effect.Value.Raw;
+            }
+            Assert.NotEqual(0, bonusRaw);
+
+            int baseline = Attack(engine);
+            Grant(engine, mutation);
+            Assert.Equal(baseline, Attack(engine)); // 满血:条件未满足,不加成
+
+            SetHpPercent(engine, engine.Player, 49); // 49% < 50%:跨入阈值
+            Assert.Equal(baseline + bonusRaw, Attack(engine));
+
+            SetHpPercent(engine, engine.Player, 50); // 恰好 50%:不满足“低于”,回滚
+            Assert.Equal(baseline, Attack(engine));
         }
 
         [Fact]
