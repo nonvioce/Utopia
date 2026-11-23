@@ -51,6 +51,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup dotnet 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build C# assemblies (GDScript 解析需要)
+        working-directory: Utopia
+        run: |
+          dotnet restore Utopia.sln
+          dotnet build Utopia.csproj --no-restore -p:UseAppHost=false
+
       - name: Fetch Godot 4.7.2 mono (linux x86_64)
         run: |
           curl -sL -o /tmp/godot.zip \
@@ -60,9 +71,9 @@ jobs:
           test -n "$BIN" || { echo 'godot binary not found in zip'; exit 1; }
           sudo install -m755 "$BIN" /usr/local/bin/godot
 
-      - name: Import project assets
+      - name: Import project assets (生成全局类缓存)
         working-directory: Utopia
-        run: timeout 300 godot --headless --import . || echo "import 未完成，按现有缓存继续"
+        run: timeout 420 godot --headless --import . 2>&1 | tail -5 || echo "import 未完全完成，继续自测"
 
       - name: Run GDScript selftests
         working-directory: Utopia
