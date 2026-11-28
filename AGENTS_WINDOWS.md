@@ -28,6 +28,7 @@
   判定标准：**代码改了文档没写 = 未对齐，打回；文档写了代码没实现 = 假对齐，打回**。评审与 PM 验收都会查这一项。
 - **其它文档同批更新**：新表/新字段 → `数据驱动配置手册.md`；新域/事件 → `游戏架构.md`；玩家可见功能 → `已完成功能清单.md`；基线漂移 → `Determinism/README.md`。
 - **Basic Memory 自动沉淀**：开工先 `bm-orient`/搜索相关 `decisions/`、`sessions/`；可复用决策用 `bm-decide`；每批/交接/关机前用 `bm-checkpoint`；写记忆前按 `bm-writing`。项目 `utopia`，目录约定与边界见 `CLAUDE.md`。
+- **每批收尾必须落一篇会话笔记（硬性，与提交前文档对齐同级）**：每批合并进 master 后，用 `bm-checkpoint` 在 `Vault/Claude经验/sessions/` 新建一篇（内容：本批目标、踩过的坑＋证据 commit/文件/日志、做过的决策与放弃的方案、下次遇到同类问题的识别点）。**没有新笔记 = 收尾未完成，PM 验收直接打回**；判定看 `Vault/Claude经验/sessions/` 里最新文件的日期是否 ≥ 本批合并日，不看口述。周末 20:00 的周反思依赖这批笔记产出，断更即整套经验沉淀停摆。
 - 改完跑 `powershell -ExecutionPolicy Bypass -File tools\ci.ps1`（Git Bash 下 `bash tools/ci.sh`）并保持全绿；验收命令写进 commit message。
 
 ## 仓库布局
