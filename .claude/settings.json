@@ -1,0 +1,26 @@
+{
+  "extraKnownMarketplaces": {
+    "basicmachines-co": {
+      "source": {
+        "source": "directory",
+        "path": "/opt/data/home/.local/basic-memory-plugin-src/basic-memory-main"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "basic-memory@basicmachines-co": true
+  },
+  "basicMemory": {
+    "primaryProject": "utopia",
+    "secondaryProjects": [],
+    "captureFolder": "sessions",
+    "rememberFolder": "bm-remember",
+    "recallTimeframe": "3d",
+    "preCompactCapture": "extractive",
+    "sessionProfile": "general",
+    "captureEvents": true,
+    "placementConventions": "- sessions/ 存放会话检查点\n- reflections/ 存放定期反思\n- decisions/ 存放决策笔记\n- 其余主题按内容平铺，不建空目录。",
+    "teamProjects": {}
+  },
+  "outputStyle": "basic-memory"
+}
