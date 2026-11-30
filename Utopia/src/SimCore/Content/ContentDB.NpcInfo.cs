@@ -37,7 +37,11 @@ namespace SimCore.Content
                     _aiSchedule = ParseAiSchedule(file);
                     continue;
                 }
-                if (name == "roles.json") LoadNpcRoles(file, errors);
+                if (name == "roles.json") { LoadNpcRoles(file, errors); continue; }
+                // 白名单之外:保持「不拒绝启动」契约,但必须留可追踪诊断——
+                // 文件名写错(role.json / Roles.json)会让整张表静默丢失,
+                // 上层 QueriesM3 只会拿到 "{}",Validator 也不查 npc_info。
+                SimLog.Warn($"{file}: npc_info 目录内未识别的文件,已跳过(只解析 ai_schedule.json / roles.json)");
             }
         }
 
@@ -59,6 +63,13 @@ namespace SimCore.Content
                 }
                 foreach (JsonElement e in arr.EnumerateArray())
                 {
+                    // 元素必须是对象:数组/字符串等非对象元素上 TryGetProperty 抛的是
+                    // InvalidOperationException(不是 JsonException),会逃出 catch 打崩启动。
+                    if (e.ValueKind != JsonValueKind.Object)
+                    {
+                        errors.Add($"{file}: roles 元素必须是对象(实际 {e.ValueKind})");
+                        continue;
+                    }
                     int role = OptInt(e, "role", 0);
                     if (role < 1 || role > 3) { errors.Add($"{file}: role 越界 {role}"); continue; }
                     string[] truths = ReadLines(e, "truths");
