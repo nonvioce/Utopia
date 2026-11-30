@@ -1,0 +1,7 @@
+{
+  "explicitYieldPeriod": 5,
+  "maxExplicitAttempts": 8,
+  "explicitTaskBudgetTicks": 600,
+  "starvationThreshold": 5,
+  "safePointBlockLimit": 5
+}

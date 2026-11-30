@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SimCore.Components;
+using SimCore.Content;
 using SimCore.Infra;
 using SimCore.Mech;
 using DomainWorld = SimCore.Domain.WorldCore;
@@ -62,6 +63,11 @@ namespace SimCore.Domain.AICore
             AICore.DefaultYieldPeriod, AICore.DefaultMaxExplicitAttempts,
             AICore.DefaultExplicitTaskBudgetTicks, AICore.DefaultStarvationThreshold,
             AICore.DefaultSafePointBlockLimit);
+
+        /// <summary>由内容表 DTO 构造(S3:data/npc_info/ai_schedule.json → SimEngine 注入)。</summary>
+        public static ExplicitTaskRules FromContent(in AiScheduleDto dto)
+            => new ExplicitTaskRules(dto.ExplicitYieldPeriod, dto.MaxExplicitAttempts,
+                dto.ExplicitTaskBudgetTicks, dto.StarvationThreshold, dto.SafePointBlockLimit);
     }
 
     /// <summary>
@@ -85,19 +91,19 @@ namespace SimCore.Domain.AICore
         public const byte ExplicitTaskPriority = 1;
 
         /// <summary>默认让位周期(每 N 个决策机会让位 farm 一次)。</summary>
-        public const int DefaultYieldPeriod = 5;
+        public const int DefaultYieldPeriod = AiScheduleDto.DefaultExplicitYieldPeriod;
 
         /// <summary>默认连续失败尝试上限。</summary>
-        public const int DefaultMaxExplicitAttempts = 8;
+        public const int DefaultMaxExplicitAttempts = AiScheduleDto.DefaultMaxExplicitAttempts;
 
         /// <summary>默认无进展超时(≈20s @30Hz)。</summary>
-        public const int DefaultExplicitTaskBudgetTicks = 600;
+        public const int DefaultExplicitTaskBudgetTicks = AiScheduleDto.DefaultExplicitTaskBudgetTicks;
 
         /// <summary>默认 R3 显式补偿阈值。</summary>
-        public const int DefaultStarvationThreshold = 5;
+        public const int DefaultStarvationThreshold = AiScheduleDto.DefaultStarvationThreshold;
 
         /// <summary>默认 R4 非安全点抢占被拒上限。</summary>
-        public const int DefaultSafePointBlockLimit = 5;
+        public const int DefaultSafePointBlockLimit = AiScheduleDto.DefaultSafePointBlockLimit;
 
         /// <summary>R2 农活连投上限:一次无产出的让位槽之后最多再连投 1 次。</summary>
         public const int FarmContinuationLimit = 2;

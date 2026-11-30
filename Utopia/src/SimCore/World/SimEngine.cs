@@ -293,6 +293,7 @@ namespace SimCore.World
             economyCore.SetMoralityQuery(moralityCore);
             var aiCore = new DomainAi.AICore(world, bus, arena, content, entityCore, worldCore, worldCore,
                 combatCore, farmCore, itemCore, moralityCore);
+            aiCore.ConfigureExplicitTask(DomainAi.ExplicitTaskRules.FromContent(content.AiSchedule));
             var autoCore = new DomainAuto.AutoCore(world, bus, arena, content, entityCore, itemCore, worldCore, farmCore);
             autoCore.SetBreedQuery(breedCore);
             var questCore = new DomainQuest.QuestCore(world, bus, arena, content, entityCore, worldSeed);

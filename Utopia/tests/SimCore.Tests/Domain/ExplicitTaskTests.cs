@@ -375,7 +375,6 @@ namespace SimCore.Tests.Domain
             // 连续 10 个决策机会(AICore 每实体每 UtilityInterval=10 tick 决策一次)。
             ulong tick = FirstDecisionTick(engine, scene.Npc);
             int yieldTicks = 0;
-            string diag = "";
             for (int decision = 0; decision < 10; decision++)
             {
                 AdvanceTo(engine, tick);
@@ -383,12 +382,9 @@ namespace SimCore.Tests.Domain
                 if (yield) yieldTicks++;
                 int g0 = gathered, h0 = harvested;
                 engine.Tick();
-                diag += $"[d{decision} t={tick} y={yield} g{g0}->{gathered} h{h0}->{harvested} " +
-                    $"prio={engine.AI.QueueHeadPriority(scene.Npc)} " +
-                    $"res={engine.ReservedCellOf(scene.Npc)} safe={engine.IsSafePoint(scene.Npc)}] ";
                 // 一个决策槽只能推进一侧:不得「一次两件」把守恒等式刷过去。
                 Assert.False(gathered > g0 && harvested > h0,
-                    $"决策槽 {decision} 同时产出了 gathered 与 harvested | {diag}");
+                    $"决策槽 {decision} 不应同时产出 gathered 与 harvested");
                 tick += (ulong)AICore.UtilityInterval;
             }
 
@@ -396,10 +392,9 @@ namespace SimCore.Tests.Domain
             Assert.Equal(2, yieldTicks);
             // 守恒式比单侧精确值更强:每个决策槽恰好消耗 1 次生产(采集或收获)。
             Assert.True(gathered + harvested == 10,
-                $"每个决策槽应恰好 1 次生产:gathered={gathered} harvested={harvested} " +
-                $"npc={scene.Npc.Value} | {diag}");
-            Assert.True(harvested >= 2, $"让位槽应至少收获 2 次,实际 {harvested} | {diag}");
-            Assert.True(gathered >= 6, $"非让位槽应至少采集 6 次,实际 {gathered} | {diag}");
+                $"每个决策槽应恰好 1 次生产:gathered={gathered} harvested={harvested}");
+            Assert.True(harvested >= 2, $"让位槽应至少收获 2 次,实际 {harvested}");
+            Assert.True(gathered >= 6, $"非让位槽应至少采集 6 次,实际 {gathered}");
             Assert.True(harvested > 0, "农活至少推进 1 次(不被派令饿死)");
             Assert.True(gathered > 0, "派令至少推进 1 次(不被农活反向饿死)");
         }
@@ -425,13 +420,8 @@ namespace SimCore.Tests.Domain
                 ulong first = FirstDecisionTick(engine, npc);
                 AdvanceTo(engine, first);
                 engine.Tick();
-                Cell npcPos = engine.World.Get<CompPosition>(npc).Cell;
                 Assert.True(done.Count > 0,
-                    $"diag3a: tick={engine.TickCount} first={first} decisions? " +
-                    $"id={npc.Value} bucket={npc.Value % 10} " +
-                    $"sim={engine.WorldCore.IsCellSimulated(npcPos)} pos={npcPos} player={engine.World.Get<CompPosition>(engine.Player).Cell} " +
-                    $"prio={engine.AI.QueueHeadPriority(npc)} hasTask={engine.AI.HasTask(npc, TaskTypes.Gather)} " +
-                    $"sched={engine.AI.ScheduleState(npc)}");
+                    "工作区内无可取目标时,首个决策 tick 应以 NoTarget 终止并广播 0x198");
                 Assert.Single(done);
                 Assert.False(done[0].Success);
                 Assert.Equal(ExplicitDropReasons.NoTarget, done[0].Reason);
@@ -502,29 +492,16 @@ namespace SimCore.Tests.Domain
 
                 ulong start = engine.TickCount;
                 ulong tick = FirstDecisionTick(engine, npc);
-                string diag = "";
                 while (done.Count == 0 && engine.TickCount - start < 700)
                 {
                     AdvanceTo(engine, tick);
                     engine.Tick();
-                    diag += $"[d t={tick} pr={engine.AI.QueueHeadPriority(npc)} " +
-                        $"att={engine.ExplicitAttemptsOf(npc)} fail={engine.TargetFailureCount(bare)} " +
-                        $"cool={engine.IsTargetCoolingDown(bare)} skip={engine.IsTargetSkipped(bare)} " +
-                        $"res={engine.ReservedCellOf(npc)} npc={engine.World.Get<CompPosition>(npc).Cell}] ";
                     tick += (ulong)AICore.UtilityInterval;
                 }
                 Assert.Single(done);
                 Assert.False(done[0].Success);
                 Assert.True(done[0].Reason == ExplicitDropReasons.Unreachable,
-                    $"diag3c: expected Unreachable(3) actual {done[0].Reason} | {diag} " +
-                    $"attempts={engine.ExplicitAttemptsOf(npc)} " +
-                    $"fail={engine.TargetFailureCount(bare)} cool={engine.IsTargetCoolingDown(bare)} " +
-                    $"skip={engine.IsTargetSkipped(bare)} pr={engine.AI.QueueHeadPriority(npc)} " +
-                    $"has={engine.AI.HasTask(npc, TaskTypes.Gather)} " +
-                    $"npc={engine.World.Get<CompPosition>(npc).Cell} tree={bare} " +
-                    $"dist={GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, bare)} " +
-                    $"inArea={engine.WorldCore.IsCellInWorkAreaOf(npc, bare)} " +
-                    $"ticks={engine.TickCount - start}");
+                    $"走不到的目标应以 Unreachable(3) 终止,实际 reason={done[0].Reason}");
                 Assert.True(engine.TickCount - start <= 600, "应在 600 tick 预算内终止");
                 // 语义:显式派令已丢弃(上面 Single + Unreachable 已证明 0x198 发出);
                 // 同一 tick 的 TickNpc 继续走自主分支——农户已绑定工作区且区内仍有可采目标,
@@ -657,26 +634,13 @@ namespace SimCore.Tests.Domain
             // 农夫自带 18 份种子,收完 3 块成熟地后还会补种/浇水直到 MaxNpcFarmPlots,
             // 因此农活会持续一段决策槽;窗口放宽到 30 个决策,确保农活空闲后采集能拿到槽位。
             ulong tick = firstDecision + (ulong)AICore.UtilityInterval;
-            string diag = "";
             for (int decision = 0; decision < 30; decision++)
             {
                 AdvanceTo(engine, tick);
-                int g0 = gathered, h0 = harvested;
                 engine.Tick();
-                Cell t0 = scene.Trees[0], t1 = scene.Trees[1];
-                diag += $"[d{decision} t={tick} g{g0}->{gathered} h{h0}->{harvested} " +
-                    $"hasTask={engine.AI.HasTask(scene.Npc, TaskTypes.Gather)} " +
-                    $"prio={engine.AI.QueueHeadPriority(scene.Npc)} " +
-                    $"reserved={engine.ReservedCellOf(scene.Npc)} " +
-                    $"mature={CountMature(engine, scene.Plots)} plots={engine.FarmPlots.PlotCount} " +
-                    $"pos={engine.World.Get<CompPosition>(scene.Npc).Cell} " +
-                    $"t0={t0}/cd={engine.IsTargetCoolingDown(t0)}/fc={engine.TargetFailureCount(t0)}/blk={engine.WorldCore.GetBlock(t0)} " +
-                    $"t1={t1}/cd={engine.IsTargetCoolingDown(t1)}/fc={engine.TargetFailureCount(t1)}/blk={engine.WorldCore.GetBlock(t1)}] ";
                 tick += (ulong)AICore.UtilityInterval;
             }
-            Assert.True(gathered > 0,
-                $"无显式任务时自动采集任务仍应照常执行 | trees={scene.Trees[0]},{scene.Trees[1]} " +
-                $"npcStart={engine.World.Get<CompPosition>(scene.Npc).Cell} | {diag}");
+            Assert.True(gathered > 0, "无显式任务时自动采集任务仍应照常执行");
             Assert.Equal(0, engine.AI.QueueHeadPriority(scene.Npc));
         }
 
