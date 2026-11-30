@@ -103,55 +103,29 @@ namespace SimCore.Tests.Domain
 
         // ==================== 11. R2:连投不绕过安全点 ====================
 
-        /// <summary>地块 7~8 格(第一槽只移动)、树 6~7 格且与地块同向(移动中仍够得着)。</summary>
-        private static bool TryFindContinuationScene(SimEngine engine, Cell anchor,
-            out Cell npcCell, out Cell plotCell, out Cell treeCell)
-        {
-            npcCell = default;
-            plotCell = default;
-            treeCell = default;
-            List<Cell> grass = GrassCells(engine, anchor, 12);
-            for (int i = 0; i < grass.Count; i++)
-            {
-                // 唯一可采目标必须是我们放的那棵树。
-                if (TryFindGatherable(engine, grass[i], AICore.GatherSearchRadius, out _)) continue;
-                for (int j = 0; j < grass.Count; j++)
-                {
-                    if (i == j) continue;
-                    int dp = GridMath.Chebyshev(grass[i], grass[j]);
-                    if (dp < 7 || dp > 8) continue;
-                    for (int k = 0; k < grass.Count; k++)
-                    {
-                        if (k == i || k == j) continue;
-                        int dt = GridMath.Chebyshev(grass[i], grass[k]);
-                        if (dt < 6 || dt > 7) continue;
-                        if (GridMath.Chebyshev(grass[j], grass[k]) > 3) continue;
-                        npcCell = grass[i];
-                        plotCell = grass[j];
-                        treeCell = grass[k];
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         [Fact]
         public void 派令_连投不绕过安全点()
         {
             // 第一槽 farm 只走向远处地块(无产出)→ FarmNoProgressStreak=1;
             // 后续连投落在「显式动作在途」的非安全点,必须被拒并计 BlockedPreemptCount。
+            // 显式布置:8×2 草地矩形,NPC(0,0)/成熟地块(7,0)/树(6,1)。
+            // 树在 NPC 6 格、离地块 1 格 → 走向地块途中仍在采集半径内。
             var rules = new ExplicitTaskRules(yieldPeriod: 2, maxAttempts: 32,
                 idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 20);
             SimEngine engine = NewEngine(rules);
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindContinuationScene(engine, bare, out Cell npcCell, out Cell plotCell,
-                out Cell treeCell), "应找到「地块 7~8 格 + 树 6~7 格同向」的场景");
+            Cell anchor = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+            Assert.True(TryFindGrassLot(engine, anchor, 8, 2, _ => true, out Cell lot),
+                "应找到 8×2 空草地");
+            Cell npcCell = lot;
+            Cell plotCell = new Cell(lot.X + 7, lot.Y);
+            Cell treeCell = new Cell(lot.X + 6, lot.Y + 1);
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
             int[] plots = PlantMatureCrops(engine, new List<Cell> { plotCell });
             Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
             engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
             EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+            Assert.Equal(npcCell, engine.World.Get<CompPosition>(npc).Cell); // 布置坐标未被出生点偏移改写
             Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
 
             // 对齐到让位槽:第一槽必须是 farm,才会产生「无产出连投」。
@@ -173,38 +147,127 @@ namespace SimCore.Tests.Domain
             });
             AssignExplicit(engine, npc, TaskTypes.Gather);
 
-            bool sawBlocked = false, sawFarmAfterSafe = false, sawUnsafe = false;
+            bool sawBlocked = false, sawFarmAfterUnsafe = false, sawUnsafe = false;
             ulong tick = FirstDecisionTick(engine, npc);
             for (int decision = 0; decision < 60; decision++)
             {
                 AdvanceTo(engine, tick);
                 int streak = engine.FarmNoProgressStreakOf(npc);
+                int skip = engine.ExplicitSkippedStreakOf(npc);
                 bool safeBefore = engine.IsSafePoint(npc);
                 int blkBefore = engine.BlockedPreemptCountOf(npc);
                 bool hadTask = engine.AI.QueueHeadPriority(npc) > 0;
                 bool continuation = streak > 0 && streak < AICore.FarmContinuationLimit;
                 engine.Tick();
                 int blkAfter = engine.BlockedPreemptCountOf(npc);
-                int streakAfter = engine.FarmNoProgressStreakOf(npc);
+                int skipAfter = engine.ExplicitSkippedStreakOf(npc);
                 bool stillExplicit = engine.AI.QueueHeadPriority(npc) > 0;
-                // farm 槽会把 streak 从 1 推到 2(无产出)或清零(有产出);被拒的连投保持 1。
-                bool farmRan = streakAfter != streak;
+                // 只有 farm 槽会累加 R3 债务(ExplicitSkippedStreak);显式槽(含 R4 非安全点
+                // 回落)不累加。用 streak 变化判定会误判:回落路径现在会清连投债务。
+                bool farmRan = skipAfter > skip;
                 if (hadTask && stillExplicit && continuation && !safeBefore)
                 {
                     sawUnsafe = true;
                     // 删掉 `if (wantFarm && !safePoint)`(改回只拦 R1)→ 连投直接 RunFarmSlot,
                     // farmRan 为真、blk 不涨,两条断言都红。
-                    Assert.False(farmRan, $"连投不得在非安全点抢占 farm(t={tick} {streak}->{streakAfter})");
+                    Assert.False(farmRan, $"连投不得在非安全点抢占 farm(t={tick} {skip}->{skipAfter})");
                     Assert.True(blkAfter > blkBefore, $"非安全点连投应计一次抢占被拒(t={tick})");
+                    // 删除 RunExplicitSlot 顶部的 `f.FarmNoProgressStreak = 0;` → 债务不清,
+                    // continuation 永真、每个决策都撞 R4;本断言当场红。
+                    Assert.Equal(0, engine.FarmNoProgressStreakOf(npc));
                     sawBlocked = true;
                 }
-                if (sawUnsafe && hadTask && stillExplicit && continuation && safeBefore && farmRan)
-                    sawFarmAfterSafe = true;
+                // 新口径:被拒不执行 farm、而是执行显式槽,故农活链在此断开——恢复的应是
+                // 「安全点上让位 farm 照常拿槽」,而不是旧的「continuation 跨过显式槽续投」。
+                if (sawUnsafe && hadTask && stillExplicit && safeBefore && farmRan)
+                    sawFarmAfterUnsafe = true;
+                Console.WriteLine($"[t11] d={decision} t={tick} safe={safeBefore} streak={streak} cont={continuation} had={hadTask} still={stillExplicit} blk={blkBefore}->{blkAfter} skip={skip}->{skipAfter} farmRan={farmRan}");
                 tick += (ulong)AICore.UtilityInterval;
             }
 
             Assert.True(sawBlocked, "应观察到非安全点上的连投被拒");
-            Assert.True(sawFarmAfterSafe, "非安全点解除后应恢复连投(同一 farm 动作链)");
+            Assert.True(sawFarmAfterUnsafe, "非安全点解除后 farm 应恢复拿槽(不得被 R4 永久饿死)");
+        }
+
+        // ==================== 11b. R4 非安全点回落不得累积连投债务 ====================
+
+        [Fact]
+        public void 派令_非安全点回落不累积连投债务()
+        {
+            // 首槽是「只移动、无产出」的让位 farm 槽 → FarmNoProgressStreak=1;
+            // 之后实体持续处于非安全点(已预留 + 走向显式目标)。若非安全点回落不清债务,
+            // continuation 永真 → 每个决策都走 BlockPreemption,2 个决策即达限,
+            // 一个只是正常行走的显式任务会被 R4 以 Timeout 误终止。
+            // 上限压到 2、窗口压到 6 个决策:只依赖「首槽后连续 2 个非安全点决策」,
+            // 不赌移动速度/到达相位。让位周期拉到 20,保证 6 个决策的窗口内没有 R1 让位槽,
+            // 被拒计数只可能来自 R2 债务(否则 R1 也会计一次,混淆被测路径)。
+            // 显式布置:8×2 草地矩形,NPC(0,0)/成熟地块(4,0)/树(7,1)。
+            // 地块 4 格 → farm 槽只移动不产出;树离 NPC 7 格、离地块 3 格 → 移动中仍够得着。
+            var rules = new ExplicitTaskRules(yieldPeriod: 20, maxAttempts: 32,
+                idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 2);
+            SimEngine engine = NewEngine(rules);
+            Cell anchor = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+            Assert.True(TryFindGrassLot(engine, anchor, 8, 2, _ => true, out Cell lot),
+                "应找到 8×2 空草地");
+            Cell npcCell = lot;
+            Cell plotCell = new Cell(lot.X + 4, lot.Y);
+            Cell treeCell = new Cell(lot.X + 7, lot.Y + 1);
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
+            Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
+            PlantMatureCrops(engine, new List<Cell> { plotCell });
+            Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
+            engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
+            EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+            Assert.True(npc.IsValid);
+            Assert.Equal(npcCell, engine.World.Get<CompPosition>(npc).Cell); // 布置坐标未被出生点偏移改写
+
+            // 未绑定 + 未派令的农夫不动作:利用这几拍把下一次决策对齐到让位槽,
+            // 保证第一个显式决策槽就是 farm(否则记录不到「无产出连投」)。
+            ulong first = FirstDecisionTick(engine, npc);
+            for (int guard = 0; guard < rules.YieldPeriod * 2
+                && !IsYieldTick(first, npc, rules.YieldPeriod); guard++)
+            {
+                AdvanceTo(engine, first);
+                engine.Tick();
+                first = FirstDecisionTick(engine, npc);
+            }
+            Assert.True(IsYieldTick(first, npc, rules.YieldPeriod), "应能对齐到让位槽");
+
+            Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
+            List<Completed> done = SubscribeCompleted(engine);
+            AssignExplicit(engine, npc, TaskTypes.Gather);
+
+            int unsafeStarts = 0, blockedIncreases = 0;
+            ulong tick = FirstDecisionTick(engine, npc);
+            for (int decision = 0; decision < 6; decision++)
+            {
+                AdvanceTo(engine, tick);
+                bool safeBefore = engine.IsSafePoint(npc);
+                int blkBefore = engine.BlockedPreemptCountOf(npc);
+                engine.Tick();
+                int blkAfter = engine.BlockedPreemptCountOf(npc);
+                if (!safeBefore) unsafeStarts++;
+                if (blkAfter > blkBefore)
+                {
+                    blockedIncreases++;
+                    // 非安全点回落路径执行了显式槽 → 连投债务必须当场清零,否则下一次决策
+                    // continuation 仍为真、继续撞 R4(每个决策 +1,2 个决策即达限)。
+                    Assert.Equal(0, engine.FarmNoProgressStreakOf(npc));
+                }
+                if (decision == 0)
+                    Assert.Equal(1, engine.FarmNoProgressStreakOf(npc)); // 场景前提:首槽无产出
+                tick += (ulong)AICore.UtilityInterval;
+            }
+
+            Assert.True(unsafeStarts >= 2,
+                $"前提:首槽后应至少连续 2 个决策处于非安全点,实际 {unsafeStarts}/6");
+            Assert.True(blockedIncreases >= 1, "非安全点上的 R2 连投应被拒一次");
+            // 删掉 RunExplicitSlot 顶部的 `f.FarmNoProgressStreak = 0;`(非安全点回落不清债务)
+            // → continuation 永真,拒绝计数每个决策 +1,2 个决策达限 → 本断言与下一条红。
+            Assert.True(blockedIncreases <= 2,
+                $"拒绝计数不得每个决策都增长(实际 {blockedIncreases}/6 个决策)");
+            Assert.True(done.Count == 0, "正常行走的显式任务不得被 R4 误终止");
+            Assert.Equal(AICore.ExplicitTaskPriority, engine.AI.QueueHeadPriority(npc));
         }
 
         // ==================== 12. R3:默认阈值下真实触发 ====================
