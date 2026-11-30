@@ -181,7 +181,6 @@ namespace SimCore.Tests.Domain
                 // 「安全点上让位 farm 照常拿槽」,而不是旧的「continuation 跨过显式槽续投」。
                 if (sawUnsafe && hadTask && stillExplicit && safeBefore && farmRan)
                     sawFarmAfterUnsafe = true;
-                Console.WriteLine($"[t11] d={decision} t={tick} safe={safeBefore} streak={streak} cont={continuation} had={hadTask} still={stillExplicit} blk={blkBefore}->{blkAfter} skip={skip}->{skipAfter} farmRan={farmRan}");
                 tick += (ulong)AICore.UtilityInterval;
             }
 

@@ -74,7 +74,18 @@ namespace SimCore.Content
                     if (role < 1 || role > 3) { errors.Add($"{file}: role 越界 {role}"); continue; }
                     string[] truths = ReadLines(e, "truths");
                     string[] lies = ReadLines(e, "lies");
-                    Fp32 lie = OptFp(e, "lie_chance", Fp32.FromRatio(1, 10), errors, file);
+                    // OptFp 的字符串("abc")与超量程数值路径会抛 SimException(不是
+                    // JsonException),逃出本方法的 catch 会让 ContentDB.Load 直接抛错,
+                    // 违背「记入 Errors、不拒绝启动」口径:记错并回落到默认 1/10。
+                    Fp32 lie = Fp32.FromRatio(1, 10);
+                    try
+                    {
+                        lie = OptFp(e, "lie_chance", lie, errors, file);
+                    }
+                    catch (SimException ex)
+                    {
+                        errors.Add($"{file}: role {role} lie_chance 非法({ex.Message})");
+                    }
                     if (truths.Length == 0) errors.Add($"{file}: role {role} truths 为空");
                     if (lie.Raw < 0 || lie.Raw > Fp32.OneRaw) errors.Add($"{file}: role {role} lie_chance 越界");
                     _npcInfo[(byte)role] = new NpcInfoDto((byte)role, truths, lies, lie);

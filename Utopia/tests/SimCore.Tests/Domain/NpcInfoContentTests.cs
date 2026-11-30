@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using SimCore.Content;
+using SimCore.Infra;
 using Xunit;
 
 namespace SimCore.Tests.Domain
@@ -102,6 +103,33 @@ namespace SimCore.Tests.Domain
                     "{\"roles\":[\"farmer\"]}");
                 ContentDB db = ContentDB.Load(data);
                 Assert.Contains(db.Errors, e => e.Contains("roles 元素必须是对象"));
+            }
+            finally
+            {
+                if (Directory.Exists(data)) Directory.Delete(data, true);
+            }
+        }
+        [Fact]
+        public void 角色表_lie_chance畸形时记错误不拒绝启动()
+        {
+            string data = NewTempDataDir();
+            try
+            {
+                CopyDir(DataDir(), data);
+                // 旧实现:OptFp → Fp32.Parse/FromDecimal 抛 SimException(不是 JsonException),
+                // 逃出 LoadNpcRoles 的 catch 后从 ContentDB.Load 直接抛出,启动被拒绝。
+                // role 1 = 畸形字符串;role 2 = 超量程数值(decimal 可解析、定点数越界)。
+                File.WriteAllText(Path.Combine(data, "npc_info", "roles.json"),
+                    "{\"roles\":["
+                    + "{\"role\":1,\"truths\":[\"a\"],\"lies\":[\"b\"],\"lie_chance\":\"abc\"},"
+                    + "{\"role\":2,\"truths\":[\"c\"],\"lies\":[\"d\"],\"lie_chance\":999999999}]}");
+                ContentDB db = ContentDB.Load(data);
+                Assert.Contains(db.Errors, e => e.Contains("role 1") && e.Contains("lie_chance"));
+                Assert.Contains(db.Errors, e => e.Contains("role 2") && e.Contains("lie_chance"));
+                // 非法值回落默认 1/10,同元素其余字段仍生效(不丢整条角色)。
+                Assert.True(db.TryGetNpcInfo(1, out NpcInfoDto role1));
+                Assert.Equal(Fp32.FromRatio(1, 10).Raw, role1.LieChance.Raw);
+                Assert.NotEmpty(role1.Truths);
             }
             finally
             {
