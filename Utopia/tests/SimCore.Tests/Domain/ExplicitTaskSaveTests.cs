@@ -71,6 +71,22 @@ namespace SimCore.Tests.Domain
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
                 Assert.True(engine.WorldCore.TryBindTeammate(area.Id, npc));
+
+                // 让农民有「就地可做」的农活:脚下 2 格内放几块成熟作物。否则只移动的
+                // 农活槽会留下农场路径,R4 安全点约束下农民会沿旧路径走远、把目标甩出
+                // 搜索半径(本用例关心的是预算累计,不该被离场干扰)。
+                var nearPlots = new List<Cell>();
+                foreach (Cell c in GrassCells(engine, npcCell, 2))
+                {
+                    if (!engine.WorldCore.IsCellInWorkAreaOf(npc, c)) continue;
+                    if (engine.FarmPlots.PlotIdAtCell(c) != 0) continue;
+                    nearPlots.Add(c);
+                    if (nearPlots.Count == 4) break;
+                }
+                Assert.True(nearPlots.Count >= 2, $"脚下应能放下至少 2 块成熟作物,实际 {nearPlots.Count}");
+                PlantMatureCrops(engine, nearPlots);
+                engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y));
+
                 List<Completed> done = SubscribeCompleted(engine);
                 AssignExplicit(engine, npc, TaskTypes.Gather);
 

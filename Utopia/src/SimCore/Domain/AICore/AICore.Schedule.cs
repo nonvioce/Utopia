@@ -75,9 +75,11 @@ namespace SimCore.Domain.AICore
     /// <see cref="ExplicitTaskRules.YieldPeriod"/> 个决策让位农活一次;失败尝试数 /
     /// 无进展时长双预算兜底终止。§4 的防饿死规则:
     /// <list type="bullet">
-    /// <item>R2 农活连投:让位槽执行了农活但未产出生产事件 → 下一决策点再给 farm 一次(上限 2)。</item>
-    /// <item>R3 显式补偿:连续 N 槽被 farm 拿走 → 下一决策点强制显式并清零。</item>
-    /// <item>R4 安全点约束:R2/R3 的抢占只在 <see cref="IsSafePoint"/> 为真时生效;非安全点计数,
+    /// <item>R2 农活连投:让位槽执行了农活但未产出生产事件 → 下一决策点再给 farm 一次(上限 2);
+    /// 连投严格紧邻同一条农活动作链(任何调度选择显式槽即清零),且同样受安全点约束。</item>
+    /// <item>R3 显式补偿:自上次显式任务取得进展以来被 farm 累计拿走 N 槽 → 强制一次显式槽并清零
+    /// (累计口径,不要求连续;默认 N=5)。</item>
+    /// <item>R4 安全点约束:R1/R2/R3 的抢占只在 <see cref="IsSafePoint"/> 为真时生效;非安全点计数,
     /// 达限按 <see cref="ExplicitDropReasons.Timeout"/> 终止当前派令。</item>
     /// </list>
     /// 三个计数(<see cref="ScheduleFairness"/>)全部瞬态,不进存档。
@@ -128,7 +130,10 @@ namespace SimCore.Domain.AICore
         {
             /// <summary>连续「给了 farm 槽但没产出生产动作」的次数(R2;上限 2)。</summary>
             public byte FarmNoProgressStreak;
-            /// <summary>连续「farm 拿走槽位」的次数(R3)。</summary>
+            /// <summary>
+            /// R3 累计口径:自上次显式任务取得进展(或 R3 补偿执行显式槽)以来,
+            /// 被 farm 拿走的槽位数。与「连续」无关,跨显式槽累计。
+            /// </summary>
             public byte ExplicitSkippedStreak;
             /// <summary>因非安全点而无法抢占的次数(R4)。</summary>
             public byte BlockedPreemptCount;
@@ -159,8 +164,19 @@ namespace SimCore.Domain.AICore
         /// <summary>
         /// 注入调度参数(B2b-1c S2 接缝;S3 由 <c>data/npc_info/ai_schedule.json</c> 调用)。
         /// 只影响之后的决策,不重置在途预算。
+        /// <para>非法入参(<c>default(ExplicitTaskRules)</c> 等全零规则,或任一阈值 &lt;= 0)
+        /// 一律回落到 <see cref="ExplicitTaskRules.Default"/>,避免 <c>% 0</c> 打崩 tick。</para>
         /// </summary>
-        public void ConfigureExplicitTask(in ExplicitTaskRules rules) => _explicitRules = rules;
+        public void ConfigureExplicitTask(in ExplicitTaskRules rules)
+        {
+            if (rules.YieldPeriod <= 0 || rules.MaxAttempts <= 0 || rules.IdleTimeoutTicks <= 0
+                || rules.StarvationThreshold <= 0 || rules.SafePointBlockLimit <= 0)
+            {
+                _explicitRules = ExplicitTaskRules.Default;
+                return;
+            }
+            _explicitRules = rules;
+        }
 
         /// <summary>诊断:当前派令连续失败尝试数(无条目 = 0)。</summary>
         public int ExplicitAttemptsOf(EntityId id)
@@ -241,30 +257,45 @@ namespace SimCore.Domain.AICore
             bool yieldSlot = (_tick / (ulong)UtilityInterval + id.Value)
                 % (ulong)_explicitRules.YieldPeriod == 0;
 
+            // R4:本槽在安全点完成了槽位归属判定即清零拒绝计数,与农活是否找到活无关。
+            // (旧实现只在 TickFarmer 成功后清,导致「安全点但无农活/石头工作区」时计数永不清零。)
+            bool safePoint = IsSafePoint(id);
+            if (safePoint && f.BlockedPreemptCount != 0)
+            {
+                f.BlockedPreemptCount = 0;
+                _fairness[id] = f;
+            }
+
             // R3 先于 R2:显式侧债务优先补偿,否则 R2 连投会把显式饿死。
             bool explicitDebt = f.ExplicitSkippedStreak >= _explicitRules.StarvationThreshold;
             bool continuation = !explicitDebt && f.FarmNoProgressStreak > 0
                 && f.FarmNoProgressStreak < FarmContinuationLimit;
             bool wantFarm = continuation || (!explicitDebt && yieldSlot);
 
-            if (wantFarm && !continuation && !IsSafePoint(id))
+            if (wantFarm && !safePoint)
             {
-                // R4:非安全点不抢占;连续被拒达上限 = 卡在不可打断状态 → Timeout。
+                // R4:R1 让位与 R2 连投都不得在非安全点抢占在途动作;
+                // 连续被拒达上限 = 卡在不可打断状态 → Timeout。
                 return BlockPreemption(id, ref f, fallbackFarm: false);
             }
 
             if (wantFarm)
             {
-                if (RunFarmSlot(id, ref f, preemption: !continuation)) return true;
+                if (RunFarmSlot(id, ref f)) return true;
                 // 区里没有农活:落回显式,连投债务清除。
                 f.FarmNoProgressStreak = 0;
                 _fairness[id] = f;
             }
-            else if (explicitDebt)
+            else
             {
-                if (!IsSafePoint(id)) return BlockPreemption(id, ref f, fallbackFarm: true);
-                f.ExplicitSkippedStreak = 0; // R3 已补偿
-                f.BlockedPreemptCount = 0;   // 抢占成功,拒绝计数清零
+                // 调度选择显式槽:连投债务在此终止(严格紧邻同一条农活动作链)。
+                f.FarmNoProgressStreak = 0;
+                if (explicitDebt)
+                {
+                    if (!safePoint) return BlockPreemption(id, ref f, fallbackFarm: true);
+                    f.ExplicitSkippedStreak = 0; // R3 已补偿
+                    f.BlockedPreemptCount = 0;   // 抢占成功,拒绝计数清零
+                }
                 _fairness[id] = f;
             }
 
@@ -273,13 +304,11 @@ namespace SimCore.Domain.AICore
 
         /// <summary>
         /// 执行一个 farm 槽。返回 false = 区内没有农活(调用方落回显式)。
-        /// <paramref name="preemption"/> = true 表示从显式侧抢来的槽位(安全点已校验),
-        /// 成功即清零 R4 拒绝计数;连投(同一 farm 动作链延续)不算抢占。
+        /// 每次 farm 拿走一个槽位都累加 R3 债务(累计口径,跨显式槽累计)。
         /// </summary>
-        private bool RunFarmSlot(EntityId id, ref ScheduleFairness f, bool preemption)
+        private bool RunFarmSlot(EntityId id, ref ScheduleFairness f)
         {
             if (!TickFarmer(id, out bool produced)) return false;
-            if (preemption) f.BlockedPreemptCount = 0;
             f.ExplicitSkippedStreak = (byte)Math.Min(f.ExplicitSkippedStreak + 1, (byte)255);
             f.FarmNoProgressStreak = produced
                 ? (byte)0
@@ -291,16 +320,12 @@ namespace SimCore.Domain.AICore
 
         /// <summary>
         /// 执行一个显式槽:显式动作优先;任务已结束(返回 false)时按原行为回农活。
-        /// 显式拿到槽位 → 清零 R3 债务。
+        /// R3 债务只在显式任务**取得进展**时清零(见 <see cref="ClearExplicitAttempts"/>),
+        /// 单纯执行一次尝试不重置累计口径,否则默认阈值下永远触发不到。
         /// </summary>
         private bool RunExplicitSlot(EntityId id, ref ScheduleFairness f)
         {
             if (!TickTask(id)) return TickFarmer(id);
-            if (f.ExplicitSkippedStreak != 0)
-            {
-                f.ExplicitSkippedStreak = 0;
-                _fairness[id] = f;
-            }
             MarkExplicitAction(id);
             return true;
         }
@@ -320,7 +345,7 @@ namespace SimCore.Domain.AICore
                 return true;
             }
             _fairness[id] = f;
-            if (fallbackFarm && RunFarmSlot(id, ref f, preemption: false)) return true;
+            if (fallbackFarm && RunFarmSlot(id, ref f)) return true;
             return RunExplicitSlot(id, ref f);
         }
 
@@ -428,11 +453,19 @@ namespace SimCore.Domain.AICore
         private void ClearExplicitAttempts(EntityId id, bool explicitAction)
         {
             if (!explicitAction) return;
-            if (!_explicitBudget.TryGetValue(id, out ExplicitBudget budget)) return;
-            budget.Attempts = 0;
-            budget.LastFailReason = ExplicitDropReasons.None;
-            budget.LastProgressTick = _tick;
-            _explicitBudget[id] = budget;
+            if (_explicitBudget.TryGetValue(id, out ExplicitBudget budget))
+            {
+                budget.Attempts = 0;
+                budget.LastFailReason = ExplicitDropReasons.None;
+                budget.LastProgressTick = _tick;
+                _explicitBudget[id] = budget;
+            }
+            // R3 累计口径的起点:显式任务真正取得进展才清零饥饿债务。
+            if (_fairness.TryGetValue(id, out ScheduleFairness f) && f.ExplicitSkippedStreak != 0)
+            {
+                f.ExplicitSkippedStreak = 0;
+                _fairness[id] = f;
+            }
         }
 
         /// <summary>记下显式任务的当前目标格(§4.3 ③;自动任务不参与安全点判定)。</summary>

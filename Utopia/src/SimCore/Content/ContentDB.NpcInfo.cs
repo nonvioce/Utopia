@@ -25,17 +25,19 @@ namespace SimCore.Content
             _npcInfo.Clear();
             _aiSchedule = AiScheduleDto.Default;
             if (!files.TryGetValue("npc_info", out List<string>? list) || list.Count == 0) return;
-            // 同目录多文件:B2b-1c 的 ai_schedule.json 与 roles.json 共用 npc_info 表组,
-            // 按文件名分流,不新建加载器。其余文件保持旧行为(按 roles 表解析)。
+            // 同目录多文件:B2b-1c 的 ai_schedule.json 与 roles.json 共用 npc_info 表组。
+            // 按文件名白名单解析,其余文件(说明/扩展/临时文件)一律跳过——不因目录里
+            // 多了一个无关 json 就记 hard error 拒绝启动。
             for (int i = 0; i < list.Count; i++)
             {
                 string file = list[i];
-                if (Path.GetFileName(file) == "ai_schedule.json")
+                string name = Path.GetFileName(file);
+                if (name == "ai_schedule.json")
                 {
                     _aiSchedule = ParseAiSchedule(file);
                     continue;
                 }
-                LoadNpcRoles(file, errors);
+                if (name == "roles.json") LoadNpcRoles(file, errors);
             }
         }
 
@@ -44,6 +46,11 @@ namespace SimCore.Content
             try
             {
                 using JsonDocument doc = JsonDocument.Parse(File.ReadAllBytes(file));
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    errors.Add($"{file}: 根节点必须是对象");
+                    return;
+                }
                 if (!doc.RootElement.TryGetProperty("roles", out JsonElement arr)
                     || arr.ValueKind != JsonValueKind.Array)
                 {
@@ -79,6 +86,13 @@ namespace SimCore.Content
             {
                 using JsonDocument doc = JsonDocument.Parse(File.ReadAllBytes(file));
                 JsonElement e = doc.RootElement;
+                // 根不是对象时 TryGetProperty 会抛 InvalidOperationException(不是 JsonException),
+                // 逃出 catch 会让 SimEngine.Create 直接抛错——违背「回落默认、不拒绝启动」契约。
+                if (e.ValueKind != JsonValueKind.Object)
+                {
+                    SimLog.Warn($"{file}: 根节点不是对象,使用默认调度参数");
+                    return AiScheduleDto.Default;
+                }
                 return new AiScheduleDto(
                     OptInt(e, "explicitYieldPeriod", d.ExplicitYieldPeriod),
                     OptInt(e, "maxExplicitAttempts", d.MaxExplicitAttempts),

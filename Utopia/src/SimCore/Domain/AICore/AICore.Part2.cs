@@ -253,8 +253,9 @@ namespace SimCore.Domain.AICore
             }
             if (plotId == 0)
             {
+                // 失败必须带非 0 原因(0 = 未分类/成功;Success=false + Reason=0 自相矛盾)。
                 NoteWork(id, accepted: false);
-                DropTask(id, ref queue, type, success: false);
+                DropTask(id, ref queue, type, success: false, ExplicitDropReasons.NoTarget);
                 return false;
             }
             // §4.3 ③:显式农活任务的目标格(安全点判定移动目标归属)。

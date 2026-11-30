@@ -71,8 +71,12 @@ namespace SimCore.Tests.Domain
                 int plotId = engine.Arena.GetRef<HarvestedPayload>(ev.Payload).PlotId;
                 if (Array.IndexOf(plots, plotId) >= 0) harvested++;
             });
-            engine.Bus.Subscribe(EventIds.PlantRequest, (in SimEvent _) => planted++);
-            engine.Bus.Subscribe(EventIds.WaterRequest, (in SimEvent _) => watered++);
+            // 0x140 PlantRequest / 0x141 WaterRequest 是**定向**事件,Bus.Subscribe 只收广播;
+            // 播种看广播事实 0x146 CropPlanted(按 actor 过滤),浇水看农活地块湿度增量。
+            engine.Bus.Subscribe(EventIds.CropPlanted, (in SimEvent ev) =>
+            {
+                if (engine.Arena.GetRef<CropPlantedPayload>(ev.Payload).Owner == npc) planted++;
+            });
             engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
             {
                 if (engine.Arena.GetRef<GatherResultPayload>(ev.Payload).Actor == npc) gathered++;
@@ -81,12 +85,16 @@ namespace SimCore.Tests.Domain
 
             int maxStreak = 0, consecutive = 0;
             bool prevFarm = false;
+            Fp32 waterJump = Fp32.FromRatio(1, 5); // 0x141 每次补水 2/5
             ulong tick = FirstDecisionTick(engine, npc);
             for (int decision = 0; decision < 12; decision++)
             {
                 AdvanceTo(engine, tick);
-                int h0 = harvested, p0 = planted, w0 = watered, g0 = gathered;
+                int h0 = harvested, p0 = planted, g0 = gathered;
+                Fp32 m0 = engine.FarmPlots.GetMoisture(plots[0]);
                 engine.Tick();
+                int w0 = watered;
+                if (engine.FarmPlots.GetMoisture(plots[0]).Raw - m0.Raw > waterJump.Raw) watered++;
                 // farm 槽:发出农活生产事件,或仍握着农活地块的预留(只移动/只预留)。
                 bool farmSlot = harvested > h0 || planted > p0 || watered > w0
                     || (engine.ReservedCellOf(npc) == plotCell && gathered == g0);
@@ -239,13 +247,17 @@ namespace SimCore.Tests.Domain
 
             // 先把首次决策对齐到非让位槽:先建立「已预留 + 移动中」的中间态,再触发抢占。
             // (此时还没绑工作区,自主农夫不会碰那块作物。)
-            while (true)
+            bool aligned = false;
+            for (int guard = 0; guard < rules.YieldPeriod * 2; guard++)
             {
                 ulong next = FirstDecisionTick(engine, npc);
-                if (!IsYieldTick(next, npc, rules.YieldPeriod)) break;
+                if (!IsYieldTick(next, npc, rules.YieldPeriod)) { aligned = true; break; }
                 AdvanceTo(engine, next);
                 engine.Tick();
             }
+            Assert.True(aligned,
+                $"未能在 {rules.YieldPeriod * 2} 个决策内对齐到非让位槽(npc={npc.Value} " +
+                $"tick={engine.TickCount} period={rules.YieldPeriod})");
 
             Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
             int harvested = 0;
