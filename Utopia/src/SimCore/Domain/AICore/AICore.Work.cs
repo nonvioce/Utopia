@@ -214,6 +214,30 @@ namespace SimCore.Domain.AICore
         }
 
         /// <summary>
+        /// 工作区 + 感知半径内是否还有「可取用」的采集目标(忽略队友占用与短期冷却,
+        /// 排除已放弃格)。B2b-1c:用来区分「有候选但被占」(TargetOccupied)与
+        /// 「搜索半径内根本没有候选」(NoTarget,立即终止);目标在工作区但超出感知半径
+        /// 属于后者,不能算「被占」。
+        /// </summary>
+        private bool HasUsableGatherableNear(EntityId worker, Cell center)
+        {
+            if (!_worldCore.TryGetWorkAreaOf(worker, out _)) return false;
+            int limit = Math.Clamp(GatherSearchRadius, 1, 32);
+            for (int dy = -limit; dy <= limit; dy++)
+            {
+                for (int dx = -limit; dx <= limit; dx++)
+                {
+                    var cell = new Cell(center.X + dx, center.Y + dy);
+                    if (_content.GatherableOfTerrain(_worldQuery.GetBlock(cell)) == 0) continue;
+                    if (!_worldCore.IsCellInWorkAreaOf(worker, cell)) continue;
+                    if (IsTargetSkipped(cell)) continue;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// 按工作区自动持有采集任务(B2b:玩家指派即为队长,无需额外小队指令)。
         /// 已有 Gather 任务或区内无可采目标时不重复派发;任务完成后可再次续派。
         /// </summary>
@@ -260,7 +284,16 @@ namespace SimCore.Domain.AICore
         /// 长时间距离无缩短判定「走不到」:记失败 + 发 0x19A 并返回 false。
         /// </summary>
         private bool MoveToWorkTarget(EntityId id, Cell target, ushort taskType, int reach)
+            => MoveToWorkTarget(id, target, taskType, reach, out _);
+
+        /// <summary>
+        /// <paramref name="unreachable"/> = true 表示本次判定为「走不到」(已记目标失败并
+        /// 发 0x19A),与「仍在行进」区分开,供显式预算记录 Unreachable 原因。
+        /// </summary>
+        private bool MoveToWorkTarget(EntityId id, Cell target, ushort taskType, int reach,
+            out bool unreachable)
         {
+            unreachable = false;
             Cell pos = _world.Get<CompPosition>(id).Cell;
             int dist = GridMath.Chebyshev(pos, target);
             if (dist <= reach)
@@ -287,6 +320,7 @@ namespace SimCore.Domain.AICore
             {
                 // 既没有路径在走、距离又连续 StuckTicks 没有缩短 → 确实走不到。
                 _moveWatch.Remove(id);
+                unreachable = true;
                 NoteTargetFailure(id, target, taskType, WorkFailureReasons.Unreachable, publish: true);
                 return false;
             }

@@ -37,6 +37,22 @@ namespace SimCore.Domain.FarmCore
 
         public bool IsMature(int plotId) => GetPlot(plotId).Mature;
 
+        /// <summary>
+        /// 测试专用:跳过生长日结算,直接把地块置为成熟终态(与
+        /// <see cref="SimEngine.DebugFarmAdvance"/> 同一调试口径,不改变玩法默认)。
+        /// 用于验收场景快速满足「有成熟作物」的前提,避免每条用例空跑数千 tick。
+        /// </summary>
+        public void DebugSetMature(int plotId)
+        {
+            if (!_plots.TryGetValue(plotId, out PlotState? plot) || plot.CropId == 0) return;
+            plot.Mature = true;
+            if (_content.TryGetCrop(plot.CropId, out CropDto crop))
+            {
+                plot.Stage = (byte)crop.Stages.Length;
+                plot.StageProgress = Fp32.One;
+            }
+        }
+
         public int PlotCount => _plots.Count;
 
         public PlotView GetPlotAt(int index)
