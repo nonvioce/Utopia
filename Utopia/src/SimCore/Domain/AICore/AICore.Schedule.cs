@@ -299,7 +299,7 @@ namespace SimCore.Domain.AICore
                 _fairness[id] = f;
             }
 
-            return RunExplicitSlot(id, ref f);
+            return RunExplicitSlot(id);
         }
 
         /// <summary>
@@ -320,11 +320,21 @@ namespace SimCore.Domain.AICore
 
         /// <summary>
         /// 执行一个显式槽:显式动作优先;任务已结束(返回 false)时按原行为回农活。
+        /// 显式槽一经选中(含 <see cref="BlockPreemption"/> 的非安全点回落)即清 R2 连投债务:
+        /// 连投严格紧邻同一条农活动作链,中间隔了一次显式决策就不再算连投。
+        /// 否则「一次无产出 farm 槽 + 持续非安全点」会让 continuation 永真,
+        /// <see cref="ScheduleFairness.BlockedPreemptCount"/> 每个决策 +1,正常行走的
+        /// 显式任务会被 R4 以 Timeout 误终止。
         /// R3 债务只在显式任务**取得进展**时清零(见 <see cref="ClearExplicitAttempts"/>),
         /// 单纯执行一次尝试不重置累计口径,否则默认阈值下永远触发不到。
         /// </summary>
-        private bool RunExplicitSlot(EntityId id, ref ScheduleFairness f)
+        private bool RunExplicitSlot(EntityId id)
         {
+            if (_fairness.TryGetValue(id, out ScheduleFairness f) && f.FarmNoProgressStreak != 0)
+            {
+                f.FarmNoProgressStreak = 0;
+                _fairness[id] = f;
+            }
             if (!TickTask(id)) return TickFarmer(id);
             MarkExplicitAction(id);
             return true;
@@ -346,7 +356,7 @@ namespace SimCore.Domain.AICore
             }
             _fairness[id] = f;
             if (fallbackFarm && RunFarmSlot(id, ref f)) return true;
-            return RunExplicitSlot(id, ref f);
+            return RunExplicitSlot(id);
         }
 
         /// <summary>按原因终止当前队首显式任务(释放占用 → 0x198 → 清瞬态)。</summary>

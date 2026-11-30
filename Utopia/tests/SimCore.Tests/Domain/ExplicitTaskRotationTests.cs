@@ -20,32 +20,58 @@ namespace SimCore.Tests.Domain
     {
         // ==================== 5. R2 农活连投(§4.2) ====================
 
-        /// <summary>npc 脚下草地:目标地块恰好 5 格(需移动 1 槽)、可采集树 ≤2 格。</summary>
-        private static bool TryFindRotationScene(SimEngine engine, Cell anchor,
-            out Cell npcCell, out Cell plotCell, out Cell treeCell)
+        /// <summary>
+        /// 显式布置的基础:在 anchor 附近找一块 width×height 的「未占用自然草地」矩形,
+        /// 用例随后在其固定偏移上放树/开田,不再依赖搜索特定地形组合。
+        /// <paramref name="accept"/> 用于附加场景约束(如浇水格必须不近水)。
+        /// </summary>
+        private static bool TryFindGrassLot(SimEngine engine, Cell anchor, int width, int height,
+            Func<Cell, bool> accept, out Cell origin)
         {
-            npcCell = default;
-            plotCell = default;
-            treeCell = default;
-            List<Cell> grass = GrassCells(engine, anchor, 9);
-            for (int i = 0; i < grass.Count; i++)
+            for (int dy = -48; dy <= 48; dy++)
             {
-                bool hasPlot = false, hasTree = false;
-                Cell plot = default, tree = default;
-                for (int j = 0; j < grass.Count; j++)
+                for (int dx = -48; dx <= 48; dx++)
                 {
-                    if (i == j) continue;
-                    int d = GridMath.Chebyshev(grass[i], grass[j]);
-                    if (!hasPlot && d == 5) { plot = grass[j]; hasPlot = true; continue; }
-                    if (!hasTree && d <= 2) { tree = grass[j]; hasTree = true; }
+                    var o = new Cell(anchor.X + dx, anchor.Y + dy);
+                    if (!IsFreeGrassLot(engine, o, width, height)) continue;
+                    if (!accept(o)) continue;
+                    origin = o;
+                    return true;
                 }
-                if (!hasPlot || !hasTree) continue;
-                npcCell = grass[i];
-                plotCell = plot;
-                treeCell = tree;
-                return true;
             }
+            origin = default;
             return false;
+        }
+
+        private static bool IsFreeGrassLot(SimEngine engine, Cell origin, int width, int height)
+        {
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    var c = new Cell(origin.X + x, origin.Y + y);
+                    engine.WorldCore.EnsureLoaded(c);
+                    if (engine.WorldCore.NaturalBase(c) != DomainWorld.BlockIds.Grass) return false;
+                    if (engine.WorldCore.GetBlock(c) != DomainWorld.BlockIds.Grass) return false;
+                }
+            return true;
+        }
+
+        /// <summary>
+        /// 显式清掉 center 半径内的自然采集物(写 Air 覆盖),保证显式采集任务只会
+        /// 选中用例自己放的那棵树;清出的 Air 格仍可通行,不影响行走路径。
+        /// </summary>
+        private static void ClearGatherablesAround(SimEngine engine, Cell center, int radius)
+        {
+            for (int dy = -radius; dy <= radius; dy++)
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    var c = new Cell(center.X + dx, center.Y + dy);
+                    engine.WorldCore.EnsureLoaded(c);
+                    if (engine.Content.GatherableOfTerrain(engine.WorldCore.GetBlock(c)) == 0) continue;
+                    TestSim.Directed(engine, EventIds.BlockChangeRequest, default, default,
+                        new DomainWorld.BlockChangePayload(c, DomainWorld.BlockIds.Air,
+                            DomainWorld.BlockActions.Remove, default));
+                }
         }
 
         [Fact]
@@ -53,16 +79,44 @@ namespace SimCore.Tests.Domain
         {
             // 场景:唯一成熟地块距 5 格(收获距离 3 → 第一槽只能移动/预留、无生产事件),
             // 树在采集距离内保证显式槽有产出。R2 应让下一个决策点继续给 farm。
+            // 显式布置:6×2 草地矩形,NPC(0,0)/树(2,1)/干燥地块(4,0)/成熟地块(5,0)。
             SimEngine engine = NewEngine();
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindRotationScene(engine, bare, out Cell npcCell, out Cell plotCell,
-                out Cell treeCell), "应找到「地块 5 格 + 树 ≤2 格」的草地场景");
+            Cell anchor = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+            Assert.True(TryFindGrassLot(engine, anchor, 6, 2,
+                o => !engine.WorldCore.NearWater(new Cell(o.X + 4, o.Y), 3), out Cell lot),
+                "应找到 6×2 空草地且 (4,0) 不近水");
+            Cell npcCell = lot;
+            Cell treeCell = new Cell(lot.X + 2, lot.Y + 1);
+            Cell dryCell = new Cell(lot.X + 4, lot.Y);
+            Cell plotCell = new Cell(lot.X + 5, lot.Y);
+            // 唯一可采目标必须是我们放的树:先清掉采集半径内所有天然采集物。
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
+
+            // 评审 #7:plots[0] 是置成熟的地块,TickFarmer 只会收获它(收后移除、湿度归 0),
+            // 永远不会浇水 —— 原来的「湿度增量」信号恒不成立。额外种一块未成熟、且蒸发到
+            // 湿度 < 1/4 的地块,浇水才真能进入 farm 槽,「农活产出」判定才覆盖浇水路径。
+            ushort seed = engine.Content.ItemIdOf("item:wheat_seed");
+            engine.DebugTeleportPlayer(dryCell);
+            engine.GrantItem(engine.Player, seed, 1);
+            TestSim.Directed(engine, EventIds.PlantRequest, engine.Player, engine.Player,
+                new PlantPayload(dryCell, seed));
+            int dryPlot = engine.FarmPlots.PlotIdAtCell(dryCell);
+            Assert.NotEqual(0, dryPlot);
+            Fp32 dryThreshold = Fp32.FromRatio(1, 4);
+            for (int guard = 0; guard < SimClock.TicksPerDay
+                && engine.FarmPlots.GetMoisture(dryPlot).Raw >= dryThreshold.Raw; guard++)
+                engine.Tick();
+            Assert.True(engine.FarmPlots.GetMoisture(dryPlot).Raw < dryThreshold.Raw,
+                $"场景前提:干燥空地应蒸发到湿度 < 1/4,实际 {engine.FarmPlots.GetMoisture(dryPlot)}");
+            Assert.False(engine.FarmPlots.IsMature(dryPlot), "场景前提:浇水地块不得成熟(否则只会被收)");
+
             int[] plots = PlantMatureCrops(engine, new List<Cell> { plotCell });
             Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
             engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
             EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
             Assert.True(npc.IsValid);
+            Assert.Equal(npcCell, engine.World.Get<CompPosition>(npc).Cell); // 布置坐标未被出生点偏移改写
             Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
 
             int harvested = 0, planted = 0, watered = 0, gathered = 0;
@@ -85,16 +139,17 @@ namespace SimCore.Tests.Domain
 
             int maxStreak = 0, consecutive = 0;
             bool prevFarm = false;
-            Fp32 waterJump = Fp32.FromRatio(1, 5); // 0x141 每次补水 2/5
+            // 0x141 每次补水 2/5;阈值取 1/5,避开降雨(每生长间隔 +1/50)噪声。
+            Fp32 waterJump = Fp32.FromRatio(1, 5);
             ulong tick = FirstDecisionTick(engine, npc);
             for (int decision = 0; decision < 12; decision++)
             {
                 AdvanceTo(engine, tick);
                 int h0 = harvested, p0 = planted, g0 = gathered;
-                Fp32 m0 = engine.FarmPlots.GetMoisture(plots[0]);
+                Fp32 m0 = engine.FarmPlots.GetMoisture(dryPlot);
                 engine.Tick();
                 int w0 = watered;
-                if (engine.FarmPlots.GetMoisture(plots[0]).Raw - m0.Raw > waterJump.Raw) watered++;
+                if (engine.FarmPlots.GetMoisture(dryPlot).Raw - m0.Raw > waterJump.Raw) watered++;
                 // farm 槽:发出农活生产事件,或仍握着农活地块的预留(只移动/只预留)。
                 bool farmSlot = harvested > h0 || planted > p0 || watered > w0
                     || (engine.ReservedCellOf(npc) == plotCell && gathered == g0);
@@ -109,6 +164,8 @@ namespace SimCore.Tests.Domain
             // 删 R2 的连投分支(continuation)→ 第二槽回到显式,consecutive=0,红。
             Assert.True(consecutive >= 1, $"应出现连续 2 个 farm 槽,实际 {consecutive}");
             Assert.Equal(1, harvested);
+            // 删掉干燥地块(回到只种成熟地块)→ 浇水永不发生,本断言红。
+            Assert.True(watered > 0, "场景前提:农活链路应真的浇到水(覆盖浇水产出路径)");
         }
 
         // ==================== 6. R4 安全点:终止不留脏状态 ====================
