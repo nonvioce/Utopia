@@ -21,38 +21,86 @@ namespace SimCore.Domain.AICore
         public const byte TargetOccupied = 2;
         /// <summary>走不到(长时间无进展且无路径)。</summary>
         public const byte Unreachable = 3;
-        /// <summary>预算超时(距最后一次生产进展超过 <see cref="AICore.ExplicitTaskBudgetTicks"/>)。</summary>
+        /// <summary>预算超时(无进展超时,或非安全点抢占连续被拒;B2b-1c §4.2 R4)。</summary>
         public const byte Timeout = 4;
+        /// <summary>缺工具(目标要求工具,执行者/工作区都没有)。</summary>
+        public const byte NoTool = 5;
+        /// <summary>工具等级不足(有同类型但等级不够)。</summary>
+        public const byte ToolTier = 6;
     }
 
     /// <summary>
-    /// B2b-1c 显式派令调度:玩家派令(优先级 &gt; 0)优先执行,每
-    /// <see cref="ExplicitYieldPeriod"/> 次决策让位给自主农活一次;失败尝试数 / 无进展时长
-    /// 双预算兜底终止,避免「区内有目标但全被占用」时无限等待(旧行为)。
-    /// 预算判定在 <see cref="DropExhaustedExplicitTask"/> 中完成,必须先于 <c>TickNpc</c>
-    /// 的小队/下班早退执行。
+    /// 显式派令调度参数(B2b-1c §5)。本轮只留注入接缝:默认值与常量一致,
+    /// S3 由 <c>data/npc_info/ai_schedule.json</c> 解析后经
+    /// <see cref="AICore.ConfigureExplicitTask"/> 注入,不得在实现里硬编码新阈值。
+    /// </summary>
+    public readonly struct ExplicitTaskRules
+    {
+        /// <summary>每 N 个决策机会让位 farm 一次(R1;1 = 每槽都让位)。</summary>
+        public readonly int YieldPeriod;
+        /// <summary>连续失败尝试上限(达到即放弃派令)。</summary>
+        public readonly int MaxAttempts;
+        /// <summary>无进展超时(tick)。</summary>
+        public readonly int IdleTimeoutTicks;
+        /// <summary>R3 显式补偿阈值:连续多少槽被 farm 拿走后退还一槽给显式。</summary>
+        public readonly int StarvationThreshold;
+        /// <summary>R4 非安全点抢占连续被拒上限;达限按 <see cref="ExplicitDropReasons.Timeout"/> 终止。</summary>
+        public readonly int SafePointBlockLimit;
+
+        public ExplicitTaskRules(int yieldPeriod, int maxAttempts, int idleTimeoutTicks,
+            int starvationThreshold, int safePointBlockLimit)
+        {
+            YieldPeriod = Math.Clamp(yieldPeriod, 1, 20);
+            MaxAttempts = Math.Clamp(maxAttempts, 1, 32);
+            IdleTimeoutTicks = Math.Clamp(idleTimeoutTicks, 30, 3600);
+            StarvationThreshold = Math.Clamp(starvationThreshold, 1, 20);
+            SafePointBlockLimit = Math.Clamp(safePointBlockLimit, 1, 20);
+        }
+
+        /// <summary>默认参数(与 <see cref="AICore"/> 的 Default* 常量一致)。</summary>
+        public static ExplicitTaskRules Default => new ExplicitTaskRules(
+            AICore.DefaultYieldPeriod, AICore.DefaultMaxExplicitAttempts,
+            AICore.DefaultExplicitTaskBudgetTicks, AICore.DefaultStarvationThreshold,
+            AICore.DefaultSafePointBlockLimit);
+    }
+
+    /// <summary>
+    /// B2b-1c 显式派令调度:玩家派令(优先级 &gt; 0)优先执行,按 R1 相位每
+    /// <see cref="ExplicitTaskRules.YieldPeriod"/> 个决策让位农活一次;失败尝试数 /
+    /// 无进展时长双预算兜底终止。§4 的防饿死规则:
+    /// <list type="bullet">
+    /// <item>R2 农活连投:让位槽执行了农活但未产出生产事件 → 下一决策点再给 farm 一次(上限 2)。</item>
+    /// <item>R3 显式补偿:连续 N 槽被 farm 拿走 → 下一决策点强制显式并清零。</item>
+    /// <item>R4 安全点约束:R2/R3 的抢占只在 <see cref="IsSafePoint"/> 为真时生效;非安全点计数,
+    /// 达限按 <see cref="ExplicitDropReasons.Timeout"/> 终止当前派令。</item>
+    /// </list>
+    /// 三个计数(<see cref="ScheduleFairness"/>)全部瞬态,不进存档。
     ///
-    /// <para><b>让位相位口径</b>:AICore 每实体每 <see cref="UtilityInterval"/> tick 才处理一次
-    /// (id%10 分桶)。若直接用 <c>(tick + id) % 5</c>,同一实体的余数是常量
-    /// (id%5==0 恒让位、否则永不让位),轮转不成立;因此按「本实体的第几次决策」对齐:
-    /// <c>(tick / UtilityInterval + id) % ExplicitYieldPeriod</c> 每 5 个决策机会让位 1 次,
-    /// 并按 id 错开相位——与 1/5 的设计比例一致。</para>
-    ///
-    /// <para>预算只作用于队首为显式任务(优先级 &gt; 0)的实体;瞬态字典,不进存档。</para>
+    /// <para>预算判定在 <see cref="DropExhaustedExplicitTask"/> 中完成,必须先于 <c>TickNpc</c>
+    /// 的小队/下班早退执行。</para>
     /// </summary>
     public sealed partial class AICore
     {
         /// <summary>玩家 assign_task 写入的优先级(自动任务保持 0)。</summary>
         public const byte ExplicitTaskPriority = 1;
 
-        /// <summary>每 N 次决策让位一次给自主农活(1/N;按实体错开相位)。</summary>
-        public const int ExplicitYieldPeriod = 5;
+        /// <summary>默认让位周期(每 N 个决策机会让位 farm 一次)。</summary>
+        public const int DefaultYieldPeriod = 5;
 
-        /// <summary>显式任务累计「选目标失败/预留失败/走不到」上限,先到者终止。</summary>
-        public const int MaxExplicitAttempts = 8;
+        /// <summary>默认连续失败尝试上限。</summary>
+        public const int DefaultMaxExplicitAttempts = 8;
 
-        /// <summary>显式任务「距最后一次生产进展」的最长等待 tick(≈20s @30Hz),先到者终止。</summary>
-        public const int ExplicitTaskBudgetTicks = 600;
+        /// <summary>默认无进展超时(≈20s @30Hz)。</summary>
+        public const int DefaultExplicitTaskBudgetTicks = 600;
+
+        /// <summary>默认 R3 显式补偿阈值。</summary>
+        public const int DefaultStarvationThreshold = 5;
+
+        /// <summary>默认 R4 非安全点抢占被拒上限。</summary>
+        public const int DefaultSafePointBlockLimit = 5;
+
+        /// <summary>R2 农活连投上限:一次无产出的让位槽之后最多再连投 1 次。</summary>
+        public const int FarmContinuationLimit = 2;
 
         /// <summary>
         /// 显式任务瞬态预算(队首 ref 变化即重置;成功生产动作清零尝试并刷新
@@ -67,9 +115,62 @@ namespace SimCore.Domain.AICore
             public byte LastFailReason;
         }
 
+        /// <summary>
+        /// §4.2 防饿死瞬态计数(每实体;读档/队首变化清零,不进存档)。
+        /// </summary>
+        private struct ScheduleFairness
+        {
+            /// <summary>连续「给了 farm 槽但没产出生产动作」的次数(R2;上限 2)。</summary>
+            public byte FarmNoProgressStreak;
+            /// <summary>连续「farm 拿走槽位」的次数(R3)。</summary>
+            public byte ExplicitSkippedStreak;
+            /// <summary>因非安全点而无法抢占的次数(R4)。</summary>
+            public byte BlockedPreemptCount;
+        }
+
         /// <summary>实体 → 当前队首显式任务的预算(瞬态;读档清空)。</summary>
         private readonly Dictionary<EntityId, ExplicitBudget> _explicitBudget
             = new Dictionary<EntityId, ExplicitBudget>();
+
+        /// <summary>实体 → 防饿死计数(瞬态;读档清空)。</summary>
+        private readonly Dictionary<EntityId, ScheduleFairness> _fairness
+            = new Dictionary<EntityId, ScheduleFairness>();
+
+        /// <summary>实体 → 当前显式任务目标格(§4.3 ③:移动目标是否属于显式任务)。</summary>
+        private readonly Dictionary<EntityId, Cell> _explicitTargetCell
+            = new Dictionary<EntityId, Cell>();
+
+        /// <summary>实体 → 最近一次显式动作提交 tick(§4.3 ④:本 tick 动作未结算)。</summary>
+        private readonly Dictionary<EntityId, ulong> _explicitActionTick
+            = new Dictionary<EntityId, ulong>();
+
+        /// <summary>显式派令调度参数(默认值;S3 由内容表注入)。</summary>
+        private ExplicitTaskRules _explicitRules = ExplicitTaskRules.Default;
+
+        /// <summary>当前调度参数(只读)。</summary>
+        public ExplicitTaskRules ExplicitRules => _explicitRules;
+
+        /// <summary>
+        /// 注入调度参数(B2b-1c S2 接缝;S3 由 <c>data/npc_info/ai_schedule.json</c> 调用)。
+        /// 只影响之后的决策,不重置在途预算。
+        /// </summary>
+        public void ConfigureExplicitTask(in ExplicitTaskRules rules) => _explicitRules = rules;
+
+        /// <summary>诊断:当前派令连续失败尝试数(无条目 = 0)。</summary>
+        public int ExplicitAttemptsOf(EntityId id)
+            => _explicitBudget.TryGetValue(id, out ExplicitBudget budget) ? budget.Attempts : 0;
+
+        /// <summary>诊断:R2 农活无产出连投计数。</summary>
+        public int FarmNoProgressStreakOf(EntityId id)
+            => _fairness.TryGetValue(id, out ScheduleFairness f) ? f.FarmNoProgressStreak : 0;
+
+        /// <summary>诊断:R3 连续被 farm 拿走槽位的计数。</summary>
+        public int ExplicitSkippedStreakOf(EntityId id)
+            => _fairness.TryGetValue(id, out ScheduleFairness f) ? f.ExplicitSkippedStreak : 0;
+
+        /// <summary>诊断:R4 非安全点抢占被拒计数。</summary>
+        public int BlockedPreemptCountOf(EntityId id)
+            => _fairness.TryGetValue(id, out ScheduleFairness f) ? f.BlockedPreemptCount : 0;
 
         /// <summary>任务队列队首优先级(无队列/空队列 = 0;显式派令 = &gt;0)。</summary>
         public byte QueueHeadPriority(EntityId id)
@@ -78,6 +179,33 @@ namespace SimCore.Domain.AICore
             ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(id);
             return queue.Count == 0 ? (byte)0 : queue.Priorities[0];
         }
+
+        /// <summary>
+        /// §4.3 安全点(只读,无副作用):决策槽开始时可否切换槽位归属。
+        /// 不在以下任一中间态才安全:
+        /// ① 已预留格子未结算;② 持有任务产物未入库;③ 移动目标是当前显式任务目标且未到达;
+        /// ④ 本 tick 已提交动作未结算。
+        /// </summary>
+        public bool IsSafePoint(EntityId id)
+        {
+            // ① 已预留格子未结算(代码库的 CompReservation 等价物:_reservedCell + 租约)。
+            //    只有「预留 + 仍在走向目标」才算未结算;到位并结算过生产动作后,预留只是
+            //    多段采集/多块农田的目标锁(防止他人抢格),不是可打断的中间态。
+            if (_reservedCell.ContainsKey(id) && _moveWatch.ContainsKey(id)) return false;
+            // ② 持有任务产物未入库:本代码库的采集/农活产出经 0x160 同步入包,不存在
+            //    「持有未 deposit」缓冲,因此该中间态结构上不成立;保留独立判定位,
+            //    后续引入「拾取 → 搬运 → 入库」任务链时在此补状态。
+            if (HasHeldTaskProduct(id)) return false;
+            // ③ 移动目标是当前显式任务的目标格且未到达。
+            if (_explicitTargetCell.TryGetValue(id, out Cell target)
+                && _worldCore.HasPath(id, out Cell goal) && goal == target) return false;
+            // ④ 本 tick 已提交动作未结算。
+            if (_explicitActionTick.TryGetValue(id, out ulong actionTick) && actionTick == _tick) return false;
+            return true;
+        }
+
+        /// <summary>② 判定位:当前无「持有未入库」任务链,恒安全。</summary>
+        private bool HasHeldTaskProduct(EntityId id) => false;
 
         /// <summary>
         /// 决策入口的预算判定(B2b-1c §2.3):必须位于 <c>TickNpc</c> 所有早退(下班归家、
@@ -98,29 +226,122 @@ namespace SimCore.Domain.AICore
         }
 
         /// <summary>
-        /// 显式派令执行(入口已完成预算判定与终止):按 1/5 决策轮转在「显式任务」与
-        /// 「自主农活」之间切换。返回 true = 本 tick 已接管。
+        /// 显式派令执行(入口已完成预算判定与终止):R1 相位 + R2 连投 + R3 补偿 + R4 安全点。
+        /// 返回 true = 本 tick 已接管。
         /// </summary>
         private bool TickExplicitTask(EntityId id)
         {
-            bool yield = (_tick / (ulong)UtilityInterval + id.Value)
-                % (ulong)ExplicitYieldPeriod == 0;
-            if (yield)
+            ScheduleFairness f = FairnessOf(id);
+            bool yieldSlot = (_tick / (ulong)UtilityInterval + id.Value)
+                % (ulong)_explicitRules.YieldPeriod == 0;
+
+            // R3 先于 R2:显式侧债务优先补偿,否则 R2 连投会把显式饿死。
+            bool explicitDebt = f.ExplicitSkippedStreak >= _explicitRules.StarvationThreshold;
+            bool continuation = !explicitDebt && f.FarmNoProgressStreak > 0
+                && f.FarmNoProgressStreak < FarmContinuationLimit;
+            bool wantFarm = continuation || (!explicitDebt && yieldSlot);
+
+            if (wantFarm && !continuation && !IsSafePoint(id))
             {
-                if (TickFarmer(id)) return true;   // 让位 tick:农活优先
-                if (TickTask(id)) return true;
-                return false;
+                // R4:非安全点不抢占;连续被拒达上限 = 卡在不可打断状态 → Timeout。
+                return BlockPreemption(id, ref f, fallbackFarm: false);
             }
-            if (TickTask(id)) return true;         // 非让位 tick:显式任务优先
-            return TickFarmer(id);                 // 显式活已终止则回农活
+
+            if (wantFarm)
+            {
+                if (RunFarmSlot(id, ref f, preemption: !continuation)) return true;
+                // 区里没有农活:落回显式,连投债务清除。
+                f.FarmNoProgressStreak = 0;
+                _fairness[id] = f;
+            }
+            else if (explicitDebt)
+            {
+                if (!IsSafePoint(id)) return BlockPreemption(id, ref f, fallbackFarm: true);
+                f.ExplicitSkippedStreak = 0; // R3 已补偿
+                f.BlockedPreemptCount = 0;   // 抢占成功,拒绝计数清零
+                _fairness[id] = f;
+            }
+
+            return RunExplicitSlot(id, ref f);
         }
 
-        /// <summary>确保预算条目对应当前队首(队首 ref 变化 = 新任务,重置尝试与计时)。</summary>
+        /// <summary>
+        /// 执行一个 farm 槽。返回 false = 区内没有农活(调用方落回显式)。
+        /// <paramref name="preemption"/> = true 表示从显式侧抢来的槽位(安全点已校验),
+        /// 成功即清零 R4 拒绝计数;连投(同一 farm 动作链延续)不算抢占。
+        /// </summary>
+        private bool RunFarmSlot(EntityId id, ref ScheduleFairness f, bool preemption)
+        {
+            if (!TickFarmer(id, out bool produced)) return false;
+            if (preemption) f.BlockedPreemptCount = 0;
+            f.ExplicitSkippedStreak = (byte)Math.Min(f.ExplicitSkippedStreak + 1, (byte)255);
+            f.FarmNoProgressStreak = produced
+                ? (byte)0
+                : (byte)Math.Min(f.FarmNoProgressStreak + 1, (byte)FarmContinuationLimit);
+            _fairness[id] = f;
+            MarkExplicitAction(id);
+            return true;
+        }
+
+        /// <summary>
+        /// 执行一个显式槽:显式动作优先;任务已结束(返回 false)时按原行为回农活。
+        /// 显式拿到槽位 → 清零 R3 债务。
+        /// </summary>
+        private bool RunExplicitSlot(EntityId id, ref ScheduleFairness f)
+        {
+            if (!TickTask(id)) return TickFarmer(id);
+            if (f.ExplicitSkippedStreak != 0)
+            {
+                f.ExplicitSkippedStreak = 0;
+                _fairness[id] = f;
+            }
+            MarkExplicitAction(id);
+            return true;
+        }
+
+        /// <summary>
+        /// R4:抢占被安全点拒绝。累计到上限按 <see cref="ExplicitDropReasons.Timeout"/>
+        /// 终止派令;否则本槽仍归当前主人(<paramref name="fallbackFarm"/> 决定继续 farm
+        /// 还是落回显式)。
+        /// </summary>
+        private bool BlockPreemption(EntityId id, ref ScheduleFairness f, bool fallbackFarm)
+        {
+            f.BlockedPreemptCount++;
+            if (f.BlockedPreemptCount >= _explicitRules.SafePointBlockLimit)
+            {
+                _fairness[id] = f;
+                SettleExplicitTask(id, ExplicitDropReasons.Timeout);
+                return true;
+            }
+            _fairness[id] = f;
+            if (fallbackFarm && RunFarmSlot(id, ref f, preemption: false)) return true;
+            return RunExplicitSlot(id, ref f);
+        }
+
+        /// <summary>按原因终止当前队首显式任务(释放占用 → 0x198 → 清瞬态)。</summary>
+        private void SettleExplicitTask(EntityId id, byte reason)
+        {
+            if (!_world.Has<CompTaskQueue>(id)) return;
+            ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(id);
+            if (queue.Count == 0 || queue.Priorities[0] == 0) return;
+            ushort type = (ushort)(queue.TaskRefs[0] >> 24);
+            ReleaseCell(id);
+            DropTask(id, ref queue, type, success: false, reason);
+        }
+
+        /// <summary>记录本决策已提交动作(§4.3 ④;下一个决策点自然过期)。</summary>
+        private void MarkExplicitAction(EntityId id) => _explicitActionTick[id] = _tick;
+
+        private ScheduleFairness FairnessOf(EntityId id)
+            => _fairness.TryGetValue(id, out ScheduleFairness f) ? f : default;
+
+        /// <summary>确保预算条目对应当前队首(队首 ref 变化 = 新任务,重置尝试/计时/轮转)。</summary>
         private void TouchExplicitBudget(EntityId id, ref CompTaskQueue queue)
         {
             uint headRef = queue.TaskRefs[0];
             if (_explicitBudget.TryGetValue(id, out ExplicitBudget budget)
                 && budget.HeadRef == headRef) return;
+            if (budget.HeadRef != 0) ResetFairness(id); // 队首换了 = 新派令
             _explicitBudget[id] = new ExplicitBudget
             {
                 HeadRef = headRef,
@@ -129,21 +350,37 @@ namespace SimCore.Domain.AICore
             };
         }
 
+        /// <summary>清掉该实体的防饿死计数与目标追踪(新派令 / 任务结束)。</summary>
+        private void ResetFairness(EntityId id)
+        {
+            _fairness.Remove(id);
+            _explicitTargetCell.Remove(id);
+            _explicitActionTick.Remove(id);
+        }
+
+        /// <summary>读档重建前清空全部防饿死瞬态(§4.2:三个计数不进存档)。</summary>
+        private void ResetFairnessForAll()
+        {
+            _fairness.Clear();
+            _explicitTargetCell.Clear();
+            _explicitActionTick.Clear();
+        }
+
         /// <summary>
         /// 双阈值判定(尝试次数优先,其次「距最后进展」计时);命中时移除预算并给出原因。
-        /// 原因取**最近一次**失败(<see cref="ExplicitBudget.LastFailReason"/>),不再用
-        /// 「历史上出现过的最严重标志」;由超时触发时固定为 <see cref="ExplicitDropReasons.Timeout"/>。
+        /// 原因取**最近一次**失败(<see cref="ExplicitBudget.LastFailReason"/>);由超时触发时
+        /// 固定为 <see cref="ExplicitDropReasons.Timeout"/>。
         /// </summary>
         private bool ExplicitBudgetExhausted(EntityId id, out byte reason)
         {
             reason = ExplicitDropReasons.None;
             if (!_explicitBudget.TryGetValue(id, out ExplicitBudget budget)) return false;
-            if (budget.Attempts >= MaxExplicitAttempts)
+            if (budget.Attempts >= _explicitRules.MaxAttempts)
             {
                 reason = budget.LastFailReason != ExplicitDropReasons.None
                     ? budget.LastFailReason : ExplicitDropReasons.NoTarget;
             }
-            else if (_tick - budget.LastProgressTick >= (ulong)ExplicitTaskBudgetTicks)
+            else if (_tick - budget.LastProgressTick >= (ulong)_explicitRules.IdleTimeoutTicks)
             {
                 reason = ExplicitDropReasons.Timeout;
             }
@@ -152,6 +389,7 @@ namespace SimCore.Domain.AICore
                 return false;
             }
             _explicitBudget.Remove(id);
+            ResetFairness(id);
             return true;
         }
 
@@ -174,9 +412,16 @@ namespace SimCore.Domain.AICore
             _explicitBudget[id] = budget;
         }
 
-        /// <summary>成功生产动作:清零尝试与原因并刷新进展 tick(§3.3;总时长不设上限)。</summary>
-        private void ClearExplicitAttempts(EntityId id)
+        /// <summary>
+        /// 成功生产动作:清零尝试与原因并刷新进展 tick(§3.3;总时长不设上限)。
+        /// 只对「该生产动作所归属的任务」生效——<paramref name="explicitAction"/> 由动作
+        /// 发起方声明:让位槽里的自主农活(以及自主/大脑采集)不得清零/刷新显式任务预算,
+        /// 否则被卡的显式派令永远攒不到尝试上限、无进展计时被反复刷新,
+        /// 「≤600 tick 必然丢弃」失效。
+        /// </summary>
+        private void ClearExplicitAttempts(EntityId id, bool explicitAction)
         {
+            if (!explicitAction) return;
             if (!_explicitBudget.TryGetValue(id, out ExplicitBudget budget)) return;
             budget.Attempts = 0;
             budget.LastFailReason = ExplicitDropReasons.None;
@@ -184,19 +429,33 @@ namespace SimCore.Domain.AICore
             _explicitBudget[id] = budget;
         }
 
-        /// <summary>每 tick 清掉死亡/空队列实体的预算(读档由 ResetWorkState 清空)。</summary>
+        /// <summary>记下显式任务的当前目标格(§4.3 ③;自动任务不参与安全点判定)。</summary>
+        private void NoteExplicitTarget(EntityId id, Cell cell, bool explicitTask)
+        {
+            if (explicitTask) _explicitTargetCell[id] = cell;
+            else _explicitTargetCell.Remove(id);
+        }
+
+        /// <summary>每 tick 清掉死亡/空队列实体的预算与防饿死计数(读档由 ResetForLoad 清空)。</summary>
         private void PruneExplicitBudget()
         {
-            if (_explicitBudget.Count == 0) return;
+            if (_explicitBudget.Count > 0) PruneExplicitMap(_explicitBudget);
+            if (_fairness.Count > 0) PruneExplicitMap(_fairness);
+            if (_explicitTargetCell.Count > 0) PruneExplicitMap(_explicitTargetCell);
+            if (_explicitActionTick.Count > 0) PruneExplicitMap(_explicitActionTick);
+        }
+
+        private void PruneExplicitMap<T>(Dictionary<EntityId, T> map)
+        {
             List<EntityId>? stale = null;
-            foreach (KeyValuePair<EntityId, ExplicitBudget> kv in _explicitBudget)
+            foreach (KeyValuePair<EntityId, T> kv in map)
             {
                 bool gone = !_entityQuery.IsAlive(kv.Key) || !_world.Has<CompTaskQueue>(kv.Key)
                     || _world.Get<CompTaskQueue>(kv.Key).Count == 0;
                 if (gone) (stale ??= new List<EntityId>(4)).Add(kv.Key);
             }
             if (stale == null) return;
-            for (int i = 0; i < stale.Count; i++) _explicitBudget.Remove(stale[i]);
+            for (int i = 0; i < stale.Count; i++) map.Remove(stale[i]);
         }
     }
 }

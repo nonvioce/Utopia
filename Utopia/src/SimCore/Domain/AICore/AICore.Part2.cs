@@ -191,14 +191,16 @@ namespace SimCore.Domain.AICore
                 }
                 // 搜索半径内已无可取用目标(含被放弃的永久失败格):显式任务立即终止,
                 // 自动任务也先放弃,让 TickFarmer 接着干农活(长冷却到期后会重新派发)。
+                // 失败必须带非 0 原因(0 = 未分类/成功;Success=false + Reason=0 自相矛盾)。
                 ReleaseCell(id);
                 NoteWork(id, accepted: false);
-                DropTask(id, ref queue, type, success: false,
-                    explicitTask ? ExplicitDropReasons.NoTarget : ExplicitDropReasons.None);
+                DropTask(id, ref queue, type, success: false, ExplicitDropReasons.NoTarget);
                 return false;
             }
+            // §4.3 ③:记下显式任务的当前目标格(安全点判定移动目标归属)。
+            NoteExplicitTarget(id, gatherCell, explicitTask);
             // 选目标即登记占用(走到再采,防 4 名队友同 tick 抢同一格)。
-            switch (PublishGather(id, gatherCell))
+            switch (PublishGather(id, gatherCell, explicitTask))
             {
                 case GatherPublishResult.Occupied:
                     NoteExplicitAttempt(id, ExplicitDropReasons.TargetOccupied);
@@ -210,6 +212,12 @@ namespace SimCore.Domain.AICore
                     // 冷却等待是上一次失败的延续:消耗尝试次数,但不覆盖失败原因。
                     NoteExplicitAttempt(id, ExplicitDropReasons.None);
                     break;
+                case GatherPublishResult.NoTool:
+                    NoteExplicitAttempt(id, ExplicitDropReasons.NoTool);
+                    break;
+                case GatherPublishResult.ToolTier:
+                    NoteExplicitAttempt(id, ExplicitDropReasons.ToolTier);
+                    break;
             }
             return true;
         }
@@ -218,6 +226,7 @@ namespace SimCore.Domain.AICore
         private bool TickFarmTask(EntityId id, ref CompTaskQueue queue, ushort type)
         {
             Cell pos = _world.Get<CompPosition>(id).Cell;
+            bool explicitTask = queue.Count > 0 && queue.Priorities[0] > 0;
             EntityId owner = id;
             if (_world.Has<CompTaming>(id)) owner = _world.Get<CompTaming>(id).Tamer;
             EntityId areaOwner = _worldCore.TryGetWorkAreaOf(id, out DomainWorld.WorkAreaView area)
@@ -248,6 +257,8 @@ namespace SimCore.Domain.AICore
                 DropTask(id, ref queue, type, success: false);
                 return false;
             }
+            // §4.3 ③:显式农活任务的目标格(安全点判定移动目标归属)。
+            NoteExplicitTarget(id, plotCell, explicitTask);
             if (!TryReserveCell(id, plotCell)) return true;
             if (!MoveToWorkTarget(id, plotCell, type, 3)) return true;
             NoteWork(id, accepted: true);
@@ -259,14 +270,14 @@ namespace SimCore.Domain.AICore
                     actor == owner ? (byte)0 : (byte)1);
                 uint hh = _arena.Alloc(harvest);
                 _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, actor, actor, Fp32.Zero, hh));
-                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
+                ClearExplicitAttempts(id, explicitTask); // 生产动作 = 有进展(§3.3,仅显式农活任务)
             }
             else
             {
                 var water = new DomainFarm.WaterPayload(plotId, Fp32.FromRatio(2, 5), 1);
                 uint wh = _arena.Alloc(water);
                 _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, owner, owner, Fp32.Zero, wh));
-                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
+                ClearExplicitAttempts(id, explicitTask); // 生产动作 = 有进展(§3.3,仅显式农活任务)
             }
             NoteTargetSuccess(plotCell);
             ReleaseCell(id);

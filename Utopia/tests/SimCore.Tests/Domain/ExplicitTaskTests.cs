@@ -17,14 +17,23 @@ namespace SimCore.Tests.Domain
     /// B2b-1c 显式派令(priority &gt; 0)验收:优先级抢占、1/5 决策轮转让位、
     /// 尝试/时长双预算终止并清队列、无显式任务时与 B2b-1 基线顺序一致。
     /// </summary>
-    public class ExplicitTaskTests
+    public partial class ExplicitTaskTests
     {
         private static string DataDir()
             => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../data"));
 
-        private static SimEngine NewEngine()
+        /// <summary>
+        /// 测试专用小参数(B2b-1c S2 注入接缝):让位周期保持 5(用例 2 的相位前提),
+        /// 其余压到最小,避免每条用例推进 600+ tick。生产默认值不在这里。
+        /// </summary>
+        private static readonly ExplicitTaskRules FastRules = new ExplicitTaskRules(
+            yieldPeriod: 5, maxAttempts: 3, idleTimeoutTicks: 30,
+            starvationThreshold: 3, safePointBlockLimit: 3);
+
+        private static SimEngine NewEngine(ExplicitTaskRules? rules = null)
         {
             SimEngine engine = SimEngine.Create(DataDir(), 20261120);
+            engine.ConfigureExplicitTask(rules ?? FastRules);
             engine.StartNewGame(new Cell(0, 0), new Cell(1, 0));
             return engine;
         }
@@ -206,9 +215,12 @@ namespace SimCore.Tests.Domain
                 plots[i] = engine.FarmPlots.PlotIdAtCell(cells[i]);
                 Assert.NotEqual(0, plots[i]);
             }
-            engine.DebugFarmAdvance(60000);
+            // 直接置成熟,避免每条用例空跑 60000 tick(与 DebugFarmAdvance 同一调试口径)。
             for (int i = 0; i < plots.Length; i++)
+            {
+                engine.DebugMaturePlot(plots[i]);
                 Assert.True(engine.FarmPlots.IsMature(plots[i]), "场景前提:作物应成熟");
+            }
             return plots;
         }
 
@@ -221,9 +233,10 @@ namespace SimCore.Tests.Domain
         }
 
         /// <summary>工作区 + 3 块成熟作物 + 2 棵橡树 + 已绑定农夫。</summary>
-        private static FarmScene NewFarmScene(int plotCount = 3, int treeCount = 2)
+        private static FarmScene NewFarmScene(int plotCount = 3, int treeCount = 2,
+            ExplicitTaskRules? rules = null)
         {
-            SimEngine engine = NewEngine();
+            SimEngine engine = NewEngine(rules);
             Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
             Assert.True(TryFindFarmScene(engine, bare, plotCount, treeCount, out Cell npcCell,
                 out List<Cell> plotCells, out List<Cell> treeCells), "应能找到草地场景");
@@ -255,9 +268,9 @@ namespace SimCore.Tests.Domain
             return t + (want + 10 - t % 10) % 10;
         }
 
-        /// <summary>1/5 让位相位:<c>(tick / UtilityInterval + id) % ExplicitYieldPeriod == 0</c>。</summary>
-        private static bool IsYieldTick(ulong tick, EntityId id)
-            => (tick / (ulong)AICore.UtilityInterval + id.Value) % (ulong)AICore.ExplicitYieldPeriod == 0;
+        /// <summary>R1 让位相位:<c>(tick / UtilityInterval + id) % YieldPeriod == 0</c>。</summary>
+        private static bool IsYieldTick(ulong tick, EntityId id, int period)
+            => (tick / (ulong)AICore.UtilityInterval + id.Value) % (ulong)period == 0;
 
         private static void AdvanceTo(SimEngine engine, ulong tick)
         {
@@ -301,14 +314,18 @@ namespace SimCore.Tests.Domain
             AssignExplicit(engine, scene.Npc, TaskTypes.Gather);
 
             int gathered = 0;
-            engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent _) => gathered++);
+            // 只统计本场景队友的产出:开局刷在 (1,0) 附近的怪物也会采集,全局计数会串味。
+            engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
+            {
+                if (engine.Arena.GetRef<GatherResultPayload>(ev.Payload).Actor == scene.Npc) gathered++;
+            });
 
             ulong tick = FirstDecisionTick(engine, scene.Npc);
             int nonYield = 0, yieldSeen = 0;
             for (int decision = 0; decision < 20 && (nonYield == 0 || yieldSeen == 0); decision++)
             {
                 AdvanceTo(engine, tick);
-                bool yield = IsYieldTick(tick, scene.Npc);
+                bool yield = IsYieldTick(tick, scene.Npc, engine.ExplicitRules.YieldPeriod);
                 int matureBefore = CountMature(engine, scene.Plots);
                 int gatheredBefore = gathered;
                 engine.Tick();
@@ -345,7 +362,10 @@ namespace SimCore.Tests.Domain
             AssignExplicit(engine, scene.Npc, TaskTypes.Gather);
 
             int gathered = 0, harvested = 0;
-            engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent _) => gathered++);
+            engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
+            {
+                if (engine.Arena.GetRef<GatherResultPayload>(ev.Payload).Actor == scene.Npc) gathered++;
+            });
             engine.Bus.Subscribe(EventIds.CropHarvested, (in SimEvent ev) =>
             {
                 int plotId = engine.Arena.GetRef<HarvestedPayload>(ev.Payload).PlotId;
@@ -355,24 +375,31 @@ namespace SimCore.Tests.Domain
             // 连续 10 个决策机会(AICore 每实体每 UtilityInterval=10 tick 决策一次)。
             ulong tick = FirstDecisionTick(engine, scene.Npc);
             int yieldTicks = 0;
+            string diag = "";
             for (int decision = 0; decision < 10; decision++)
             {
                 AdvanceTo(engine, tick);
-                if (IsYieldTick(tick, scene.Npc)) yieldTicks++;
+                bool yield = IsYieldTick(tick, scene.Npc, engine.ExplicitRules.YieldPeriod);
+                if (yield) yieldTicks++;
                 int g0 = gathered, h0 = harvested;
                 engine.Tick();
+                diag += $"[d{decision} t={tick} y={yield} g{g0}->{gathered} h{h0}->{harvested} " +
+                    $"prio={engine.AI.QueueHeadPriority(scene.Npc)} " +
+                    $"res={engine.ReservedCellOf(scene.Npc)} safe={engine.IsSafePoint(scene.Npc)}] ";
                 // 一个决策槽只能推进一侧:不得「一次两件」把守恒等式刷过去。
                 Assert.False(gathered > g0 && harvested > h0,
-                    $"决策槽 {decision} 同时产出了 gathered 与 harvested");
+                    $"决策槽 {decision} 同时产出了 gathered 与 harvested | {diag}");
                 tick += (ulong)AICore.UtilityInterval;
             }
 
             // 1/5 轮转:10 次决策恰有 2 次让位。
             Assert.Equal(2, yieldTicks);
             // 守恒式比单侧精确值更强:每个决策槽恰好消耗 1 次生产(采集或收获)。
-            Assert.Equal(10, gathered + harvested);
-            Assert.True(harvested >= 2, $"让位槽应至少收获 2 次,实际 {harvested}");
-            Assert.True(gathered >= 6, $"非让位槽应至少采集 6 次,实际 {gathered}");
+            Assert.True(gathered + harvested == 10,
+                $"每个决策槽应恰好 1 次生产:gathered={gathered} harvested={harvested} " +
+                $"npc={scene.Npc.Value} | {diag}");
+            Assert.True(harvested >= 2, $"让位槽应至少收获 2 次,实际 {harvested} | {diag}");
+            Assert.True(gathered >= 6, $"非让位槽应至少采集 6 次,实际 {gathered} | {diag}");
             Assert.True(harvested > 0, "农活至少推进 1 次(不被派令饿死)");
             Assert.True(gathered > 0, "派令至少推进 1 次(不被农活反向饿死)");
         }
@@ -423,19 +450,32 @@ namespace SimCore.Tests.Domain
                     "区内应能找到相距 >8 的两块草地");
                 Assert.True(PlaceGatherable(engine, treeCell, TreeId));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+
+                // 相位确定性:让位槽会先跑农活(本场景农民能就地播种/浇水),显式判定被推迟。
+                // 绑定/派令前把「下一次决策」对到非让位槽(未绑定的农民不会动),之后
+                // TickExplicitTask 首次被调用就直接走显式分支。
+                ulong first = FirstDecisionTick(engine, npc);
+                for (int guard = 0; guard < engine.ExplicitRules.YieldPeriod
+                    && IsYieldTick(first, npc, engine.ExplicitRules.YieldPeriod); guard++)
+                {
+                    AdvanceTo(engine, first);
+                    engine.Tick();
+                    first = FirstDecisionTick(engine, npc);
+                }
+                Assert.False(IsYieldTick(first, npc, engine.ExplicitRules.YieldPeriod));
+
                 Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
                 // 场景前提(旧断言没有、新断言必须有):目标真实存在且在**工作区内**,
                 // 只是超出采集感知半径。否则本场景会退化成 3a(区内根本没有目标)。
                 Assert.True(engine.WorldCore.IsCellInWorkAreaOf(npc, treeCell),
                     "目标必须在工作区内,才能证明 NoTarget 来自搜索半径判定");
-                Assert.True(GridMath.Chebyshev(npcCell, treeCell) > AICore.GatherSearchRadius,
-                    "目标必须在采集搜索半径之外");
+                Assert.True(GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, treeCell)
+                    > AICore.GatherSearchRadius, "目标必须在采集搜索半径之外");
                 List<Completed> done = SubscribeCompleted(engine);
                 AssignExplicit(engine, npc, TaskTypes.Gather);
 
-                ulong first = FirstDecisionTick(engine, npc);
                 AdvanceTo(engine, first);
-                engine.Tick(); // 无目标不可通过重试改变 → 首次决策 tick 内终止
+                engine.Tick(); // 无目标不可通过重试改变 → 首次显式决策 tick 内终止
                 Assert.Single(done);
                 Assert.Equal(ExplicitDropReasons.NoTarget, done[0].Reason);
                 Assert.False(done[0].Success);
@@ -443,8 +483,11 @@ namespace SimCore.Tests.Domain
             }
 
             // 3c. 目标被石墙围死 → 走不到(Unreachable)终止,不再原地无限等待。
+            // 无进展超时放宽到 600:让「走不到」判定(StuckTicks=60)先于超时成立。
             {
-                SimEngine engine = NewEngine();
+                SimEngine engine = NewEngine(new ExplicitTaskRules(
+                    yieldPeriod: 5, maxAttempts: 3, idleTimeoutTicks: 600,
+                    starvationThreshold: 3, safePointBlockLimit: 20));
                 Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 同上:留在模拟半径内
                 Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
@@ -459,21 +502,46 @@ namespace SimCore.Tests.Domain
 
                 ulong start = engine.TickCount;
                 ulong tick = FirstDecisionTick(engine, npc);
+                string diag = "";
                 while (done.Count == 0 && engine.TickCount - start < 700)
                 {
                     AdvanceTo(engine, tick);
                     engine.Tick();
+                    diag += $"[d t={tick} pr={engine.AI.QueueHeadPriority(npc)} " +
+                        $"att={engine.ExplicitAttemptsOf(npc)} fail={engine.TargetFailureCount(bare)} " +
+                        $"cool={engine.IsTargetCoolingDown(bare)} skip={engine.IsTargetSkipped(bare)} " +
+                        $"res={engine.ReservedCellOf(npc)} npc={engine.World.Get<CompPosition>(npc).Cell}] ";
                     tick += (ulong)AICore.UtilityInterval;
                 }
                 Assert.Single(done);
                 Assert.False(done[0].Success);
-                Assert.Equal(ExplicitDropReasons.Unreachable, done[0].Reason);
+                Assert.True(done[0].Reason == ExplicitDropReasons.Unreachable,
+                    $"diag3c: expected Unreachable(3) actual {done[0].Reason} | {diag} " +
+                    $"attempts={engine.ExplicitAttemptsOf(npc)} " +
+                    $"fail={engine.TargetFailureCount(bare)} cool={engine.IsTargetCoolingDown(bare)} " +
+                    $"skip={engine.IsTargetSkipped(bare)} pr={engine.AI.QueueHeadPriority(npc)} " +
+                    $"has={engine.AI.HasTask(npc, TaskTypes.Gather)} " +
+                    $"npc={engine.World.Get<CompPosition>(npc).Cell} tree={bare} " +
+                    $"dist={GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, bare)} " +
+                    $"inArea={engine.WorldCore.IsCellInWorkAreaOf(npc, bare)} " +
+                    $"ticks={engine.TickCount - start}");
                 Assert.True(engine.TickCount - start <= 600, "应在 600 tick 预算内终止");
                 // 语义:显式派令已丢弃(上面 Single + Unreachable 已证明 0x198 发出);
-                // 但同一 tick 的 TickNpc 继续走自主分支——农户已绑定工作区且区内仍有
-                // 可采目标,EnsureGatherTask(AICore.cs:623)会立即补一条**优先级 0** 的
-                // 自主采集任务。这属于 B2b「玩家指派工作区 = 持续生产指令」的既有语义,
-                // 不是残留;因此这里校验「队首不再有显式任务」,而不是「队列里没有 Gather」。
+                // 同一 tick 的 TickNpc 继续走自主分支——农户已绑定工作区且区内仍有可采目标,
+                // 农活空闲后 EnsureGatherTask 会补一条**优先级 0** 的自主采集任务。
+                // 注意 TickFarmer 成功时(播种/浇水)本 tick 不会走到 EnsureGatherTask,
+                // 所以这里推进若干决策槽,等农活空闲再断言「自主任务确实重建了」,
+                // 否则 `QueueHeadPriority == 0` 无法区分「空队列」与「优先级 0 队首」。
+                Assert.Equal(0, engine.AI.QueueHeadPriority(npc));
+                ulong autoTick = FirstDecisionTick(engine, npc);
+                for (int i = 0; i < 40 && !engine.AI.HasTask(npc, TaskTypes.Gather); i++)
+                {
+                    AdvanceTo(engine, autoTick);
+                    engine.Tick();
+                    autoTick += (ulong)AICore.UtilityInterval;
+                }
+                Assert.True(engine.AI.HasTask(npc, TaskTypes.Gather),
+                    "显式任务丢弃后,自主侧应重建一条优先级 0 的采集任务");
                 Assert.Equal(0, engine.AI.QueueHeadPriority(npc));
             }
 
@@ -560,7 +628,10 @@ namespace SimCore.Tests.Domain
 
             int gathered = 0, harvested = 0;
             ulong firstHarvestTick = ulong.MaxValue;
-            engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent _) => gathered++);
+            engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent ev) =>
+            {
+                if (engine.Arena.GetRef<GatherResultPayload>(ev.Payload).Actor == scene.Npc) gathered++;
+            });
             engine.Bus.Subscribe(EventIds.CropHarvested, (in SimEvent ev) =>
             {
                 int plotId = engine.Arena.GetRef<HarvestedPayload>(ev.Payload).PlotId;
@@ -646,7 +717,7 @@ namespace SimCore.Tests.Domain
             Assert.False(engine.AI.HasTask(npc, TaskTypes.Gather), "预算耗尽后队列不得滞留");
             Assert.Equal(1, engine.AI.SquadOrder(npc)); // 小队指令仍在:终止来自入口预算判定
             Assert.True(engine.TickCount - start
-                <= AICore.ExplicitTaskBudgetTicks + (ulong)AICore.UtilityInterval,
+                <= (ulong)engine.ExplicitRules.IdleTimeoutTicks + (ulong)AICore.UtilityInterval,
                 $"应在预算窗口内终止,实际 {engine.TickCount - start} tick");
         }
     }

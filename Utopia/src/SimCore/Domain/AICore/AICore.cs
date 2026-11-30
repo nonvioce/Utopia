@@ -153,6 +153,9 @@ namespace SimCore.Domain.AICore
             _workAccepted.Clear();
             _workRejected.Clear();
             ResetWorkState();
+            // §4.2:显式派令预算与防饿死计数全瞬态,读档清零(不进存档)。
+            _explicitBudget.Clear();
+            ResetFairnessForAll();
             _player = default;
         }
 
@@ -204,6 +207,7 @@ namespace SimCore.Domain.AICore
             }
             queue.Count--;
             _explicitBudget.Remove(worker); // 队首变化:预算随任务一起结束
+            ResetFairness(worker);          // §4.2 防饿死计数/目标追踪同为瞬态
             var done = new TaskResultPayload(type, worker, success, reason);
             uint h = _arena.Alloc(done);
             _bus.Publish(SimEvent.Broadcast(EventIds.TaskCompleted, worker, worker,
@@ -460,14 +464,21 @@ namespace SimCore.Domain.AICore
             Moving = 1,
             /// <summary>目标处于失败冷却(等待;消耗尝试但不覆盖失败原因)。</summary>
             Cooling = 2,
-            /// <summary>同格被队友占用 / 门控拒绝 / 缺工具。</summary>
+            /// <summary>同格被队友占用 / 工作区门控拒绝。</summary>
             Occupied = 3,
             /// <summary>已预留但走不到。</summary>
             Unreachable = 4,
+            /// <summary>缺工具;原因码与「被占」区分。</summary>
+            NoTool = 5,
+            /// <summary>工具等级不足(有同类型工具但等级不够)。</summary>
+            ToolTier = 6,
         }
 
-        /// <summary>发出采集请求(走到目标并发布 0x1C0)。</summary>
-        private GatherPublishResult PublishGather(EntityId id, Cell cell)
+        /// <summary>
+        /// 发出采集请求(走到目标并发布 0x1C0)。
+        /// <paramref name="explicitAction"/> = 该生产动作归显式任务所有(成功才算显式进展)。
+        /// </summary>
+        private GatherPublishResult PublishGather(EntityId id, Cell cell, bool explicitAction = false)
         {
             // B2b:队友的采集目标必须过工作区门控(兜底;选目标处已过滤)。
             if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell))
@@ -479,13 +490,16 @@ namespace SimCore.Domain.AICore
             if (!TryAcquireToolForGather(id, cell, out byte toolReason))
             {
                 NotifyMissingTool(id, cell, toolReason);
-                return GatherPublishResult.Occupied;
+                // 缺工具是独立的失败成因,不能混进 Occupied(否则 0x198 原因码误报「被占」)。
+                return toolReason == WorkFailureReasons.ToolTier
+                    ? GatherPublishResult.ToolTier : GatherPublishResult.NoTool;
             }
             if (!TryReserveCell(id, cell)) return GatherPublishResult.Occupied; // 同格已归其他队友
             if (!MoveToWorkTarget(id, cell, TaskTypes.Gather, 2, out bool unreachable))
                 return unreachable ? GatherPublishResult.Unreachable : GatherPublishResult.Moving;
             NoteWork(id, accepted: true);
-            ClearExplicitAttempts(id); // B2b-1c §3.3:成功生产动作清零尝试并刷新进展 tick
+            // B2b-1c §3.3:成功生产动作清零尝试并刷新进展 tick(仅显式任务自己的动作)。
+            ClearExplicitAttempts(id, explicitAction);
             var payload = new GatherPayload(cell, GatherPayload.AutoTool);
             uint h = _arena.Alloc(payload);
             _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
@@ -646,12 +660,18 @@ namespace SimCore.Domain.AICore
             }
         }
 
+        /// <summary>农民:返回 true = 本 tick 已认领农活(含走向目标)。</summary>
+        private bool TickFarmer(EntityId id) => TickFarmer(id, out _);
+
         /// <summary>
         /// 农民:收获成熟地块 &gt; 浇水 &gt; 播种(以工作区锚点为中心的 4 格内空草地)。
         /// 返回 true = 本 tick 已认领农活(含走向目标);false = 区里没有可干农活。
+        /// <paramref name="produced"/> = 是否真的发出生产请求(收获/浇水/播种);
+        /// 只移动/只预留为 false,B2b-1c §4.2 R2 靠它区分「动作链前进」与「原地换目标」。
         /// </summary>
-        private bool TickFarmer(EntityId id)
+        private bool TickFarmer(EntityId id, out bool produced)
         {
+            produced = false;
             // B2a:没有任何工作区的队友不自动生产(跟随/闲逛不受影响)。
             if (!_worldCore.TryGetWorkAreaOf(id, out DomainWorld.WorkAreaView area)) return false;
             int maturePlot = 0;
@@ -694,7 +714,7 @@ namespace SimCore.Domain.AICore
                     actor == id ? (byte)0 : (byte)1);
                 uint h = _arena.Alloc(payload);
                 _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, actor, actor, Fp32.Zero, h));
-                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
+                produced = true; // 自主农活不刷新显式无进展计时(§3.5:农场回合不重置)
                 NoteTargetSuccess(matureCell);
                 ReleaseCell(id);
                 return true;
@@ -707,7 +727,7 @@ namespace SimCore.Domain.AICore
                 var payload = new DomainFarm.WaterPayload(dryPlot, Fp32.FromRatio(2, 5), 1);
                 uint h = _arena.Alloc(payload);
                 _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, id, id, Fp32.Zero, h));
-                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
+                produced = true; // 自主农活不刷新显式无进展计时(§3.5)
                 NoteTargetSuccess(dryCell);
                 ReleaseCell(id);
                 return true;
@@ -724,7 +744,7 @@ namespace SimCore.Domain.AICore
             var plant = new DomainFarm.PlantPayload(cell, seed);
             uint ph = _arena.Alloc(plant);
             _bus.Publish(SimEvent.Directed(EventIds.PlantRequest, id, id, Fp32.Zero, ph));
-            ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
+            produced = true; // 自主农活不刷新显式无进展计时(§3.5)
             ReleaseCell(id);
             return true;
         }

@@ -507,6 +507,31 @@ namespace SimCore.World
         public bool IsTargetSkipped(Cell cell) => _aiCore.IsTargetSkipped(cell);
 
         /// <summary>
+        /// B2b-1c S2 注入口:显式派令调度参数(让位周期/尝试上限/无进展超时/饥饿阈值/
+        /// 非安全点上限)。S3 由 <c>data/npc_info/ai_schedule.json</c> 解析后调用。
+        /// </summary>
+        public void ConfigureExplicitTask(in DomainAi.ExplicitTaskRules rules)
+            => _aiCore.ConfigureExplicitTask(rules);
+
+        /// <summary>B2b-1c:当前显式派令调度参数(自检/调试入口)。</summary>
+        public DomainAi.ExplicitTaskRules ExplicitRules => _aiCore.ExplicitRules;
+
+        /// <summary>B2b-1c:显式派令当前连续失败尝试数(自检/调试入口)。</summary>
+        public int ExplicitAttemptsOf(EntityId npc) => _aiCore.ExplicitAttemptsOf(npc);
+
+        /// <summary>B2b-1c R2:农活无产出连投计数(自检/调试入口)。</summary>
+        public int FarmNoProgressStreakOf(EntityId npc) => _aiCore.FarmNoProgressStreakOf(npc);
+
+        /// <summary>B2b-1c R3:连续被农活拿走槽位的计数(自检/调试入口)。</summary>
+        public int ExplicitSkippedStreakOf(EntityId npc) => _aiCore.ExplicitSkippedStreakOf(npc);
+
+        /// <summary>B2b-1c R4:非安全点抢占被拒计数(自检/调试入口)。</summary>
+        public int BlockedPreemptCountOf(EntityId npc) => _aiCore.BlockedPreemptCountOf(npc);
+
+        /// <summary>B2b-1c §4.3:该实体当前是否处于可切换槽位归属的安全点(只读)。</summary>
+        public bool IsSafePoint(EntityId npc) => _aiCore.IsSafePoint(npc);
+
+        /// <summary>
         /// B2a:玩家把队友指派到指定锚点的工作区(绑定只由此入口触发,路过不会自动绑定)。
         /// 无工作区/满员/目标不是 NPC 时返回 false。
         /// </summary>
@@ -722,6 +747,9 @@ namespace SimCore.World
             _worldCore.SetPlayer(Player);
             return true;
         }
+
+        /// <summary>测试专用:跳过生长日结算,直接把地块置为成熟(与 DebugFarmAdvance 同一调试口径)。</summary>
+        public void DebugMaturePlot(int plotId) => _farmCore.DebugSetMature(plotId);
 
         public void DebugFarmAdvance(int ticks)
         {
