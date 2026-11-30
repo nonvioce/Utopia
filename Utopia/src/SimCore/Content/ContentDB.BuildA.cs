@@ -632,7 +632,7 @@ namespace SimCore.Content
                 list.Add(new MachineDto(_machineIdByName[kv.Key], r.Category, process, knowledgeReq,
                     farmActions, r.FarmRadius, spawnRace, Math.Max(1, r.SpawnInterval),
                     Math.Max(0, r.SpawnMax), r.LogicRole, r.WaterIntakeRadius, r.Interval,
-                    r.Range, ports, r.DefaultRot, r.ToolTier));
+                    r.Range, ports, r.DefaultRot, r.ToolTier, r.Threshold));
             }
             _machines = ToHandleArray(list, x => x.Id);
         }
@@ -644,7 +644,7 @@ namespace SimCore.Content
             if (category != MachineCategory.Logic) return MachinePorts.AllIn | MachinePorts.AllOut;
             return role switch
             {
-                LogicRole.Switch or LogicRole.Clock => MachinePorts.AllOut,
+                LogicRole.Switch or LogicRole.Clock or LogicRole.Detector => MachinePorts.AllOut,
                 LogicRole.Lamp => MachinePorts.AllIn,
                 _ => MachinePorts.AllIn | MachinePorts.AllOut,
             };

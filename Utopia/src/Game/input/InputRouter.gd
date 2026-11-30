@@ -126,6 +126,40 @@ func _stop_move(force: bool = false) -> void:
 	_move_timer = 0.0
 
 
+## N-009:面板打开且面板控件持焦时,Tab 会被 Godot 焦点遍历(ui_focus_next)在 GUI 阶段
+## 消费,到不了 _unhandled_input。这里在 _input 阶段(早于焦点导航)接手:
+## Tab 是全局热键;方向键/数字键只在面板打开时交给 ui_nav / 快捷栏,关着时不动。
+func _input(event: InputEvent) -> void:
+	if not enabled or hud == null:
+		return
+	if bridge == null or not bridge.is_ready():
+		return
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.ctrl_pressed:
+		return
+	var code: int = key.keycode if key.keycode != KEY_NONE else key.physical_keycode
+	if code == KEY_TAB:
+		_handle_key(KEY_TAB)
+		get_viewport().set_input_as_handled()
+		return
+	if not hud.has_panel_open():
+		return
+	match code:
+		KEY_UP:
+			hud.ui_nav(0, -1)
+		KEY_DOWN:
+			hud.ui_nav(0, 1)
+		KEY_LEFT:
+			hud.ui_nav(-1, 0)
+		KEY_RIGHT:
+			hud.ui_nav(1, 0)
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			_handle_key(code)
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
@@ -133,9 +167,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if hud.has_panel_open():
 		var pkey := event as InputEventKey
-		if pkey != null and pkey.pressed and not pkey.echo 				and (pkey.keycode == KEY_ESCAPE or pkey.physical_keycode == KEY_ESCAPE):
-			_handle_key(KEY_ESCAPE)
-		return
+		if pkey != null:
+			if pkey.pressed and not pkey.echo 					and (pkey.keycode == KEY_ESCAPE or pkey.physical_keycode == KEY_ESCAPE):
+				_handle_key(KEY_ESCAPE)
+			return
+		# 手柄事件继续往下走:面板内的 A/B/X/方向/Y 由 _handle_pad_button 处理。
+		# (旧代码在这里一律 return,导致面板开着时 Y 收不起背包。)
+		if not (event is InputEventJoypadButton):
+			return
 	var pad := event as InputEventJoypadButton
 	if pad != null:
 		_using_gamepad = true

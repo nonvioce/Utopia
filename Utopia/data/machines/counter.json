@@ -1,0 +1,21 @@
+{
+  "id": "machine:counter",
+  "handle": 19,
+  "name_key": "machine.counter",
+  "category": "logic",
+  "logic_fn": {
+    "role": "counter"
+  },
+  "threshold": 3,
+  "ports": [
+    "n_in",
+    "n_out",
+    "e_in",
+    "e_out",
+    "s_in",
+    "s_out",
+    "w_in",
+    "w_out"
+  ],
+  "interval": 1
+}

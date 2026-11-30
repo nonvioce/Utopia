@@ -155,6 +155,8 @@ static func _ensure(bridge) -> void:
 		"machine:logic_mos": "玄关",
 		"machine:logic_clock": "司辰仪",
 		"machine:piston": "推山臂",
+		"machine:detector": "侦测器",
+		"machine:counter": "计数器",
 		"machine:assembler": "合器台",
 		"machine:incubator": "孵卵匣",
 	}

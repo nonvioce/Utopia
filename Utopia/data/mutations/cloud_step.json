@@ -1,0 +1,15 @@
+{
+  "id": "mutation:cloud_step",
+  "name": "踏云步",
+  "handle": 9,
+  "trigger_category": "random",
+  "weight": 3,
+  "heredity_prob": "0.06",
+  "tint": [0.92, 0.95, 1.0],
+  "description": "步履轻若踏云，敏捷 +2。",
+  "stat_effects": [
+    { "stat": "agility", "add": "2" }
+  ],
+  "cure_item": "item:herbal_salve",
+  "direction": "gather"
+}

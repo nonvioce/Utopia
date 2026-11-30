@@ -194,6 +194,8 @@
   "loot:yellow_flower": "黄花掉落表",
   "machine:assembler": "装配台",
   "machine:collector": "采集器",
+  "machine:counter": "计数器",
+  "machine:detector": "侦测器",
   "machine:goblin_spawner": "哥布林刷怪塔",
   "machine:incubator": "孵化器",
   "machine:irrigator": "灌溉机",

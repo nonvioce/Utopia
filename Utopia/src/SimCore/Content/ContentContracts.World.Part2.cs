@@ -81,6 +81,10 @@ namespace SimCore.Content
         Mos = 6,
         /// <summary>信号发生器/时钟:每 N tick 翻转。</summary>
         Clock = 7,
+        /// <summary>B4-e 侦测器:相邻容器/方块状态变化时输出 1 tick 脉冲。</summary>
+        Detector = 8,
+        /// <summary>B4-e 计数器:输入上升沿累计到阈值时输出 1 tick 脉冲。</summary>
+        Counter = 9,
     }
 
     /// <summary>机器端口位(8 位:每方向 in/out;信号线四向全通)。</summary>
@@ -128,13 +132,15 @@ namespace SimCore.Content
         public readonly byte DefaultRot;
         /// <summary>采集器工具等级(不足 = MissingTool)。</summary>
         public readonly byte ToolTier;
+        /// <summary>B4-e 计数器阈值(累计上升沿数;缺省 3)。</summary>
+        public readonly int Threshold;
 
         public MachineDto(ushort id, MachineCategory category, MachineProcessSpec? process,
             ushort knowledgeReq = 0, MachineFarmActions farmActions = MachineFarmActions.None,
             int farmRadius = 0, ushort spawnRaceRef = 0, int spawnIntervalTicks = 0,
             int spawnMax = 0, LogicRole logicRole = LogicRole.None,
             int waterIntakeRadius = 0, int interval = 0, int range = 1,
-            byte ports = 0, byte defaultRot = 0, byte toolTier = 0)
+            byte ports = 0, byte defaultRot = 0, byte toolTier = 0, int threshold = 3)
         {
             Id = id;
             Category = category;
@@ -152,6 +158,7 @@ namespace SimCore.Content
             Ports = ports;
             DefaultRot = defaultRot;
             ToolTier = toolTier;
+            Threshold = threshold;
         }
     }
 
@@ -309,7 +316,7 @@ namespace SimCore.Content
         public readonly MutationCategory Category;
         /// <summary>抽取权重。</summary>
         public readonly int Weight;
-        /// <summary>遗传继承概率(heredity 类使用)。</summary>
+        /// <summary>遗传继承概率:所有 trigger_category 均参与,>0 即掷。</summary>
         public readonly Fp32 HeredityProb;
         /// <summary>属性效应。</summary>
         public readonly StatModifier[] StatEffects;
