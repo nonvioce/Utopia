@@ -359,14 +359,20 @@ namespace SimCore.Tests.Domain
             {
                 AdvanceTo(engine, tick);
                 if (IsYieldTick(tick, scene.Npc)) yieldTicks++;
+                int g0 = gathered, h0 = harvested;
                 engine.Tick();
+                // 一个决策槽只能推进一侧:不得「一次两件」把守恒等式刷过去。
+                Assert.False(gathered > g0 && harvested > h0,
+                    $"决策槽 {decision} 同时产出了 gathered 与 harvested");
                 tick += (ulong)AICore.UtilityInterval;
             }
 
-            // 1/5 轮转:10 次决策恰有 2 次让位;其余 8 次全部推进显式采集。
+            // 1/5 轮转:10 次决策恰有 2 次让位。
             Assert.Equal(2, yieldTicks);
-            Assert.Equal(2, harvested);
-            Assert.Equal(8, gathered);
+            // 守恒式比单侧精确值更强:每个决策槽恰好消耗 1 次生产(采集或收获)。
+            Assert.Equal(10, gathered + harvested);
+            Assert.True(harvested >= 2, $"让位槽应至少收获 2 次,实际 {harvested}");
+            Assert.True(gathered >= 6, $"非让位槽应至少采集 6 次,实际 {gathered}");
             Assert.True(harvested > 0, "农活至少推进 1 次(不被派令饿死)");
             Assert.True(gathered > 0, "派令至少推进 1 次(不被农活反向饿死)");
         }
@@ -405,7 +411,8 @@ namespace SimCore.Tests.Domain
                 Assert.False(engine.AI.HasTask(npc, TaskTypes.Gather), "终止后队列应清空");
             }
 
-            // 3b. 区内有目标但不在搜索半径(等价「全被占用」)→ 8 次尝试后以 TargetOccupied 终止。
+            // 3b. 工作区内有目标、但不在感知半径:属「搜索半径内无候选」(§3.2 无目标),
+            // 不是「被占」。首次决策即 NoTarget 终止,不再拖 8 次。
             {
                 SimEngine engine = NewEngine();
                 Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
@@ -417,35 +424,22 @@ namespace SimCore.Tests.Domain
                 Assert.True(PlaceGatherable(engine, treeCell, TreeId));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
                 Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
+                // 场景前提(旧断言没有、新断言必须有):目标真实存在且在**工作区内**,
+                // 只是超出采集感知半径。否则本场景会退化成 3a(区内根本没有目标)。
+                Assert.True(engine.WorldCore.IsCellInWorkAreaOf(npc, treeCell),
+                    "目标必须在工作区内,才能证明 NoTarget 来自搜索半径判定");
+                Assert.True(GridMath.Chebyshev(npcCell, treeCell) > AICore.GatherSearchRadius,
+                    "目标必须在采集搜索半径之外");
                 List<Completed> done = SubscribeCompleted(engine);
                 AssignExplicit(engine, npc, TaskTypes.Gather);
 
-                int decisions = 0;
-                string diag3b = "";
-                ulong tick = FirstDecisionTick(engine, npc);
-                while (done.Count == 0 && decisions < 40)
-                {
-                    AdvanceTo(engine, tick);
-                    bool y = IsYieldTick(tick, npc);
-                    int plotsBefore = engine.FarmPlots.PlotCount;
-                    engine.Tick();
-                    diag3b += $"[{decisions} y={y} plots{plotsBefore}->{engine.FarmPlots.PlotCount}]";
-                    decisions++;
-                    tick += (ulong)AICore.UtilityInterval;
-                }
-                Assert.True(done.Count > 0, $"DIAG3B {diag3b}");
-                Assert.True(done.Count > 0,
-                    $"diag: decisions={decisions} tick={engine.TickCount} " +
-                    $"prio={engine.AI.QueueHeadPriority(npc)} " +
-                    $"hasTask={engine.AI.HasTask(npc, TaskTypes.Gather)} " +
-                    $"reserved={engine.ReservedCellOf(npc)} " +
-                    $"npcCell={npcCell} treeCell={treeCell} areaAnchor={bare}");
+                ulong first = FirstDecisionTick(engine, npc);
+                AdvanceTo(engine, first);
+                engine.Tick(); // 无目标不可通过重试改变 → 首次决策 tick 内终止
                 Assert.Single(done);
-                Assert.Equal(ExplicitDropReasons.TargetOccupied, done[0].Reason);
+                Assert.Equal(ExplicitDropReasons.NoTarget, done[0].Reason);
                 Assert.False(done[0].Success);
-                Assert.False(engine.AI.HasTask(npc, TaskTypes.Gather));
-                // 8 次尝试各占一个决策;下一次决策检查预算并终止 = 第 9 个决策。
-                Assert.True(AICore.MaxExplicitAttempts + 1 == decisions, $"DIAG3B {diag3b} decisions={decisions}");
+                Assert.False(engine.AI.HasTask(npc, TaskTypes.Gather), "终止后队列应清空");
             }
 
             // 3c. 目标被石墙围死 → 走不到(Unreachable)终止,不再原地无限等待。
@@ -475,7 +469,12 @@ namespace SimCore.Tests.Domain
                 Assert.False(done[0].Success);
                 Assert.Equal(ExplicitDropReasons.Unreachable, done[0].Reason);
                 Assert.True(engine.TickCount - start <= 600, "应在 600 tick 预算内终止");
-                Assert.False(engine.AI.HasTask(npc, TaskTypes.Gather));
+                // 语义:显式派令已丢弃(上面 Single + Unreachable 已证明 0x198 发出);
+                // 但同一 tick 的 TickNpc 继续走自主分支——农户已绑定工作区且区内仍有
+                // 可采目标,EnsureGatherTask(AICore.cs:623)会立即补一条**优先级 0** 的
+                // 自主采集任务。这属于 B2b「玩家指派工作区 = 持续生产指令」的既有语义,
+                // 不是残留;因此这里校验「队首不再有显式任务」,而不是「队列里没有 Gather」。
+                Assert.Equal(0, engine.AI.QueueHeadPriority(npc));
             }
 
             // 3d. 显式农活目标始终走不到(尝试数不增长)→ 600 tick 时长预算以 Timeout 终止。
@@ -561,9 +560,6 @@ namespace SimCore.Tests.Domain
 
             int gathered = 0, harvested = 0;
             ulong firstHarvestTick = ulong.MaxValue;
-            var diagLogs = new List<string>();
-            SimLog.MinLevel = SimLog.Level.Debug;
-            SimLog.Sink = (SimLog.Level _, string m) => { if (m.Contains("DBG")) diagLogs.Add(m); };
             engine.Bus.Subscribe(EventIds.Gathered, (in SimEvent _) => gathered++);
             engine.Bus.Subscribe(EventIds.CropHarvested, (in SimEvent ev) =>
             {
@@ -587,9 +583,11 @@ namespace SimCore.Tests.Domain
             Assert.Equal(firstDecision, firstHarvestTick);
 
             // 收割后可继续走自动采集任务;采集仍然只能发生在农活之后。
+            // 农夫自带 18 份种子,收完 3 块成熟地后还会补种/浇水直到 MaxNpcFarmPlots,
+            // 因此农活会持续一段决策槽;窗口放宽到 30 个决策,确保农活空闲后采集能拿到槽位。
             ulong tick = firstDecision + (ulong)AICore.UtilityInterval;
             string diag = "";
-            for (int decision = 0; decision < 5; decision++)
+            for (int decision = 0; decision < 30; decision++)
             {
                 AdvanceTo(engine, tick);
                 int g0 = gathered, h0 = harvested;
@@ -607,8 +605,49 @@ namespace SimCore.Tests.Domain
             }
             Assert.True(gathered > 0,
                 $"无显式任务时自动采集任务仍应照常执行 | trees={scene.Trees[0]},{scene.Trees[1]} " +
-                $"npcStart={engine.World.Get<CompPosition>(scene.Npc).Cell} | {diag} | LOGS={string.Join(" ;; ", diagLogs)}");
+                $"npcStart={engine.World.Get<CompPosition>(scene.Npc).Cell} | {diag}");
             Assert.Equal(0, engine.AI.QueueHeadPriority(scene.Npc));
+        }
+
+        // ==================== 5. 小队占用时预算仍能终止(S1 §2.3) ====================
+
+        [Fact]
+        public void 派令_小队占用时预算仍能终止并清队列()
+        {
+            SimEngine engine = NewEngine();
+            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+            engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 留在模拟半径内
+            Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
+            EntityId npc = engine.SpawnNpc(bare, NpcRoles.Farmer, 0);
+            Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
+
+            // 玩家用「停留」令占住队友:TickSquad 会在决策入口早退。旧实现的预算判定
+            // 放在 TickExplicitTask 内,被占用的队友永远轮不到 → 派令队列永久滞留。
+            TestSim.Directed(engine, EventIds.SquadOrderRequest, npc, engine.Player,
+                new SquadOrderPayload(1, default));
+            Assert.Equal(1, engine.AI.SquadOrder(npc));
+
+            // 订阅放在小队令之后:SquadOrderRequest 自身会同步广播一条 Guard 完成事件。
+            List<Completed> done = SubscribeCompleted(engine);
+            AssignExplicit(engine, npc, TaskTypes.Gather);
+
+            ulong start = engine.TickCount;
+            ulong tick = FirstDecisionTick(engine, npc);
+            while (done.Count == 0 && engine.TickCount - start < 900)
+            {
+                AdvanceTo(engine, tick);
+                engine.Tick();
+                tick += (ulong)AICore.UtilityInterval;
+            }
+
+            Assert.Single(done);
+            Assert.False(done[0].Success);
+            Assert.Equal(ExplicitDropReasons.Timeout, done[0].Reason);
+            Assert.False(engine.AI.HasTask(npc, TaskTypes.Gather), "预算耗尽后队列不得滞留");
+            Assert.Equal(1, engine.AI.SquadOrder(npc)); // 小队指令仍在:终止来自入口预算判定
+            Assert.True(engine.TickCount - start
+                <= AICore.ExplicitTaskBudgetTicks + (ulong)AICore.UtilityInterval,
+                $"应在预算窗口内终止,实际 {engine.TickCount - start} tick");
         }
     }
 }

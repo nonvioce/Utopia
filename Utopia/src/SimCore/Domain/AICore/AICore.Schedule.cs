@@ -21,14 +21,16 @@ namespace SimCore.Domain.AICore
         public const byte TargetOccupied = 2;
         /// <summary>走不到(长时间无进展且无路径)。</summary>
         public const byte Unreachable = 3;
-        /// <summary>预算超时(队首起超过 <see cref="AICore.ExplicitTaskBudgetTicks"/>)。</summary>
+        /// <summary>预算超时(距最后一次生产进展超过 <see cref="AICore.ExplicitTaskBudgetTicks"/>)。</summary>
         public const byte Timeout = 4;
     }
 
     /// <summary>
     /// B2b-1c 显式派令调度:玩家派令(优先级 &gt; 0)优先执行,每
-    /// <see cref="ExplicitYieldPeriod"/> 次决策让位给自主农活一次;尝试/时长双预算兜底终止,
-    /// 避免「区内有目标但全被占用」时无限等待(旧行为)。
+    /// <see cref="ExplicitYieldPeriod"/> 次决策让位给自主农活一次;失败尝试数 / 无进展时长
+    /// 双预算兜底终止,避免「区内有目标但全被占用」时无限等待(旧行为)。
+    /// 预算判定在 <see cref="DropExhaustedExplicitTask"/> 中完成,必须先于 <c>TickNpc</c>
+    /// 的小队/下班早退执行。
     ///
     /// <para><b>让位相位口径</b>:AICore 每实体每 <see cref="UtilityInterval"/> tick 才处理一次
     /// (id%10 分桶)。若直接用 <c>(tick + id) % 5</c>,同一实体的余数是常量
@@ -49,18 +51,20 @@ namespace SimCore.Domain.AICore
         /// <summary>显式任务累计「选目标失败/预留失败/走不到」上限,先到者终止。</summary>
         public const int MaxExplicitAttempts = 8;
 
-        /// <summary>显式任务成为队首后的最长等待 tick(≈20s @30Hz),先到者终止。</summary>
+        /// <summary>显式任务「距最后一次生产进展」的最长等待 tick(≈20s @30Hz),先到者终止。</summary>
         public const int ExplicitTaskBudgetTicks = 600;
 
-        /// <summary>显式任务瞬态预算(队首 ref 变化即重置;成功生产动作清零尝试)。</summary>
+        /// <summary>
+        /// 显式任务瞬态预算(队首 ref 变化即重置;成功生产动作清零尝试并刷新
+        /// <see cref="LastProgressTick"/>)。<see cref="LastFailReason"/> 记录**最近一次**
+        /// 失败原因,冷却等待不覆盖它(等待是上一次失败的延续,不是新失败)。
+        /// </summary>
         private struct ExplicitBudget
         {
             public uint HeadRef;
             public int Attempts;
-            public ulong StartTick;
-            public bool SawNoTarget;
-            public bool SawTargetOccupied;
-            public bool SawUnreachable;
+            public ulong LastProgressTick;
+            public byte LastFailReason;
         }
 
         /// <summary>实体 → 当前队首显式任务的预算(瞬态;读档清空)。</summary>
@@ -76,22 +80,29 @@ namespace SimCore.Domain.AICore
         }
 
         /// <summary>
-        /// 显式派令执行:预算耗尽 → 丢弃队首并广播带原因的 0x198;否则按 1/5 决策轮转
-        /// 在「显式任务」与「自主农活」之间切换。返回 true = 本 tick 已接管。
+        /// 决策入口的预算判定(B2b-1c §2.3):必须位于 <c>TickNpc</c> 所有早退(下班归家、
+        /// 小队指令)之前。否则被小队占用/已下班的队友永远进不到
+        /// <see cref="TickExplicitTask"/>,派令队列永久滞留。
+        /// 命中终止条件时丢弃队首并广播带原因的 0x198;本 tick 随后照常走后续分支。
+        /// </summary>
+        private void DropExhaustedExplicitTask(EntityId id)
+        {
+            if (!_world.Has<CompTaskQueue>(id)) return;
+            ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(id);
+            if (queue.Count == 0 || queue.Priorities[0] == 0) return;
+            TouchExplicitBudget(id, ref queue);
+            if (!ExplicitBudgetExhausted(id, out byte reason)) return;
+            ushort type = (ushort)(queue.TaskRefs[0] >> 24);
+            ReleaseCell(id);
+            DropTask(id, ref queue, type, success: false, reason);
+        }
+
+        /// <summary>
+        /// 显式派令执行(入口已完成预算判定与终止):按 1/5 决策轮转在「显式任务」与
+        /// 「自主农活」之间切换。返回 true = 本 tick 已接管。
         /// </summary>
         private bool TickExplicitTask(EntityId id)
         {
-            ref CompTaskQueue queue = ref _world.Get<CompTaskQueue>(id);
-            TouchExplicitBudget(id, ref queue);
-            SimLog.Warn($"DBG explicit id={id} t={_tick} count={queue.Count} prio={queue.Priorities[0]} " +
-                $"start={_explicitBudget[id].StartTick} attempts={_explicitBudget[id].Attempts}");
-            if (ExplicitBudgetExhausted(id, out byte reason))
-            {
-                ushort type = (ushort)(queue.TaskRefs[0] >> 24);
-                ReleaseCell(id);
-                DropTask(id, ref queue, type, success: false, reason);
-                return false; // 本 tick 交回农活/常规顺序
-            }
             bool yield = (_tick / (ulong)UtilityInterval + id.Value)
                 % (ulong)ExplicitYieldPeriod == 0;
             if (yield)
@@ -110,21 +121,29 @@ namespace SimCore.Domain.AICore
             uint headRef = queue.TaskRefs[0];
             if (_explicitBudget.TryGetValue(id, out ExplicitBudget budget)
                 && budget.HeadRef == headRef) return;
-            _explicitBudget[id] = new ExplicitBudget { HeadRef = headRef, StartTick = _tick };
+            _explicitBudget[id] = new ExplicitBudget
+            {
+                HeadRef = headRef,
+                LastProgressTick = _tick,
+                LastFailReason = ExplicitDropReasons.None,
+            };
         }
 
-        /// <summary>双阈值判定(尝试次数优先,其次队首计时);命中时移除预算并给出原因。</summary>
+        /// <summary>
+        /// 双阈值判定(尝试次数优先,其次「距最后进展」计时);命中时移除预算并给出原因。
+        /// 原因取**最近一次**失败(<see cref="ExplicitBudget.LastFailReason"/>),不再用
+        /// 「历史上出现过的最严重标志」;由超时触发时固定为 <see cref="ExplicitDropReasons.Timeout"/>。
+        /// </summary>
         private bool ExplicitBudgetExhausted(EntityId id, out byte reason)
         {
             reason = ExplicitDropReasons.None;
             if (!_explicitBudget.TryGetValue(id, out ExplicitBudget budget)) return false;
             if (budget.Attempts >= MaxExplicitAttempts)
             {
-                reason = budget.SawUnreachable ? ExplicitDropReasons.Unreachable
-                    : budget.SawTargetOccupied ? ExplicitDropReasons.TargetOccupied
-                    : ExplicitDropReasons.NoTarget;
+                reason = budget.LastFailReason != ExplicitDropReasons.None
+                    ? budget.LastFailReason : ExplicitDropReasons.NoTarget;
             }
-            else if (_tick - budget.StartTick >= (ulong)ExplicitTaskBudgetTicks)
+            else if (_tick - budget.LastProgressTick >= (ulong)ExplicitTaskBudgetTicks)
             {
                 reason = ExplicitDropReasons.Timeout;
             }
@@ -136,7 +155,11 @@ namespace SimCore.Domain.AICore
             return true;
         }
 
-        /// <summary>记录一次显式任务尝试(仅队首优先级 &gt; 0 时生效;自动任务不计数)。</summary>
+        /// <summary>
+        /// 记录一次显式任务尝试(仅队首优先级 &gt; 0 时生效;自动任务不计数)。
+        /// <paramref name="reason"/> = <see cref="ExplicitDropReasons.None"/> 表示「冷却等待」:
+        /// 只消耗尝试次数,不覆盖最近一次真实失败原因。
+        /// </summary>
         private void NoteExplicitAttempt(EntityId id, byte reason)
         {
             if (!_world.Has<CompTaskQueue>(id)) return;
@@ -145,25 +168,19 @@ namespace SimCore.Domain.AICore
             uint headRef = queue.TaskRefs[0];
             if (!_explicitBudget.TryGetValue(id, out ExplicitBudget budget)
                 || budget.HeadRef != headRef)
-                budget = new ExplicitBudget { HeadRef = headRef, StartTick = _tick };
+                budget = new ExplicitBudget { HeadRef = headRef, LastProgressTick = _tick };
             budget.Attempts++;
-            switch (reason)
-            {
-                case ExplicitDropReasons.NoTarget: budget.SawNoTarget = true; break;
-                case ExplicitDropReasons.TargetOccupied: budget.SawTargetOccupied = true; break;
-                case ExplicitDropReasons.Unreachable: budget.SawUnreachable = true; break;
-            }
+            if (reason != ExplicitDropReasons.None) budget.LastFailReason = reason;
             _explicitBudget[id] = budget;
         }
 
-        /// <summary>成功生产动作:清零尝试与原因标记(保留队首计时,总时长仍受预算约束)。</summary>
+        /// <summary>成功生产动作:清零尝试与原因并刷新进展 tick(§3.3;总时长不设上限)。</summary>
         private void ClearExplicitAttempts(EntityId id)
         {
             if (!_explicitBudget.TryGetValue(id, out ExplicitBudget budget)) return;
             budget.Attempts = 0;
-            budget.SawNoTarget = false;
-            budget.SawTargetOccupied = false;
-            budget.SawUnreachable = false;
+            budget.LastFailReason = ExplicitDropReasons.None;
+            budget.LastProgressTick = _tick;
             _explicitBudget[id] = budget;
         }
 

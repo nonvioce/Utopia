@@ -451,24 +451,41 @@ namespace SimCore.Domain.AICore
             return false;
         }
 
-        /// <summary>发出采集请求;返回 true = 已接活(走到目标并发布 0x1C0)。</summary>
-        private bool PublishGather(EntityId id, Cell cell)
+        /// <summary>采集发布结果(B2b-1c:区分「行进中」与真正的失败,供显式预算计数)。</summary>
+        private enum GatherPublishResult : byte
+        {
+            /// <summary>已接活并发布 0x1C0(生产动作,算进展)。</summary>
+            Accepted = 0,
+            /// <summary>已预留、正在走向目标(有进展,不计失败)。</summary>
+            Moving = 1,
+            /// <summary>目标处于失败冷却(等待;消耗尝试但不覆盖失败原因)。</summary>
+            Cooling = 2,
+            /// <summary>同格被队友占用 / 门控拒绝 / 缺工具。</summary>
+            Occupied = 3,
+            /// <summary>已预留但走不到。</summary>
+            Unreachable = 4,
+        }
+
+        /// <summary>发出采集请求(走到目标并发布 0x1C0)。</summary>
+        private GatherPublishResult PublishGather(EntityId id, Cell cell)
         {
             // B2b:队友的采集目标必须过工作区门控(兜底;选目标处已过滤)。
-            if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell)) return false;
-            // B2b:该目标失败冷却中 → 原地等待,不重复下单/不重复计数;冷却满再试,连续失败换目标。
-            if (IsTargetCoolingDown(cell)) return false;
+            if (IsWorkGated(id) && !_worldCore.IsCellInWorkAreaOf(id, cell))
+                return GatherPublishResult.Occupied;
+            // B2b:该目标失败冷却中 → 原地等待;冷却满再试,连续失败换目标。
+            if (IsTargetCoolingDown(cell)) return GatherPublishResult.Cooling;
             // S3:接目标前先确保有匹配工具(背包已有或从工作区投放点领用);
             // 领不到 → 不接该目标,发一次「缺工具」并按 B2b 口径记失败/放弃。
             if (!TryAcquireToolForGather(id, cell, out byte toolReason))
             {
                 NotifyMissingTool(id, cell, toolReason);
-                return false;
+                return GatherPublishResult.Occupied;
             }
-            if (!TryReserveCell(id, cell)) return false; // 同格已归其他队友
-            if (!MoveToWorkTarget(id, cell, TaskTypes.Gather, 2)) return false;
+            if (!TryReserveCell(id, cell)) return GatherPublishResult.Occupied; // 同格已归其他队友
+            if (!MoveToWorkTarget(id, cell, TaskTypes.Gather, 2, out bool unreachable))
+                return unreachable ? GatherPublishResult.Unreachable : GatherPublishResult.Moving;
             NoteWork(id, accepted: true);
-            ClearExplicitAttempts(id); // B2b-1c:成功生产动作清零显式派令尝试
+            ClearExplicitAttempts(id); // B2b-1c §3.3:成功生产动作清零尝试并刷新进展 tick
             var payload = new GatherPayload(cell, GatherPayload.AutoTool);
             uint h = _arena.Alloc(payload);
             _bus.Publish(SimEvent.Directed(EventIds.GatherRequest, id, default, Fp32.Zero, h));
@@ -478,7 +495,7 @@ namespace SimCore.Domain.AICore
                 NoteTargetSuccess(cell);
                 ReleaseCell(id);
             }
-            return true;
+            return GatherPublishResult.Accepted;
         }
 
         private void MoveAwayFrom(EntityId id, Cell threat)
@@ -565,6 +582,11 @@ namespace SimCore.Domain.AICore
         /// <summary>NPC 作息与角色行为:夜晚归家;白天农民种田、商人守店、守卫追击通缉玩家。</summary>
         private void TickNpc(EntityId id)
         {
+            // B2b-1c §2.3:预算判定必须最先执行——被小队指令占用、或已下班归家的队友
+            // 会在下面的早退里跳过所有显式分支;若把判定留在 TickExplicitTask 内,
+            // 这些实体的派令队列会永久滞留。
+            DropExhaustedExplicitTask(id);
+
             ref CompNpc npc = ref _world.Get<CompNpc>(id);
             Cell pos = _world.Get<CompPosition>(id).Cell;
             // B2a:绑定只由玩家指派(<see cref="SimEngine.BindNpcToWorkArea"/>),路过不自动绑定。
@@ -585,7 +607,8 @@ namespace SimCore.Domain.AICore
             }
 
             // NPC 自身也受小队指令/任务队列驱动(队长派发的农活最终由这里执行)。
-            // B2b-1c:小队指令优先级不变(被小队指令占用的队友收不到派令收益)。
+            // B2b-1c:小队指令优先级不变(被占用的队友不执行派令);但预算判定已前移到
+            // 方法入口,所以派令仍会到期丢弃并广播 0x198,不会永久滞留。
             if (TickSquad(id)) return;
             if (QueueHeadPriority(id) > 0)
             {
@@ -671,6 +694,7 @@ namespace SimCore.Domain.AICore
                     actor == id ? (byte)0 : (byte)1);
                 uint h = _arena.Alloc(payload);
                 _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, actor, actor, Fp32.Zero, h));
+                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
                 NoteTargetSuccess(matureCell);
                 ReleaseCell(id);
                 return true;
@@ -683,6 +707,7 @@ namespace SimCore.Domain.AICore
                 var payload = new DomainFarm.WaterPayload(dryPlot, Fp32.FromRatio(2, 5), 1);
                 uint h = _arena.Alloc(payload);
                 _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, id, id, Fp32.Zero, h));
+                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
                 NoteTargetSuccess(dryCell);
                 ReleaseCell(id);
                 return true;
@@ -699,6 +724,7 @@ namespace SimCore.Domain.AICore
             var plant = new DomainFarm.PlantPayload(cell, seed);
             uint ph = _arena.Alloc(plant);
             _bus.Publish(SimEvent.Directed(EventIds.PlantRequest, id, id, Fp32.Zero, ph));
+            ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
             ReleaseCell(id);
             return true;
         }

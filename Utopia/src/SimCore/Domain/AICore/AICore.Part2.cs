@@ -172,30 +172,45 @@ namespace SimCore.Domain.AICore
         private bool TickGatherTask(EntityId id, ref CompTaskQueue queue, ushort type)
         {
             Cell pos = _world.Get<CompPosition>(id).Cell;
+            bool explicitTask = queue.Count > 0 && queue.Priorities[0] > 0;
             bool found = FindNearestGatherable(pos, out Cell gatherCell, GatherSearchRadius, id);
-            SimLog.Warn($"DBG gatherTask id={id} t={_tick} pos={pos} found={found} cell={gatherCell} " +
-                $"usable={HasUsableGatherableInWorkArea(id)}");
             if (!found)
             {
-                // B2b:区内仍有可取用目标但被占用/短期冷却 → 等待,不丢任务、不重复计数。
-                // B2b-1c:显式任务每次等待计一次尝试,累计达上限后由调度层带「目标被占」终止。
-                if (HasUsableGatherableInWorkArea(id))
+                // 「有无候选」按搜索半径判定(§3.2):工作区内、感知半径外 = 世界状态
+                // 「找不到」,不是「被占」。显式任务立即以 NoTarget 终止;自动任务保留
+                // 原有「工作区内有目标就等」口径(不改 B2b-1 基线)。
+                bool hasCandidate = explicitTask
+                    ? HasUsableGatherableNear(id, pos)
+                    : HasUsableGatherableInWorkArea(id);
+                if (hasCandidate)
                 {
+                    // 半径内有候选但全被队友预留 → 每次决策计一次尝试,达上限后由入口
+                    // 预算判定带 TargetOccupied 终止。
                     NoteExplicitAttempt(id, ExplicitDropReasons.TargetOccupied);
                     return true;
                 }
-                // 区内已无可取用目标(含被放弃的永久失败格):显式任务在此结束,
+                // 搜索半径内已无可取用目标(含被放弃的永久失败格):显式任务立即终止,
                 // 自动任务也先放弃,让 TickFarmer 接着干农活(长冷却到期后会重新派发)。
-                NoteExplicitAttempt(id, ExplicitDropReasons.NoTarget);
                 ReleaseCell(id);
                 NoteWork(id, accepted: false);
-                DropTask(id, ref queue, type, success: false, ExplicitDropReasons.NoTarget);
+                DropTask(id, ref queue, type, success: false,
+                    explicitTask ? ExplicitDropReasons.NoTarget : ExplicitDropReasons.None);
                 return false;
             }
             // 选目标即登记占用(走到再采,防 4 名队友同 tick 抢同一格)。
-            // 预留失败/冷却/缺工具 = 本次尝试失败,交由预算兜底(自动任务不计数)。
-            if (!PublishGather(id, gatherCell))
-                NoteExplicitAttempt(id, ExplicitDropReasons.TargetOccupied);
+            switch (PublishGather(id, gatherCell))
+            {
+                case GatherPublishResult.Occupied:
+                    NoteExplicitAttempt(id, ExplicitDropReasons.TargetOccupied);
+                    break;
+                case GatherPublishResult.Unreachable:
+                    NoteExplicitAttempt(id, ExplicitDropReasons.Unreachable);
+                    break;
+                case GatherPublishResult.Cooling:
+                    // 冷却等待是上一次失败的延续:消耗尝试次数,但不覆盖失败原因。
+                    NoteExplicitAttempt(id, ExplicitDropReasons.None);
+                    break;
+            }
             return true;
         }
 
@@ -244,12 +259,14 @@ namespace SimCore.Domain.AICore
                     actor == owner ? (byte)0 : (byte)1);
                 uint hh = _arena.Alloc(harvest);
                 _bus.Publish(SimEvent.Directed(EventIds.HarvestRequest, actor, actor, Fp32.Zero, hh));
+                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
             }
             else
             {
                 var water = new DomainFarm.WaterPayload(plotId, Fp32.FromRatio(2, 5), 1);
                 uint wh = _arena.Alloc(water);
                 _bus.Publish(SimEvent.Directed(EventIds.WaterRequest, owner, owner, Fp32.Zero, wh));
+                ClearExplicitAttempts(id); // 生产动作 = 有进展(§3.3)
             }
             NoteTargetSuccess(plotCell);
             ReleaseCell(id);
