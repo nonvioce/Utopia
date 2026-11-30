@@ -46,7 +46,7 @@ timeout 300 "$BM" project index utopia >>"$LOG" 2>&1 && log "索引已更新" ||
 log "启动 claude 反思"
 timeout 1800 "$CLAUDE" -p "$(cat "$PROMPT_FILE")" \
   --permission-mode default \
-  --allowedTools "Read,Write,Edit,Grep,Glob,Bash(git log *),Bash(git show *),Bash(ls *),Bash(cat *),mcp__basic-memory" \
+  --allowedTools "Read,Write,Edit,Grep,Glob,Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),mcp__basic-memory__*" \
   --max-turns 40 >>"$LOG" 2>&1
 RC=$?
 log "claude 反思结束 rc=$RC"
