@@ -1,0 +1,43 @@
+name: Setup Godot 4.7.2 mono
+description: >-
+  下载 Godot 4.7.2 .NET(mono) Linux 版，定位真正的 ELF 可执行文件并软链到
+  /usr/local/bin/godot。mono 版运行时需要可执行文件同级的 GodotSharp/，因此只能
+  软链、不能只拷贝裸二进制。所有 Godot job 共用这一份安装逻辑，避免两处漂移。
+
+runs:
+  using: composite
+  steps:
+    - name: Install Godot 4.7.2 mono (linux x86_64)
+      shell: bash
+      run: |
+        set -euo pipefail
+        zip="$RUNNER_TEMP/godot-mono.zip"
+        dir="$RUNNER_TEMP/godot-mono"
+        curl -fL --retry 3 --retry-delay 5 -o "$zip" \
+          https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
+        mkdir -p "$dir"
+        unzip -q "$zip" -d "$dir"
+        # 压缩包内文件名随版本带点号，不假设名字，按 ELF 文件定位真正的可执行文件。
+        bin=""
+        while IFS= read -r f; do
+          if file "$f" | grep -q 'ELF 64-bit'; then
+            bin="$f"
+            break
+          fi
+        done < <(find "$dir" -type f -name 'Godot_v4.7.2-stable_mono_linux*')
+        if [ -z "$bin" ]; then
+          echo "::error::Godot ELF executable not found after unzip"
+          find "$dir" -maxdepth 3 -type f
+          exit 1
+        fi
+        chmod +x "$bin"
+        file "$bin"
+        # mono 版运行时需要可执行文件同级的 GodotSharp/ 目录；软链接经 /proc/self/exe
+        # 解析到真实路径，仍能找到它（不能只 install 拷贝裸二进制到 /usr/local/bin）。
+        if [ ! -d "$(dirname "$bin")/GodotSharp" ]; then
+          echo "::error::GodotSharp/ missing next to the Godot binary"
+          ls -la "$(dirname "$bin")"
+          exit 1
+        fi
+        sudo ln -sf "$bin" /usr/local/bin/godot
+        godot --version
