@@ -144,13 +144,14 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # 在 GitHub Actions 上开真实窗口截图，给评审提供画面证据（B7b）。
+  # 在 GitHub Actions 上开真实窗口截图，给评审提供画面证据（B7b/B7c）。
   # 与 godot-selftests 的区别：这里不能加 --headless —— headless 下 Godot 不渲染，
   # 截图文件根本不会生成。用 xvfb 虚拟显示 + mesa 的 lavapipe 软 Vulkan 开窗。
+  # B7c 起截 4 张：主菜单 + 村庄/巢穴/光照 三个真实玩法画面，每张独立超时与日志。
   # 目标是什么都没画出来（无图/纯黑/纯白）时必须让 job 变红：不许绿着但没图。
   godot-screenshots:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -210,60 +211,96 @@ jobs:
             exit 1
           fi
 
-      # 先用默认渲染（project.godot 的 forward_plus → Vulkan/lavapipe）。
-      # --quit-after 数的是帧不是墙钟，窗口卡住永远到不了帧预算，所以每次都用
-      # timeout 180 兜墙钟。只认「check_shot 判定合格」的产物；没图/纯黑/纯白就换
-      # gl_compatibility 重试，两次都不合格则整步失败（不许静默放行）。
+      # 4 张截图：menu（主菜单）、village（村庄）、nest（巢穴）、light（RC 光照）。
+      # 每张先走默认渲染（project.godot 的 forward_plus → Vulkan/lavapipe）；单张
+      # Vulkan 失败时才对该张改用 gl_compatibility/opengl3 重试，不做 4×2 全跑。
+      # --quit-after 数的是帧不是墙钟，窗口卡住永远到不了帧预算，所以每张都用
+      # timeout 180 兜墙钟，且各自独立日志（godot-shot-<name>.log / -gl.log）。
+      # 任一张两次都不合格：只把该张记入失败清单，其余张继续截，最后统一汇总让
+      # 步骤变红 —— 单张失败不会掩掉其它张的证据，也不会被静默放行。
       # 失败产物移到 shots/failed/ 留证，不混进最终判定用的 shots/*.png。
       - name: Capture windowed screenshots (xvfb)
         working-directory: Utopia
         run: |
           set -euo pipefail
           shots="$GITHUB_WORKSPACE/artifacts/shots"
-          log="$GITHUB_WORKSPACE/godot-shot.log"
+          summary="$GITHUB_WORKSPACE/godot-shot.log"
           mkdir -p "$shots/failed"
 
-          shoot() { # $1=输出文件名 $2=日志文件名，其余=Godot 用户参数
-            local out="$shots/$1"
-            local l="$GITHUB_WORKSPACE/$2.log"
+          capture() { # $1=画面名 $2=backend(vulkan|gl) $3=Godot 用户参数（demo 开关）
+            local name="$1" backend="$2" demo_args="$3"
+            local out log rc=0
+            local -a engine_args=() user_args=()
+            if [ "$backend" = "gl" ]; then
+              out="$shots/ci_${name}_gl.png"
+              log="$GITHUB_WORKSPACE/godot-shot-${name}-gl.log"
+              engine_args=(--rendering-method gl_compatibility --rendering-driver opengl3)
+            else
+              out="$shots/ci_${name}.png"
+              log="$GITHUB_WORKSPACE/godot-shot-${name}.log"
+            fi
             rm -f "$out"
-            local rc=0
+            if [ -n "$demo_args" ]; then
+              # demo 参数按空格拆成多个 Godot 用户参数（如 --rc-demo --rc-view=light）。
+              read -r -a user_args <<< "$demo_args"
+            fi
             timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
-              godot --path . --quit-after 1800 "${@:3}" -- --shot="$out" >"$l" 2>&1 || rc=$?
-            echo "SHOT_RC($1)=$rc" | tee -a "$log"
-            tail -n 60 "$l" | tee -a "$log"
-            return "$rc"
+              godot --path . --quit-after 1800 "${engine_args[@]}" \
+              -- "${user_args[@]}" --shot="$out" >"$log" 2>&1 || rc=$?
+            echo "SHOT_RC(${name}/${backend})=$rc" | tee -a "$summary"
+            tail -n 60 "$log" | tee -a "$summary"
+            if [ "$rc" -eq 124 ]; then
+              echo "::warning::${name}/${backend} 截图超过 180s 被 timeout 杀掉（产物仍按 check_shot 判定）" | tee -a "$summary"
+            fi
+            # 运行退出码不直接中断：统一以「产物是否合格」为准，避免漏掉其它张。
+            return 0
           }
 
-          shoot ci_main_vulkan.png godot-shot-vulkan \
-            || echo "::warning::Vulkan 截图尝试退出码非 0（继续按产物判定）"
+          capture_for() { # $1=画面名 $2=Godot 用户参数；合格返回 0，否则 1
+            local name="$1" demo_args="$2"
+            capture "$name" vulkan "$demo_args"
+            if [ -f "$shots/ci_${name}.png" ] \
+                && python3 -I tools/check_shot.py "$shots/ci_${name}.png"; then
+              echo "BACKEND(${name})=vulkan" | tee -a "$summary"
+              return 0
+            fi
+            echo "::warning::${name}: 默认 Vulkan 未产出合格截图，改用 gl_compatibility/opengl3 重试" | tee -a "$summary"
+            if [ -f "$shots/ci_${name}.png" ]; then
+              mv "$shots/ci_${name}.png" "$shots/failed/"
+            fi
+            capture "$name" gl "$demo_args"
+            if [ -f "$shots/ci_${name}_gl.png" ] \
+                && python3 -I tools/check_shot.py "$shots/ci_${name}_gl.png"; then
+              echo "BACKEND(${name})=gl" | tee -a "$summary"
+              return 0
+            fi
+            echo "::error::${name}: Vulkan 与 GL 两种后端都没有产出合格截图（见 godot-shot-${name}.log / godot-shot-${name}-gl.log）" | tee -a "$summary"
+            if [ -f "$shots/ci_${name}_gl.png" ]; then
+              mv "$shots/ci_${name}_gl.png" "$shots/failed/"
+            fi
+            return 1
+          }
 
-          ok=""
-          if [ -f "$shots/ci_main_vulkan.png" ] \
-              && python3 -I tools/check_shot.py "$shots/ci_main_vulkan.png"; then
-            ok="vulkan"
-          else
-            echo "::warning::默认 Vulkan 未产出合格截图，改用 gl_compatibility/opengl3 重试"
-            if [ -f "$shots/ci_main_vulkan.png" ]; then
-              mv "$shots/ci_main_vulkan.png" "$shots/failed/"
+          failed_shots=()
+          while IFS='|' read -r name demo_args; do
+            [ -n "$name" ] || continue
+            echo "== screenshot: ${name} (demo: ${demo_args:-none}) ==" | tee -a "$summary"
+            if ! capture_for "$name" "$demo_args"; then
+              failed_shots+=("$name")
             fi
-            shoot ci_main_gl.png godot-shot-gl \
-              --rendering-method gl_compatibility --rendering-driver opengl3 \
-              || echo "::warning::GL 截图尝试退出码非 0（继续按产物判定）"
-            if [ -f "$shots/ci_main_gl.png" ] \
-                && python3 -I tools/check_shot.py "$shots/ci_main_gl.png"; then
-              ok="gl"
-            fi
-          fi
+          done <<'SHOT_SPECS'
+          menu|
+          village|--village-demo
+          nest|--spawn-demo
+          light|--rc-demo --rc-view=light
+          SHOT_SPECS
 
-          if [ -z "$ok" ]; then
-            echo "::error::Vulkan 与 GL 两种后端都没有产出合格截图（见 godot-shot-vulkan.log / godot-shot-gl.log）"
-            if [ -f "$shots/ci_main_gl.png" ]; then
-              mv "$shots/ci_main_gl.png" "$shots/failed/"
-            fi
+          if [ "${#failed_shots[@]}" -gt 0 ]; then
+            echo "::error::截图失败 ${#failed_shots[@]}/4 张: ${failed_shots[*]}（详见各 godot-shot-<name>*.log）" | tee -a "$summary"
+            ls -la "$shots" "$shots/failed"
             exit 1
           fi
-          echo "screenshot backend: $ok"
+          echo "screenshot backends: all 4 shots passed"
           ls -la "$shots"
 
       # 最终门禁：对交付给评审的截图再判一次，任何一张不合格即非 0。
@@ -290,7 +327,6 @@ jobs:
           name: godot-screenshots-diagnostics
           path: |
             godot-shot.log
-            godot-shot-vulkan.log
-            godot-shot-gl.log
+            godot-shot-*.log
           if-no-files-found: ignore
           retention-days: 7
