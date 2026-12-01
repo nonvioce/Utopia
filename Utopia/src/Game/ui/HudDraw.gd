@@ -95,6 +95,8 @@ func _hover_machine_text(detail: Dictionary) -> String:
 		int(detail.get("inputs", []).size()), int(detail.get("outputs", []).size())]
 
 func _draw_hover_info(_vp: Vector2) -> void:
+	# 截图模式(--shot)默认隐藏:选中格白框与坐标/距离文字会污染画面证据(N-015a)。
+	if not overlay_enabled: return
 	# 鼠标在快捷栏/背包槽上时,只显示物品 tooltip,不要再叠一层世界格信息。
 	if _inventory_open or _craft_open or _trade_open or _quest_open or _machine_open or _dialogue_open or _player_open: return
 	var local := get_local_mouse_position()

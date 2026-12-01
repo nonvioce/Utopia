@@ -154,17 +154,23 @@ func _run_m2_demo() -> void:
 	var wheat_item: int = bridge.item_id("item:wheat")
 	bridge.grant_item(player, wheat_seed, 12)
 
-	# 1. 播种两块地 + 浇水 + 快进生长
-	var cell := _find_plant_cell()
-	bridge.plant(cell.x, cell.y, wheat_seed)
-	await _wait(0.25)
-	var cell_b := _find_plant_cell()
-	if cell_b.x != 2147483647 and cell_b != cell:
-		bridge.plant(cell_b.x, cell_b.y, wheat_seed)
+	# 1. 先铺耕地再播种:只有耕地在 shader 里是专门的“耕地”瓦片,
+	#    草地上的作物不能当种田画面证据(N-015a-2)。
+	var cells: Array = await _m2_till_cells(5)
+	if cells.size() < 2:
+		push_error("[M2Demo] 附近可铺耕地不足 2 块")
+		get_tree().quit(1)
+		return
+	var cell: Vector2i = cells[0]
+	var cell_b: Vector2i = cells[1]
+	for c in cells:
+		bridge.plant(c.x, c.y, wheat_seed)
+		await _wait(0.2)
 	var plot = JSON.parse_string(bridge.get_plot_at_json(cell.x, cell.y))
-	print("[M2Demo] 播种 cell=%s plot=%s / second=%s" % [cell, plot.get("id", 0), cell_b])
-	bridge.water(cell.x, cell.y)
-	bridge.water(cell_b.x, cell_b.y)
+	print("[M2Demo] 播种 cell=%s plot=%s / second=%s / tilled=%d" % [
+		cell, plot.get("id", 0), cell_b, cells.size()])
+	for c in cells:
+		bridge.water(c.x, c.y)
 	await _wait(0.2)
 	bridge.debug_farm_advance(40000)
 	await _wait(0.4)
@@ -174,7 +180,6 @@ func _run_m2_demo() -> void:
 	print("[M2Demo] 生长 mature=%s stage=%s/%s moisture=%d pest=%d" % [
 		mature, int(plot.get("stage", 0)), int(plot.get("stages", 0)),
 		int(plot.get("moisture", 0)), int(plot.get("pest", 0))])
-
 	# 2. 两块成熟地块杂交 → 品种性状
 	if not plot.is_empty() and not plot_b.is_empty():
 		bridge.cross_plots(int(plot["id"]), int(plot_b["id"]))
@@ -218,6 +223,28 @@ func _run_m2_demo() -> void:
 	print("[M2Demo] 截图 %s -> %s" % [_shot_path, _save_screenshot(
 		_shot_path if _shot_path != "" else "Y:/Utopia/artifacts/gd_m2.png")])
 	get_tree().quit()
+
+
+## 演示专用:在玩家周围用正常放置入口铺一块小耕地(消耗 item:farmland,
+## 不改任何农田数据)。返回成功铺下的格子;调用方随后在这些格上播种。
+func _m2_till_cells(count: int) -> Array:
+	var cells: Array = []
+	var player: int = bridge.get_player_id()
+	var farmland: int = bridge.item_id("item:farmland")
+	if farmland == 0:
+		return cells
+	bridge.grant_item(player, farmland, count)
+	for _i in range(count):
+		var c := _find_plant_cell()
+		if int(bridge.get_block(c.x, c.y)) != 1:
+			break
+		bridge.place_block(c.x, c.y, 82)  # DomainWorld.BlockIds.Farmland
+		# 等放置命令在 tick 开始被消费;否则下一次搜索还会选中同一格。
+		await _wait(0.2)
+		if int(bridge.get_block(c.x, c.y)) != 82:
+			break
+		cells.append(c)
+	return cells
 
 
 func _run_m3_demo() -> void:

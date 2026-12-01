@@ -97,6 +97,12 @@ static func create_hud_and_input(main) -> void:
 	main.add_child(main.input_router)
 	main.input_router.initialize(main.bridge, main.world, main.hud)
 
+	# N-015a:`--shot` 默认关掉悬停叠层(选中框 + 坐标/距离文字),避免污染画面证据;
+	# 普通游玩(--shot 缺省)保持 true,与改动前完全一致。
+	var overlay: bool = main.shot_overlay_visible()
+	main.hud.set_overlay_enabled(overlay)
+	main.input_router.set_overlay_enabled(overlay)
+
 
 ## 调试:把游戏时钟快进到指定 tick(光照/截图验收用;不改存档结构)。
 ## 步长计算在 PresentationMath.day_tick_delta(纯函数,有单测),这里只负责推进。

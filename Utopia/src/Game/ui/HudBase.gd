@@ -5,6 +5,8 @@ extends Control
 const MUTATION_VIEW := preload("res://src/Game/ui/MutationView.gd")
 
 var bridge
+## 调试叠层(悬停选中框 + 坐标/距离文字)开关:截图模式由 MainRenderBootstrap 关掉。
+var overlay_enabled := true
 var _font: Font
 var _inventory_open := false
 var _craft_open := false
