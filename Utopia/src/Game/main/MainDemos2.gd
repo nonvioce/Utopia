@@ -212,6 +212,8 @@ func _run_m2_demo() -> void:
 	print("[M2Demo] NPC=%d/%d 存活实体=%d 蛋=%d 道德=%s" % [bridge.get_npc_count(),
 		_npc_total_debug(), int(bridge.get_snapshot_count()),
 		JSON.parse_string(bridge.get_eggs_json()).size(), bridge.get_morality_json()])
+	# 上面快进了 40000 tick(模 9000 = +4000),不重对会落到夜里;CI 用 --tick 指定正午截图。
+	_align_shot_tick()
 	await _wait(0.6)
 	print("[M2Demo] 截图 %s -> %s" % [_shot_path, _save_screenshot(
 		_shot_path if _shot_path != "" else "Y:/Utopia/artifacts/gd_m2.png")])

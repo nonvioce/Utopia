@@ -110,6 +110,16 @@ func _capture_screenshot() -> void:
 	get_tree().quit()
 
 
+## 截图前把演示时钟对回 `--tick` 指定的当日时刻(如 2250 = HUD 12:00)。
+## 只在 **带 --shot 的调试路径 + 显式给了 --tick** 时生效:普通玩法、不带 --shot 的
+## 演示、以及未传 --tick 的启动都完全不动时钟(玩法默认时刻不变)。
+## 存在的理由:农场 demo 会自己快进 40000 tick,启动时对好的时刻会被冲掉,必须截图前重对。
+func _align_shot_tick() -> void:
+	if _shot_path == "" or _debug_tick < 0:
+		return
+	RENDER_BOOTSTRAP.advance_to_debug_tick(self)
+
+
 # ==================== 小工具 ====================
 
 func _machine_place(cell: Vector2i, id: String) -> int:

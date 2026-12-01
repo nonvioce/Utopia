@@ -87,3 +87,12 @@ static func interpolate_entity(prev_x: int, prev_y: int, cur_x: int, cur_y: int,
 	return Vector2(
 		lerp_value(cell_center_pixel(prev_x), cell_center_pixel(cur_x), alpha),
 		lerp_value(cell_center_pixel(prev_y), cell_center_pixel(cur_y), alpha))
+
+
+## 演示/截图时钟:从当前当日 tick 走到目标当日 tick 需要向前推进的 tick 数 [0, ticks_per_day)。
+## 只走正方向(跨天自动绕回),已在目标时刻返回 0;目标 < 0(未传 --tick)或日长非法也返回 0 = 不推进。
+## 注意:这是调试快进的步长计算,不进模拟哈希;单测见 tests/presentation_math_selftest.gd。
+static func day_tick_delta(target_tod: int, current_tod: int, ticks_per_day: int = 9000) -> int:
+	if ticks_per_day <= 0 or target_tod < 0:
+		return 0
+	return posmod(target_tod - current_tod, ticks_per_day)

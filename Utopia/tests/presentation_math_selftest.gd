@@ -33,6 +33,20 @@ func _init() -> void:
 	if math.light_shaft_factor(0.12, 0.0, 0.0, 0.0) <= 0.0:
 		_fail("晴天光束=%.3f" % math.light_shaft_factor(0.12, 0.0, 0.0, 0.0))
 
+	# 6) 截图时钟(CI 用 --tick=2250 = HUD 12:00 把演示对到正午):
+	#    已在目标返回 0 / 黎明→正午 2100 / 夜间→次日正午绕回 5000,不得为负。
+	if math.day_tick_delta(2250, 2250) != 0:
+		_fail("同一时刻 delta=%d" % math.day_tick_delta(2250, 2250))
+	if math.day_tick_delta(2250, 150) != 2100:
+		_fail("黎明→正午 delta=%d" % math.day_tick_delta(2250, 150))
+	if math.day_tick_delta(2250, 6250) != 5000:
+		_fail("夜间→次日正午 delta=%d" % math.day_tick_delta(2250, 6250))
+	# 未传 --tick(-1)或日长非法:返回 0 = 不推进,避免把玩法时钟带跑。
+	if math.day_tick_delta(-1, 150) != 0:
+		_fail("未传 --tick delta=%d" % math.day_tick_delta(-1, 150))
+	if math.day_tick_delta(2250, 150, 0) != 0:
+		_fail("日长 0 delta=%d" % math.day_tick_delta(2250, 150, 0))
+
 	print("[PresentationMathSelftest] OK")
 	quit(0)
 

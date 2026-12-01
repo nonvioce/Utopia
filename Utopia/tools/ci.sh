@@ -112,8 +112,10 @@ else
 		shot_paths+=("$out")
 	}
 	shoot shot_menu.png
-	shoot shot_village.png --village-demo
-	shoot shot_nest.png --spawn-demo
+	# B7e:玩法帧用 --tick=2250 在正午拍摄(HUD 约定 tick 0=06:00,2250=12:00);
+	# 复用既有调试快进入口,只在 demo 路径生效,不传时玩法启动时刻不变。菜单不涉及时段。
+	shoot shot_village.png --village-demo --tick=2250
+	shoot shot_nest.png --spawn-demo --tick=2250
 	# RC 自检:断言 shader 编译 + GPU 链路(退出码),同时产出一张可判读的光图。
 	# B7d:这张只是 96×54 光照贴图的调试可视化(MainRcDemo.gd:231-247),不是画面证据;
 	# GitHub CI 已把第 4 张换成真实种田画面(--m2-demo)。加固后的 check_shot 会把它判红,
