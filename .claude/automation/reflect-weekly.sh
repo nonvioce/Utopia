@@ -36,7 +36,17 @@ trap 'rmdir "$LOCK_FILE.d" 2>/dev/null' EXIT
 NEW=$(find "$VAULT/sessions" "$VAULT/decisions" "$VAULT/reflections" -type f -name '*.md' -mtime -"$STALE_DAYS" 2>/dev/null | wc -l)
 TOTAL=$(find "$VAULT" -type f -name '*.md' 2>/dev/null | wc -l)
 log "近 ${STALE_DAYS} 天新笔记: $NEW / 总笔记: $TOTAL"
-if [ "$NEW" -eq 0 ]; then log "近 ${STALE_DAYS} 天无新笔记，跳过本次反思"; exit 0; fi
+if [ "$NEW" -eq 0 ]; then
+  log "近 ${STALE_DAYS} 天无新笔记，跳过本次反思"
+  # 连续跳过告警：触发条件依赖「上游有产出」，一旦没人写笔记就会永久空转（真实踩过，2026-11/12 走了三周）
+  STALL_FILE="$AUTO_DIR/.reflect-stall-count"
+  COUNT=0; [ -r "$STALL_FILE" ] && COUNT=$(cat "$STALL_FILE" 2>/dev/null || echo 0)
+  COUNT=$((COUNT + 1)); echo "$COUNT" > "$STALL_FILE"
+  if [ "$COUNT" -ge 2 ]; then
+    echo "REFLECT_STALLED: 连续 ${COUNT} 次因「近 ${STALE_DAYS} 天无新笔记」跳过——经验库正在空转。请检查：①是否每批收尾都在写 sessions/ 笔记 ②reflect 脚本的 --allowedTools 语法是否仍为 Bash(cmd:*)"
+  fi
+  exit 0
+fi
 
 if [ "$DRY_RUN" = "1" ]; then log "DRY-RUN：将执行 claude 反思，跳过"; exit 0; fi
 
@@ -50,6 +60,7 @@ timeout 1800 "$CLAUDE" -p "$(cat "$PROMPT_FILE")" \
   --max-turns 40 >>"$LOG" 2>&1
 RC=$?
 log "claude 反思结束 rc=$RC"
+echo 0 > "$AUTO_DIR/.reflect-stall-count" 2>/dev/null || true
 
 # 输出新写的反思文件清单
 find "$VAULT/reflections" -name '*.md' -newermt '-40 minutes' 2>/dev/null | sed "s|^|REFLECTION_WRITTEN: |" | tee -a "$LOG"
