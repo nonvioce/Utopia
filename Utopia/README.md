@@ -143,7 +143,7 @@ bash tools/ci.sh          # Linux / Git Bash
 
 content-validate → 尺寸门禁 → build+analyzer → 警告棘轮(4b) → 重复率棘轮(4c) → 测试+覆盖率门禁(总 ≥70%/Mech ≥90%)→ 性能 → Game 测试 → Godot headless 冒烟 → 截图冒烟(主菜单/村庄/巢穴/RC 光图,每条 120 秒墙钟超时)。
 
-截图冒烟必须开真窗口(`--headless` 不渲染:headless 下连截图文件都不会生成 —— `_save_screenshot` 返回 `ERR_UNAVAILABLE`,是「没有文件」而不是「一张黑图」),判据只有存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白,不做像素比对。`--quit-after` 数的是帧不是墙钟,所以每条截图另加 120 秒墙钟超时(超时判红并提示 `UTOPIA_SKIP_SHOTS=1`)。无显示设备时只能用 `UTOPIA_SKIP_SHOTS=1` 显式跳过,脚本会打印警告;**不会静默跳过**。截图写到系统临时目录(`utopia_shots_<PID>`,并发运行互不干扰),不进仓库。
+截图冒烟必须开真窗口(`--headless` 不渲染:headless 下连截图文件都不会生成 —— `_save_screenshot` 返回 `ERR_UNAVAILABLE`,是「没有文件」而不是「一张黑图」),判据只有存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白,不做像素比对。`--quit-after` 数的是帧不是墙钟,所以每条截图另加 120 秒墙钟超时(超时判红并提示 `UTOPIA_SKIP_SHOTS=1`)。无显示设备时只能用 `UTOPIA_SKIP_SHOTS=1` 显式跳过,脚本会打印警告;**不会静默跳过**。截图写到系统临时目录(`utopia_shots_<PID>`,并发运行互不干扰),不进仓库。headless 同样拿不到画面,可用 `cd Utopia && godot --headless --path . --script res://tools/probe_headless_frame.gd` 自证(`verdict != frame_ok`、退出码 2),详见 `文档/技术设计/N-010-无头画面验证报告.md`。
 
 ## 文档
 
