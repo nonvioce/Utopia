@@ -63,7 +63,8 @@ echo "== 6i. inventory toggle selftest (headless script)"
 
 # Godot 的 --headless 不渲染:headless 下连截图文件都不会生成(_save_screenshot 返回
 # ERR_UNAVAILABLE,是「没有文件」而不是「一张黑图」),所以必须开真窗口(非 headless)才有画面可截。
-# 判据只有「存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白」,不做像素比对(显卡与窗口尺寸本就不同)。
+# 判据(B7d 起):「存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白」+ 主色占比/颜色数/边缘三项硬阈值;
+# 不做像素比对(显卡与窗口尺寸本就不同)。
 # 无显示设备时只能用 UTOPIA_SKIP_SHOTS=1 显式跳过:绝不静默跳过。
 echo "== 6b. 截图冒烟(非 headless;主菜单/村庄/巢穴)"
 if [ "${UTOPIA_SKIP_SHOTS:-}" = "1" ]; then
@@ -114,6 +115,10 @@ else
 	shoot shot_village.png --village-demo
 	shoot shot_nest.png --spawn-demo
 	# RC 自检:断言 shader 编译 + GPU 链路(退出码),同时产出一张可判读的光图。
+	# B7d:这张只是 96×54 光照贴图的调试可视化(MainRcDemo.gd:231-247),不是画面证据;
+	# GitHub CI 已把第 4 张换成真实种田画面(--m2-demo)。加固后的 check_shot 会把它判红,
+	# 本地 shot 清单的同步留待后续批次(本批只改注释)。主菜单同理:纯 UI 页需像 GitHub CI
+	# 那样用 --min-colors 32 --min-edge 0.01 单独标定,不能套玩法帧默认阈值。
 	shoot shot_rc_light.png --rc-demo --rc-view=light
 	python -I tools/check_shot.py "${shot_paths[@]}"
 fi

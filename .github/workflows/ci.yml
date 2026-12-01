@@ -144,11 +144,14 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # 在 GitHub Actions 上开真实窗口截图，给评审提供画面证据（B7b/B7c）。
+  # 在 GitHub Actions 上开真实窗口截图，给评审提供画面证据（B7b/B7c/B7d）。
   # 与 godot-selftests 的区别：这里不能加 --headless —— headless 下 Godot 不渲染，
   # 截图文件根本不会生成。用 xvfb 虚拟显示 + mesa 的 lavapipe 软 Vulkan 开窗。
-  # B7c 起截 4 张：主菜单 + 村庄/巢穴/光照 三个真实玩法画面，每张独立超时与日志。
-  # 目标是什么都没画出来（无图/纯黑/纯白）时必须让 job 变红：不许绿着但没图。
+  # B7d：第 4 张从 `--rc-demo --rc-view=light` 换成真实种田画面 `--m2-demo`。
+  #   原因：rc-view=light 只是把 96×54 的光照贴图（lightmap）用 NEAREST 铺满屏幕，
+  #   是调试可视化，不是游戏画面（MainRcDemo.gd:231-247 + RcLighting.gd:53）。
+  #   它产出的“白底+黑块+抖动条纹”图不能当画面证据，不能让它参与合格判定。
+  # 目标是什么都没画出来（无图/纯黑/纯白/近乎空白/细节不足）时必须让 job 变红。
   godot-screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -211,9 +214,16 @@ jobs:
             exit 1
           fi
 
-      # 4 张截图：menu（主菜单）、village（村庄）、nest（巢穴）、light（RC 光照）。
+      # B7d 截图 4 张：menu（主菜单）、village（村庄）、nest（巢穴）、farm（种田）。
       # 每张先走默认渲染（project.godot 的 forward_plus → Vulkan/lavapipe）；单张
       # Vulkan 失败时才对该张改用 gl_compatibility/opengl3 重试，不做 4×2 全跑。
+      # 判据统一走 tools/check_shot.py（B7d 起含主色占比/颜色数/边缘三项硬判据）。
+      # menu 是纯 UI 标题页（实测 45 色 / 1.97% 边缘），不适用“真实玩法帧”的
+      # 64 色 / 2% 纹理判据，故只对这两项单独标定；主色上限 0.92 与原有
+      # 纯黑/纯白/尺寸判据仍用默认值。玩法帧（village/nest/farm）一律用默认阈值。
+      # 第 4 张不再用 `--rc-demo --rc-view=light`：它只是把 96×54 光照贴图用
+      # NEAREST 铺满屏幕的调试可视化（MainRcDemo.gd:231-247、RcLighting.gd:53），
+      # 不是游戏画面，产出的“白底+黑块+条纹”不能当证据。
       # --quit-after 数的是帧不是墙钟，窗口卡住永远到不了帧预算，所以每张都用
       # timeout 180 兜墙钟，且各自独立日志（godot-shot-<name>.log / -gl.log）。
       # 任一张两次都不合格：只把该张记入失败清单，其余张继续截，最后统一汇总让
@@ -241,7 +251,7 @@ jobs:
             fi
             rm -f "$out"
             if [ -n "$demo_args" ]; then
-              # demo 参数按空格拆成多个 Godot 用户参数（如 --rc-demo --rc-view=light）。
+              # demo 参数按空格拆成多个 Godot 用户参数（如 --m2-demo）。
               read -r -a user_args <<< "$demo_args"
             fi
             timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
@@ -256,11 +266,15 @@ jobs:
             return 0
           }
 
-          capture_for() { # $1=画面名 $2=Godot 用户参数；合格返回 0，否则 1
-            local name="$1" demo_args="$2"
+          capture_for() { # $1=画面名 $2=Godot 用户参数 $3=check_shot 额外阈值；合格返回 0
+            local name="$1" demo_args="$2" check_args_str="$3"
+            local -a check_args=()
+            if [ -n "$check_args_str" ]; then
+              read -r -a check_args <<< "$check_args_str"
+            fi
             capture "$name" vulkan "$demo_args"
             if [ -f "$shots/ci_${name}.png" ] \
-                && python3 -I tools/check_shot.py "$shots/ci_${name}.png"; then
+                && python3 -I tools/check_shot.py "${check_args[@]}" "$shots/ci_${name}.png"; then
               echo "BACKEND(${name})=vulkan" | tee -a "$summary"
               return 0
             fi
@@ -270,7 +284,7 @@ jobs:
             fi
             capture "$name" gl "$demo_args"
             if [ -f "$shots/ci_${name}_gl.png" ] \
-                && python3 -I tools/check_shot.py "$shots/ci_${name}_gl.png"; then
+                && python3 -I tools/check_shot.py "${check_args[@]}" "$shots/ci_${name}_gl.png"; then
               echo "BACKEND(${name})=gl" | tee -a "$summary"
               return 0
             fi
@@ -282,17 +296,17 @@ jobs:
           }
 
           failed_shots=()
-          while IFS='|' read -r name demo_args; do
+          while IFS='|' read -r name demo_args check_args; do
             [ -n "$name" ] || continue
-            echo "== screenshot: ${name} (demo: ${demo_args:-none}) ==" | tee -a "$summary"
-            if ! capture_for "$name" "$demo_args"; then
+            echo "== screenshot: ${name} (demo: ${demo_args:-none}; check: ${check_args:-default}) ==" | tee -a "$summary"
+            if ! capture_for "$name" "$demo_args" "$check_args"; then
               failed_shots+=("$name")
             fi
           done <<'SHOT_SPECS'
-          menu|
-          village|--village-demo
-          nest|--spawn-demo
-          light|--rc-demo --rc-view=light
+          menu||--min-colors 32 --min-edge 0.01
+          village|--village-demo|
+          nest|--spawn-demo|
+          farm|--m2-demo|
           SHOT_SPECS
 
           if [ "${#failed_shots[@]}" -gt 0 ]; then
@@ -304,11 +318,21 @@ jobs:
           ls -la "$shots"
 
       # 最终门禁：对交付给评审的截图再判一次，任何一张不合格即非 0。
-      # 本步骤在仓库根执行，校验器在 Utopia/tools 下。
+      # menu 用与截图步骤一致的 UI 标定；其余玩法帧用 check_shot 默认阈值。
       - name: Validate screenshots
         run: |
           set -euo pipefail
-          python3 -I Utopia/tools/check_shot.py artifacts/shots/*.png
+          for shot in artifacts/shots/ci_*.png; do
+            case "$(basename "$shot")" in
+              ci_menu*.png)
+                python3 -I Utopia/tools/check_shot.py \
+                  --min-colors 32 --min-edge 0.01 "$shot"
+                ;;
+              *)
+                python3 -I Utopia/tools/check_shot.py "$shot"
+                ;;
+            esac
+          done
 
       # 成功也上传：截图本身就是评审要的证据。
       - name: Upload screenshots
