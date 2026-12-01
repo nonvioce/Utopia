@@ -1,10 +1,18 @@
 extends "res://src/Game/main/MainCore.gd"
 ## 启动装配（参数/宿主/视图/退出清理，从 MainCore 拆出）。
 
+const SHOT_POLICY := preload("res://src/Game/main/ShotPolicy.gd")
+
+## `--shot-debug`:截图模式下显式保留调试叠层(默认隐藏,见 ShotPolicy)。
+var _shot_debug := false
+
+
 func _parse_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			_shot_path = arg.substr("--shot=".length())
+		elif arg == "--shot-debug":
+			_shot_debug = true
 		elif arg == "--demo":
 			_demo = true
 		elif arg == "--input-demo":
@@ -64,6 +72,12 @@ func _parse_args() -> void:
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		elif arg.begins_with("--rc-soak="):
 			_rc_soak = int(arg.substr("--rc-soak=".length()))
+
+## 调试叠层是否可见(悬停选中框 + 坐标/距离文字)。视图创建时由
+## MainRenderBootstrap 注入 HUD/输入路由;判定规则见 ShotPolicy。
+func shot_overlay_visible() -> bool:
+	return SHOT_POLICY.overlay_visible(_shot_path, _shot_debug)
+
 
 func _create_bridge() -> void:
 	var script: Script = load("res://src/Bridge/SimHost.cs")

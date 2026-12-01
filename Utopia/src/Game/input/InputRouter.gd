@@ -83,9 +83,7 @@ func _process(delta: float) -> void:
 
 	_update_movement(dx, dy, delta)
 
-	var mouse := get_global_mouse_position()
-	var cell := Vector2i(PresentationMath.pixel_to_cell(mouse.x), PresentationMath.pixel_to_cell(mouse.y))
-	world.set_hover_cell(cell, _is_cell_valid(cell))
+	_update_hover_highlight(get_global_mouse_position())
 
 
 func _update_movement(dx: int, dy: int, delta: float) -> void:

@@ -43,6 +43,8 @@ var _machine_ids := [
 
 
 var enabled := true  # 主菜单/暂停菜单打开时关闭世界输入
+## 悬停格高亮开关:截图模式由 MainRenderBootstrap 关掉,避免选中框进画面证据。
+var overlay_enabled := true
 
 const HOTBAR_SLOTS := 9
 const CAT_EQUIPMENT := 0
@@ -74,6 +76,22 @@ func _is_placeable_now(cell: Vector2i, place_block: int = 0) -> bool:
 	if bridge_on_water:
 		return true
 	return block != 2 and block != 83
+
+
+## 关闭时立刻清掉已有高亮,后续鼠标移动也不再设置(截图模式下 world 仍是活的,
+## 玩家可能被演示脚本传送,残留的旧高亮同样会进画面)。
+func set_overlay_enabled(value: bool) -> void:
+	overlay_enabled = value
+	if not value and world != null:
+		world.clear_hover()
+
+
+## 鼠标所在格的高亮(N-015a 抽出便于 headless 自测)。
+func _update_hover_highlight(mouse: Vector2) -> void:
+	if not overlay_enabled or world == null:
+		return
+	var cell := Vector2i(PresentationMath.pixel_to_cell(mouse.x), PresentationMath.pixel_to_cell(mouse.y))
+	world.set_hover_cell(cell, _is_cell_valid(cell))
 
 
 func _is_cell_valid(cell: Vector2i) -> bool:

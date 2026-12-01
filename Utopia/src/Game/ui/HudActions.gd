@@ -14,6 +14,11 @@ func set_hotbar_selection(index: int) -> void:
 	_hotbar_selected = clampi(index, 0, HOTBAR_SLOTS - 1)
 	queue_redraw()
 
+## 截图模式关掉悬停叠层(选中框 + 「x,y · 地形 · 距离 N」);普通玩法不动。
+func set_overlay_enabled(value: bool) -> void:
+	overlay_enabled = value
+	queue_redraw()
+
 func toggle_inventory() -> void:
 	_return_cursor()
 	_dialogue_open = false
