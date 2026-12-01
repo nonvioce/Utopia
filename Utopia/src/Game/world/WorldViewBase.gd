@@ -8,7 +8,8 @@ const RENDER_RADIUS := 2
 const KEEP_RADIUS := RENDER_RADIUS + 2
 const CHUNK_CELLS := 32
 const CHUNK_PX := 512.0
-const ATLAS_TILES := 45  # 4 草色系 + 12 草点缀 + 2 鹅卵石 + 2 木地板 + 2 岩壁 + 16 群系地面 + 3 道具(火把/床/栅栏) + 2 耕地(干/湿) + 2 工作台/任务板
+const ATLAS_TILES := 48  # 4 草色系 + 12 草点缀 + 2 鹅卵石 + 2 木地板 + 2 岩壁 + 16 群系 + 3 道具 + 2 工作台/任务板 + 5 耕地(干/湿/播种/幼苗/成熟)
+const FARM_TILES := preload("res://src/Game/world/FarmTileLogic.gd")
 const STYLE_ARRAY_SIZE := 16  # 着色器 style_* 数组长度(群系句柄索引)
 
 ## 每帧区块构建预算(微秒):超出后留到下一帧,避免开场一次性生成造成长卡顿。
@@ -144,6 +145,7 @@ func _create_chunk(cp: Vector2i) -> Dictionary:
 	var data: Dictionary = bridge.get_chunk_cells(cp.x, cp.y)
 	view["mask"] = data.get("mask", PackedByteArray())
 	view["edit"] = data.get("edit", PackedByteArray())
+	view["farm"] = FARM_TILES.initial_bytes(view["edit"], _chunk_origin(cp), bridge)
 	view["water"] = data.get("water", PackedByteArray())
 	view["sand"] = data.get("sand", PackedByteArray())
 	view["blocks"] = data.get("blocks", PackedInt32Array())
@@ -178,6 +180,7 @@ func _submit_chunk(cp: Vector2i, view: Dictionary) -> void:
 	_apply_sand_texture(view, view["sand"])
 	# 编辑掩码必须始终存在:同质区块不做 SDF,但玩家放置/挖空仍要显示。
 	_apply_edit_texture(view, view["edit"])
+	FARM_TILES.apply_texture(view, view.get("farm", PackedByteArray()))
 	var mat: ShaderMaterial = view["material"]
 	if not bool(view["mixed"]):
 		# 同质区块:不做 SDF,直接平铺当前地表(性能优化)。
@@ -424,6 +427,7 @@ func _push_sun_to_chunks(delta: float) -> void:
 
 func _tick_dirty(delta: float) -> void:
 	_push_sun_to_chunks(delta)
+	FARM_TILES.tick(_chunks, bridge, delta)
 	if _dirty.is_empty():
 		return
 	var ready: Array = []

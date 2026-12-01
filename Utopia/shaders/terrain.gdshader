@@ -5,8 +5,9 @@ render_mode blend_mix;
 // 同质区块不计算 SDF:mixed=0 时用 uniform_type 平铺;mixed=1 时采样 sdf_tex。
 uniform sampler2D sdf_tex : filter_linear, repeat_disable;
 uniform sampler2D edit_tex : filter_nearest, repeat_disable; // 32×32:0 自然 / 1 木地板 / 2 石 / 3 清除 / 5 耕地
-uniform sampler2D atlas_tex : filter_nearest, repeat_disable; // 688×16:温带草/点缀、鹅卵石、木、岩壁、群系地面、道具、耕地
-uniform vec4 tile_rect[45];
+uniform sampler2D atlas_tex : filter_nearest, repeat_disable; // 768×16:温带草/点缀、鹅卵石、木、岩壁、群系地面、道具、耕地五态
+uniform sampler2D farm_tex : filter_nearest, repeat_disable; // 32×32:0=非耕地/旧存档;41/42/45/46/47=耕地状态瓦片
+uniform vec4 tile_rect[48];
 uniform float blend_px = 6.0;
 uniform float cells_per_chunk = 32.0;
 uniform vec2 chunk_cell_origin = vec2(0.0); // 区块左上角世界格坐标(点缀哈希用,避免区块间重复)
@@ -21,7 +22,7 @@ uniform sampler2D water_tex : filter_nearest, repeat_disable; // 1 = 水
 uniform sampler2D sand_tex : filter_nearest, repeat_disable;  // 1 = 沙滩
 // M12 光照 P0-P2:运行时法线图集(与 atlas_tex 同尺寸)+ 每 tile 预烘焙光。
 uniform sampler2D normal_atlas : filter_nearest, repeat_disable;
-uniform vec4 painted_tile[45];
+uniform vec4 painted_tile[48];
 uniform float normal_strength = 1.0;
 uniform float delight_strength = 0.6;
 // M12 水面(P7):太阳碎金 + 天光,全解析,不采样屏幕纹理。
@@ -172,8 +173,14 @@ void fragment() {
 		// 火把:透明底叠在地面。
 		COLOR = overlay_prop(ground, TORCH_TILE, sub);
 	} else if (edit > 4.5) {
-		// 耕地(M4/M5):素材包耕地瓦片,硬边;雨天切换湿土瓦片。
-		COLOR = sample_tile(rain > 0.25 ? FARMLAND_WET_TILE : FARMLAND_TILE, sub);
+		// 耕地(N-015b):状态瓦片由 FarmTileLogic 预计算(干/湿/播种/幼苗/成熟)。
+		// 0 = 状态纹理尚未就绪(旧存档/首帧),回退到雨天干湿二态。
+		int farm_tile = int(texture(farm_tex, (cell + 0.5) / cells_per_chunk).r * 255.0 + 0.5);
+		if (farm_tile >= 41 && farm_tile <= 47) {
+			COLOR = sample_tile(farm_tile, sub);
+		} else {
+			COLOR = sample_tile(rain > 0.25 ? FARMLAND_WET_TILE : FARMLAND_TILE, sub);
+		}
 	} else if (edit > 3.5) {
 		// 清除格(自然基底为石地:山地矿脉/巨岩被采空):按石地硬边绘制。
 		COLOR = v < 1 ? sample_tile(STONE_TILE, sub) : sample_tile(STONE_TILE + 1, sub);
@@ -258,7 +265,12 @@ void fragment() {
 	} else if (edit > 5.5) {
 		light_tile = ground;                        // 火把/床/栅栏:地面底色
 	} else if (edit > 4.5) {
-		light_tile = rain > 0.25 ? FARMLAND_WET_TILE : FARMLAND_TILE;
+		int farm_lit = int(texture(farm_tex, (cell + 0.5) / cells_per_chunk).r * 255.0 + 0.5);
+		if (farm_lit >= 41 && farm_lit <= 47) {
+			light_tile = farm_lit;
+		} else {
+			light_tile = rain > 0.25 ? FARMLAND_WET_TILE : FARMLAND_TILE;
+		}
 	} else if (edit > 3.5) {
 		light_tile = STONE_TILE;
 	} else if (edit > 2.5) {
