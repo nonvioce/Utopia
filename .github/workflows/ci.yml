@@ -44,3 +44,133 @@ jobs:
       - name: Test SimCore.Tests
         working-directory: Utopia
         run: dotnet test tests/SimCore.Tests/SimCore.Tests.csproj --no-restore
+
+  # 在 GitHub Actions 上跑 Godot headless 自测。
+  # 冷缓存下 .godot/ 不存在，必须先 `godot --headless --import` 生成
+  # global_script_class_cache.cfg，否则 GDScript 会报 Could not resolve class ...
+  godot-selftests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup dotnet 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install Godot 4.7.2 mono (linux x86_64)
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/godot-mono.zip"
+          dir="$RUNNER_TEMP/godot-mono"
+          curl -fL --retry 3 --retry-delay 5 -o "$zip" \
+            https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
+          mkdir -p "$dir"
+          unzip -q "$zip" -d "$dir"
+          # 压缩包内文件名随版本带点号，不假设名字，按 ELF 文件定位真正的可执行文件。
+          bin=""
+          while IFS= read -r f; do
+            if file "$f" | grep -q 'ELF 64-bit'; then
+              bin="$f"
+              break
+            fi
+          done < <(find "$dir" -type f -name 'Godot_v4.7.2-stable_mono_linux*')
+          if [ -z "$bin" ]; then
+            echo "::error::Godot ELF executable not found after unzip"
+            find "$dir" -maxdepth 3 -type f
+            exit 1
+          fi
+          chmod +x "$bin"
+          file "$bin"
+          # mono 版运行时需要可执行文件同级的 GodotSharp/ 目录；软链接经 /proc/self/exe
+          # 解析到真实路径，仍能找到它（不能只 install 拷贝裸二进制到 /usr/local/bin）。
+          if [ ! -d "$(dirname "$bin")/GodotSharp" ]; then
+            echo "::error::GodotSharp/ missing next to the Godot binary"
+            ls -la "$(dirname "$bin")"
+            exit 1
+          fi
+          sudo ln -sf "$bin" /usr/local/bin/godot
+          godot --version
+
+      - name: Build C# assemblies into .godot
+        working-directory: Utopia
+        run: |
+          set -euo pipefail
+          log="$GITHUB_WORKSPACE/godot-ci.log"
+          echo "== dotnet build Utopia.csproj ==" | tee "$log"
+          dotnet build Utopia.csproj -p:UseAppHost=false 2>&1 | tee -a "$log"
+          # Godot 期望程序集在 .godot/mono/temp/bin/Debug；找不到就直接判红并给诊断。
+          ls -la .godot/mono/temp/bin/Debug/*.dll
+          if [ ! -f .godot/mono/temp/bin/Debug/Utopia.dll ]; then
+            echo "::error::Utopia.dll not found in .godot/mono/temp/bin/Debug"
+            find .godot -maxdepth 5 -name '*.dll'
+            exit 1
+          fi
+
+      - name: Generate global class cache (godot --import)
+        working-directory: Utopia
+        run: |
+          set -euo pipefail
+          log="$GITHUB_WORKSPACE/godot-ci.log"
+          echo "== godot --headless --path . --import ==" | tee -a "$log"
+          rc=0
+          timeout 600 godot --headless --path . --import >>"$log" 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::godot --import failed (rc=$rc); full output follows"
+            cat "$log"
+            exit "$rc"
+          fi
+          tail -n 200 "$log"
+          # --import 可能以 0 退出却没写出类缓存；显式断言关键产物存在。
+          if [ ! -f .godot/global_script_class_cache.cfg ]; then
+            echo "::error::global_script_class_cache.cfg was not generated"
+            find .godot -maxdepth 2 -type f
+            exit 1
+          fi
+          if ! grep -q '&"PresentationMath"' .godot/global_script_class_cache.cfg; then
+            echo "::error::PresentationMath missing from global class cache (known failure)"
+            echo "--- cache lines mentioning PresentationMath (if any) ---"
+            awk '/PresentationMath/' .godot/global_script_class_cache.cfg
+            exit 1
+          fi
+
+      - name: Run GDScript headless selftests
+        working-directory: Utopia
+        run: |
+          set -euo pipefail
+          log="$GITHUB_WORKSPACE/godot-ci.log"
+          # 自测清单以 tools/ci.sh 为准，避免两处清单漂移。
+          mapfile -t selftests < <(grep -oE 'res://tests/[A-Za-z0-9_]+_selftest\.gd' tools/ci.sh | sort -u)
+          if [ "${#selftests[@]}" -eq 0 ]; then
+            echo "::error::no *_selftest.gd entries found in tools/ci.sh"
+            exit 1
+          fi
+          echo "selftests (${#selftests[@]}): ${selftests[*]}"
+          for t in "${selftests[@]}"; do
+            out="$RUNNER_TEMP/selftest.log"
+            echo "== selftest: $t ==" | tee -a "$log"
+            rc=0
+            timeout 180 godot --headless --path . --script "$t" >"$out" 2>&1 || rc=$?
+            cat "$out"
+            cat "$out" >>"$log"
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::selftest failed (rc=$rc): $t"
+              exit "$rc"
+            fi
+          done
+
+      - name: Upload Godot diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-selftests-diagnostics
+          path: |
+            godot-ci.log
+            Utopia/.godot/global_script_class_cache.cfg
+            Utopia/.godot/mono/temp/bin/Debug/*.dll
+            Utopia/.godot/mono/temp/bin/Debug/*.deps.json
+            Utopia/.godot/mono/temp/bin/Debug/*.runtimeconfig.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
