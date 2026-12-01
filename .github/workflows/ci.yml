@@ -228,10 +228,18 @@ jobs:
       # 2250/9000×1440+360=720 分 = 12:00）。此前 village/nest 在开局 5–9 秒的黎明
       # （06:24–06:45）拍摄，画面过暗、边缘占比只有 2.1% 贴着 2% 门槛。`--tick` 是既有
       # 调试快进入口（MainRenderBootstrap.advance_to_debug_tick），只在 demo 路径生效，
-      # 不传时玩法启动时刻完全不变。farm 的 m2 演示自己会快进 40000 tick，故在截图前
-      # 用 MainDemoHelpers._align_shot_tick 再对一次时刻（仅 --shot + --tick 路径）。
-      # --quit-after 数的是帧不是墙钟，窗口卡住永远到不了帧预算，所以每张都用
-      # timeout 180 兜墙钟，且各自独立日志（godot-shot-<name>.log / -gl.log）。
+      # 不传时玩法启动时刻完全不变。
+      # B7e-2：`--quit-after` 数的是主循环帧不是墙钟。village 演示拍完图后不调
+      # get_tree().quit()，只能靠帧预算退出；软渲染 FPS < 10 时 1800 帧要跑 180s 以上，
+      # 于是撞满 timeout 被杀（RC=124，图其实已拍到）。故三张玩法帧的帧预算降到 600
+      # （按 llvmpipe 实测 FPS < 10，600 帧 < 60s 即退）。menu 仍留 1800：它靠 4s 墙钟
+      # 定时器退出，帧预算只是兜底，压低反而可能在高 FPS 下抢在定时器前退出。
+      # farm 的 m2 演示自己会快进 40000 tick（tick 0=06:00 → 40000%9000=4000 → 16:40，
+      # 本身就是白天）；再叠 `--tick` 会让 _align_shot_tick 额外快进约 5000 tick
+      # （对齐增量与目标值无关，恒 ≈5000），既更慢又把截图拖到帧预算/墙钟之外。故 farm
+      # 去掉 `--tick` 与对齐，只留 m2 自带的 40000 tick。village/nest 仍用 `--tick=2250`。
+      # 每张的帧预算写在下方 SHOT_SPECS 第 4 列；墙钟兜底 timeout 300。
+      # 各自独立日志（godot-shot-<name>.log / -gl.log）。
       # 任一张两次都不合格：只把该张记入失败清单，其余张继续截，最后统一汇总让
       # 步骤变红 —— 单张失败不会掩掉其它张的证据，也不会被静默放行。
       # 失败产物移到 shots/failed/ 留证，不混进最终判定用的 shots/*.png。
@@ -243,8 +251,8 @@ jobs:
           summary="$GITHUB_WORKSPACE/godot-shot.log"
           mkdir -p "$shots/failed"
 
-          capture() { # $1=画面名 $2=backend(vulkan|gl) $3=Godot 用户参数（demo 开关）
-            local name="$1" backend="$2" demo_args="$3"
+          capture() { # $1=画面名 $2=backend(vulkan|gl) $3=Godot 用户参数（demo 开关）$4=帧预算
+            local name="$1" backend="$2" demo_args="$3" quit_after="$4"
             local out log rc=0
             local -a engine_args=() user_args=()
             if [ "$backend" = "gl" ]; then
@@ -260,25 +268,25 @@ jobs:
               # demo 参数按空格拆成多个 Godot 用户参数（如 --m2-demo）。
               read -r -a user_args <<< "$demo_args"
             fi
-            timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
-              godot --path . --quit-after 1800 "${engine_args[@]}" \
+            timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" \
+              godot --path . --quit-after "$quit_after" "${engine_args[@]}" \
               -- "${user_args[@]}" --shot="$out" >"$log" 2>&1 || rc=$?
             echo "SHOT_RC(${name}/${backend})=$rc" | tee -a "$summary"
             tail -n 60 "$log" | tee -a "$summary"
             if [ "$rc" -eq 124 ]; then
-              echo "::warning::${name}/${backend} 截图超过 180s 被 timeout 杀掉（产物仍按 check_shot 判定）" | tee -a "$summary"
+              echo "::warning::${name}/${backend} 截图超过 300s 被 timeout 杀掉（产物仍按 check_shot 判定）" | tee -a "$summary"
             fi
             # 运行退出码不直接中断：统一以「产物是否合格」为准，避免漏掉其它张。
             return 0
           }
 
-          capture_for() { # $1=画面名 $2=Godot 用户参数 $3=check_shot 额外阈值；合格返回 0
-            local name="$1" demo_args="$2" check_args_str="$3"
+          capture_for() { # $1=画面名 $2=Godot 用户参数 $3=check_shot 额外阈值 $4=帧预算；合格返回 0
+            local name="$1" demo_args="$2" check_args_str="$3" quit_after="$4"
             local -a check_args=()
             if [ -n "$check_args_str" ]; then
               read -r -a check_args <<< "$check_args_str"
             fi
-            capture "$name" vulkan "$demo_args"
+            capture "$name" vulkan "$demo_args" "$quit_after"
             if [ -f "$shots/ci_${name}.png" ] \
                 && python3 -I tools/check_shot.py "${check_args[@]}" "$shots/ci_${name}.png"; then
               echo "BACKEND(${name})=vulkan" | tee -a "$summary"
@@ -288,7 +296,7 @@ jobs:
             if [ -f "$shots/ci_${name}.png" ]; then
               mv "$shots/ci_${name}.png" "$shots/failed/"
             fi
-            capture "$name" gl "$demo_args"
+            capture "$name" gl "$demo_args" "$quit_after"
             if [ -f "$shots/ci_${name}_gl.png" ] \
                 && python3 -I tools/check_shot.py "${check_args[@]}" "$shots/ci_${name}_gl.png"; then
               echo "BACKEND(${name})=gl" | tee -a "$summary"
@@ -302,17 +310,17 @@ jobs:
           }
 
           failed_shots=()
-          while IFS='|' read -r name demo_args check_args; do
+          while IFS='|' read -r name demo_args check_args quit_after; do
             [ -n "$name" ] || continue
-            echo "== screenshot: ${name} (demo: ${demo_args:-none}; check: ${check_args:-default}) ==" | tee -a "$summary"
-            if ! capture_for "$name" "$demo_args" "$check_args"; then
+            echo "== screenshot: ${name} (demo: ${demo_args:-none}; check: ${check_args:-default}; frames: ${quit_after}) ==" | tee -a "$summary"
+            if ! capture_for "$name" "$demo_args" "$check_args" "$quit_after"; then
               failed_shots+=("$name")
             fi
           done <<'SHOT_SPECS'
-          menu||--min-colors 32 --min-edge 0.01
-          village|--village-demo --tick=2250|
-          nest|--spawn-demo --tick=2250|
-          farm|--m2-demo --tick=2250|
+          menu||--min-colors 32 --min-edge 0.01|1800
+          village|--village-demo --tick=2250||600
+          nest|--spawn-demo --tick=2250||600
+          farm|--m2-demo||600
           SHOT_SPECS
 
           if [ "${#failed_shots[@]}" -gt 0 ]; then
