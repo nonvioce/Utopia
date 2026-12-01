@@ -98,10 +98,11 @@ static func create_hud_and_input(main) -> void:
 	main.input_router.initialize(main.bridge, main.world, main.hud)
 
 
-## 调试:把游戏时钟快进到指定 tick(光照验收用;不改存档结构)。
+## 调试:把游戏时钟快进到指定 tick(光照/截图验收用;不改存档结构)。
+## 步长计算在 PresentationMath.day_tick_delta(纯函数,有单测),这里只负责推进。
 static func advance_to_debug_tick(main) -> void:
 	var day := 9000
 	var tod: int = int(main.bridge.get_tick_count()) % day
-	var delta: int = (main._debug_tick - tod + day) % day
+	var delta: int = PresentationMath.day_tick_delta(main._debug_tick, tod, day)
 	if delta > 0:
 		main.bridge.debug_farm_advance(delta)

@@ -224,6 +224,12 @@ jobs:
       # 第 4 张不再用 `--rc-demo --rc-view=light`：它只是把 96×54 光照贴图用
       # NEAREST 铺满屏幕的调试可视化（MainRcDemo.gd:231-247、RcLighting.gd:53），
       # 不是游戏画面，产出的“白底+黑块+条纹”不能当证据。
+      # B7e：三张玩法帧加 `--tick=2250` 让演示在正午拍摄（HUD 约定 tick 0 显示 06:00，
+      # 2250/9000×1440+360=720 分 = 12:00）。此前 village/nest 在开局 5–9 秒的黎明
+      # （06:24–06:45）拍摄，画面过暗、边缘占比只有 2.1% 贴着 2% 门槛。`--tick` 是既有
+      # 调试快进入口（MainRenderBootstrap.advance_to_debug_tick），只在 demo 路径生效，
+      # 不传时玩法启动时刻完全不变。farm 的 m2 演示自己会快进 40000 tick，故在截图前
+      # 用 MainDemoHelpers._align_shot_tick 再对一次时刻（仅 --shot + --tick 路径）。
       # --quit-after 数的是帧不是墙钟，窗口卡住永远到不了帧预算，所以每张都用
       # timeout 180 兜墙钟，且各自独立日志（godot-shot-<name>.log / -gl.log）。
       # 任一张两次都不合格：只把该张记入失败清单，其余张继续截，最后统一汇总让
@@ -304,9 +310,9 @@ jobs:
             fi
           done <<'SHOT_SPECS'
           menu||--min-colors 32 --min-edge 0.01
-          village|--village-demo|
-          nest|--spawn-demo|
-          farm|--m2-demo|
+          village|--village-demo --tick=2250|
+          nest|--spawn-demo --tick=2250|
+          farm|--m2-demo --tick=2250|
           SHOT_SPECS
 
           if [ "${#failed_shots[@]}" -gt 0 ]; then
