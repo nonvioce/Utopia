@@ -7,7 +7,7 @@ Utopia 素材装配脚本(可重复执行)。
       下的 Cute Fantasy / Cute Fantasy Characters / Cute Fantasy UI /
       Ninja Adventure 原始压缩包(用户已购买,read_me 允许用于游戏,禁止再分发)。
 输出:Y:\Utopia\assets 下的游戏就绪素材:
-  - terrain/terrain_atlas.png       608×16,38 个 16px 地形瓦片(草地底色×4 / 草丛点缀×12 / 鹅卵石×2 / 木地板×2 / 岩壁×2 / 群系地面×16)
+  - terrain/terrain_atlas.png       48 个 16px 地形瓦片(草地/点缀/鹅卵石/木地板/岩壁/群系/道具/耕地四态)
   - terrain/gatherable_atlas.png    采集物图集(树木/作物/矿石/花草/蘑菇/蜂巢/鸟巢)
   - terrain/gatherables.json        地形 ID → 图集区域/名称/工具等级(与 data/gatherables 对齐)
   - ui/*.png                        素材包 UI 图集 + 2x 放大版(主菜单/背包/按钮/图标)
@@ -446,6 +446,61 @@ def quest_board_tile(signs):
     return img
 
 
+# 耕地四态(N-015b):41/42 干/湿翻耕,45 已播种,46 幼苗,47 成熟土面。
+# 素材包耕地只有纯土块(2,1),没有垄沟/种子/幼苗;这里用 16px 硬边程序化叠加,
+# 属**占位**,待美术按同一网格替换(坐标与色板保持像素对齐)。
+def farmland_furrows(base, wet):
+    """在纯土块上画 4 行垄沟(1px 亮边 + 1px 暗沟),干湿各一套色板。"""
+    img = base.copy()
+    d = ImageDraw.Draw(img)
+    if wet:
+        hi, lo = (158, 88, 64, 255), (112, 56, 42, 255)
+    else:
+        hi, lo = (205, 132, 98, 255), (150, 86, 60, 255)
+    for y in range(0, 16, 4):
+        d.line((0, y, 15, y), fill=hi)
+        d.line((0, y + 2, 15, y + 2), fill=lo)
+    return img
+
+
+def farmland_seeded(base):
+    """已播种未出苗:垄沟土面 + 4 粒种子点(占位)。"""
+    img = base.copy()
+    d = ImageDraw.Draw(img)
+    seed, shadow = (228, 196, 146, 255), (116, 64, 42, 255)
+    for x, y in ((4, 5), (11, 5), (4, 11), (11, 11)):
+        d.rectangle((x, y, x + 1, y + 1), fill=seed)
+        d.point((x + 1, y + 1), fill=shadow)
+    return img
+
+
+def farmland_seedling(base):
+    """幼苗:垄沟土面 + 3 株低矮小苗(占位)。"""
+    img = base.copy()
+    d = ImageDraw.Draw(img)
+    leaf, dark = (104, 166, 78, 255), (58, 112, 52, 255)
+    for x, y in ((4, 12), (8, 10), (12, 12)):
+        d.point((x, y), fill=dark)          # 茎
+        d.point((x, y - 1), fill=leaf)      # 顶芽
+        d.point((x - 1, y - 1), fill=leaf)  # 左叶
+        d.point((x + 1, y - 1), fill=leaf)  # 右叶
+    return img
+
+
+def farmland_mature(base):
+    """成熟土面:垄沟土面 + 贴底金色麦茬(占位;高秆麦穗仍由作物精灵绘制,避免重复)。"""
+    img = base.copy()
+    d = ImageDraw.Draw(img)
+    stalk, dark, ear = (214, 176, 90, 255), (166, 126, 58, 255), (238, 210, 136, 255)
+    for x in range(1, 16, 3):
+        h = 4 if x % 2 else 3
+        for k in range(h):
+            d.point((x, 15 - k), fill=stalk)
+        d.point((x, 15 - h), fill=ear)
+        d.point((x + 1, 15 - h + 1), fill=dark)
+    return img
+
+
 def build_terrain_atlas():
     cobble = read_png(CF, "Cute_Fantasy/Tiles/Cobble_Road/Cobble_Road_1.png")
     # 草地四套色系(套装 i = 纯色中块 Grass_i_Middle + 同色 Grass_Tiles_i 点缀块):
@@ -463,10 +518,11 @@ def build_terrain_atlas():
     #   1,3/3,3 边缘带透明缝,2,4 底边带草须。四套 Cliff 的岩石色相同,取一套即可;
     #   第二变体旋转 180° 打散重复。鹅卵石只留给"石砖"(玩家建造)与挖空后的石地。
     cliff = read_png(CF, "Cute_Fantasy/Tiles/Cliff/Stone_Cliff_1_Tile.png")
-    # 图集布局(41 格):0-3 草地底色(色系 0-3)/ 4-15 草丛点缀(每色系 3 个)/
+    # 图集布局(48 格):0-3 草地底色(色系 0-3)/ 4-15 草丛点缀(每色系 3 个)/
     #   16-17 鹅卵石(第二变体旋转 90°)/ 18-19 木地板内部块(9,7)/ 20-21 岩壁(+旋转)/
     #   22-37 群系地面 / 38 火把 / 39 床 / 40 木栅栏(后三者透明底,着色器按 edit 码叠加)
-    #   / 41 耕地 / 42 湿耕地(M5)/ 43 工作台 / 44 村庄任务板。
+    #   / 41 干耕地 / 42 湿耕地(M5)/ 43 工作台 / 44 村庄任务板
+    #   / 45 已播种 / 46 幼苗 / 47 成熟土面(N-015b 占位程序化,待美术替换)。
     # 注意 8,7 是同一木地板图案的左边缘块(带暗边),平铺时会出现规则竖缝,必须取内部块。
     stone = tile(cobble, 1, 1)
     rock = tile(cliff, 2, 3)
@@ -500,13 +556,24 @@ def build_terrain_atlas():
     anvil_sheet = read_png(CF, "Cute_Fantasy/Buildings/House_Decor/Anvil_Anim.png")
     signs_sheet = read_png(CF, "Cute_Fantasy/Outdoor decoration/Signs.png")
     prop_tiles = [tile(torch_sheet, 0, 0), tile(beds, 0, 0), tile(fences, 1, 1)]  # 38-40
-    # 耕地(M5):素材包的自动拼接图集,取内部纯土块(2,0);41/42 = 干/湿,必须与 shader 常量一致。
+    # 耕地(M5/N-015b):素材包只有纯土块(2,1),在其上程序化叠 4 行垄沟;
+    #   41 干翻耕 / 42 湿翻耕 / 45 已播种 / 46 幼苗 / 47 成熟土面。
+    #   45-47 是**占位**程序化纹理,索引必须与 terrain.gdshader 常量一致。
     farmland = read_png(CF, "Cute_Fantasy/Tiles/FarmLand/FarmLand_Tile.png")
     farmland_wet = read_png(CF, "Cute_Fantasy/Tiles/FarmLand/FarmLand_Wet_Tile.png")
-    farmland_tiles = [tile(farmland, 2, 1), tile(farmland_wet, 2, 1)]  # 41-42
+    farm_dry = farmland_furrows(tile(farmland, 2, 1), wet=False)
+    farm_wet = farmland_furrows(tile(farmland_wet, 2, 1), wet=True)
+    farmland_tiles = [
+        farm_dry, farm_wet,             # 41-42 翻耕干/湿
+    ]
     placeable_tiles = [tile(anvil_sheet, 0, 0), quest_board_tile(signs_sheet)]  # 43-44
+    farmland_states = [
+        farmland_seeded(farm_dry),      # 45 已播种
+        farmland_seedling(farm_dry),    # 46 幼苗
+        farmland_mature(farm_dry),      # 47 成熟
+    ]
     tiles = bases + clumps + [stone, stone.rotate(90), wood_a, wood_b, rock, rock.rotate(180)] \
-        + biome_tiles + prop_tiles + farmland_tiles + placeable_tiles
+        + biome_tiles + prop_tiles + farmland_tiles + placeable_tiles + farmland_states
     sheet = Image.new("RGBA", (16 * len(tiles), 16), (0, 0, 0, 0))
     for i, t in enumerate(tiles):
         sheet.alpha_composite(t, (i * 16, 0))
