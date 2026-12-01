@@ -60,38 +60,7 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Install Godot 4.7.2 mono (linux x86_64)
-        run: |
-          set -euo pipefail
-          zip="$RUNNER_TEMP/godot-mono.zip"
-          dir="$RUNNER_TEMP/godot-mono"
-          curl -fL --retry 3 --retry-delay 5 -o "$zip" \
-            https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
-          mkdir -p "$dir"
-          unzip -q "$zip" -d "$dir"
-          # 压缩包内文件名随版本带点号，不假设名字，按 ELF 文件定位真正的可执行文件。
-          bin=""
-          while IFS= read -r f; do
-            if file "$f" | grep -q 'ELF 64-bit'; then
-              bin="$f"
-              break
-            fi
-          done < <(find "$dir" -type f -name 'Godot_v4.7.2-stable_mono_linux*')
-          if [ -z "$bin" ]; then
-            echo "::error::Godot ELF executable not found after unzip"
-            find "$dir" -maxdepth 3 -type f
-            exit 1
-          fi
-          chmod +x "$bin"
-          file "$bin"
-          # mono 版运行时需要可执行文件同级的 GodotSharp/ 目录；软链接经 /proc/self/exe
-          # 解析到真实路径，仍能找到它（不能只 install 拷贝裸二进制到 /usr/local/bin）。
-          if [ ! -d "$(dirname "$bin")/GodotSharp" ]; then
-            echo "::error::GodotSharp/ missing next to the Godot binary"
-            ls -la "$(dirname "$bin")"
-            exit 1
-          fi
-          sudo ln -sf "$bin" /usr/local/bin/godot
-          godot --version
+        uses: ./.github/actions/setup-godot
 
       - name: Build C# assemblies into .godot
         working-directory: Utopia
@@ -173,4 +142,155 @@ jobs:
             Utopia/.godot/mono/temp/bin/Debug/*.runtimeconfig.json
           if-no-files-found: ignore
           include-hidden-files: true
+          retention-days: 7
+
+  # 在 GitHub Actions 上开真实窗口截图，给评审提供画面证据（B7b）。
+  # 与 godot-selftests 的区别：这里不能加 --headless —— headless 下 Godot 不渲染，
+  # 截图文件根本不会生成。用 xvfb 虚拟显示 + mesa 的 lavapipe 软 Vulkan 开窗。
+  # 目标是什么都没画出来（无图/纯黑/纯白）时必须让 job 变红：不许绿着但没图。
+  godot-screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup dotnet 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # 与 godot-selftests 共用同一份下载/定位/安装逻辑，避免两处漂移。
+      - name: Install Godot 4.7.2 mono (linux x86_64)
+        uses: ./.github/actions/setup-godot
+
+      # xvfb：虚拟 X 显示；xauth：xvfb-run 会话认证（是 xvfb 的推荐包，
+      # --no-install-recommends 不会自动装）；mesa-vulkan-drivers：lavapipe 软 Vulkan
+      # （forward_plus 需要）；libgl1+libgl1-mesa-dri：gl_compatibility/opengl3 备选路径；
+      # python3-pil：check_shot.py 解码 PNG。
+      - name: Install headless display and software renderers
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth mesa-vulkan-drivers libgl1 libgl1-mesa-dri python3-pil
+          # check_shot.py 用 Pillow 解码 PNG；先确认当前 python3 能看到它（-I 模式）。
+          python3 -c "import PIL; print('Pillow', PIL.__version__)"
+
+      - name: Build C# assemblies into .godot
+        working-directory: Utopia
+        run: |
+          set -euo pipefail
+          log="$GITHUB_WORKSPACE/godot-shot.log"
+          echo "== dotnet build Utopia.csproj ==" | tee "$log"
+          dotnet build Utopia.csproj -p:UseAppHost=false 2>&1 | tee -a "$log"
+          ls -la .godot/mono/temp/bin/Debug/*.dll | head
+          if [ ! -f .godot/mono/temp/bin/Debug/Utopia.dll ]; then
+            echo "::error::Utopia.dll not found in .godot/mono/temp/bin/Debug"
+            find .godot -maxdepth 5 -name '*.dll'
+            exit 1
+          fi
+
+      - name: Generate global class cache (godot --import)
+        working-directory: Utopia
+        run: |
+          set -euo pipefail
+          log="$GITHUB_WORKSPACE/godot-shot.log"
+          echo "== godot --headless --path . --import ==" | tee -a "$log"
+          rc=0
+          timeout 600 godot --headless --path . --import >>"$log" 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::godot --import failed (rc=$rc); full output follows"
+            cat "$log"
+            exit "$rc"
+          fi
+          tail -n 200 "$log"
+          if [ ! -f .godot/global_script_class_cache.cfg ]; then
+            echo "::error::global_script_class_cache.cfg was not generated"
+            find .godot -maxdepth 2 -type f
+            exit 1
+          fi
+
+      # 先用默认渲染（project.godot 的 forward_plus → Vulkan/lavapipe）。
+      # --quit-after 数的是帧不是墙钟，窗口卡住永远到不了帧预算，所以每次都用
+      # timeout 180 兜墙钟。只认「check_shot 判定合格」的产物；没图/纯黑/纯白就换
+      # gl_compatibility 重试，两次都不合格则整步失败（不许静默放行）。
+      # 失败产物移到 shots/failed/ 留证，不混进最终判定用的 shots/*.png。
+      - name: Capture windowed screenshots (xvfb)
+        working-directory: Utopia
+        run: |
+          set -euo pipefail
+          shots="$GITHUB_WORKSPACE/artifacts/shots"
+          log="$GITHUB_WORKSPACE/godot-shot.log"
+          mkdir -p "$shots/failed"
+
+          shoot() { # $1=输出文件名 $2=日志文件名，其余=Godot 用户参数
+            local out="$shots/$1"
+            local l="$GITHUB_WORKSPACE/$2.log"
+            rm -f "$out"
+            local rc=0
+            timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
+              godot --path . --quit-after 1800 "${@:3}" -- --shot="$out" >"$l" 2>&1 || rc=$?
+            echo "SHOT_RC($1)=$rc" | tee -a "$log"
+            tail -n 60 "$l" | tee -a "$log"
+            return "$rc"
+          }
+
+          shoot ci_main_vulkan.png godot-shot-vulkan \
+            || echo "::warning::Vulkan 截图尝试退出码非 0（继续按产物判定）"
+
+          ok=""
+          if [ -f "$shots/ci_main_vulkan.png" ] \
+              && python3 -I tools/check_shot.py "$shots/ci_main_vulkan.png"; then
+            ok="vulkan"
+          else
+            echo "::warning::默认 Vulkan 未产出合格截图，改用 gl_compatibility/opengl3 重试"
+            if [ -f "$shots/ci_main_vulkan.png" ]; then
+              mv "$shots/ci_main_vulkan.png" "$shots/failed/"
+            fi
+            shoot ci_main_gl.png godot-shot-gl \
+              --rendering-method gl_compatibility --rendering-driver opengl3 \
+              || echo "::warning::GL 截图尝试退出码非 0（继续按产物判定）"
+            if [ -f "$shots/ci_main_gl.png" ] \
+                && python3 -I tools/check_shot.py "$shots/ci_main_gl.png"; then
+              ok="gl"
+            fi
+          fi
+
+          if [ -z "$ok" ]; then
+            echo "::error::Vulkan 与 GL 两种后端都没有产出合格截图（见 godot-shot-vulkan.log / godot-shot-gl.log）"
+            if [ -f "$shots/ci_main_gl.png" ]; then
+              mv "$shots/ci_main_gl.png" "$shots/failed/"
+            fi
+            exit 1
+          fi
+          echo "screenshot backend: $ok"
+          ls -la "$shots"
+
+      # 最终门禁：对交付给评审的截图再判一次，任何一张不合格即非 0。
+      # 本步骤在仓库根执行，校验器在 Utopia/tools 下。
+      - name: Validate screenshots
+        run: |
+          set -euo pipefail
+          python3 -I Utopia/tools/check_shot.py artifacts/shots/*.png
+
+      # 成功也上传：截图本身就是评审要的证据。
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-screenshots
+          path: artifacts/shots/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload screenshot logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-screenshots-diagnostics
+          path: |
+            godot-shot.log
+            godot-shot-vulkan.log
+            godot-shot-gl.log
+          if-no-files-found: ignore
           retention-days: 7
