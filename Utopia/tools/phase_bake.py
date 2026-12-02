@@ -88,6 +88,16 @@ def value_noise(x, y, salt):
     return (a * (1.0 - fx) + b * fx) * (1.0 - fy) + (c * (1.0 - fx) + d * fx) * fy
 
 
+def pixels_rgba(img):
+    """统一像素访问口径：tobytes() + 显式 RGBA 步长 4。
+
+    不用 Image.getdata()（Pillow 14 将移除）；本工具与 phase_bake_test.py
+    都走这一函数，保证同一张图的像素序只有一种解释，换 Pillow 版本不会分叉。
+    """
+    raw = img.tobytes()
+    return [tuple(raw[i:i + 4]) for i in range(0, len(raw), 4)]
+
+
 def load_layer(path, rect=None):
     img = Image.open(path).convert("RGBA")
     iw, ih = img.size
@@ -101,9 +111,8 @@ def load_layer(path, rect=None):
             print("note: rect 越界已裁剪 -> %d,%d,%d,%d (原图 %dx%d)"
                   % (x0, y0, x1 - x0, y1 - y0, iw, ih), file=sys.stderr)
         img = img.crop((x0, y0, x1, y1))
-    img.load()
     w, h = img.size
-    return w, h, list(img.getdata())
+    return w, h, pixels_rgba(img)
 
 
 def mask_of(data):
@@ -679,7 +688,7 @@ def bake_file(args):
         img.putdata(data)
         img = img.resize((w * args.scale, h * args.scale), Image.NEAREST)
         w, h = img.size
-        data = list(img.getdata())
+        data = pixels_rgba(img)
     w, h, phase, stats, _fields = bake_layer(
         w, h, data, preset, args.wind_angle, args.wind_strength, args.salt)
     os.makedirs(args.out_dir, exist_ok=True)
@@ -717,6 +726,31 @@ def _make(w, h, gen):
     return w, h, data
 
 
+def _self_arch(w, h):
+    """自检合成拱的几何前提：坐标全部由 w/h 推出，不读烘焙器输出。
+
+    顶板在顶部、左右支柱直落到底、地板从 h//2 开始；顶板与地板之间是空气缺口。
+    """
+    m = max(1, w // 8)
+    return {
+        "roof_y0": h // 6, "roof_y1": h // 3, "floor_y0": h // 2,
+        "x0": m, "x1": w - 1 - m,
+        "lx0": m, "lx1": m + 1,
+        "rx0": w - 2 - m, "rx1": w - 1 - m,
+    }
+
+
+def _self_arch_data(w, h, g, with_roof):
+    def gen(x, y):
+        roof = (with_roof and g["roof_y0"] <= y <= g["roof_y1"]
+                and g["x0"] <= x <= g["x1"])
+        pillar = (y > g["roof_y1"]
+                  and (g["lx0"] <= x <= g["lx1"] or g["rx0"] <= x <= g["rx1"]))
+        floor = y >= g["floor_y0"] and g["x0"] <= x <= g["x1"]
+        return (70, 110, 90, 255) if (roof or pillar or floor) else (0, 0, 0, 0)
+    return _make(w, h, gen)[2]
+
+
 def selftest():
     ok = True
     preset = PRESETS["snow"]
@@ -735,41 +769,58 @@ def selftest():
     check("ground monotonic", mono, str(cover))
     check("ground smooth steps>=12", steps >= 12, "steps=%d" % steps)
 
-    # 2) 全透明：不崩、输出全 0
-    w, h, data = _make(4, 4, lambda x, y: (0, 0, 0, 0))
-    _w, _h, phase, stats, _f = bake_layer(w, h, data, preset, 135, 0.35)
-    check("transparent all zero", all(p == (0, 0, 0, 0) for p in phase))
-    check("transparent coverage 0", coverage_count(mask_of(data), phase, 1.0) == 0)
+    # 2) 全透明：必须与同尺寸全不透明在掩码通道可区分，且门槛通道无有效值。
+    w, h = 4, 4
+    clear = _make(w, h, lambda x, y: (0, 0, 0, 0))[2]
+    solid = _make(w, h, lambda x, y: (90, 160, 80, 255))[2]
+    _w, _h, ph_t, _s, _f = bake_layer(w, h, clear, preset, 135, 0.35)
+    _w, _h, ph_o, _s, _f = bake_layer(w, h, solid, preset, 135, 0.35)
+    gate = [p[0] for p in ph_t] + [p[2] for p in ph_t]
+    check("transparent distinguishable from solid",
+          all(p[3] == 0 for p in ph_t) and all(p[3] == 255 for p in ph_o)
+          and all(v == 0 for v in gate)
+          and coverage_count(mask_of(clear), ph_t, 1.0) == 0,
+          "transparent_alpha=%d solid_alpha=%d gate_max=%d"
+          % (ph_t[0][3], ph_o[0][3], max(gate)))
 
-    # 3) 1x1：不崩
-    w, h, data = _make(1, 1, lambda x, y: (90, 160, 80, 255))
-    _w, _h, phase, _stats, _f = bake_layer(w, h, data, preset, 135, 0.35)
-    check("1x1 no crash", len(phase) == 1)
+    # 3) 小尺寸 / 不等尺寸：长度==w*h，通道取值合法；非方阵验证行优先布局。
+    bad = []
+    for cw, ch in ((1, 1), (2, 2), (3, 1), (1, 3)):
+        d = _make(cw, ch, lambda x, y: (90, 160, 80, 255))[2]
+        _w, _h, ph, _s, _f = bake_layer(cw, ch, d, preset, 135, 0.35)
+        if len(ph) != cw * ch:
+            bad.append("%dx%d len=%d" % (cw, ch, len(ph)))
+        elif any(p[3] != 255 or not 0 <= p[1] <= 4 or not 0 <= p[0] <= 254
+                 for p in ph):
+            bad.append("%dx%d channel" % (cw, ch))
+    cw, ch = 5, 3
+    d = _make(cw, ch, lambda x, y: ((90, 160, 80, 255) if (x, y) == (3, 2)
+                                    else (0, 0, 0, 0)))[2]
+    _w, _h, ph, _s, _f = bake_layer(cw, ch, d, preset, 135, 0.35)
+    if (len(ph) != cw * ch or ph[2 * cw + 3][3] != 255 or ph[0][3] != 0):
+        bad.append("5x3 row-major layout")
+    check("tiny size layout", not bad, ",".join(bad) if bad else "ok")
 
-    # 4) 悬挑件：屋檐 + 空气缺口 + 檐下地面，p=0.5 檐下覆盖必须为 0
+    # 4) 悬挑件：顶板 + 左右支柱 + 地板（同一连通块），顶板与地板间留空气缺口。
+    #    檐下带由几何直接推出（floor_y0 起 occlusion_depth 行、避开支柱），
+    #    不读 fields["occ"] 反推——否则就是拿被测输出当输入验证被测输出。
     w, h = 32, 32
-
-    def gen_overhang(x, y):
-        # 一张「桌子/拱」：顶板 + 左右支柱 + 底板，同一连通块；顶板与底板之间留 2px 空气缺口。
-        roof = 6 <= y <= 11 and 4 <= x <= 27
-        pillar = 12 <= y <= 31 and (4 <= x <= 5 or 26 <= x <= 27)
-        floor = 14 <= y <= 31 and 4 <= x <= 27
-        if roof or pillar or floor:
-            return (70, 110, 90, 255)
-        return (0, 0, 0, 0)
-
-    w, h, data = _make(w, h, gen_overhang)
+    g = _self_arch(w, h)
+    data = _self_arch_data(w, h, g, True)
     mask = mask_of(data)
-    _w, _h, phase, stats, fields = bake_layer(w, h, data, preset, 135, 0.35)
-    occ = fields["occ"]
-    band = [i for i in range(w * h) if mask[i] and occ[i]]
+    _w, _h, phase, stats, _f = bake_layer(w, h, data, preset, 135, 0.35)
+    band = [y * w + x
+            for y in range(g["floor_y0"], g["floor_y0"] + preset["occlusion_depth"])
+            for x in range(g["lx1"] + 1, g["rx0"])]
     covered = sum(1 for i in band if phase[i][2] & 7 and phase[i][0] > 0
                   and 0.5 >= phase[i][0] / 254.0)
-    check("overhang band exists", len(band) > 0, "band=%d" % len(band))
+    check("overhang band from geometry",
+          len(band) > 0 and all(mask[i] for i in band), "band=%d" % len(band))
     check("overhang band uncovered at p=0.5", covered == 0,
           "covered=%d/%d" % (covered, len(band)))
 
-    # 5) 迎风/背风向重心相反
+    # 5) 迎风侧由合成几何固定：135° 来向 = 屏幕左下（x 小、y 大），315° = 右上。
+    #    135 的覆盖重心必须相对 315 沿 (x 减小, y 增大) 方向偏移。
     cents = []
     for ang in (135, 315):
         _w, _h, ph, _s, _f = bake_layer(w, h, data, preset, ang, 0.35)
@@ -781,12 +832,10 @@ def selftest():
                 sy += i // w
                 n += 1
         cents.append((sx / max(1, n), sy / max(1, n)))
-    dx = cents[0][0] - cents[1][0]
-    dy = cents[0][1] - cents[1][1]
-    wx = math.cos(math.radians(135)) - math.cos(math.radians(315))
-    wy = math.sin(math.radians(135)) - math.sin(math.radians(315))
-    check("wind centroid opposite", dx * wx + dy * wy > 0,
-          "d=(%.2f,%.2f)" % (dx, dy))
+    shift = (cents[1][0] - cents[0][0]) + (cents[0][1] - cents[1][1])
+    check("wind centroid toward windward (135=left-down)", shift > 0,
+          "shift=%.2f c135=(%.2f,%.2f) c315=(%.2f,%.2f)"
+          % (shift, cents[0][0], cents[0][1], cents[1][0], cents[1][1]))
 
     print("SELFTEST " + ("OK" if ok else "FAILED"))
     return 0 if ok else 1
