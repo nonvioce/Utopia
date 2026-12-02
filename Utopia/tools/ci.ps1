@@ -89,6 +89,14 @@ Write-Host "== 6k. farm tile selftest (headless script)"
 & $godot --headless --path . --script res://tests/farm_tile_selftest.gd
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "== 6l. mutation view selftest (headless script)"
+& $godot --headless --path . --script res://tests/mutation_view_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "== 6m. mutation tint selftest (headless script)"
+& $godot --headless --path . --script res://tests/mutation_tint_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 # Godot's --headless does not render: under headless the shot is never written at
 # all (_save_screenshot returns ERR_UNAVAILABLE, so no file exists -- not a black
 # image, no file). This step therefore MUST run windowed (no --headless).
