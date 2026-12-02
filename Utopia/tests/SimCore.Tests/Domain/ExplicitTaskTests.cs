@@ -475,11 +475,14 @@ namespace SimCore.Tests.Domain
                 SimEngine engine = NewEngine();
                 Cell bare = PrepareFlatGrass(engine);
                 // 固定坐标保证:两块草地都距工作区锚点 ≤8(在区内),彼此相距 12(> 搜索半径 8)。
-                Cell npcCell = new Cell(bare.X - 6, bare.Y);
-                Cell treeCell = new Cell(bare.X + 6, bare.Y);
+                Cell npcCell = new Cell(bare.X - 4, bare.Y);
+                Cell treeCell = new Cell(bare.X + 8, bare.Y);
                 Assert.True(GridMath.Chebyshev(npcCell, treeCell) > 8,
                     "区内应能找到相距 >8 的两块草地");
                 ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
+                // 场景前提:落脚格必须在 40×40 强制草地内、自然基底与当前方块都是草地。
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(npcCell));
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(npcCell));
                 Assert.True(engine.WorldCore.NaturalBase(treeCell) == DomainWorld.BlockIds.Grass,
                     "目标格应为草地");
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 留在模拟半径内
