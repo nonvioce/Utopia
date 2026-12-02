@@ -446,9 +446,11 @@ namespace SimCore.Tests.Domain
             // 3a. 区内无可取目标 → 立即以 NoTarget 终止。
             {
                 SimEngine engine = NewEngine();
-                Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-                // FindBareCell 可能落在玩家模拟半径外;TickNpc 对离场 NPC 整段跳过,
-                // 场景必须把玩家留在附近,否则 NPC 根本不会决策(与 NewFarmScene 同一口径)。
+                Cell bare = PrepareFlatGrass(engine);
+                // 场景前提由固定坐标保证:工作区半径 8 全落在 40×40 草地内,
+                // 清掉自然采集物后区内没有任何可取目标。
+                ClearGatherablesAround(engine, bare, DomainWorld.WorldCore.WorkAreaDefaultRadius);
+                // 玩家留在 NPC 附近,否则 TickNpc 对离场 NPC 整段跳过(与 NewFarmScene 同一口径)。
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y));
                 Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
                 EntityId npc = engine.SpawnNpc(bare, NpcRoles.Farmer, 0);
@@ -471,12 +473,17 @@ namespace SimCore.Tests.Domain
             // 不是「被占」。首次决策即 NoTarget 终止,不再拖 8 次。
             {
                 SimEngine engine = NewEngine();
-                Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-                engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 同上:留在模拟半径内
-                Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
-                List<Cell> grass = GrassCells(engine, bare, 8);
-                Assert.True(TryPickFarPair(grass, out Cell npcCell, out Cell treeCell),
+                Cell bare = PrepareFlatGrass(engine);
+                // 固定坐标保证:两块草地都距工作区锚点 ≤8(在区内),彼此相距 12(> 搜索半径 8)。
+                Cell npcCell = new Cell(bare.X - 6, bare.Y);
+                Cell treeCell = new Cell(bare.X + 6, bare.Y);
+                Assert.True(GridMath.Chebyshev(npcCell, treeCell) > 8,
                     "区内应能找到相距 >8 的两块草地");
+                ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
+                Assert.True(engine.WorldCore.NaturalBase(treeCell) == DomainWorld.BlockIds.Grass,
+                    "目标格应为草地");
+                engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 留在模拟半径内
+                Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
                 Assert.True(PlaceGatherable(engine, treeCell, TreeId));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
 
@@ -517,13 +524,18 @@ namespace SimCore.Tests.Domain
                 SimEngine engine = NewEngine(new ExplicitTaskRules(
                     yieldPeriod: 5, maxAttempts: 3, idleTimeoutTicks: 600,
                     starvationThreshold: 3, safePointBlockLimit: 20));
-                Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-                engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 同上:留在模拟半径内
+                Cell bare = PrepareFlatGrass(engine);
+                ClearGatherablesAround(engine, bare, AICore.GatherSearchRadius);
+                engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 留在模拟半径内
                 Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
                 Assert.True(PlaceGatherable(engine, bare, TreeId));
                 EncloseWithStone(engine, bare, 2);
-                Assert.True(TryFindGrassAtDistance(engine, bare, 3, 6, out Cell npcCell),
-                    "围墙外应有草地落脚");
+                // 固定坐标保证:落脚点距目标 4 格,在围墙(半径 2)外、工作区半径 8 内。
+                Cell npcCell = new Cell(bare.X + 4, bare.Y);
+                Assert.True(GridMath.Chebyshev(bare, npcCell) >= 3
+                    && GridMath.Chebyshev(bare, npcCell) <= 6, "围墙外应有草地落脚");
+                Assert.True(engine.WorldCore.NaturalBase(npcCell) == DomainWorld.BlockIds.Grass,
+                    "落脚点应为草地");
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
                 Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
                 List<Completed> done = SubscribeCompleted(engine);
@@ -564,13 +576,19 @@ namespace SimCore.Tests.Domain
             // 3d. 显式农活目标始终走不到(尝试数不增长)→ 600 tick 时长预算以 Timeout 终止。
             {
                 SimEngine engine = NewEngine();
-                Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-                Assert.True(TryFindGrassCell(engine, bare, 3, out Cell plotCell), "应有草地种作物");
+                Cell plotCell = PrepareFlatGrass(engine);
+                Assert.True(engine.WorldCore.NaturalBase(plotCell) == DomainWorld.BlockIds.Grass,
+                    "应有草地种作物");
+                ClearGatherablesAround(engine, plotCell, AICore.GatherSearchRadius);
                 int[] plots = PlantMatureCrops(engine, new List<Cell> { plotCell });
                 Assert.True(engine.WorldCore.TryCreateWorkArea(plotCell, engine.Player, out uint areaId));
                 EncloseWithStone(engine, plotCell, 3);
-                Assert.True(TryFindGrassAtDistance(engine, plotCell, 4, 7, out Cell npcCell),
-                    "围墙外应有草地落脚");
+                // 固定坐标保证:落脚点距地块 5 格,在围墙(半径 3)外、工作区半径 8 内。
+                Cell npcCell = new Cell(plotCell.X + 5, plotCell.Y);
+                Assert.True(GridMath.Chebyshev(plotCell, npcCell) >= 4
+                    && GridMath.Chebyshev(plotCell, npcCell) <= 7, "围墙外应有草地落脚");
+                Assert.True(engine.WorldCore.NaturalBase(npcCell) == DomainWorld.BlockIds.Grass,
+                    "落脚点应为草地");
                 engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
                 Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
@@ -689,7 +707,8 @@ namespace SimCore.Tests.Domain
         public void 派令_小队占用时预算仍能终止并清队列()
         {
             SimEngine engine = NewEngine();
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+            Cell bare = PrepareFlatGrass(engine);
+            ClearGatherablesAround(engine, bare, DomainWorld.WorldCore.WorkAreaDefaultRadius);
             engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 留在模拟半径内
             Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
             EntityId npc = engine.SpawnNpc(bare, NpcRoles.Farmer, 0);

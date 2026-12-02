@@ -53,10 +53,13 @@ namespace SimCore.Tests.Domain
                 SimEngine engine = NewEngineWithSave(rules, root);
 
                 // 场景同 3c:唯一目标被石墙围死 → 每次显式决策记一次 Unreachable。
-                Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+                // 固定布置:草地 40×40,tree 在 bare、石墙半径 2、工作区锚点距 bare 5 格、
+                // NPC 距 bare 4 格;前提由固定坐标保证,不再扫描世界找地形。
+                Cell bare = PrepareFlatGrass(engine);
+                Cell anchor = new Cell(bare.X + 5, bare.Y);
                 // 工作区必须用真实方块落地:读档会丢弃「锚点方块已不在」的幽灵区,
                 // 直接 TryCreateWorkArea 的测试区在读档后消失,队友随之失去生产门控。
-                Assert.True(TryFindGrassAtDistance(engine, bare, 5, 8, out Cell anchor),
+                Assert.True(engine.WorldCore.NaturalBase(anchor) == DomainWorld.BlockIds.Grass,
                     "围墙外应能找到工作区锚点草地");
                 engine.DebugTeleportPlayer(anchor);
                 engine.GrantItem(engine.Player, engine.Content.ItemIdOf("item:workarea"), 1);
@@ -65,9 +68,12 @@ namespace SimCore.Tests.Domain
                 engine.Tick();
                 Assert.True(engine.WorldCore.TryGetWorkAreaAt(anchor,
                     out DomainWorld.WorkAreaView area), "工作区方块应创建区域");
+                Cell npcCell = new Cell(bare.X + 4, bare.Y + 4);
+                ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
                 Assert.True(PlaceGatherable(engine, bare, TreeId));
                 EncloseWithStone(engine, bare, 2);
-                Assert.True(TryFindGrassAtDistance(engine, bare, 3, 4, out Cell npcCell));
+                Assert.True(GridMath.Chebyshev(bare, npcCell) >= 3
+                    && GridMath.Chebyshev(bare, npcCell) <= 4);
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
                 Assert.True(engine.WorldCore.TryBindTeammate(area.Id, npc));
@@ -76,12 +82,13 @@ namespace SimCore.Tests.Domain
                 // 农活槽会留下农场路径,R4 安全点约束下农民会沿旧路径走远、把目标甩出
                 // 搜索半径(本用例关心的是预算累计,不该被离场干扰)。
                 var nearPlots = new List<Cell>();
-                foreach (Cell c in GrassCells(engine, npcCell, 2))
+                for (int i = 0; i < 4; i++)
                 {
+                    var c = new Cell(npcCell.X + FarmPlotOffsets[i].Dx,
+                        npcCell.Y + FarmPlotOffsets[i].Dy);
                     if (!engine.WorldCore.IsCellInWorkAreaOf(npc, c)) continue;
                     if (engine.FarmPlots.PlotIdAtCell(c) != 0) continue;
                     nearPlots.Add(c);
-                    if (nearPlots.Count == 4) break;
                 }
                 Assert.True(nearPlots.Count >= 2, $"脚下应能放下至少 2 块成熟作物,实际 {nearPlots.Count}");
                 PlantMatureCrops(engine, nearPlots);
@@ -100,6 +107,9 @@ namespace SimCore.Tests.Domain
                 // 读档:任务队列保留队首,瞬态预算/防饿死计数清零。
                 SimEngine loaded = NewEngineWithSave(rules, root);
                 Assert.True(loaded.LoadGame(1), loaded.LastLoadError);
+                // 调试地形层不进存档(见 DebugFillTerrain 契约):读档后在新引擎上重铺同一块草地。
+                loaded.DebugFillTerrain(new Cell(SceneOrigin.X - 4, SceneOrigin.Y - 4), 40, 40,
+                    DomainWorld.BlockIds.Grass);
                 Assert.Equal(AICore.ExplicitTaskPriority, loaded.AI.QueueHeadPriority(npc));
                 Assert.True(loaded.AI.HasTask(npc, TaskTypes.Gather));
                 Assert.Equal(0, loaded.ExplicitAttemptsOf(npc));
