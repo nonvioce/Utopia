@@ -20,35 +20,6 @@ namespace SimCore.Tests.Domain
     {
         // ==================== 10. R4:安全点无农活也清抢占计数 ====================
 
-        /// <summary>
-        /// 在石头圈(半径 4)外的环带 5..8 里找一对「NPC + 目标」格(相距 5..7),
-        /// 保证圈内铺满石头后仍够得着。
-        /// </summary>
-        private static bool TryPickAnnulusPair(SimEngine engine, Cell anchor,
-            out Cell npcCell, out Cell treeCell)
-        {
-            npcCell = default;
-            treeCell = default;
-            var ring = new List<Cell>();
-            foreach (Cell c in GrassCells(engine, anchor, 8))
-                if (GridMath.Chebyshev(anchor, c) > 4) ring.Add(c);
-            for (int i = 0; i < ring.Count; i++)
-            {
-                // 唯一可采目标必须是我们放的那棵树。
-                if (TryFindGatherable(engine, ring[i], AICore.GatherSearchRadius, out _)) continue;
-                for (int j = 0; j < ring.Count; j++)
-                {
-                    if (i == j) continue;
-                    int d = GridMath.Chebyshev(ring[i], ring[j]);
-                    if (d < 6 || d > 7) continue;
-                    npcCell = ring[i];
-                    treeCell = ring[j];
-                    return true;
-                }
-            }
-            return false;
-        }
-
         [Fact]
         public void 派令_安全点无农活也清抢占计数()
         {
@@ -58,19 +29,15 @@ namespace SimCore.Tests.Domain
             var rules = new ExplicitTaskRules(yieldPeriod: 2, maxAttempts: 32,
                 idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 20);
             SimEngine engine = NewEngine(rules);
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            // 找一个锚点:石头圈(半径 4)外的环带里存在相距 5..7 的 NPC/目标格。
-            Cell anchor = default, npcCell = default, treeCell = default;
-            bool found = false;
-            foreach (Cell a in GrassCells(engine, bare, 12))
-            {
-                if (!TryPickAnnulusPair(engine, a, out npcCell, out treeCell)) continue;
-                anchor = a;
-                found = true;
-                break;
-            }
-            Assert.True(found, "应能找到「圈外环带含 NPC/目标对」的锚点");
-            engine.WorldCore.EnsureLoaded(anchor);
+            Cell anchor = PrepareFlatGrass(engine);
+            // 固定坐标保证:锚点周围半径 4 铺满石头(无农活), NPC 距锚点 5 格、
+            // 目标距锚点 6 格(都在圈外环带 5..8 内),两者相距 6 格。
+            Cell npcCell = new Cell(anchor.X + 5, anchor.Y);
+            Cell treeCell = new Cell(anchor.X + 5, anchor.Y + 6);
+            Assert.True(GridMath.Chebyshev(anchor, npcCell) > 4
+                && GridMath.Chebyshev(anchor, treeCell) > 4,
+                "应能找到「圈外环带含 NPC/目标对」的锚点");
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
             EncloseWithStone(engine, anchor, 4);
             Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
@@ -113,8 +80,8 @@ namespace SimCore.Tests.Domain
             var rules = new ExplicitTaskRules(yieldPeriod: 2, maxAttempts: 32,
                 idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 20);
             SimEngine engine = NewEngine(rules);
-            Cell anchor = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindGrassLot(engine, anchor, 8, 2, _ => true, out Cell lot),
+            Cell lot = PrepareFlatGrass(engine);
+            Assert.True(engine.WorldCore.NaturalBase(lot) == DomainWorld.BlockIds.Grass,
                 "应找到 8×2 空草地");
             Cell npcCell = lot;
             Cell plotCell = new Cell(lot.X + 7, lot.Y);
@@ -205,8 +172,8 @@ namespace SimCore.Tests.Domain
             var rules = new ExplicitTaskRules(yieldPeriod: 20, maxAttempts: 32,
                 idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 2);
             SimEngine engine = NewEngine(rules);
-            Cell anchor = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindGrassLot(engine, anchor, 8, 2, _ => true, out Cell lot),
+            Cell lot = PrepareFlatGrass(engine);
+            Assert.True(engine.WorldCore.NaturalBase(lot) == DomainWorld.BlockIds.Grass,
                 "应找到 8×2 空草地");
             Cell npcCell = lot;
             Cell plotCell = new Cell(lot.X + 4, lot.Y);
@@ -353,7 +320,8 @@ namespace SimCore.Tests.Domain
             // 工作区里一块地都没有:TickFarmTask 的 plotId==0 分支必须带 NoTarget(1),
             // 不能是 Success=false + Reason=0 的自相矛盾载荷。
             SimEngine engine = NewEngine();
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
+            Cell bare = PrepareFlatGrass(engine);
+            ClearGatherablesAround(engine, bare, DomainWorld.WorldCore.WorkAreaDefaultRadius);
             engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y));
             Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
             EntityId npc = engine.SpawnNpc(bare, NpcRoles.Farmer, 0);

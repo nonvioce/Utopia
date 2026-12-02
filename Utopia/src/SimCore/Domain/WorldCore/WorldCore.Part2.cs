@@ -25,9 +25,12 @@ namespace SimCore.Domain.WorldCore
         /// <summary>
         /// 自然基底地形(忽略玩家覆盖与采集物;表现层 SDF 与采集物散布共用):
         /// 高度图阈值 → 草 / 石,再用周期草径切开石区。纯函数,只依赖世界种子。
+        /// 调试地形层优先(仅测试布置时非空)。
         /// </summary>
         public ushort NaturalBase(Cell c)
         {
+            ushort forced = ForcedBase(c);
+            if (forced != 0) return forced;
             ushort overlay = OverlayBlock(c);
             if (overlay != 0) return overlay;
             bool drySpawn = IsDrySpawn(c);
@@ -63,6 +66,12 @@ namespace SimCore.Domain.WorldCore
                 for (int x = 0; x < n; x++)
                 {
                     var c = new Cell(origin.X + x, origin.Y + y);
+                    ushort forced = ForcedBase(c);
+                    if (forced != 0)
+                    {
+                        output[y * n + x] = forced;
+                        continue;
+                    }
                     ushort overlay = OverlayBlock(c);
                     if (overlay != 0)
                     {

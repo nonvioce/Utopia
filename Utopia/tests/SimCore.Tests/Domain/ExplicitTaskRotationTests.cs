@@ -21,42 +21,6 @@ namespace SimCore.Tests.Domain
         // ==================== 5. R2 农活连投(§4.2) ====================
 
         /// <summary>
-        /// 显式布置的基础:在 anchor 附近找一块 width×height 的「未占用自然草地」矩形,
-        /// 用例随后在其固定偏移上放树/开田,不再依赖搜索特定地形组合。
-        /// <paramref name="accept"/> 用于附加场景约束(如浇水格必须不近水)。
-        /// </summary>
-        private static bool TryFindGrassLot(SimEngine engine, Cell anchor, int width, int height,
-            Func<Cell, bool> accept, out Cell origin)
-        {
-            for (int dy = -48; dy <= 48; dy++)
-            {
-                for (int dx = -48; dx <= 48; dx++)
-                {
-                    var o = new Cell(anchor.X + dx, anchor.Y + dy);
-                    if (!IsFreeGrassLot(engine, o, width, height)) continue;
-                    if (!accept(o)) continue;
-                    origin = o;
-                    return true;
-                }
-            }
-            origin = default;
-            return false;
-        }
-
-        private static bool IsFreeGrassLot(SimEngine engine, Cell origin, int width, int height)
-        {
-            for (int y = 0; y < height; y++)
-                for (int x = 0; x < width; x++)
-                {
-                    var c = new Cell(origin.X + x, origin.Y + y);
-                    engine.WorldCore.EnsureLoaded(c);
-                    if (engine.WorldCore.NaturalBase(c) != DomainWorld.BlockIds.Grass) return false;
-                    if (engine.WorldCore.GetBlock(c) != DomainWorld.BlockIds.Grass) return false;
-                }
-            return true;
-        }
-
-        /// <summary>
         /// 显式清掉 center 半径内的自然采集物(写 Air 覆盖),保证显式采集任务只会
         /// 选中用例自己放的那棵树;清出的 Air 格仍可通行,不影响行走路径。
         /// </summary>
@@ -81,10 +45,13 @@ namespace SimCore.Tests.Domain
             // 树在采集距离内保证显式槽有产出。R2 应让下一个决策点继续给 farm。
             // 显式布置:6×2 草地矩形,NPC(0,0)/树(2,1)/干燥地块(4,0)/成熟地块(5,0)。
             SimEngine engine = NewEngine();
-            Cell anchor = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindGrassLot(engine, anchor, 6, 2,
-                o => !engine.WorldCore.NearWater(new Cell(o.X + 4, o.Y), 3), out Cell lot),
-                "应找到 6×2 空草地且 (4,0) 不近水");
+            Cell lot = PrepareFlatGrass(engine);
+            // 场景前提由固定坐标保证:矩形四周 ≥4 格草地,(4,0) 的 3 格近水扫描
+            // 不会探到矩形外,因此「干燥地块不近水」不再依赖世界生成。
+            Cell dryProbe = new Cell(lot.X + 4, lot.Y);
+            Assert.True(engine.WorldCore.NaturalBase(dryProbe) == DomainWorld.BlockIds.Grass
+                && !engine.WorldCore.NearWater(dryProbe, 3),
+                "固定布置:6×2 草地且 (4,0) 不近水");
             Cell npcCell = lot;
             Cell treeCell = new Cell(lot.X + 2, lot.Y + 1);
             Cell dryCell = new Cell(lot.X + 4, lot.Y);
@@ -176,15 +143,19 @@ namespace SimCore.Tests.Domain
             // 把队友困在 1 格石墙里:树在 3 格(>2 格操作距离),已预留、只能原地 →
             // StuckTicks=60 还没到,注入的 30 tick 无进展超时就先终止(不会采到东西)。
             SimEngine engine = NewEngine();
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindGrassCell(engine, bare, 2, out Cell npcCell), "锚点旁应有草地");
+            Cell npcCell = PrepareFlatGrass(engine);
+            Assert.True(engine.WorldCore.NaturalBase(npcCell) == DomainWorld.BlockIds.Grass,
+                "锚点旁应有草地");
+            // 场景前提由固定坐标保证:树在 3 格(>2 格操作距离),队友被 1 格石墙困住。
+            Cell treeCell = new Cell(npcCell.X + 3, npcCell.Y);
+            Assert.True(engine.WorldCore.NaturalBase(treeCell) == DomainWorld.BlockIds.Grass,
+                "队友 3 格应有草地");
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
             Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
             EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
             Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
             Cell npcPos = engine.World.Get<CompPosition>(npc).Cell;
-            Assert.True(TryFindGrassAtDistance(engine, npcPos, 3, 3, out Cell treeCell),
-                "队友 3 格应有草地");
             Assert.True(PlaceGatherable(engine, treeCell, TreeId));
             var box = new List<Cell>();
             for (int dy = -1; dy <= 1; dy++)
@@ -251,38 +222,6 @@ namespace SimCore.Tests.Domain
 
         // ==================== 7. R4 非安全点不抢占(§4.3) ====================
 
-        /// <summary>树在 7–8 格(搜索半径内、需长时间移动),成熟地块 ≤2 格(可就地收)。</summary>
-        private static bool TryFindBlockedPreemptScene(SimEngine engine, Cell anchor,
-            out Cell npcCell, out Cell treeCell, out Cell plotCell)
-        {
-            npcCell = default;
-            treeCell = default;
-            plotCell = default;
-            List<Cell> grass = GrassCells(engine, anchor, 9);
-            for (int i = 0; i < grass.Count; i++)
-            {
-                // 关键前提:第一次显式决策必须真的接上那棵树。若搜索半径内还有天然采集物,
-                // 队友会先把它采掉;下一个让位槽到来时还不存在「已预留 + 移动中」的中间态,
-                // 用例就退化成「空闲时让位」,无法验证 R4。
-                if (TryFindGatherable(engine, grass[i], AICore.GatherSearchRadius, out _)) continue;
-                bool hasTree = false, hasPlot = false;
-                Cell tree = default, plot = default;
-                for (int j = 0; j < grass.Count; j++)
-                {
-                    if (i == j) continue;
-                    int d = GridMath.Chebyshev(grass[i], grass[j]);
-                    if (!hasTree && d >= 7 && d <= 8) { tree = grass[j]; hasTree = true; continue; }
-                    if (!hasPlot && d <= 2) { plot = grass[j]; hasPlot = true; }
-                }
-                if (!hasTree || !hasPlot) continue;
-                npcCell = grass[i];
-                treeCell = tree;
-                plotCell = plot;
-                return true;
-            }
-            return false;
-        }
-
         [Fact]
         public void 派令_非安全点不抢占()
         {
@@ -292,9 +231,12 @@ namespace SimCore.Tests.Domain
             var rules = new ExplicitTaskRules(yieldPeriod: 2, maxAttempts: 8,
                 idleTimeoutTicks: 600, starvationThreshold: 5, safePointBlockLimit: 1);
             SimEngine engine = NewEngine(rules);
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindBlockedPreemptScene(engine, bare, out Cell npcCell,
-                out Cell treeCell, out Cell plotCell), "应找到「树 7–8 格 + 地块 ≤2 格」的场景");
+            Cell npcCell = PrepareFlatGrass(engine);
+            // 场景前提由固定坐标保证:树在 7 格(采集搜索半径内、需长时间移动),
+            // 成熟地块在 1 格(≤2,可就地收);清掉自然采集物后唯一可采目标是这棵树。
+            Cell treeCell = new Cell(npcCell.X + 7, npcCell.Y);
+            Cell plotCell = new Cell(npcCell.X + 1, npcCell.Y);
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
             int[] plots = PlantMatureCrops(engine, new List<Cell> { plotCell });
             Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
@@ -431,34 +373,20 @@ namespace SimCore.Tests.Domain
             var rules = new ExplicitTaskRules(yieldPeriod: 5, maxAttempts: 3,
                 idleTimeoutTicks: 600, starvationThreshold: 5, safePointBlockLimit: 5);
             SimEngine engine = NewEngine(rules);
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
+            Cell anchor = PrepareFlatGrass(engine);
+            Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
 
-            // 找一个半径内没有天然采集物的落脚格,保证唯一目标是我们放的矿石。
-            Cell npcCell = default;
-            List<Cell> grass = GrassCells(engine, bare, 6);
-            for (int i = 0; i < grass.Count; i++)
-            {
-                if (TryFindGatherable(engine, grass[i], AICore.GatherSearchRadius, out _)) continue;
-                npcCell = grass[i];
-                break;
-            }
+            // 固定布置:NPC 距锚点 4 格、矿石距 NPC 1 格,都在工作区半径 8 内;
+            // 场景前提「唯一目标是我们放的矿石」由清理采集搜索半径内的自然采集物保证。
+            Cell npcCell = new Cell(anchor.X + 4, anchor.Y + 4);
             Assert.NotEqual(default, npcCell);
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
             EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
             Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
 
-            Cell ore = default;
-            for (int dx = -2; dx <= 2 && ore == default; dx++)
-                for (int dy = -2; dy <= 2 && ore == default; dy++)
-                {
-                    var c = new Cell(npcCell.X + dx, npcCell.Y + dy);
-                    if (c == npcCell) continue;
-                    engine.WorldCore.EnsureLoaded(c);
-                    if (engine.WorldCore.GetBlock(c) != DomainWorld.BlockIds.Grass) continue;
-                    if (!engine.WorldCore.IsCellInWorkAreaOf(npc, c)) continue;
-                    if (PlaceGatherable(engine, c, "gatherable:ore_vein")) ore = c;
-                }
+            Cell ore = new Cell(npcCell.X + 1, npcCell.Y);
+            Assert.True(PlaceGatherable(engine, ore, "gatherable:ore_vein"), "应能放下矿石");
             Assert.NotEqual(default, ore);
 
             List<Completed> done = SubscribeCompleted(engine);
