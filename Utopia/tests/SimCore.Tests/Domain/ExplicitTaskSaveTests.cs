@@ -59,8 +59,9 @@ namespace SimCore.Tests.Domain
                 Cell anchor = new Cell(bare.X + 5, bare.Y);
                 // 工作区必须用真实方块落地:读档会丢弃「锚点方块已不在」的幽灵区,
                 // 直接 TryCreateWorkArea 的测试区在读档后消失,队友随之失去生产门控。
-                Assert.True(engine.WorldCore.NaturalBase(anchor) == DomainWorld.BlockIds.Grass,
-                    "围墙外应能找到工作区锚点草地");
+                // 场景前提:工作区锚点是 40×40 强制草地(自然基底与当前方块都是草地)。
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(anchor));
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(anchor));
                 engine.DebugTeleportPlayer(anchor);
                 engine.GrantItem(engine.Player, engine.Content.ItemIdOf("item:workarea"), 1);
                 engine.EnqueueCommand(new SimCommand(CommandIds.PlaceBlock, engine.Player,
@@ -72,10 +73,11 @@ namespace SimCore.Tests.Domain
                 ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
                 Assert.True(PlaceGatherable(engine, bare, TreeId));
                 EncloseWithStone(engine, bare, 2);
-                Assert.True(GridMath.Chebyshev(bare, npcCell) >= 3
-                    && GridMath.Chebyshev(bare, npcCell) <= 4);
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+                // 场景前提:从实体表取 NPC 真实坐标,确认它在围墙(半径 2)之外。
+                Assert.True(GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, bare) > 2,
+                    "NPC 真实位置应在围墙(半径 2)之外");
                 Assert.True(engine.WorldCore.TryBindTeammate(area.Id, npc));
 
                 // 让农民有「就地可做」的农活:脚下 2 格内放几块成熟作物。否则只移动的

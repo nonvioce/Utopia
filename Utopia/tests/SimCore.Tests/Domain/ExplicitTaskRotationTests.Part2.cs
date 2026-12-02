@@ -34,15 +34,20 @@ namespace SimCore.Tests.Domain
             // 目标距锚点 6 格(都在圈外环带 5..8 内),两者相距 6 格。
             Cell npcCell = new Cell(anchor.X + 5, anchor.Y);
             Cell treeCell = new Cell(anchor.X + 5, anchor.Y + 6);
-            Assert.True(GridMath.Chebyshev(anchor, npcCell) > 4
-                && GridMath.Chebyshev(anchor, treeCell) > 4,
-                "应能找到「圈外环带含 NPC/目标对」的锚点");
+            // 场景前提:NPC 落脚格/目标格是 40×40 强制草地(自然基底与当前方块都是草地)。
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(npcCell));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(npcCell));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(treeCell));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(treeCell));
             ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             Assert.True(engine.WorldCore.TryCreateWorkArea(anchor, engine.Player, out uint areaId));
             EncloseWithStone(engine, anchor, 4);
             Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
             engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
             EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+            // 场景前提:从实体表取 NPC 真实坐标,确认它在石头圈(半径 4)之外。
+            Assert.True(GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, anchor) > 4,
+                "NPC 真实位置应在石头圈(半径 4)之外");
             Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
             AssignExplicit(engine, npc, TaskTypes.Gather);
 
@@ -81,8 +86,9 @@ namespace SimCore.Tests.Domain
                 idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 20);
             SimEngine engine = NewEngine(rules);
             Cell lot = PrepareFlatGrass(engine);
-            Assert.True(engine.WorldCore.NaturalBase(lot) == DomainWorld.BlockIds.Grass,
-                "应找到 8×2 空草地");
+            // 场景前提:落脚格是 40×40 强制草地(自然基底与当前方块都是草地)。
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(lot));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(lot));
             Cell npcCell = lot;
             Cell plotCell = new Cell(lot.X + 7, lot.Y);
             Cell treeCell = new Cell(lot.X + 6, lot.Y + 1);
@@ -173,8 +179,9 @@ namespace SimCore.Tests.Domain
                 idleTimeoutTicks: 600, starvationThreshold: 20, safePointBlockLimit: 2);
             SimEngine engine = NewEngine(rules);
             Cell lot = PrepareFlatGrass(engine);
-            Assert.True(engine.WorldCore.NaturalBase(lot) == DomainWorld.BlockIds.Grass,
-                "应找到 8×2 空草地");
+            // 场景前提:落脚格是 40×40 强制草地(自然基底与当前方块都是草地)。
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(lot));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(lot));
             Cell npcCell = lot;
             Cell plotCell = new Cell(lot.X + 4, lot.Y);
             Cell treeCell = new Cell(lot.X + 7, lot.Y + 1);

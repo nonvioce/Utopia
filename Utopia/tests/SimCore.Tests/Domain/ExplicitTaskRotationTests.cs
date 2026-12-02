@@ -49,9 +49,11 @@ namespace SimCore.Tests.Domain
             // 场景前提由固定坐标保证:矩形四周 ≥4 格草地,(4,0) 的 3 格近水扫描
             // 不会探到矩形外,因此「干燥地块不近水」不再依赖世界生成。
             Cell dryProbe = new Cell(lot.X + 4, lot.Y);
-            Assert.True(engine.WorldCore.NaturalBase(dryProbe) == DomainWorld.BlockIds.Grass
-                && !engine.WorldCore.NearWater(dryProbe, 3),
-                "固定布置:6×2 草地且 (4,0) 不近水");
+            // 场景前提:干燥格是 40×40 强制草地(自然基底与当前方块都是草地),且不近水。
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(dryProbe));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(dryProbe));
+            Assert.False(engine.WorldCore.NearWater(dryProbe, 3),
+                "固定布置:(4,0) 不近水");
             Cell npcCell = lot;
             Cell treeCell = new Cell(lot.X + 2, lot.Y + 1);
             Cell dryCell = new Cell(lot.X + 4, lot.Y);
@@ -144,12 +146,14 @@ namespace SimCore.Tests.Domain
             // StuckTicks=60 还没到,注入的 30 tick 无进展超时就先终止(不会采到东西)。
             SimEngine engine = NewEngine();
             Cell npcCell = PrepareFlatGrass(engine);
-            Assert.True(engine.WorldCore.NaturalBase(npcCell) == DomainWorld.BlockIds.Grass,
-                "锚点旁应有草地");
+            // 场景前提:落脚格是 40×40 强制草地(自然基底与当前方块都是草地)。
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(npcCell));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(npcCell));
             // 场景前提由固定坐标保证:树在 3 格(>2 格操作距离),队友被 1 格石墙困住。
             Cell treeCell = new Cell(npcCell.X + 3, npcCell.Y);
-            Assert.True(engine.WorldCore.NaturalBase(treeCell) == DomainWorld.BlockIds.Grass,
-                "队友 3 格应有草地");
+            // 场景前提:目标格是 40×40 强制草地(自然基底与当前方块都是草地)。
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(treeCell));
+            Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(treeCell));
             ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
             Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
