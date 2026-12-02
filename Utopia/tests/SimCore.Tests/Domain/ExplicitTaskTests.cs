@@ -477,14 +477,12 @@ namespace SimCore.Tests.Domain
                 // 固定坐标保证:两块草地都距工作区锚点 ≤8(在区内),彼此相距 12(> 搜索半径 8)。
                 Cell npcCell = new Cell(bare.X - 4, bare.Y);
                 Cell treeCell = new Cell(bare.X + 8, bare.Y);
-                Assert.True(GridMath.Chebyshev(npcCell, treeCell) > 8,
-                    "区内应能找到相距 >8 的两块草地");
                 ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
-                // 场景前提:落脚格必须在 40×40 强制草地内、自然基底与当前方块都是草地。
+                // 场景前提:落脚格/目标格必须在 40×40 强制草地内、自然基底与当前方块都是草地。
                 Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(npcCell));
                 Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(npcCell));
-                Assert.True(engine.WorldCore.NaturalBase(treeCell) == DomainWorld.BlockIds.Grass,
-                    "目标格应为草地");
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(treeCell));
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(treeCell));
                 engine.DebugTeleportPlayer(new Cell(bare.X + 20, bare.Y)); // 留在模拟半径内
                 Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
                 Assert.True(PlaceGatherable(engine, treeCell, TreeId));
@@ -533,13 +531,14 @@ namespace SimCore.Tests.Domain
                 Assert.True(engine.WorldCore.TryCreateWorkArea(bare, engine.Player, out uint areaId));
                 Assert.True(PlaceGatherable(engine, bare, TreeId));
                 EncloseWithStone(engine, bare, 2);
-                // 固定坐标保证:落脚点距目标 4 格,在围墙(半径 2)外、工作区半径 8 内。
+                // 场景前提:落脚点是 40×40 强制草地(自然基底与当前方块都是草地)。
                 Cell npcCell = new Cell(bare.X + 4, bare.Y);
-                Assert.True(GridMath.Chebyshev(bare, npcCell) >= 3
-                    && GridMath.Chebyshev(bare, npcCell) <= 6, "围墙外应有草地落脚");
-                Assert.True(engine.WorldCore.NaturalBase(npcCell) == DomainWorld.BlockIds.Grass,
-                    "落脚点应为草地");
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(npcCell));
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(npcCell));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+                // 场景前提:从实体表取 NPC 真实坐标,确认它在围墙(半径 2)之外。
+                Assert.True(GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, bare) > 2,
+                    "NPC 真实位置应在围墙(半径 2)之外");
                 Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
                 List<Completed> done = SubscribeCompleted(engine);
                 AssignExplicit(engine, npc, TaskTypes.Gather);
@@ -580,20 +579,22 @@ namespace SimCore.Tests.Domain
             {
                 SimEngine engine = NewEngine();
                 Cell plotCell = PrepareFlatGrass(engine);
-                Assert.True(engine.WorldCore.NaturalBase(plotCell) == DomainWorld.BlockIds.Grass,
-                    "应有草地种作物");
+                // 场景前提:种植格是 40×40 强制草地(自然基底与当前方块都是草地)。
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(plotCell));
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(plotCell));
                 ClearGatherablesAround(engine, plotCell, AICore.GatherSearchRadius);
                 int[] plots = PlantMatureCrops(engine, new List<Cell> { plotCell });
                 Assert.True(engine.WorldCore.TryCreateWorkArea(plotCell, engine.Player, out uint areaId));
                 EncloseWithStone(engine, plotCell, 3);
-                // 固定坐标保证:落脚点距地块 5 格,在围墙(半径 3)外、工作区半径 8 内。
+                // 场景前提:落脚点是 40×40 强制草地(自然基底与当前方块都是草地)。
                 Cell npcCell = new Cell(plotCell.X + 5, plotCell.Y);
-                Assert.True(GridMath.Chebyshev(plotCell, npcCell) >= 4
-                    && GridMath.Chebyshev(plotCell, npcCell) <= 7, "围墙外应有草地落脚");
-                Assert.True(engine.WorldCore.NaturalBase(npcCell) == DomainWorld.BlockIds.Grass,
-                    "落脚点应为草地");
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.NaturalBase(npcCell));
+                Assert.Equal(DomainWorld.BlockIds.Grass, engine.WorldCore.GetBlock(npcCell));
                 engine.DebugTeleportPlayer(new Cell(npcCell.X + 20, npcCell.Y));
                 EntityId npc = engine.SpawnNpc(npcCell, NpcRoles.Farmer, 0);
+                // 场景前提:从实体表取 NPC 真实坐标,确认它在围墙(半径 3)之外。
+                Assert.True(GridMath.Chebyshev(engine.World.Get<CompPosition>(npc).Cell, plotCell) > 3,
+                    "NPC 真实位置应在围墙(半径 3)之外");
                 Assert.True(engine.WorldCore.TryBindTeammate(areaId, npc));
                 List<Completed> done = SubscribeCompleted(engine);
                 AssignExplicit(engine, npc, TaskTypes.Farm);
