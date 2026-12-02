@@ -149,11 +149,12 @@ namespace SimCore.Tests.Domain
                 Assert.True(engine.LoadGame(1), engine.LastLoadError);
                 wc.EnsureLoaded(cell); // 读档只保证玩家所在区块加载,显式加载被测区块
 
-                // 删掉 LoadSave 里的 _debugTerrain.Clear() → GetBlock 仍返回 Water、计数为 1 → 红。
+                // 删掉 LoadSave 调用的 ClearDebugTerrain() 里的 _debugTerrain.Clear()
+                // (或整个调用)→ GetBlock 仍返回 Water、计数为 1 → 红。
                 Assert.Equal(natural, wc.GetBlock(cell));
                 Assert.Equal(natural, wc.NaturalBase(cell));
                 Assert.Equal(0, DebugTerrainCount(wc));
-                // 删掉 LoadSave 里的 InvalidateNearWaterCache() → 本线程缓存仍返回 true → 红。
+                // 删掉 ClearDebugTerrain() 里的 InvalidateNearWaterCache() → 本线程缓存仍返回 true → 红。
                 Assert.False(wc.NearWater(cell, 0), "读档后水域缓存应失效,回到存档/自然值");
             }
             finally
