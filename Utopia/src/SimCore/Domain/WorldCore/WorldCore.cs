@@ -721,6 +721,8 @@ namespace SimCore.Domain.WorldCore
         {
             // 只在草/石基底散布采集物:水/沙/城镇建筑/Boss 石墙都不长东西。
             if (baseBlock != BlockIds.Grass && baseBlock != BlockIds.Stone) return baseBlock;
+            // 调试地形层:强制格不散布自然采集物(仅测试布置时命中)。
+            if (_debugTerrain.Count != 0 && _debugTerrain.ContainsKey(PackCell(c))) return baseBlock;
             EnsureScatterCache();
 
             // 采集物散布:同格哈希一次加权抽取(0..9999),按基底分组;

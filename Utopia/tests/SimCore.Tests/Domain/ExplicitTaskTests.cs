@@ -60,6 +60,36 @@ namespace SimCore.Tests.Domain
             }
         }
 
+        // ==================== 固定地形布置(B10-2) ====================
+        // 显式派令用例不再扫描世界找地形:统一在远离出生点的固定坐标铺草地,
+        // 场景前提(距离/地块数/不近水/区内无目标)全部由固定偏移直接构造。
+
+        /// <summary>布置基准点:远离出生点 (0,0)、出生保护区块与初始刷怪。</summary>
+        private static readonly Cell SceneOrigin = new Cell(104, 104);
+
+        /// <summary>
+        /// 铺一块 40×40 草地(基准点四周各留 ≥4 格):工作区半径 8 与近水判定 3
+        /// 都不会探到矩形外的自然地形,场景不再依赖世界生成结果。
+        /// </summary>
+        private static Cell PrepareFlatGrass(SimEngine engine)
+        {
+            engine.DebugFillTerrain(new Cell(SceneOrigin.X - 4, SceneOrigin.Y - 4), 40, 40,
+                DomainWorld.BlockIds.Grass);
+            return SceneOrigin;
+        }
+
+        /// <summary>3 块成熟作物的固定偏移(距 NPC ≤2 格,在收获距离 3 内)。</summary>
+        private static readonly (int Dx, int Dy)[] FarmPlotOffsets =
+        {
+            (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1),
+        };
+
+        /// <summary>树的固定偏移(距 NPC ≤2 格,在采集距离 2 内)。</summary>
+        private static readonly (int Dx, int Dy)[] FarmTreeOffsets =
+        {
+            (2, 2), (2, 1), (1, 2), (2, -1), (-2, 2),
+        };
+
         // ==================== 地图/场景辅助 ====================
 
         private static bool TryFindGrassCell(SimEngine engine, Cell center, int radius, out Cell found)
@@ -236,18 +266,27 @@ namespace SimCore.Tests.Domain
         private static FarmScene NewFarmScene(int plotCount = 3, int treeCount = 2,
             ExplicitTaskRules? rules = null)
         {
+            // 固定布置:草地 40×40 + 作物/树按固定偏移放在 NPC 2 格内,
+            // 「每次决策都能当场推进」的前提由坐标保证,不再扫描世界找草地。
             SimEngine engine = NewEngine(rules);
-            Cell bare = FindBareCell(engine, engine.World.Get<CompPosition>(engine.Player).Cell);
-            Assert.True(TryFindFarmScene(engine, bare, plotCount, treeCount, out Cell npcCell,
-                out List<Cell> plotCells, out List<Cell> treeCells), "应能找到草地场景");
+            Cell npcCell = PrepareFlatGrass(engine);
+            ClearGatherablesAround(engine, npcCell, AICore.GatherSearchRadius);
             Assert.True(engine.WorldCore.TryCreateWorkArea(npcCell, engine.Player, out uint areaId));
 
-            int[] plots = PlantMatureCrops(engine, plotCells.GetRange(0, plotCount));
+            Assert.True(plotCount <= FarmPlotOffsets.Length && treeCount <= FarmTreeOffsets.Length,
+                "固定偏移表容量不足");
+            var plotCells = new List<Cell>(plotCount);
+            for (int i = 0; i < plotCount; i++)
+                plotCells.Add(new Cell(npcCell.X + FarmPlotOffsets[i].Dx,
+                    npcCell.Y + FarmPlotOffsets[i].Dy));
+            int[] plots = PlantMatureCrops(engine, plotCells);
             var trees = new List<Cell>();
             for (int i = 0; i < treeCount; i++)
             {
-                Assert.True(PlaceGatherable(engine, treeCells[i], TreeId), "应能放下橡树");
-                trees.Add(treeCells[i]);
+                var treeCell = new Cell(npcCell.X + FarmTreeOffsets[i].Dx,
+                    npcCell.Y + FarmTreeOffsets[i].Dy);
+                Assert.True(PlaceGatherable(engine, treeCell, TreeId), "应能放下橡树");
+                trees.Add(treeCell);
             }
 
             // 玩家走远但留在模拟半径内;作物仍归玩家(队友来收)。
