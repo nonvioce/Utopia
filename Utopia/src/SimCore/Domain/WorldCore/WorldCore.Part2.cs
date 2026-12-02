@@ -248,7 +248,7 @@ namespace SimCore.Domain.WorldCore
             // 否则开关切换或 SetBossLair 后旧缓存会返回过期结果。
             var key = (c.X, c.Y, r, WorldContentEnabled, _lairCell.X, _lairCell.Y);
             var cache = _nearWaterCache;
-            if (cache == null || _nearWaterWorldSeed != _worldSeed)
+            if (NearWaterCacheOutdated() || cache == null || _nearWaterWorldSeed != _worldSeed)
             {
                 cache = new Dictionary<(int X, int Y, int R, bool Content, int LairX, int LairY), bool>();
                 _nearWaterCache = cache;
@@ -764,6 +764,7 @@ namespace SimCore.Domain.WorldCore
             _paths.Clear();
             _pathGoals.Clear();
             _lastMovedTick.Clear();
+            ClearDebugTerrain(); // 调试地形层不进存档(LoadGame 复用同一 WorldCore),读档清空并失效缓存
             _lastPhase = -1;
             _lastSeason = -1;
             JsonObject? s = r.Section("world");
