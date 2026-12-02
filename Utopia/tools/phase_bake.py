@@ -588,7 +588,13 @@ def shade(base, phase, w, h, progress, tones, cool_amount=0.0):
     return out
 
 
-def bake_layer(w, h, data, preset, wind_angle, wind_strength, salt=1337, mode=None):
+def bake_layer(w, h, data, preset, wind_angle, wind_strength, salt=1337, mode=None,
+               occlusion=True):
+    """烘焙单图层。
+
+    occlusion=False 只用于测试自证：仍计算其余场，但把遮挡掩码置零，
+    用来验证「关掉遮挡后悬挑下方覆盖数反转」，不影响默认烘焙行为。
+    """
     mask = mask_of(data)
     lum = luminance_of(data)
     mode = mode or detect_mode(mask, w, h)
@@ -607,7 +613,8 @@ def bake_layer(w, h, data, preset, wind_angle, wind_strength, salt=1337, mode=No
     tr = top_run_map(mask, w, h)
     _nx, ny = compute_normals(lum, mask, w, h)
     onx, ony = outward_normals(dist, mask, w, h)
-    occ = sky_occlusion(mask, comp, w, h, preset["occlusion_depth"])
+    occ = (sky_occlusion(mask, comp, w, h, preset["occlusion_depth"])
+           if occlusion else [0] * (w * h))
     stats["occluded"] = sum(occ)
 
     lum_up = [clamp01(0.5 + 0.5 * ny[i]) for i in range(w * h)]
