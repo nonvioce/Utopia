@@ -244,24 +244,38 @@ namespace SimCore.Tests.Domain
             int guard = 0;
             while (engine.Auto.OutputCount(producer) == 0 && guard++ < 300) engine.Tick();
             Assert.True(engine.Auto.OutputCount(producer) > 0, "场景前提:冶炼机应已产出");
-            // 冶炼机产出 tick 把 NextActionTick 推到 +10;再走 9 拍,下一拍正好轮到机器处理。
-            for (int i = 0; i < 9; i++) engine.Tick();
+            // 处理相位由内容配置的 interval 推导,不再硬编码 9:产出 tick T 已把
+            // NextActionTick 推到 T+interval,再走 interval-1 拍,离场第一拍必是处理拍。
+            Assert.True(engine.Content.TryGetMachine(engine.Content.MachineIdOf("machine:smelter"),
+                out MachineDto smelterDto), "场景前提:冶炼机配置应存在");
+            Assert.True(smelterDto.Interval > 0, "场景前提:冶炼机应配置非零 interval");
+            for (int i = 0; i < smelterDto.Interval - 1; i++) engine.Tick();
             Assert.Equal(1, engine.Auto.OutputCount(producer));
             TestSim.Directed(engine, EventIds.NetworkConnectRequest, engine.Player, engine.Player,
                 new NetworkConnectPayload(producer, pipe, NetworkKinds.Pipe));
             TestSim.Directed(engine, EventIds.NetworkConnectRequest, engine.Player, engine.Player,
                 new NetworkConnectPayload(pipe, consumer, NetworkKinds.Pipe));
             Assert.Equal(1, engine.Auto.OutputCount(producer)); // 接线本身不搬运
+            // 传送前再插 1 颗矿作为处理见证:处理拍会消耗并转 Working,跳过拍原样保留。
+            Assert.True(engine.Auto.DebugInsert(producer, ore, 1));
+            Assert.True(engine.Auto.TryGetInput(producer, 0, out _, out int inputBefore));
+            Assert.True(inputBefore > 0);
 
             // 侦测器北邻换一块石头:若离场 tick 仍在模拟,侦测器会出脉冲并经信号线点亮灯。
             TestSim.PlaceBlock(engine, new Cell(c.X, c.Y + 3), DomainWorld.BlockIds.PlacedStone);
             engine.DebugTeleportPlayer(new Cell(c.X + 300, c.Y));
             engine.Tick(); // 这一拍同时覆盖四条路径
 
+            // N8-a 见证:离场 tick 是处理拍,被错误执行时输入量/状态首先变红。
+            Assert.True(engine.Auto.Machine(producer) == MachineState.Idle,
+                "机器处理路径:离场处理拍不应处理冶炼机");
+            Assert.True(engine.Auto.TryGetInput(producer, 0, out _, out int inputAfter),
+                "机器处理路径:离场处理拍不应消耗输入矿");
+            Assert.Equal(inputBefore, inputAfter);
             Assert.False(engine.Auto.SignalAt(detector), "侦测器路径:离场 tick 不应采样出脉冲");
             Assert.False(engine.Auto.SignalAt(lamp), "信号迭代路径:离场 tick 不应传播");
-            Assert.True(engine.Auto.Machine(producer) == MachineState.Idle,
-                "机器处理路径:离场 tick 不应处理冶炼机");
+            // N8-b 场景前提:端到端管道确实连通,否则「未转运」在断网时退化恒真。
+            Assert.True(engine.Auto.Connected(producer, consumer), "场景前提:管道网络应连通");
             Assert.True(engine.Auto.OutputCount(producer) == 1,
                 "管道路径:离场 tick 不应转运产出");
         }
