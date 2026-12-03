@@ -24,9 +24,9 @@ namespace Utopia.Bridge
             var rows = new List<(int Sort, JsonObject Row)>();
             if (_engine != null)
             {
-                for (ushort h = 1; h <= _engine.Content.DecorCount; h++)
+                for (int h = 1; h <= _engine.Content.DecorCount; h++)
                 {
-                    if (!_engine.Content.TryGetDecor(h, out DecorDto dto)) continue;
+                    if (!_engine.Content.TryGetDecor((ushort)h, out DecorDto dto)) continue;
                     rows.Add((dto.Sort, new JsonObject
                     {
                         ["handle"] = h,
@@ -98,7 +98,8 @@ namespace Utopia.Bridge
         /// </summary>
         public bool can_place_decor(int x, int y, int handle, int rotation)
             => _engine != null
-               && _engine.WorldCore.CanPlaceDecor(new Cell(x, y), (ushort)handle, (byte)rotation);
+               && _engine.WorldCore.CanPlaceDecor(new Cell(x, y), (ushort)handle,
+                   (byte)(rotation & 3));
 
         // ==================== C1 命令(与方块放置同一路径) ====================
 

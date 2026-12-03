@@ -141,15 +141,24 @@ namespace SimCore.Domain.WorldCore
                 SimLog.Debug($"0x112 拒绝:格 {p.Cell} 没有装饰");
                 return;
             }
-            if (!ValidateDecorActor(p.Actor, placement.Anchor)) return;
+            // 契约:请求格可为 footprint 内任意一格(不强制锚点),距离按点击格校验。
+            if (!ValidateDecorActor(p.Actor, p.Cell)) return;
             if (!_content.TryGetDecor(placement.DecorRef, out DecorDto dto)) return;
             if (!dto.Rotatable)
             {
                 SimLog.Debug($"0x112 拒绝:装饰 {dto.StringId} 不可旋转");
                 return;
             }
-            if (p.Rotation > 3) return;
-            if (p.Rotation == placement.Rotation) return;
+            if (p.Rotation > 3)
+            {
+                SimLog.Debug($"0x112 拒绝:朝向 {p.Rotation} 越界");
+                return;
+            }
+            if (p.Rotation == placement.Rotation)
+            {
+                SimLog.Debug($"0x112 忽略:朝向未变化({p.Rotation})");
+                return;
+            }
             if (!FootprintFree(placement.Anchor, in dto, p.Rotation, placement.Anchor))
             {
                 SimLog.Debug($"0x112 拒绝:旋转后 footprint 与其它装饰重叠");
@@ -170,7 +179,8 @@ namespace SimCore.Domain.WorldCore
                 SimLog.Debug($"0x113 拒绝:格 {p.Cell} 没有装饰");
                 return;
             }
-            if (!ValidateDecorActor(p.Actor, placement.Anchor)) return;
+            // 契约:请求格可为 footprint 内任意一格(不强制锚点),距离按点击格校验。
+            if (!ValidateDecorActor(p.Actor, p.Cell)) return;
             RemoveDecorPlacement(in placement);
             PublishDecorRemoved(in placement, p.Actor);
         }
@@ -211,11 +221,15 @@ namespace SimCore.Domain.WorldCore
         /// <summary>不忽略任何锚点的哨兵值(避免默认 Cell(0,0) 误当自身)。</summary>
         private static readonly Cell DecorNoIgnoreAnchor = new Cell(int.MinValue, int.MinValue);
 
-        private bool ValidateDecorActor(EntityId actor, Cell anchor)
+        /// <summary>存档坐标上限(远超可达世界范围;防止极端值 + footprint 溢出回绕)。</summary>
+        private const int MaxDecorCoord = 1_000_000;
+
+        /// <summary>建造距离按请求格(放置=锚点;旋转/移除=点击格)校验。</summary>
+        private bool ValidateDecorActor(EntityId actor, Cell cell)
         {
             if (!actor.IsValid || !_world.Exists(actor)) return false;
             ref CompPosition pos = ref _world.Get<CompPosition>(actor);
-            return GridMath.Chebyshev(pos.Cell, anchor) <= BuildReach;
+            return GridMath.Chebyshev(pos.Cell, cell) <= BuildReach;
         }
 
         private static bool IsRotationValid(in DecorDto dto, byte rotation)
@@ -291,6 +305,13 @@ namespace SimCore.Domain.WorldCore
 
         // ==================== 存档 ====================
 
+        /// <summary>清空装饰层(读档 / 开新档共用;不止 LoadDecorSave 一条路径)。</summary>
+        private void ClearDecorForLoad()
+        {
+            _decorByAnchor.Clear();
+            _decorByCell.Clear();
+        }
+
         /// <summary>写出装饰层(按锚点排序;旧档无该字段 = 空)。</summary>
         private void WriteDecorSave(JsonObject section)
         {
@@ -314,15 +335,18 @@ namespace SimCore.Domain.WorldCore
         /// <summary>读回装饰层:未知 id / 越界朝向 / footprint 冲突条目整条跳过。</summary>
         private void LoadDecorSave(JsonObject? section)
         {
-            _decorByAnchor.Clear();
-            _decorByCell.Clear();
+            ClearDecorForLoad();
             if (section?["decor"] is not JsonArray arr) return;
             foreach (JsonNode? node in arr)
             {
                 if (node is not JsonObject o) continue;
                 if (o["x"] is not JsonValue xv || !xv.TryGetValue(out int x)) continue;
                 if (o["y"] is not JsonValue yv || !yv.TryGetValue(out int y)) continue;
-                if (o["id"] is not JsonValue iv || !iv.TryGetValue(out int id) || id <= 0) continue;
+                if (x < -MaxDecorCoord || x > MaxDecorCoord) continue;
+                if (y < -MaxDecorCoord || y > MaxDecorCoord) continue;
+                // 句柄必须落在 ushort 内,否则强转会别名到另一件装饰。
+                if (o["id"] is not JsonValue iv || !iv.TryGetValue(out int id)
+                    || id <= 0 || id > ushort.MaxValue) continue;
                 if (o["rot"] is not JsonValue rv || !rv.TryGetValue(out int rot)) continue;
                 if (!_content.TryGetDecor((ushort)id, out DecorDto dto)) continue;
                 if (rot < 0 || rot > 3) continue;

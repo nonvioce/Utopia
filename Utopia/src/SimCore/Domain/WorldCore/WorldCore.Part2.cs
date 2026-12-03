@@ -589,6 +589,7 @@ namespace SimCore.Domain.WorldCore
             _overrides.Clear();
             ClearLoadMarksForLoad();
             ClearWorkAreasForLoad(); // B2a:工作区与队友绑定
+            // REVERSE-CHECK: ClearDecorForLoad();
             _player = default;
             _lastPhase = -1;
             _lastSeason = -1;

@@ -53,11 +53,24 @@ namespace SimCore.Content
                     if (root.ValueKind == JsonValueKind.Array)
                     {
                         foreach (JsonElement row in root.EnumerateArray())
+                        {
+                            // 非对象行直接跳过:ParseDecorRow 的 TryGetProperty 会抛
+                            // InvalidOperationException(不是 JsonException),不能被外层捕获。
+                            if (row.ValueKind != JsonValueKind.Object)
+                            {
+                                errors.Add($"{file}:装饰行必须为对象(实为 {row.ValueKind})");
+                                continue;
+                            }
                             AddRawDecor(result, ParseDecorRow(row, file, errors), file, errors);
+                        }
+                    }
+                    else if (root.ValueKind == JsonValueKind.Object)
+                    {
+                        AddRawDecor(result, ParseDecorRow(root, file, errors), file, errors);
                     }
                     else
                     {
-                        AddRawDecor(result, ParseDecorRow(root, file, errors), file, errors);
+                        errors.Add($"{file}:装饰根必须为对象或对象数组(实为 {root.ValueKind})");
                     }
                 }
                 catch (JsonException ex)
@@ -84,7 +97,16 @@ namespace SimCore.Content
         private static RawDecor? ParseDecorRow(JsonElement e, string file, List<string> errors)
         {
             if (!TryString(e, "id", out string id, errors, file)) return null;
-            var d = new RawDecor { Id = id, Handle = OptInt(e, "handle", 0) };
+            // handle 是稳定句柄(旧存档按它读回),必须显式写 1..65535;
+            // 缺失时落 0 只会被 AssignHandles 当隐式行占用空洞,旧档会读成另一件。
+            int handle = OptInt(e, "handle", 0);
+            if (handle < 1 || handle > ushort.MaxValue)
+            {
+                errors.Add($"{file}:装饰 {id} handle 缺失或越界 {handle}"
+                    + $"(必须显式写 1..{ushort.MaxValue})");
+                handle = 0;
+            }
+            var d = new RawDecor { Id = id, Handle = handle };
             if (!TryString(e, "name", out string name, errors, file)) name = string.Empty;
             d.Name = name;
 
@@ -219,6 +241,13 @@ namespace SimCore.Content
                     r.LightEnergy, r.Sort));
             }
             _decor = ToHandleArray(list, x => x.Id);
+            // 句柄 1..N 必须连续:空洞会让 DecorCount 大于实际条目数,
+            // 桥按 1..DecorCount 遍历时静默跳过,旧档按句柄读回也会错位。
+            for (int h = 0; h < _decor.Length; h++)
+            {
+                if (_decor[h].Id == 0)
+                    errors.Add($"装饰句柄不连续:缺少 handle {h + 1}");
+            }
         }
 
         // ==================== IContent ====================

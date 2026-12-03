@@ -32,8 +32,10 @@ func _init() -> void:
 		_fail("加载 DecorRender.gd", VIEW_SCRIPT)
 		return
 	var render = view_script.new()
-	render._load_atlas()
+	render.setup(null) # 绑定 z_index=Z_DECOR 并载入图集/注册表
 
+	if not _case_layer_order(render, view_script):
+		return
 	if not _case_count(atlas, entries, render):
 		return
 	if not _case_bounds(atlas, img):
@@ -46,6 +48,30 @@ func _init() -> void:
 	render.free()
 	print("[DecorViewSelftest] OK")
 	quit(0)
+
+
+## 0) 层序:生产函数 layer_order_ok() 必须为真,且脚本常量本身满足
+##    地形 < 装饰 < 采集物、装饰 < 角色;实例 z_index 绑定 Z_DECOR(不是别的层)。
+## 可证伪性:把 Z_DECOR 改成 -200(低于地形)后,layer_order_ok() 与常量断言同时失败。
+func _case_layer_order(render, view_script) -> bool:
+	if not render.layer_order_ok():
+		return _fail("层序", "DecorRender.layer_order_ok() 为 false")
+	var consts: Dictionary = view_script.get_script_constant_map()
+	for key in ["Z_BLOCK", "Z_DECOR", "Z_GATHERABLE", "Z_ACTOR"]:
+		if not consts.has(key):
+			return _fail("层序", "缺少常量 %s" % key)
+	var zb := int(consts["Z_BLOCK"])
+	var zd := int(consts["Z_DECOR"])
+	var zg := int(consts["Z_GATHERABLE"])
+	var za := int(consts["Z_ACTOR"])
+	if not (zb < zd and zd < zg and zd < za):
+		return _fail("层序", "常量顺序错误: block=%d decor=%d gatherable=%d actor=%d"
+			% [zb, zd, zg, za])
+	if render.z_index != zd:
+		return _fail("层序", "实例 z_index=%d 未绑定 Z_DECOR=%d" % [render.z_index, zd])
+	print("[DecorViewSelftest] 层序 block=%d < decor=%d < gatherable=%d/actor=%d OK"
+		% [zb, zd, zg, za])
+	return true
 
 
 ## 1) 图集 rect 条目数 == 注册表装饰条目数,id 集合完全一致,且 DecorRender 真载入。

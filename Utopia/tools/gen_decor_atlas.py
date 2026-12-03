@@ -204,6 +204,8 @@ def main():
             raise ValueError("装饰缺少 id: %r" % (entry,))
         sprites.append((ident, render_sprite(entry)))
 
+    if not sprites:
+        raise ValueError("decor.json 没有任何装饰条目,无法生成图集")
     total_w = sum(img.width for _, img in sprites) + GAP * max(0, len(sprites) - 1)
     total_h = max(img.height for _, img in sprites)
     atlas = Image.new("RGBA", (total_w, total_h), TRANSPARENT)

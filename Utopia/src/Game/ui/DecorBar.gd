@@ -101,8 +101,11 @@ func _load_atlas() -> void:
 	for id in parsed.keys():
 		var r = parsed[id]
 		if r is Dictionary and r.has("x") and r.has("y") and r.has("w") and r.has("h"):
-			atlas_rects[str(id)] = Rect2(float(r["x"]), float(r["y"]),
-				float(r["w"]), float(r["h"]))
+			var w := float(r["w"])
+			var h := float(r["h"])
+			# 单维为 0 的 rect 会在 _draw_icon 的等比例缩放里除零,直接丢弃。
+			if w > 0.0 and h > 0.0:
+				atlas_rects[str(id)] = Rect2(float(r["x"]), float(r["y"]), w, h)
 
 
 func _resize() -> void:
@@ -172,7 +175,7 @@ func _draw_footer(rows: int) -> void:
 func _draw_icon(id: String, box: Rect2) -> void:
 	var raw = atlas_rects.get(id, Rect2())
 	var src: Rect2 = raw
-	if _atlas == null or src.size == Vector2.ZERO:
+	if _atlas == null or src.size.x <= 0.0 or src.size.y <= 0.0:
 		return
 	var fit := minf(box.size.x / src.size.x, box.size.y / src.size.y)
 	var draw_size := src.size * fit

@@ -138,6 +138,74 @@ namespace SimCore.Tests.Domain
             }
         }
 
+        [Fact]
+        public void 注册表_handle缺失必须报错()
+        {
+            string data = CopyDataToTemp();
+            try
+            {
+                ModifyDecor(data, "decor:torch", obj => obj.Remove("handle"));
+                ContentDB db = ContentDB.Load(data);
+                Assert.Contains(db.Errors, e => e.Contains("handle 缺失或越界"));
+            }
+            finally
+            {
+                TryDelete(data);
+            }
+        }
+
+        [Fact]
+        public void 注册表_句柄不连续必须报错()
+        {
+            string data = CopyDataToTemp();
+            try
+            {
+                // torch 原为 1,改成 50 → 1..49 出现空洞。
+                ModifyDecor(data, "decor:torch", obj => obj["handle"] = 50);
+                ContentDB db = ContentDB.Load(data);
+                Assert.Contains(db.Errors, e => e.Contains("句柄不连续"));
+            }
+            finally
+            {
+                TryDelete(data);
+            }
+        }
+
+        [Fact]
+        public void 注册表_数组混入非对象行必须报错而不抛异常()
+        {
+            string data = CopyDataToTemp();
+            try
+            {
+                string path = Path.Combine(data, "decor", "decor.json");
+                JsonArray rows = JsonNode.Parse(File.ReadAllText(path))!.AsArray();
+                rows.Add("not-an-object");
+                File.WriteAllText(path, rows.ToJsonString());
+                ContentDB db = ContentDB.Load(data);
+                Assert.Contains(db.Errors, e => e.Contains("装饰行必须为对象"));
+            }
+            finally
+            {
+                TryDelete(data);
+            }
+        }
+
+        [Fact]
+        public void 注册表_根既非对象也非数组必须报错()
+        {
+            string data = CopyDataToTemp();
+            try
+            {
+                File.WriteAllText(Path.Combine(data, "decor", "decor.json"), "\"oops\"");
+                ContentDB db = ContentDB.Load(data);
+                Assert.Contains(db.Errors, e => e.Contains("装饰根必须为对象或对象数组"));
+            }
+            finally
+            {
+                TryDelete(data);
+            }
+        }
+
         // ==================== 放置 / 旋转 / 移除 ====================
 
         private static Cell Near(SimEngine engine, int dx, int dy)
@@ -188,13 +256,91 @@ namespace SimCore.Tests.Domain
         {
             SimEngine engine = TestSim.NewEngine();
             Cell cell = Near(engine, 1, 0);
+            ushort torch = DecorRef(engine, "decor:torch");
             PlaceDecor(engine, cell, "decor:torch", 0);
-            PlaceDecor(engine, cell, "decor:torch", 0);
+            // 第二件换 id(花坛也是合法朝向 0):若被接受会覆盖锚点 → DecorRef 变化。
+            PlaceDecor(engine, cell, "decor:flower_bed", 0);
 
-            // 第二件必须被丢弃:数量仍为 1,朝向未被覆盖
+            // 第二件必须被丢弃:数量仍为 1,原火把未被覆盖
             Assert.Equal(1, engine.WorldCore.DecorCount);
             Assert.True(engine.WorldCore.TryGetDecorAt(cell, out WorldCore.DecorPlacement placement));
+            Assert.Equal(torch, placement.DecorRef);
             Assert.Equal(0, placement.Rotation);
+        }
+
+        private static void PlaceUnknown(SimEngine engine, Cell cell, ushort decorRef)
+            => TestSim.Directed(engine, EventIds.DecorPlaceRequest, default, engine.Player,
+                new DecorPlacePayload(cell, decorRef, 0, engine.Player));
+
+        [Fact]
+        public void 放置_未知句柄被拒绝()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            Cell cell = Near(engine, 1, 0);
+            engine.WorldCore.EnsureLoaded(cell);
+
+            PlaceUnknown(engine, cell, 0);
+            PlaceUnknown(engine, cell, (ushort)(engine.Content.DecorCount + 1));
+
+            Assert.Equal(0, engine.WorldCore.DecorCount);
+            Assert.False(engine.WorldCore.TryGetDecorAt(cell, out _));
+        }
+
+        [Fact]
+        public void 放置_footprint与其它锚点重叠被拒绝()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            Cell anchor = Near(engine, 0, 1);
+            Cell under = new Cell(anchor.X, anchor.Y + 1);
+            PlaceDecor(engine, under, "decor:torch", 0);
+            // 1×2 木凳的第二格落在火把上:锚点不同,但 footprint 冲突。
+            PlaceDecor(engine, anchor, "decor:wood_bench", 0);
+
+            Assert.Equal(1, engine.WorldCore.DecorCount);
+            Assert.True(engine.WorldCore.TryGetDecorAt(under, out WorldCore.DecorPlacement kept));
+            Assert.Equal(DecorRef(engine, "decor:torch"), kept.DecorRef);
+            Assert.False(engine.WorldCore.TryGetDecorAt(anchor, out _));
+        }
+
+        [Fact]
+        public void 放置_超出建造距离被拒绝()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            Cell tooFar = Near(engine, WorldCore.BuildReach + 1, 0);
+            PlaceDecor(engine, tooFar, "decor:torch", 0);
+
+            Assert.Equal(0, engine.WorldCore.DecorCount);
+            Assert.False(engine.WorldCore.TryGetDecorAt(tooFar, out _));
+        }
+
+        [Fact]
+        public void 放置_不可旋转装饰带朝向被拒绝()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            Cell cell = Near(engine, 1, 0);
+            PlaceDecor(engine, cell, "decor:flower_bed", 1);
+
+            Assert.Equal(0, engine.WorldCore.DecorCount);
+            Assert.False(engine.WorldCore.TryGetDecorAt(cell, out _));
+        }
+
+        [Fact]
+        public void 旋转_新footprint被相邻装饰阻挡时保持原朝向()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            Cell anchor = Near(engine, 0, 1);
+            Cell right = new Cell(anchor.X + 1, anchor.Y);
+            PlaceDecor(engine, anchor, "decor:wood_bench", 0); // 竖放:anchor + 下方
+            PlaceDecor(engine, right, "decor:torch", 0);
+
+            RotateDecor(engine, anchor, 1); // 横放要占 right,冲突 → 保持 0
+
+            Assert.True(engine.WorldCore.TryGetDecorAt(anchor, out WorldCore.DecorPlacement bench));
+            Assert.Equal(0, bench.Rotation);
+            Assert.Equal(DecorRef(engine, "decor:wood_bench"), bench.DecorRef);
+            Assert.True(engine.WorldCore.TryGetDecorAt(new Cell(anchor.X, anchor.Y + 1), out _));
+            Assert.True(engine.WorldCore.TryGetDecorAt(right, out WorldCore.DecorPlacement torch));
+            Assert.Equal(DecorRef(engine, "decor:torch"), torch.DecorRef);
         }
 
         [Fact]
@@ -321,13 +467,54 @@ namespace SimCore.Tests.Domain
         [Fact]
         public void 旧档_缺装饰层等于空集合且不报错()
         {
-            var engine = SimEngine.Create(DataDir(), 515151);
-            var meta = new JsonObject { ["tick"] = 0UL, ["world_seed"] = 515151UL, ["player"] = 0u };
-            var root = new JsonObject { ["version"] = 2, ["meta"] = meta };
+            SimEngine engine = TestSim.NewEngine();
+            Cell cell = Near(engine, 1, 0);
+            PlaceDecor(engine, cell, "decor:torch", 0);
+            Assert.Equal(1, engine.WorldCore.DecorCount);
 
-            engine.LoadSave(new SaveReader(root));
+            // 真正走 WorldCore.LoadSave:旧档没有 world/decor 分节 → 清空装饰层。
+            var root = new JsonObject { ["version"] = 2 };
+            engine.WorldCore.LoadSave(new SaveReader(root));
 
             Assert.Equal(0, engine.WorldCore.DecorCount);
+            Assert.False(engine.WorldCore.TryGetDecorAt(cell, out _));
+        }
+
+        [Fact]
+        public void 读档_越界句柄与极端坐标条目被跳过()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            var decor = new JsonArray
+            {
+                new JsonObject { ["x"] = 0, ["y"] = 0, ["id"] = 65537, ["rot"] = 0 },
+                new JsonObject { ["x"] = int.MaxValue, ["y"] = 0, ["id"] = 1, ["rot"] = 0 },
+                new JsonObject { ["x"] = 1, ["y"] = 0, ["id"] = 1, ["rot"] = 0 },
+            };
+            var root = new JsonObject
+            {
+                ["version"] = 2,
+                ["world"] = new JsonObject { ["decor"] = decor },
+            };
+
+            engine.WorldCore.LoadSave(new SaveReader(root));
+
+            Assert.Equal(1, engine.WorldCore.DecorCount);
+            Assert.True(engine.WorldCore.TryGetDecorAt(new Cell(1, 0), out _));
+            Assert.False(engine.WorldCore.TryGetDecorAt(new Cell(0, 0), out _));
+        }
+
+        [Fact]
+        public void 开新档_清空上一局装饰()
+        {
+            SimEngine engine = TestSim.NewEngine();
+            Cell cell = Near(engine, 1, 0);
+            PlaceDecor(engine, cell, "decor:torch", 0);
+            Assert.Equal(1, engine.WorldCore.DecorCount);
+
+            engine.StartNewGame(new Cell(0, 0), new Cell(40, 0));
+
+            Assert.Equal(0, engine.WorldCore.DecorCount);
+            Assert.False(engine.WorldCore.TryGetDecorAt(cell, out _));
         }
     }
 }
