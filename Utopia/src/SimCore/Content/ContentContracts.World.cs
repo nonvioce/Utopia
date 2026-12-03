@@ -495,6 +495,15 @@ namespace SimCore.Content
         /// <summary>按句柄取难度 DTO。</summary>
         bool TryGetDifficulty(ushort refId, out DifficultyDto dto);
 
+        /// <summary>按句柄取装饰物定义(N-012a;纯表现,不进碰撞)。</summary>
+        bool TryGetDecor(ushort refId, out DecorDto dto);
+
+        /// <summary>按 ID 字符串查装饰物句柄(0 = 不存在)。</summary>
+        ushort DecorIdOf(string id);
+
+        /// <summary>装饰物表长度(句柄 1..N 连续;0 = 无数据)。</summary>
+        int DecorCount { get; }
+
         /// <summary>按 ID 字符串查难度句柄(0 = 不存在)。</summary>
         ushort DifficultyIdOf(string id);
 

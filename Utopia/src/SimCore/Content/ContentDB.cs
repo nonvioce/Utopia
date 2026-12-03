@@ -429,7 +429,7 @@ namespace SimCore.Content
             "races", "classes", "statuses", "skills", "passives", "loot_tables", "items", "curves",
             "calendar", "livestock", "market", "costs", "newspaper", "npc_info", "knowledge", "gatherables", "biomes", "crops", "genes", "fertilizers", "machines", "quests", "mutations",
             "recipes", "economy", "morality", "damage_tags", "damage_rules", "dialogues", "factions", "towns",
-            "brains", "schedules", "parts", "worldgen", "blocks", "achievements", "rules", "difficulties",
+            "brains", "schedules", "parts", "worldgen", "blocks", "achievements", "rules", "difficulties", "decor",
         };
 
         /// <summary>从 knowledge 目录里摘出 fusions.json(数组根,单独解析)。</summary>

@@ -66,6 +66,8 @@ namespace SimCore.Content
             s.ProgressionRules = ParseTable<RawProgressionRules>(files, "rules", ParseProgressionRules, errors);
             s.AutomationRules = ParseTable<RawAutomationRules>(files, "rules", ParseAutomationRules, errors);
             s.Difficulties = ParseTable<RawDifficulty>(files, "difficulties", ParseDifficulty, errors);
+            // N-012a:装饰物注册表支持单对象/对象数组根(单文件 decor.json)。
+            s.Decor = ParseDecorFiles(files, errors);
             // knowledge 目录含 fusions.json(数组根),从条目解析中剔除后单独加载
             s.FusionFiles = SplitFusionFiles(files);
             s.Knowledge = ParseTable<RawKnowledge>(files, "knowledge", ParseKnowledge, errors);
@@ -132,6 +134,8 @@ namespace SimCore.Content
             AssignHandles(s.Recipes, _ => _.Id, "recipe:", errors, s.RecipeIdByName);
             s.DifficultyIdByName = new Dictionary<string, ushort>(StringComparer.Ordinal);
             AssignHandles(s.Difficulties, _ => _.Id, "difficulty:", errors, s.DifficultyIdByName);
+            s.DecorIdByName = new Dictionary<string, ushort>(StringComparer.Ordinal);
+            AssignHandles(s.Decor, _ => _.Id, "decor:", errors, s.DecorIdByName);
         }
 
         /// <summary>
@@ -296,6 +300,8 @@ namespace SimCore.Content
             db.BuildSchedules(s.Schedules, s.ScheduleIdByName, errors);
             db.BuildExpCurves(s.Curves, s.Classes, db, errors);
             db.BuildDifficulties(s.Difficulties, errors);
+            foreach (KeyValuePair<string, ushort> kv in s.DecorIdByName) db._decorIdByName[kv.Key] = kv.Value;
+            db.BuildDecor(s.Decor, s.DecorIdByName, errors);
             db.BuildCombatRules(s.CombatRules, errors);
             db.BuildProgressionRules(s.ProgressionRules, errors);
             db.BuildAutomationRules(s.AutomationRules, errors);
@@ -344,6 +350,7 @@ namespace SimCore.Content
             public Dictionary<string, RawProgressionRules> ProgressionRules = null!;
             public Dictionary<string, RawAutomationRules> AutomationRules = null!;
             public Dictionary<string, RawDifficulty> Difficulties = null!;
+            public Dictionary<string, RawDecor> Decor = null!;
             public Dictionary<string, RawKnowledge> Knowledge = null!;
             public List<string> FusionFiles = new List<string>();
             public Dictionary<string, uint> PassiveByName = null!;
@@ -374,6 +381,7 @@ namespace SimCore.Content
             public Dictionary<string, ushort> ScheduleIdByName = null!;
             public Dictionary<string, ushort> PartIdByName = null!;
             public Dictionary<string, ushort> DifficultyIdByName = null!;
+            public Dictionary<string, ushort> DecorIdByName = null!;
         }
     }
 }
