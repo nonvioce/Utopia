@@ -9,6 +9,50 @@ func initialize(b) -> void:
 	_font = UiStyle.create_font()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	decor_bar = DECOR_BAR.new()
+	decor_bar.name = "DecorBar"
+	add_child(decor_bar)
+	decor_bar.initialize(bridge, self)
+
+
+## 装饰栏(B):选择 → 半透明预览 → 左键放置 / R 旋转 / 右键拆除 / Esc 取消。
+func toggle_decor_bar() -> void:
+	_decor_bar_open = not _decor_bar_open
+	if decor_bar == null:
+		return
+	if _decor_bar_open:
+		decor_bar.ensure_catalog()
+		decor_bar.visible = not has_panel_open()
+		toast("装饰栏:B 关闭 · 点击装饰选中")
+	else:
+		decor_bar.cancel()
+		decor_bar.visible = false
+		toast("装饰栏已关闭")
+
+
+func decor_active() -> bool:
+	return _decor_bar_open and decor_bar != null and decor_bar.active()
+
+
+func decor_handle() -> int:
+	return decor_bar.selected_handle() if decor_bar != null else 0
+
+
+func decor_id() -> String:
+	return decor_bar.selected_id() if decor_bar != null else ""
+
+
+func decor_rot() -> int:
+	return decor_bar.rotation() if decor_bar != null else 0
+
+
+func rotate_decor() -> bool:
+	return decor_bar != null and decor_bar.rotate()
+
+
+func cancel_decor() -> void:
+	if decor_bar != null:
+		decor_bar.cancel()
 
 func set_hotbar_selection(index: int) -> void:
 	_hotbar_selected = clampi(index, 0, HOTBAR_SLOTS - 1)

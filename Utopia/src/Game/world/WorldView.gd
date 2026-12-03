@@ -19,6 +19,10 @@ func initialize(b) -> void:
 	_decor_layer.z_index = -40
 	add_child(_decor_layer)
 	_decor_layer.setup(_decor)
+	_decor_render = DECOR_RENDER_SCRIPT.new()
+	_decor_render.name = "DecorRender"
+	add_child(_decor_render)
+	_decor_render.setup(bridge)
 	_hover = HOVER_SCRIPT.new()
 	_hover.name = "HoverHighlight"
 	_hover.z_index = 10
@@ -37,6 +41,8 @@ func _reset_world() -> void:
 	_decor.clear()
 	if _decor_layer != null:
 		_decor_layer.invalidate()
+	if _decor_render != null:
+		_decor_render.invalidate()
 	_rescan = 0.0
 	_ready_count = 0
 	_last_rain = -1.0
@@ -56,6 +62,23 @@ func set_hover_cell(cell: Vector2i, valid: bool) -> void:
 
 func clear_hover() -> void:
 	_hover.hide_highlight()
+
+
+## 放置预览:数据来自 HUD 选中项,由 InputRouter 每帧推送。
+func set_decor_preview(id: String, rotation: int, cell: Vector2i, valid: bool) -> void:
+	if _decor_render != null:
+		_decor_render.set_preview(id, rotation, cell, valid)
+
+
+func clear_decor_preview() -> void:
+	if _decor_render != null:
+		_decor_render.clear_preview()
+
+
+## 放置/拆除/读档后立即重查装饰,不必等下一次轮询。
+func invalidate_decor() -> void:
+	if _decor_render != null:
+		_decor_render.invalidate()
 
 
 func toggle_debug() -> void:

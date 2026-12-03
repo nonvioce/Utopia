@@ -18,6 +18,7 @@ const SDF_DRAIN_MAX := 8
 
 const HOVER_SCRIPT := preload("res://src/Game/world/HoverLayer.gd")
 const DECOR_LAYER_SCRIPT := preload("res://src/Game/world/DecorLayer.gd")
+const DECOR_RENDER_SCRIPT := preload("res://src/Game/world/DecorRender.gd")
 const OCCLUDER_BUILDER := preload("res://src/Game/world/OccluderBuilder.gd")
 const NORMAL_ATLAS := preload("res://src/Game/assets/NormalAtlas.gd")
 
@@ -29,6 +30,7 @@ var _biome_catalog: Dictionary = {}  # 群系句柄 → 地面样式键
 var _white: ImageTexture
 var _hover
 var _decor_layer
+var _decor_render
 var _chunks: Dictionary = {}
 var _dirty: Dictionary = {}
 var _decor: Dictionary = {}  # 格 → 采集物方块 ID(与 DecorLayer 共享同一字典)

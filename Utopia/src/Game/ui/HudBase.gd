@@ -3,8 +3,11 @@ extends Control
 ## 只读 C2/C4 数据 + 表现状态;结果永远等模拟层事件回传。
 
 const MUTATION_VIEW := preload("res://src/Game/ui/MutationView.gd")
+const DECOR_BAR := preload("res://src/Game/ui/DecorBar.gd")
 
 var bridge
+var decor_bar
+var _decor_bar_open := false
 ## 调试叠层(悬停选中框 + 坐标/距离文字)开关:截图模式由 MainRenderBootstrap 关掉。
 var overlay_enabled := true
 var _font: Font

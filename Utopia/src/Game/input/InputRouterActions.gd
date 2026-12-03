@@ -154,6 +154,9 @@ func _handle_left_click() -> void:
 func _handle_left_click_at(cell: Vector2i) -> void:
 	if not bridge.is_cell_loaded(cell.x, cell.y):
 		return
+	if hud != null and hud.decor_active():
+		_place_decor_at(cell)
+		return
 	if mode == WorldMode.MACHINE:
 		if _selected_machine_kit_item() == 0:
 			hud.toast("先在快捷栏选择机器套件")
@@ -211,6 +214,9 @@ func _handle_right_click() -> void:
 
 func _handle_right_click_at(cell: Vector2i) -> void:
 	if not bridge.is_cell_loaded(cell.x, cell.y):
+		return
+	if hud != null and hud.decor_active():
+		_remove_decor_at(cell)
 		return
 	if mode != WorldMode.MACHINE:
 		var block := int(bridge.get_block(cell.x, cell.y))
@@ -312,3 +318,47 @@ func _try_refill_can(cell: Vector2i) -> bool:
 		return false
 	_water_plot(cell)
 	return true
+
+
+## 装饰预览校验:建造距离 3 + 桥接 CanPlaceDecor(已加载/朝向/footprint 空)。
+func _decor_placeable(cell: Vector2i, handle: int, rotation: int) -> bool:
+	if handle <= 0 or not bridge.is_cell_loaded(cell.x, cell.y):
+		return false
+	var p: Vector2i = bridge.get_player_cell()
+	if maxi(absi(cell.x - p.x), absi(cell.y - p.y)) > 3:
+		return false
+	return bridge.can_place_decor(cell.x, cell.y, handle, rotation)
+
+
+func _place_decor_at(cell: Vector2i) -> void:
+	var handle := hud.decor_handle()
+	var rotation := hud.decor_rot()
+	if not _decor_placeable(cell, handle, rotation):
+		hud.toast("此处不能放置装饰(距离/未加载/已被装饰占用)")
+		return
+	bridge.decor_place(cell.x, cell.y, handle, rotation)
+	if world != null:
+		world.invalidate_decor()
+
+
+func _remove_decor_at(cell: Vector2i) -> void:
+	var info = JSON.parse_string(bridge.get_decor_at_json(cell.x, cell.y))
+	if not (info is Dictionary) or info.is_empty():
+		hud.toast("这里没有装饰")
+		return
+	bridge.decor_remove(cell.x, cell.y)
+	if world != null:
+		world.invalidate_decor()
+
+
+## 每帧把当前选中项 + 鼠标格推给装饰层做半透明预览。
+func _update_decor_preview(cell: Vector2i) -> void:
+	if world == null:
+		return
+	if hud == null or not hud.decor_active() or hud.decor_id() == "":
+		world.clear_decor_preview()
+		return
+	var handle := hud.decor_handle()
+	var rotation := hud.decor_rot()
+	world.set_decor_preview(hud.decor_id(), rotation, cell,
+		_decor_placeable(cell, handle, rotation))

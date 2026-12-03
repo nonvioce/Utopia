@@ -83,6 +83,8 @@ func _process(delta: float) -> void:
 		if auto_tick != 0 and auto_tick != _seen_auto_tick:
 			_seen_auto_tick = auto_tick
 			toast("自动存档完成(槽 2,tick %d)" % auto_tick)
+	if decor_bar != null:
+		decor_bar.visible = _decor_bar_open and not has_panel_open()
 	for i in range(_toasts.size() - 1, -1, -1):
 		var t: Dictionary = _toasts[i]
 		t["life"] = float(t["life"]) - delta
