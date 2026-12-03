@@ -6,6 +6,7 @@ using SimCore.Domain.AutoCore;
 using SimCore.Infra;
 using SimCore.World;
 using Xunit;
+using DomainWorld = SimCore.Domain.WorldCore;
 
 namespace SimCore.Tests.Domain
 {
@@ -188,6 +189,116 @@ namespace SimCore.Tests.Domain
             for (int i = 0; i < 120; i++) engine.Tick();
             Assert.True(engine.Auto.OutputCount(insideMachine) > 0, "边界内机器应继续模拟");
             Assert.Equal(0, engine.Auto.OutputCount(outsideMachine)); // 边界外一格应暂停
+        }
+
+        [Fact]
+        public void 模拟判定缓存_跨tick失效_回场后立即恢复()
+        {
+            // N8 之一:同一格在两个 tick 之间从「不模拟」变为「模拟」,缓存必须按 tick 失效。
+            // 先让开关/信号线/灯在离场 tick 首次被判定(缓存 false),再回场 tick 重新判定。
+            // 删掉 AutoCore.Tick 开头的 `_simCellCache.Clear()`(永不失效)→ 回场 tick 仍读
+            // 到 false,信号不传播、灯不亮,本用例红;恢复后绿。
+            SimEngine engine = TestSim.NewEngine();
+            Cell c = PlayerCell(engine);
+            uint sw = Place(engine, new Cell(c.X, c.Y + 2), "machine:logic_switch");
+            uint wire = Place(engine, new Cell(c.X + 1, c.Y + 2), "machine:wire");
+            uint lamp = Place(engine, new Cell(c.X + 2, c.Y + 2), "machine:logic_lamp");
+            // 直接改状态、不推进 tick:保证首次判定发生在离场 tick,把缓存写成 false。
+            TestSim.ToggleMachine(engine, sw);
+
+            engine.DebugTeleportPlayer(new Cell(c.X + 300, c.Y)); // 4×32 格模拟半径之外
+            engine.Tick();
+            Assert.False(engine.Auto.SignalAt(lamp), "离场 tick 不应传播信号(场景前提)");
+            Assert.Equal(MachineState.Idle, engine.Auto.Machine(lamp));
+
+            engine.DebugTeleportPlayer(c);
+            engine.Tick(); // 回场后的第一个 tick 必须重新判定这三格
+            Assert.True(engine.Auto.SignalAt(sw), "回场 tick 开关应被求值");
+            Assert.True(engine.Auto.SignalAt(wire), "回场 tick 信号线应转发");
+            Assert.True(engine.Auto.SignalAt(lamp), "回场 tick 信号应传播到灯");
+            Assert.Equal(MachineState.Working, engine.Auto.Machine(lamp));
+        }
+
+        [Fact]
+        public void 模拟判定缓存_同tick多阶段结论一致_离场全部暂停()
+        {
+            // N8 之二:同一 tick 内,侦测器(UpdateStatefulSources)、信号迭代(EvaluateSignals)、
+            // 机器处理(ProcessMachines)、管道转运(TransferThroughPipes)对同一批机器格的
+            // 模拟判定必须一致。这里把四类路径都摆在玩家附近,先跑出真实产出/基线,
+            // 再把玩家移到模拟半径外。
+            // 正确实现:四条路径同时判定「不模拟」→ 侦测器不采样、信号不传播、机器不处理、
+            // 管道不转运。若缓存永不失效(仍读到前几 tick 的 true)→ 四条路径全部继续执行。
+            SimEngine engine = TestSim.NewEngine();
+            Cell c = PlayerCell(engine);
+            uint detector = Place(engine, new Cell(c.X, c.Y + 4), "machine:detector");
+            uint wire = Place(engine, new Cell(c.X + 1, c.Y + 4), "machine:wire");
+            uint lamp = Place(engine, new Cell(c.X + 2, c.Y + 4), "machine:logic_lamp");
+            uint producer = Place(engine, new Cell(c.X, c.Y + 6), "machine:smelter");
+            uint pipe = Place(engine, new Cell(c.X + 3, c.Y + 6), "machine:pipe");
+            uint consumer = Place(engine, new Cell(c.X + 6, c.Y + 6), "machine:assembler");
+            ushort ore = engine.Content.ItemIdOf("item:stone_ore");
+            Assert.True(engine.Auto.DebugInsert(producer, ore, 1));
+
+            // 机器处理路径的见证物:先在玩家可达范围内占一格(保证这一格在近场 tick 被
+            // 判为「模拟中」并写入缓存),传送前再移除并在同一格放一台全新冶炼机。
+            // AddMachine 把 NextActionTick 设为当前 tick,于是下一个 tick 必是它的处理拍,
+            // 与 content 里 interval 的相位无关——无需用 Tick 次数对齐任何周期。
+            Cell witnessCell = new Cell(c.X + 2, c.Y + 2);
+            uint placeholder = Place(engine, witnessCell, "machine:pipe");
+
+            // 近场跑出一份真实产出(侦测器基线也在这几拍建立)。管道此时未接,产出留在机器上。
+            int guard = 0;
+            while (engine.Auto.OutputCount(producer) == 0 && guard++ < 300) engine.Tick();
+            Assert.True(engine.Auto.OutputCount(producer) > 0, "场景前提:冶炼机应已产出");
+
+            TestSim.Directed(engine, EventIds.NetworkConnectRequest, engine.Player, engine.Player,
+                new NetworkConnectPayload(producer, pipe, NetworkKinds.Pipe));
+            TestSim.Directed(engine, EventIds.NetworkConnectRequest, engine.Player, engine.Player,
+                new NetworkConnectPayload(pipe, consumer, NetworkKinds.Pipe));
+            Assert.Equal(1, engine.Auto.OutputCount(producer)); // 接线本身不搬运
+
+            // 见证机换成「下一 tick 就绪」的新机器,再投 1 颗矿:处理拍会消耗并转 Working,
+            // 跳过拍原样保留。离场若错误地仍在模拟,这一拍就会把它吃掉。
+            TestSim.Directed(engine, EventIds.MachineRemoveRequest, engine.Player, engine.Player,
+                new MachineRemovePayload(placeholder));
+            uint witness = Place(engine, witnessCell, "machine:smelter");
+            Assert.True(engine.Auto.DebugInsert(witness, ore, 1));
+            Assert.True(engine.Auto.TryGetInput(witness, 0, out _, out int witnessInputBefore),
+                "场景前提:见证机应持有输入矿");
+            Assert.Equal(1, witnessInputBefore);
+
+            // 侦测器北邻改成石砖:相对当前基线的一次真实变化。若离场 tick 仍在模拟,
+            // 侦测器会出脉冲并经信号线点亮灯。
+            Cell detectorNorth = new Cell(c.X, c.Y + 3);
+            Assert.False(engine.WorldCore.GetBlock(detectorNorth) == DomainWorld.BlockIds.PlacedStone,
+                "场景前提:侦测器北邻原本不是石砖,改块才算一次变化");
+            TestSim.PlaceBlock(engine, detectorNorth, DomainWorld.BlockIds.PlacedStone);
+
+            engine.DebugTeleportPlayer(new Cell(c.X + 300, c.Y));
+            engine.Tick(); // 这一拍同时覆盖四条路径
+
+            // N8-b:先显式断言场景成立(管道确实连通),否则「未转运」在断网时退化恒真。
+            Assert.True(engine.Auto.Connected(producer, consumer), "场景前提:管道网络应连通");
+
+            // N8-a:见证机在这一拍本应处理(输入被消耗、状态转 Working);离场必须整拍暂停。
+            Assert.Equal(MachineState.Idle, engine.Auto.Machine(witness));
+            Assert.True(engine.Auto.TryGetInput(witness, 0, out _, out int witnessInputAfter),
+                "机器处理路径:离场处理拍不应消耗见证机输入矿");
+            Assert.Equal(witnessInputBefore, witnessInputAfter);
+
+            Assert.False(engine.Auto.SignalAt(detector), "侦测器路径:离场 tick 不应采样出脉冲");
+            Assert.False(engine.Auto.SignalAt(lamp), "信号迭代路径:离场 tick 不应传播");
+            Assert.Equal(1, engine.Auto.OutputCount(producer)); // 管道路径:离场 tick 不应转运产出
+
+            // 正向对照:把玩家移回后同一拍,上述「本应发生」的事情必须补上,
+            // 证明缺失型断言的场景前提成立(改块仍在、脉冲能传到灯、见证机确实就绪、管道能转运)。
+            engine.DebugTeleportPlayer(c);
+            engine.Tick();
+            Assert.True(engine.Auto.SignalAt(detector), "场景前提:回场后待处理的改块必须触发侦测器");
+            Assert.True(engine.Auto.SignalAt(lamp), "场景前提:回场后侦测器脉冲必须传到灯");
+            Assert.True(engine.Auto.Machine(witness) == MachineState.Working,
+                "场景前提:回场后见证机应立刻进入处理");
+            Assert.Equal(0, engine.Auto.OutputCount(producer)); // 场景前提:回场后管道确实转运产出
         }
 
         [Fact]

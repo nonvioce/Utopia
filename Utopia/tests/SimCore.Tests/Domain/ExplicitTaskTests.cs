@@ -92,65 +92,6 @@ namespace SimCore.Tests.Domain
 
         // ==================== 地图/场景辅助 ====================
 
-        private static bool TryFindGrassCell(SimEngine engine, Cell center, int radius, out Cell found)
-        {
-            for (int r = 0; r <= radius; r++)
-                for (int dy = -r; dy <= r; dy++)
-                    for (int dx = -r; dx <= r; dx++)
-                    {
-                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
-                        var c = new Cell(center.X + dx, center.Y + dy);
-                        engine.WorldCore.EnsureLoaded(c); // 未加载区块的 GetBlock 是 Air,会漏判
-                        if (engine.WorldCore.NaturalBase(c) != DomainWorld.BlockIds.Grass) continue;
-                        if (engine.WorldCore.GetBlock(c) != DomainWorld.BlockIds.Grass) continue;
-                        found = c;
-                        return true;
-                    }
-            found = default;
-            return false;
-        }
-
-        private static bool TryFindGatherable(SimEngine engine, Cell center, int radius, out Cell found)
-        {
-            for (int r = 1; r <= radius; r++)
-                for (int dy = -r; dy <= r; dy++)
-                    for (int dx = -r; dx <= r; dx++)
-                    {
-                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
-                        var c = new Cell(center.X + dx, center.Y + dy);
-                        engine.WorldCore.EnsureLoaded(c); // 未加载区块的 GetBlock 是 Air,会漏判
-                        if (engine.Content.GatherableOfTerrain(engine.WorldCore.GetBlock(c)) == 0) continue;
-                        found = c;
-                        return true;
-                    }
-            found = default;
-            return false;
-        }
-
-        /// <summary>
-        /// 找一块工作区半径内没有采集物、且附近有草地的锚点。
-        /// 口径必须覆盖 <see cref="DomainWorld.WorkCore.WorkAreaDefaultRadius"/> 的工作区:
-        /// 3a/3b 的「区内无可取目标/目标不在搜索半径」前提靠它成立。
-        /// </summary>
-        private static Cell FindBareCell(SimEngine engine, Cell from)
-        {
-            int radius = DomainWorld.WorldCore.WorkAreaDefaultRadius;
-            for (int step = 40; step <= 2000; step += 40)
-            {
-                foreach (Cell c in new[]
-                {
-                    new Cell(from.X + step, from.Y), new Cell(from.X - step, from.Y),
-                    new Cell(from.X, from.Y + step), new Cell(from.X, from.Y - step),
-                })
-                {
-                    engine.WorldCore.EnsureLoaded(c);
-                    if (!TryFindGatherable(engine, c, radius, out _)
-                        && TryFindGrassCell(engine, c, 2, out _)) return c;
-                }
-            }
-            return new Cell(from.X + 800, from.Y);
-        }
-
         /// <summary>系统行为放置采集物地形(actor=0 跳过材料/距离校验)。</summary>
         private static bool PlaceGatherable(SimEngine engine, Cell cell, string id)
         {
@@ -179,56 +120,6 @@ namespace SimCore.Tests.Domain
                     if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == 0) continue;
                     PlaceStone(engine, new Cell(center.X + dx, center.Y + dy));
                 }
-        }
-
-        /// <summary>收集 center 半径内、当前为草地的格(固定 dx/dy 扫描序,确定性)。</summary>
-        private static List<Cell> GrassCells(SimEngine engine, Cell center, int radius)
-        {
-            var list = new List<Cell>();
-            for (int dy = -radius; dy <= radius; dy++)
-                for (int dx = -radius; dx <= radius; dx++)
-                {
-                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == 0) continue;
-                    var c = new Cell(center.X + dx, center.Y + dy);
-                    engine.WorldCore.EnsureLoaded(c);
-                    if (engine.WorldCore.NaturalBase(c) != DomainWorld.BlockIds.Grass) continue;
-                    if (engine.WorldCore.GetBlock(c) != DomainWorld.BlockIds.Grass) continue;
-                    list.Add(c);
-                }
-            return list;
-        }
-
-        /// <summary>
-        /// 找到一个「自己周围 2 格内有 ≥ plotCount+treeCount 块草地」的草地格:
-        /// 前 plotCount 块种成熟作物、后 treeCount 块放树。
-        /// 作物在收获距离 3 内、树在采集距离 2 内 → 每次决策都能当场推进。
-        /// </summary>
-        private static bool TryFindFarmScene(SimEngine engine, Cell anchor,
-            int plotCount, int treeCount,
-            out Cell npcCell, out List<Cell> plotCells, out List<Cell> treeCells)
-        {
-            int need = plotCount + treeCount;
-            npcCell = default;
-            plotCells = new List<Cell>(plotCount);
-            treeCells = new List<Cell>(treeCount);
-            List<Cell> grass = GrassCells(engine, anchor, 6);
-            for (int i = 0; i < grass.Count; i++)
-            {
-                var spots = new List<Cell>();
-                for (int j = 0; j < grass.Count; j++)
-                {
-                    if (i == j) continue;
-                    if (GridMath.Chebyshev(grass[i], grass[j]) > 2) continue;
-                    spots.Add(grass[j]);
-                    if (spots.Count == need) break;
-                }
-                if (spots.Count < need) continue;
-                npcCell = grass[i];
-                plotCells.AddRange(spots.GetRange(0, plotCount));
-                treeCells.AddRange(spots.GetRange(plotCount, treeCount));
-                return true;
-            }
-            return false;
         }
 
         /// <summary>玩家名下播 3 块并一次性催熟(所有地块同批)。</summary>
@@ -613,42 +504,6 @@ namespace SimCore.Tests.Domain
                 Assert.True(engine.FarmPlots.IsMature(plots[0]), "场景前提:作物未被收走(走不到)");
                 Assert.False(engine.AI.HasTask(npc, TaskTypes.Farm));
             }
-        }
-
-        /// <summary>草地上找一对 Chebyshev 距离 &gt; 8 的格(一个站人、一个放目标)。</summary>
-        private static bool TryPickFarPair(List<Cell> cells, out Cell near, out Cell far)
-        {
-            for (int i = 0; i < cells.Count; i++)
-                for (int j = cells.Count - 1; j > i; j--)
-                    if (GridMath.Chebyshev(cells[i], cells[j]) > 8)
-                    {
-                        near = cells[i];
-                        far = cells[j];
-                        return true;
-                    }
-            near = default;
-            far = default;
-            return false;
-        }
-
-        /// <summary>在 center 的 Chebyshev 环 [minR, maxR] 上找一块草地。</summary>
-        private static bool TryFindGrassAtDistance(SimEngine engine, Cell center, int minR, int maxR,
-            out Cell found)
-        {
-            for (int r = minR; r <= maxR; r++)
-                for (int dy = -r; dy <= r; dy++)
-                    for (int dx = -r; dx <= r; dx++)
-                    {
-                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
-                        var c = new Cell(center.X + dx, center.Y + dy);
-                        engine.WorldCore.EnsureLoaded(c);
-                        if (engine.WorldCore.NaturalBase(c) != DomainWorld.BlockIds.Grass) continue;
-                        if (engine.WorldCore.GetBlock(c) != DomainWorld.BlockIds.Grass) continue;
-                        found = c;
-                        return true;
-                    }
-            found = default;
-            return false;
         }
 
         // ==================== 4. 无显式任务时与基线一致 ====================

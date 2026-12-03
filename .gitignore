@@ -22,3 +22,7 @@ Thumbs.db
 
 # 每日打包产物（不入库）
 /utopia-runnable-*.tar.gz
+
+# Python 缓存（2026-12-03 清理）
+__pycache__/
+*.pyc
