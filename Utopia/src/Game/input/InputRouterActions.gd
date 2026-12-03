@@ -338,8 +338,8 @@ func _decor_placeable(cell: Vector2i, handle: int, rotation: int) -> bool:
 
 
 func _place_decor_at(cell: Vector2i) -> void:
-	var handle := hud.decor_handle()
-	var rotation := hud.decor_rot()
+	var handle: int = hud.decor_handle()
+	var rotation: int = hud.decor_rot()
 	if not _decor_placeable(cell, handle, rotation):
 		hud.toast("此处不能放置装饰(距离/未加载/已被装饰占用)")
 		return
@@ -365,7 +365,7 @@ func _update_decor_preview(cell: Vector2i) -> void:
 	if hud == null or not hud.decor_active() or hud.decor_id() == "":
 		world.clear_decor_preview()
 		return
-	var handle := hud.decor_handle()
-	var rotation := hud.decor_rot()
+	var handle: int = hud.decor_handle()
+	var rotation: int = hud.decor_rot()
 	world.set_decor_preview(hud.decor_id(), rotation, cell,
 		_decor_placeable(cell, handle, rotation))
