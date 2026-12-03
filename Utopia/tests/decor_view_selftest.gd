@@ -1,13 +1,16 @@
 extends SceneTree
-## N-012a 装饰物图集回归:atlas rect 条目与注册表一一对应 / rect 落在图集内 /
-## 尺寸与 size 一致(1×1=16×16、1×2=16×32)/ 旋转后取 rect 的宽高规则。
+## N-012a 装饰物图集/表现层回归:图集 rect 条目与注册表一一对应 / rect 落在图集内 /
+## 尺寸与 size 一致(1×1=16×16、1×2=16×32)/ DecorRender.atlas_rect 四向取 rect。
 ## 数据来源:assets/decor/decor_atlas.json + assets/decor/decor_atlas.png + data/decor/decor.json。
 ## 旋转规则与 DecorDto.FootprintW/H 一致:可旋转件的 90°/270°(rotation 为奇数)交换宽高。
+## 注意:atlas_rect 的 rotation 参数是四分之一圈 0..3(与 SimCore 朝向一致),
+## 0/1/2/3 分别对应 0°/90°/180°/270°;这里直接调用生产函数,不复制旋转规则。
 ## CI 以 --headless --script 运行,不启动模拟/渲染。
 
 const ATLAS_JSON := "res://assets/decor/decor_atlas.json"
 const ATLAS_PNG := "res://assets/decor/decor_atlas.png"
 const DECOR_JSON := "res://data/decor/decor.json"
+const VIEW_SCRIPT := "res://src/Game/world/DecorRender.gd"
 const CELL_PX := 16
 
 
@@ -24,28 +27,40 @@ func _init() -> void:
 	if img == null or img.is_empty():
 		_fail("加载图集 PNG", ATLAS_PNG)
 		return
+	var view_script = load(VIEW_SCRIPT)
+	if view_script == null:
+		_fail("加载 DecorRender.gd", VIEW_SCRIPT)
+		return
+	var render = view_script.new()
+	render._load_atlas()
 
-	if not _case_count(atlas, entries):
+	if not _case_count(atlas, entries, render):
 		return
 	if not _case_bounds(atlas, img):
 		return
-	if not _case_sizes(atlas, entries):
+	if not _case_sizes(entries, render):
 		return
-	if not _case_rotation(atlas, entries):
+	if not _case_rotation(render, entries):
 		return
 
+	render.free()
 	print("[DecorViewSelftest] OK")
 	quit(0)
 
 
-## 1) 图集 rect 条目数 == 注册表装饰条目数,且 id 集合完全一致。
-func _case_count(atlas: Dictionary, entries: Array) -> bool:
+## 1) 图集 rect 条目数 == 注册表装饰条目数,id 集合完全一致,且 DecorRender 真载入。
+func _case_count(atlas: Dictionary, entries: Array, render) -> bool:
 	if atlas.size() != entries.size():
 		return _fail("条目数一致", "atlas=%d registry=%d" % [atlas.size(), entries.size()])
+	if render.rect_count() != entries.size():
+		return _fail("条目数一致", "DecorRender rect=%d registry=%d"
+			% [render.rect_count(), entries.size()])
 	for entry in entries:
 		var id := _entry_id(entry)
 		if id == "" or not atlas.has(id):
 			return _fail("条目数一致", "注册表 id 缺 rect: %s" % id)
+		if render.source_rect(id).size == Vector2.ZERO:
+			return _fail("条目数一致", "DecorRender 未载入 rect: %s" % id)
 	print("[DecorViewSelftest] 条目数一致_%d OK" % atlas.size())
 	return true
 
@@ -70,31 +85,34 @@ func _case_bounds(atlas: Dictionary, img: Image) -> bool:
 	return true
 
 
-## 3) rect 宽高与注册表 size 一致:1×1 = 16×16,1×2 = 16×32。
-func _case_sizes(atlas: Dictionary, entries: Array) -> bool:
+## 3) DecorRender 载入的 rect 宽高与注册表 size 一致:1×1 = 16×16,1×2 = 16×32。
+func _case_sizes(entries: Array, render) -> bool:
 	var checked := 0
 	for entry in entries:
 		var id := _entry_id(entry)
 		var grid = _grid_size(entry)
 		if grid == null:
 			return _fail("尺寸一致", "%s size 非法" % id)
-		var rect = _rect_of(atlas, id)
-		if rect == null:
-			return _fail("尺寸一致", "%s rect 非法" % id)
+		var src: Rect2 = render.source_rect(id)
+		if src.size == Vector2.ZERO:
+			return _fail("尺寸一致", "%s DecorRender 未载入 rect" % id)
 		var want_w: int = int(grid[0]) * CELL_PX
 		var want_h: int = int(grid[1]) * CELL_PX
-		if int(rect[2]) != want_w or int(rect[3]) != want_h:
+		if int(src.size.x) != want_w or int(src.size.y) != want_h:
 			return _fail("尺寸一致", "%s size=%s rect=%dx%d want=%dx%d"
-				% [id, str(entry.get("size", "")), int(rect[2]), int(rect[3]),
+				% [id, str(entry.get("size", "")), int(src.size.x), int(src.size.y),
 					want_w, want_h])
 		checked += 1
 	print("[DecorViewSelftest] 尺寸一致_%d件 OK" % checked)
 	return true
 
 
-## 4) 旋转后取 rect:1×1 旋转不变;可旋转 1×2 的 90°/270° 宽高互换。
-##    注册表必须真的有可旋转的 1×2 件,否则本用例无意义(落回 1 条可证伪断言)。
-func _case_rotation(atlas: Dictionary, entries: Array) -> bool:
+## 4) 直接调 DecorRender.atlas_rect 取四向(0/1/2/3 = 0°/90°/180°/270°):
+##    1×1 四向完全相同;可旋转 1×2 在 90°/270° 宽高互换,0°/180° 保持 16×32。
+##    注册表必须真的有可旋转的 1×2 与 1×1 件,否则本用例无意义。
+## 可证伪性:删掉 DecorRender.atlas_rect 里的旋转分支后,1×2 的 rot=1/3 会返回
+## 16×32 而不是 32×16,下面的 r90/r270 断言立即失败。
+func _case_rotation(render, entries: Array) -> bool:
 	var rots_1x2 := 0
 	var rots_1x1 := 0
 	var seen_1x2 := ""
@@ -103,49 +121,59 @@ func _case_rotation(atlas: Dictionary, entries: Array) -> bool:
 		var grid = _grid_size(entry)
 		if grid == null:
 			return _fail("旋转取 rect", "%s size 非法" % id)
-		var rect = _rect_of(atlas, id)
-		if rect == null:
-			return _fail("旋转取 rect", "%s rect 非法" % id)
 		var rotatable: bool = bool(entry.get("rotatable", false))
-		var base_w: int = int(rect[2])
-		var base_h: int = int(rect[3])
-		for rot in range(4):
-			var got = _rotated_rect(rect, rotatable, rot)
-			var swap: bool = rotatable and (rot & 1) == 1
-			var want_w: int = base_h if swap else base_w
-			var want_h: int = base_w if swap else base_h
-			if int(got[2]) != want_w or int(got[3]) != want_h:
-				return _fail("旋转取 rect", "%s rot=%d got=%dx%d want=%dx%d"
-					% [id, rot, int(got[2]), int(got[3]), want_w, want_h])
-		if int(grid[0]) == 1 and int(grid[1]) == 2 and rotatable:
-			rots_1x2 += 1
-			if seen_1x2 == "":
-				seen_1x2 = id
-		if int(grid[0]) == 1 and int(grid[1]) == 1 and rotatable:
-			rots_1x1 += 1
+		var base: Rect2 = render.atlas_rect(id, 0)
+		if base.size == Vector2.ZERO:
+			return _fail("旋转取 rect", "%s rect 非法" % id)
+		var r90: Rect2 = render.atlas_rect(id, 1)
+		var r180: Rect2 = render.atlas_rect(id, 2)
+		var r270: Rect2 = render.atlas_rect(id, 3)
+		var want_w: int = int(grid[0]) * CELL_PX
+		var want_h: int = int(grid[1]) * CELL_PX
+		if want_w == CELL_PX and want_h == CELL_PX:
+			# 1×1:四个方向 rect 完全相同(位置与尺寸都不变)。
+			if r90 != base or r180 != base or r270 != base:
+				return _fail("旋转取 rect", "%s 1×1 四向应完全相同: base=%s r90=%s r180=%s r270=%s"
+					% [id, str(base), str(r90), str(r180), str(r270)])
+			if rotatable:
+				rots_1x1 += 1
+		elif want_w == CELL_PX and want_h == CELL_PX * 2:
+			var want_v := Rect2(base.position, Vector2(CELL_PX, CELL_PX * 2))
+			var want_h_rect := Rect2(base.position, Vector2(CELL_PX * 2, CELL_PX))
+			if base != want_v:
+				return _fail("旋转取 rect", "%s 基础 rect 应为 16×32: %s" % [id, str(base)])
+			if r180 != want_v:
+				return _fail("旋转取 rect", "%s rot=2(180°)应保持 16×32: %s"
+					% [id, str(r180)])
+			if rotatable:
+				if r90 != want_h_rect or r270 != want_h_rect:
+					return _fail("旋转取 rect",
+						"%s 可旋转 1×2 的 90°/270° 应交换为 32×16: r90=%s r270=%s"
+						% [id, str(r90), str(r270)])
+				rots_1x2 += 1
+				if seen_1x2 == "":
+					seen_1x2 = id
+			elif r90 != want_v or r270 != want_v:
+				return _fail("旋转取 rect", "%s 不可旋转 1×2 四向应不变: r90=%s r270=%s"
+					% [id, str(r90), str(r270)])
+		else:
+			return _fail("旋转取 rect", "%s 未预期 size=%s" % [id, str(entry.get("size", ""))])
 	if rots_1x2 == 0:
 		return _fail("旋转取 rect", "注册表没有可旋转的 1×2 件")
 	if rots_1x1 == 0:
 		return _fail("旋转取 rect", "注册表没有可旋转的 1×1 件")
 	# 显式锁定一件可旋转 1×2:竖放 16×32,横放 32×16,转两次回到 16×32。
-	var base = _rect_of(atlas, seen_1x2)
-	if int(base[2]) != 16 or int(base[3]) != 32:
+	var lock: Rect2 = render.atlas_rect(seen_1x2, 0)
+	if int(lock.size.x) != 16 or int(lock.size.y) != 32:
 		return _fail("旋转取 rect", "%s 基础 rect 应为 16×32" % seen_1x2)
-	if int(_rotated_rect(base, true, 1)[2]) != 32 \
-			or int(_rotated_rect(base, true, 1)[3]) != 16:
-		return _fail("旋转取 rect", "%s rot=1 应交换为 32×16" % seen_1x2)
-	if int(_rotated_rect(base, true, 2)[2]) != 16 \
-			or int(_rotated_rect(base, true, 2)[3]) != 32:
-		return _fail("旋转取 rect", "%s rot=2 应回到 16×32" % seen_1x2)
+	if int(render.atlas_rect(seen_1x2, 1).size.x) != 32 \
+			or int(render.atlas_rect(seen_1x2, 1).size.y) != 16:
+		return _fail("旋转取 rect", "%s rot=1(90°)应交换为 32×16" % seen_1x2)
+	if int(render.atlas_rect(seen_1x2, 2).size.x) != 16 \
+			or int(render.atlas_rect(seen_1x2, 2).size.y) != 32:
+		return _fail("旋转取 rect", "%s rot=2(180°)应回到 16×32" % seen_1x2)
 	print("[DecorViewSelftest] 旋转取 rect_1×2=%d/1×1=%d OK" % [rots_1x2, rots_1x1])
 	return true
-
-
-## 与 DecorDto.FootprintW/H 同规则:可旋转且 rotation 为奇数时交换宽高。
-func _rotated_rect(rect: Array, rotatable: bool, rotation: int) -> Array:
-	if rotatable and (rotation & 1) == 1:
-		return [rect[0], rect[1], rect[3], rect[2]]
-	return [rect[0], rect[1], rect[2], rect[3]]
 
 
 func _load_json(path: String):

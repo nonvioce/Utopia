@@ -229,13 +229,7 @@ func _handle_right_click_at(cell: Vector2i) -> void:
 		if bridge.machine_at(cell.x, cell.y) != 0:
 			hud.toggle_machines()
 			return
-	if mode == WorldMode.MACHINE:
-		if _selected_machine_kit_item() == 0:
-			hud.toast("先在快捷栏选择机器套件")
-			return
-		if bridge.machine_at(cell.x, cell.y) != 0:
-			bridge.machine_remove(cell.x, cell.y)
-			hud.toast("已拆除机器")
+	if _machine_right_click(cell):
 		return
 	var plot = JSON.parse_string(bridge.get_plot_at_json(cell.x, cell.y))
 	if not plot.is_empty():
@@ -295,6 +289,19 @@ func _handle_right_click_at(cell: Vector2i) -> void:
 		else:
 			hud.toast("此处不能放置(距离/阻挡/已占用)")
 		return
+
+
+## 机器模式右键:无套件时提示;格上有机器则拆除。返回本次右键是否已被消费。
+func _machine_right_click(cell: Vector2i) -> bool:
+	if mode != WorldMode.MACHINE:
+		return false
+	if _selected_machine_kit_item() == 0:
+		hud.toast("先在快捷栏选择机器套件")
+		return true
+	if bridge.machine_at(cell.x, cell.y) != 0:
+		bridge.machine_remove(cell.x, cell.y)
+		hud.toast("已拆除机器")
+	return true
 
 
 func _try_tame(target: int) -> void:

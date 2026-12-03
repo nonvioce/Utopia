@@ -174,8 +174,8 @@ func _draw_icon(id: String, box: Rect2) -> void:
 	var src: Rect2 = raw
 	if _atlas == null or src.size == Vector2.ZERO:
 		return
-	var scale := minf(box.size.x / src.size.x, box.size.y / src.size.y)
-	var draw_size := src.size * scale
+	var fit := minf(box.size.x / src.size.x, box.size.y / src.size.y)
+	var draw_size := src.size * fit
 	var dst := Rect2(box.position + (box.size - draw_size) * 0.5, draw_size)
 	draw_texture_rect_region(_atlas, dst, src)
 

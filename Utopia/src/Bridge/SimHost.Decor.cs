@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
-using Godot;
-using SimCore.Components;
 using SimCore.Content;
 using SimCore.Infra;
 using DomainWorld = SimCore.Domain.WorldCore;
