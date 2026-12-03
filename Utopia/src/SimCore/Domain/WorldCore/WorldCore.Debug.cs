@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using SimCore.Infra;
 
 namespace SimCore.Domain.WorldCore
@@ -32,7 +34,41 @@ namespace SimCore.Domain.WorldCore
                     _debugTerrain[PackCell(c)] = blockId;
                 }
             // 强制基底改变了 NaturalBase,旧的水域判定(逐线程缓存)必须整体失效。
-            _nearWaterCache = null;
+            // 只清当前线程的缓存不够(其他线程仍返回填充前结果),按代次让所有线程惰性重建。
+            InvalidateNearWaterCache();
         }
+
+        /// <summary>
+        /// 读档用:调试地形层不进存档,必须清空;并让旧地形算出的水域缓存整体失效
+        /// (SimEngine.LoadGame 复用同一 WorldCore 实例)。
+        /// </summary>
+        private void ClearDebugTerrain()
+        {
+            _debugTerrain.Clear();
+            InvalidateNearWaterCache();
+        }
+
+        /// <summary>
+        /// 水域判定缓存代次:调试地形层/读档等全局状态变化时递增。缓存是 [ThreadStatic] 的,
+        /// 只清当前线程会泄漏旧结果给其他线程;各线程比对自己见过的代次,不一致就重建。
+        /// </summary>
+        private static long _nearWaterCacheEpoch;
+
+        [ThreadStatic] private static long _nearWaterCacheEpochSeen;
+
+        /// <summary>
+        /// 本线程的缓存是否已过期:比对代次,不一致时记下新代次并返回 true
+        /// (调用方据此重建缓存;无锁,不串行化 NearWater)。
+        /// </summary>
+        private static bool NearWaterCacheOutdated()
+        {
+            long epoch = Volatile.Read(ref _nearWaterCacheEpoch);
+            if (_nearWaterCacheEpochSeen == epoch) return false;
+            _nearWaterCacheEpochSeen = epoch;
+            return true;
+        }
+
+        /// <summary>让所有线程的逐线程水域缓存惰性失效(无锁)。</summary>
+        private static void InvalidateNearWaterCache() => Interlocked.Increment(ref _nearWaterCacheEpoch);
     }
 }
