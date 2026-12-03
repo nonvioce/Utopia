@@ -76,6 +76,9 @@ echo "== 6m. mutation tint selftest (headless script)"
 echo "== 6n. lighting ambient selftest (headless script)"
 "$godot" --headless --path . --script res://tests/lighting_ambient_selftest.gd
 
+echo "== 6o. decor view selftest (headless script)"
+"$godot" --headless --path . --script res://tests/decor_view_selftest.gd
+
 # Godot 的 --headless 不渲染:headless 下连截图文件都不会生成(_save_screenshot 返回
 # ERR_UNAVAILABLE,是「没有文件」而不是「一张黑图」),所以必须开真窗口(非 headless)才有画面可截。
 # 判据(B7d 起):「存在/非 0 字节/尺寸 ≥100×100/非纯黑非纯白」+ 主色占比/颜色数/边缘三项硬阈值;

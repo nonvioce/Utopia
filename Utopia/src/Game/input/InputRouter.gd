@@ -34,11 +34,13 @@ func _process(delta: float) -> void:
 	if not bridge.is_player_alive():
 		_end_left_action()
 		world.clear_hover()
+		world.clear_decor_preview()
 		return
 	if hud.has_panel_open():
 		_end_left_action()
 		_stop_move(true)
 		world.clear_hover()
+		world.clear_decor_preview()
 		_lt_down = false
 		_rt_down = false
 		return
@@ -83,7 +85,10 @@ func _process(delta: float) -> void:
 
 	_update_movement(dx, dy, delta)
 
-	_update_hover_highlight(get_global_mouse_position())
+	var mouse := get_global_mouse_position()
+	_update_hover_highlight(mouse)
+	_update_decor_preview(Vector2i(PresentationMath.pixel_to_cell(mouse.x),
+		PresentationMath.pixel_to_cell(mouse.y)))
 
 
 func _update_movement(dx: int, dy: int, delta: float) -> void:
@@ -244,6 +249,9 @@ func _handle_key(key: int) -> void:
 		KEY_G:
 			_cycle_appearance()
 			return
+		KEY_B:
+			hud.toggle_decor_bar()
+			return
 		KEY_TAB:
 			hud.toggle_inventory()
 			return
@@ -262,6 +270,9 @@ func _handle_key(key: int) -> void:
 					hud.toast("噩梦模式:永久死亡,请读取存档或返回主菜单")
 			return
 		KEY_ESCAPE:
+			if not hud.has_panel_open() and hud.decor_active():
+				hud.cancel_decor()
+				return
 			hud.close_panels()
 			_set_mode(WorldMode.NORMAL)
 			return
@@ -275,6 +286,9 @@ func _handle_key(key: int) -> void:
 		KEY_E:
 			_cast_skill(1)
 		KEY_R:
+			if hud.decor_active():
+				hud.rotate_decor()
+				return
 			if mode == WorldMode.MACHINE:
 				_machine_rot = (_machine_rot + 1) % 4
 				hud.toast("放置朝向:%s" % ["北", "东", "南", "西"][_machine_rot])

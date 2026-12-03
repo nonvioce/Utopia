@@ -1,0 +1,182 @@
+[
+  {
+    "id": "decor:torch",
+    "handle": 1,
+    "name": "火把",
+    "category": "functional",
+    "theme": "common",
+    "size": "1x1",
+    "rotatable": true,
+    "sort": 10,
+    "art": {
+      "pattern": "torch",
+      "base": "#6b4a2f",
+      "accent": "#f0a43a",
+      "detail": "#2a1a10",
+      "directional": true
+    },
+    "light": {
+      "color": "#ffb347",
+      "radius": 3,
+      "energy": 80
+    }
+  },
+  {
+    "id": "decor:wood_bench",
+    "handle": 2,
+    "name": "木凳",
+    "category": "functional",
+    "theme": "common",
+    "size": "1x2",
+    "rotatable": true,
+    "sort": 20,
+    "art": {
+      "pattern": "bench",
+      "base": "#8a5a2b",
+      "accent": "#c89b5a",
+      "detail": "#3a2410",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:wall_painting",
+    "handle": 3,
+    "name": "挂画",
+    "category": "functional",
+    "theme": "common",
+    "size": "1x1",
+    "rotatable": true,
+    "sort": 30,
+    "art": {
+      "pattern": "painting",
+      "base": "#7a5230",
+      "accent": "#4f7fb5",
+      "detail": "#e8d9b0",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:shelf",
+    "handle": 4,
+    "name": "货架",
+    "category": "functional",
+    "theme": "common",
+    "size": "1x2",
+    "rotatable": true,
+    "sort": 40,
+    "art": {
+      "pattern": "shelf",
+      "base": "#7a5230",
+      "accent": "#c89b5a",
+      "detail": "#4a3018",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:flower_bed",
+    "handle": 5,
+    "name": "花坛",
+    "category": "decorative",
+    "theme": "common",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 50,
+    "art": {
+      "pattern": "flower_bed",
+      "base": "#6b4a2f",
+      "accent": "#d85a7a",
+      "detail": "#4c8a3a",
+      "directional": false
+    }
+  },
+  {
+    "id": "decor:stone_lantern",
+    "handle": 6,
+    "name": "石灯笼",
+    "category": "decorative",
+    "theme": "common",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 60,
+    "art": {
+      "pattern": "stone_lantern",
+      "base": "#8a8a86",
+      "accent": "#f2c46a",
+      "detail": "#4a4a48",
+      "directional": false
+    },
+    "light": {
+      "color": "#f2c46a",
+      "radius": 4,
+      "energy": 60
+    }
+  },
+  {
+    "id": "decor:banner",
+    "handle": 7,
+    "name": "旗帜",
+    "category": "decorative",
+    "theme": "common",
+    "size": "1x1",
+    "rotatable": true,
+    "sort": 70,
+    "art": {
+      "pattern": "banner",
+      "base": "#8a2f2f",
+      "accent": "#e8d9b0",
+      "detail": "#5a4a2a",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:haystack",
+    "handle": 8,
+    "name": "草堆",
+    "category": "decorative",
+    "theme": "common",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 80,
+    "art": {
+      "pattern": "haystack",
+      "base": "#c9a13b",
+      "accent": "#e6c76a",
+      "detail": "#7a5a20",
+      "directional": false
+    }
+  },
+  {
+    "id": "decor:wood_sign",
+    "handle": 9,
+    "name": "木牌",
+    "category": "theme",
+    "theme": "village",
+    "size": "1x1",
+    "rotatable": true,
+    "sort": 90,
+    "art": {
+      "pattern": "sign",
+      "base": "#8a5a2b",
+      "accent": "#e8d9b0",
+      "detail": "#3a2410",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:wind_chime",
+    "handle": 10,
+    "name": "风铃",
+    "category": "theme",
+    "theme": "village",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 100,
+    "art": {
+      "pattern": "wind_chime",
+      "base": "#6a8aa8",
+      "accent": "#d8e4ee",
+      "detail": "#3a4a58",
+      "directional": false
+    }
+  }
+]

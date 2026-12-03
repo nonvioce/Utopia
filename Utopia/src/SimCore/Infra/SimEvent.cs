@@ -125,6 +125,14 @@ namespace SimCore.Infra
         // ---- WorldCore(0x110-0x11F)----
         /// <summary>0x110 方块变更请求(建造/挖掘)。</summary>
         public const ushort BlockChangeRequest = 0x110;
+        /// <summary>0x111 装饰物放置请求(N-012a;纯表现,不校验方块碰撞)。</summary>
+        public const ushort DecorPlaceRequest = 0x111;
+        /// <summary>0x112 装饰物旋转请求(4 向;1×2 交换宽高)。</summary>
+        public const ushort DecorRotateRequest = 0x112;
+        /// <summary>0x113 装饰物移除请求(N-012a;按 footprint 内任意一格定位)。</summary>
+        public const ushort DecorRemoveRequest = 0x113;
+        /// <summary>0x114 装饰物移除事实(P={Cell,DecorRef,Rotation,Actor};表现层据此清除)。</summary>
+        public const ushort DecorRemoved = 0x114;
         /// <summary>0x118 地形变更事实(每受影响区块一条,SDF 脏标记)。</summary>
         public const ushort TerrainChanged = 0x118;
         /// <summary>0x119 单格方块变更事实。</summary>
@@ -139,6 +147,8 @@ namespace SimCore.Infra
         public const ushort ScheduledTickFired = 0x11D;
         /// <summary>0x11E 邻居更新通知(B3b;P={Cell,Source,Direction,Depth},见 NeighborUpdatePayload)。</summary>
         public const ushort NeighborNotified = 0x11E;
+        /// <summary>0x11F 装饰物变更事实(放置/旋转;表现层据此重绘)。</summary>
+        public const ushort DecorChanged = 0x11F;
 
         // ---- CombatCore(0x120-0x12F)----
         /// <summary>0x120 技能效果请求(T=施法者)。</summary>
@@ -418,5 +428,8 @@ namespace SimCore.Infra
         public const ushort StopAttack = 38;     // 松开左键:清除平 A 锁定目标(M5 操作手感)
         public const ushort BasicAttackNow = 39; // 单击立即结算一次平 A(再进入冷却;M5 试玩修复)
         public const ushort TradeAtTownQuality = 40; // A=城镇,B=物品;payload=数量低20位|方向bit20|品质bit24-25(种田 v2)
+        public const ushort PlaceDecor = 41;   // A=格 x,B=格 y;payload=装饰句柄低16位|朝向(0..3)<<16(N-012a)
+        public const ushort RotateDecor = 42;  // A=格 x,B=格 y;payload=目标朝向 0..3(N-012a)
+        public const ushort RemoveDecor = 43;  // A=格 x,B=格 y(footprint 内任意一格;N-012a)
     }
 }

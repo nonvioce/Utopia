@@ -61,6 +61,9 @@ namespace SimCore.World
             _bus.SubscribeDirected(EventIds.ExpGrantRequest, _entityCore.OnExpGrantRequest);
             _bus.SubscribeDirected(EventIds.MutationChangeRequest, _entityCore.OnMutationChangeRequest);
             _bus.SubscribeDirected(EventIds.BlockChangeRequest, _worldCore.OnBlockChangeRequest);
+            _bus.SubscribeDirected(EventIds.DecorPlaceRequest, _worldCore.OnDecorPlaceRequest);
+            _bus.SubscribeDirected(EventIds.DecorRotateRequest, _worldCore.OnDecorRotateRequest);
+            _bus.SubscribeDirected(EventIds.DecorRemoveRequest, _worldCore.OnDecorRemoveRequest);
             _bus.SubscribeDirected(EventIds.SkillEffectRequest, _combatCore.OnSkillEffectRequest);
             _bus.SubscribeDirected(EventIds.ProjectileSpawnRequest, _combatCore.OnProjectileSpawnRequest);
             _bus.SubscribeDirected(EventIds.ConsumeRequest, _survivalCore.OnConsumeRequest);

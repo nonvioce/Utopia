@@ -1,0 +1,246 @@
+extends SceneTree
+## N-012a 装饰物图集/表现层回归:图集 rect 条目与注册表一一对应 / rect 落在图集内 /
+## 尺寸与 size 一致(1×1=16×16、1×2=16×32)/ DecorRender.atlas_rect 四向取 rect。
+## 数据来源:assets/decor/decor_atlas.json + assets/decor/decor_atlas.png + data/decor/decor.json。
+## 旋转规则与 DecorDto.FootprintW/H 一致:可旋转件的 90°/270°(rotation 为奇数)交换宽高。
+## 注意:atlas_rect 的 rotation 参数是四分之一圈 0..3(与 SimCore 朝向一致),
+## 0/1/2/3 分别对应 0°/90°/180°/270°;这里直接调用生产函数,不复制旋转规则。
+## CI 以 --headless --script 运行,不启动模拟/渲染。
+
+const ATLAS_JSON := "res://assets/decor/decor_atlas.json"
+const ATLAS_PNG := "res://assets/decor/decor_atlas.png"
+const DECOR_JSON := "res://data/decor/decor.json"
+const VIEW_SCRIPT := "res://src/Game/world/DecorRender.gd"
+const CELL_PX := 16
+
+
+func _init() -> void:
+	var atlas = _load_json(ATLAS_JSON)
+	if not (atlas is Dictionary):
+		_fail("加载图集 JSON", ATLAS_JSON)
+		return
+	var entries = _load_json(DECOR_JSON)
+	if not (entries is Array):
+		_fail("加载注册表 JSON", DECOR_JSON)
+		return
+	var img := Image.load_from_file(ATLAS_PNG)
+	if img == null or img.is_empty():
+		_fail("加载图集 PNG", ATLAS_PNG)
+		return
+	var view_script = load(VIEW_SCRIPT)
+	if view_script == null:
+		_fail("加载 DecorRender.gd", VIEW_SCRIPT)
+		return
+	var render = view_script.new()
+	render.setup(null) # 绑定 z_index=Z_DECOR 并载入图集/注册表
+
+	if not _case_layer_order(render, view_script):
+		return
+	if not _case_count(atlas, entries, render):
+		return
+	if not _case_bounds(atlas, img):
+		return
+	if not _case_sizes(entries, render):
+		return
+	if not _case_rotation(render, entries):
+		return
+
+	render.free()
+	print("[DecorViewSelftest] OK")
+	quit(0)
+
+
+## 0) 层序:生产函数 layer_order_ok() 必须为真,且脚本常量本身满足
+##    地形 < 装饰 < 采集物、装饰 < 角色;实例 z_index 绑定 Z_DECOR(不是别的层)。
+## 可证伪性:把 Z_DECOR 改成 -200(低于地形)后,layer_order_ok() 与常量断言同时失败。
+func _case_layer_order(render, view_script) -> bool:
+	if not render.layer_order_ok():
+		return _fail("层序", "DecorRender.layer_order_ok() 为 false")
+	var consts: Dictionary = view_script.get_script_constant_map()
+	for key in ["Z_BLOCK", "Z_DECOR", "Z_GATHERABLE", "Z_ACTOR"]:
+		if not consts.has(key):
+			return _fail("层序", "缺少常量 %s" % key)
+	var zb := int(consts["Z_BLOCK"])
+	var zd := int(consts["Z_DECOR"])
+	var zg := int(consts["Z_GATHERABLE"])
+	var za := int(consts["Z_ACTOR"])
+	if not (zb < zd and zd < zg and zd < za):
+		return _fail("层序", "常量顺序错误: block=%d decor=%d gatherable=%d actor=%d"
+			% [zb, zd, zg, za])
+	if render.z_index != zd:
+		return _fail("层序", "实例 z_index=%d 未绑定 Z_DECOR=%d" % [render.z_index, zd])
+	print("[DecorViewSelftest] 层序 block=%d < decor=%d < gatherable=%d/actor=%d OK"
+		% [zb, zd, zg, za])
+	return true
+
+
+## 1) 图集 rect 条目数 == 注册表装饰条目数,id 集合完全一致,且 DecorRender 真载入。
+func _case_count(atlas: Dictionary, entries: Array, render) -> bool:
+	if atlas.size() != entries.size():
+		return _fail("条目数一致", "atlas=%d registry=%d" % [atlas.size(), entries.size()])
+	if render.rect_count() != entries.size():
+		return _fail("条目数一致", "DecorRender rect=%d registry=%d"
+			% [render.rect_count(), entries.size()])
+	for entry in entries:
+		var id := _entry_id(entry)
+		if id == "" or not atlas.has(id):
+			return _fail("条目数一致", "注册表 id 缺 rect: %s" % id)
+		if render.source_rect(id).size == Vector2.ZERO:
+			return _fail("条目数一致", "DecorRender 未载入 rect: %s" % id)
+	print("[DecorViewSelftest] 条目数一致_%d OK" % atlas.size())
+	return true
+
+
+## 2) 每个 rect 都在图集尺寸内:x/y 非负,且 x+w / y+h 不越界。
+func _case_bounds(atlas: Dictionary, img: Image) -> bool:
+	var width := img.get_width()
+	var height := img.get_height()
+	for id in atlas.keys():
+		var rect = _rect_of(atlas, id)
+		if rect == null:
+			return _fail("rect 在图集内", "%s rect 非法" % id)
+		var x: int = rect[0]
+		var y: int = rect[1]
+		var w: int = rect[2]
+		var h: int = rect[3]
+		if x < 0 or y < 0 or w <= 0 or h <= 0 \
+				or x + w > width or y + h > height:
+			return _fail("rect 在图集内", "%s rect=(%d,%d,%d,%d) atlas=%dx%d"
+				% [id, x, y, w, h, width, height])
+	print("[DecorViewSelftest] rect 在图集内_%dx%d OK" % [width, height])
+	return true
+
+
+## 3) DecorRender 载入的 rect 宽高与注册表 size 一致:1×1 = 16×16,1×2 = 16×32。
+func _case_sizes(entries: Array, render) -> bool:
+	var checked := 0
+	for entry in entries:
+		var id := _entry_id(entry)
+		var grid = _grid_size(entry)
+		if grid == null:
+			return _fail("尺寸一致", "%s size 非法" % id)
+		var src: Rect2 = render.source_rect(id)
+		if src.size == Vector2.ZERO:
+			return _fail("尺寸一致", "%s DecorRender 未载入 rect" % id)
+		var want_w: int = int(grid[0]) * CELL_PX
+		var want_h: int = int(grid[1]) * CELL_PX
+		if int(src.size.x) != want_w or int(src.size.y) != want_h:
+			return _fail("尺寸一致", "%s size=%s rect=%dx%d want=%dx%d"
+				% [id, str(entry.get("size", "")), int(src.size.x), int(src.size.y),
+					want_w, want_h])
+		checked += 1
+	print("[DecorViewSelftest] 尺寸一致_%d件 OK" % checked)
+	return true
+
+
+## 4) 直接调 DecorRender.atlas_rect 取四向(0/1/2/3 = 0°/90°/180°/270°):
+##    1×1 四向完全相同;可旋转 1×2 在 90°/270° 宽高互换,0°/180° 保持 16×32。
+##    注册表必须真的有可旋转的 1×2 与 1×1 件,否则本用例无意义。
+## 可证伪性:删掉 DecorRender.atlas_rect 里的旋转分支后,1×2 的 rot=1/3 会返回
+## 16×32 而不是 32×16,下面的 r90/r270 断言立即失败。
+func _case_rotation(render, entries: Array) -> bool:
+	var rots_1x2 := 0
+	var rots_1x1 := 0
+	var seen_1x2 := ""
+	for entry in entries:
+		var id := _entry_id(entry)
+		var grid = _grid_size(entry)
+		if grid == null:
+			return _fail("旋转取 rect", "%s size 非法" % id)
+		var rotatable: bool = bool(entry.get("rotatable", false))
+		var base: Rect2 = render.atlas_rect(id, 0)
+		if base.size == Vector2.ZERO:
+			return _fail("旋转取 rect", "%s rect 非法" % id)
+		var r90: Rect2 = render.atlas_rect(id, 1)
+		var r180: Rect2 = render.atlas_rect(id, 2)
+		var r270: Rect2 = render.atlas_rect(id, 3)
+		var want_w: int = int(grid[0]) * CELL_PX
+		var want_h: int = int(grid[1]) * CELL_PX
+		if want_w == CELL_PX and want_h == CELL_PX:
+			# 1×1:四个方向 rect 完全相同(位置与尺寸都不变)。
+			if r90 != base or r180 != base or r270 != base:
+				return _fail("旋转取 rect", "%s 1×1 四向应完全相同: base=%s r90=%s r180=%s r270=%s"
+					% [id, str(base), str(r90), str(r180), str(r270)])
+			if rotatable:
+				rots_1x1 += 1
+		elif want_w == CELL_PX and want_h == CELL_PX * 2:
+			var want_v := Rect2(base.position, Vector2(CELL_PX, CELL_PX * 2))
+			var want_h_rect := Rect2(base.position, Vector2(CELL_PX * 2, CELL_PX))
+			if base != want_v:
+				return _fail("旋转取 rect", "%s 基础 rect 应为 16×32: %s" % [id, str(base)])
+			if r180 != want_v:
+				return _fail("旋转取 rect", "%s rot=2(180°)应保持 16×32: %s"
+					% [id, str(r180)])
+			if rotatable:
+				if r90 != want_h_rect or r270 != want_h_rect:
+					return _fail("旋转取 rect",
+						"%s 可旋转 1×2 的 90°/270° 应交换为 32×16: r90=%s r270=%s"
+						% [id, str(r90), str(r270)])
+				rots_1x2 += 1
+				if seen_1x2 == "":
+					seen_1x2 = id
+			elif r90 != want_v or r270 != want_v:
+				return _fail("旋转取 rect", "%s 不可旋转 1×2 四向应不变: r90=%s r270=%s"
+					% [id, str(r90), str(r270)])
+		else:
+			return _fail("旋转取 rect", "%s 未预期 size=%s" % [id, str(entry.get("size", ""))])
+	if rots_1x2 == 0:
+		return _fail("旋转取 rect", "注册表没有可旋转的 1×2 件")
+	if rots_1x1 == 0:
+		return _fail("旋转取 rect", "注册表没有可旋转的 1×1 件")
+	# 显式锁定一件可旋转 1×2:竖放 16×32,横放 32×16,转两次回到 16×32。
+	var lock: Rect2 = render.atlas_rect(seen_1x2, 0)
+	if int(lock.size.x) != 16 or int(lock.size.y) != 32:
+		return _fail("旋转取 rect", "%s 基础 rect 应为 16×32" % seen_1x2)
+	if int(render.atlas_rect(seen_1x2, 1).size.x) != 32 \
+			or int(render.atlas_rect(seen_1x2, 1).size.y) != 16:
+		return _fail("旋转取 rect", "%s rot=1(90°)应交换为 32×16" % seen_1x2)
+	if int(render.atlas_rect(seen_1x2, 2).size.x) != 16 \
+			or int(render.atlas_rect(seen_1x2, 2).size.y) != 32:
+		return _fail("旋转取 rect", "%s rot=2(180°)应回到 16×32" % seen_1x2)
+	print("[DecorViewSelftest] 旋转取 rect_1×2=%d/1×1=%d OK" % [rots_1x2, rots_1x1])
+	return true
+
+
+func _load_json(path: String):
+	var text := FileAccess.get_file_as_string(path)
+	if text == "":
+		return null
+	return JSON.parse_string(text)
+
+
+func _entry_id(entry) -> String:
+	if not (entry is Dictionary):
+		return ""
+	return str(entry.get("id", ""))
+
+
+## "1x2" → [1, 2];非法返回 null。
+func _grid_size(entry):
+	if not (entry is Dictionary):
+		return null
+	var size := str(entry.get("size", ""))
+	var parts := size.split("x")
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return null
+	return [int(parts[0]), int(parts[1])]
+
+
+## 取出 [x, y, w, h];字段缺失或非整数返回 null。
+func _rect_of(atlas: Dictionary, id: String):
+	if not atlas.has(id) or not (atlas[id] is Dictionary):
+		return null
+	var r: Dictionary = atlas[id]
+	for key in ["x", "y", "w", "h"]:
+		if not r.has(key):
+			return null
+		var v = r[key]
+		if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
+			return null
+	return [int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])]
+
+
+func _fail(title: String, detail: String = "") -> bool:
+	push_error("[DecorViewSelftest] FAIL %s: %s" % [title, detail])
+	quit(1)
+	return false

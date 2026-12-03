@@ -51,6 +51,9 @@ namespace SimCore.Tests
         public bool TryGetDifficulty(ushort refId, out DifficultyDto dto) { dto = default; return false; }
         public ushort DifficultyIdOf(string id) => 0;
         public ushort DefaultDifficultyId => 0;
+        public bool TryGetDecor(ushort refId, out DecorDto dto) { dto = default; return false; }
+        public ushort DecorIdOf(string id) => 0;
+        public int DecorCount => 0;
 
         /// <summary>注册掉落表,返回句柄(嵌套表测试用)。</summary>
         public uint AddLootTable(params LootEntrySpec[] entries)
