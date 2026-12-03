@@ -755,6 +755,7 @@ namespace SimCore.Domain.WorldCore
             s["weather_rng"] = new JsonObject { ["s0"] = ws0, ["s1"] = ws1 };
             WriteLoadMarkSave(s); // B1:常加载区块集合
             WriteWorkAreaSave(s); // B2a:工作区与队友绑定
+            WriteDecorSave(s); // N-012a:装饰层(锚点/句柄/朝向)
         }
 
         /// <summary>读回:重建区块差异表与天气状态(读档后随区块加载重算 SDF——衍生数据不入存档)。</summary>
@@ -768,6 +769,7 @@ namespace SimCore.Domain.WorldCore
             _lastPhase = -1;
             _lastSeason = -1;
             JsonObject? s = r.Section("world");
+            LoadDecorSave(s); // N-012a:旧档缺字段/无 world 分节 = 空装饰层
             if (s == null) return;
             LoadLoadMarkSave(s); // B1:旧档缺字段 = 空集合
             if (s["region"] is JsonValue v)

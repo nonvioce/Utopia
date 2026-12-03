@@ -447,6 +447,7 @@ namespace SimCore.World
                 SimCommand cmd = _commands[i];
                 if (RouteMovement(cmd)) continue;
                 if (RouteWorldItem(cmd)) continue;
+                if (RouteDecor(cmd)) continue;
                 if (RouteInteract(cmd)) continue;
                 if (RouteFarm(cmd)) continue;
                 if (RouteQuestSquad(cmd)) continue;

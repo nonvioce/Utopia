@@ -48,6 +48,9 @@ namespace SimCore.Tests.Mech
             public bool TryGetStatus(ushort refId, out StatusDto dto) => throw new NotSupportedException();
             public bool TryGetLootTable(uint refId, out LootTableDto dto) => throw new NotSupportedException();
             public bool TryGetDifficulty(ushort refId, out DifficultyDto dto) => throw new NotSupportedException();
+            public bool TryGetDecor(ushort refId, out DecorDto dto) => throw new NotSupportedException();
+            public ushort DecorIdOf(string id) => throw new NotSupportedException();
+            public int DecorCount => throw new NotSupportedException();
             public ushort DifficultyIdOf(string id) => throw new NotSupportedException();
             public ushort DefaultDifficultyId => throw new NotSupportedException();
             public ushort StatusIdOf(string id) => throw new NotSupportedException();

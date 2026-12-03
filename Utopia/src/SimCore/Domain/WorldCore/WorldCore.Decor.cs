@@ -8,6 +8,68 @@ using SimCore.Mech;
 
 namespace SimCore.Domain.WorldCore
 {
+    /// <summary>0x111 放置请求载荷。</summary>
+    public readonly struct DecorPlacePayload
+    {
+        public readonly Cell Anchor;
+        public readonly ushort DecorRef;
+        public readonly byte Rotation;
+        public readonly EntityId Actor;
+
+        public DecorPlacePayload(Cell anchor, ushort decorRef, byte rotation, EntityId actor)
+        {
+            Anchor = anchor;
+            DecorRef = decorRef;
+            Rotation = rotation;
+            Actor = actor;
+        }
+    }
+
+    /// <summary>0x112 旋转请求载荷(Cell 可为 footprint 内任意一格)。</summary>
+    public readonly struct DecorRotatePayload
+    {
+        public readonly Cell Cell;
+        public readonly byte Rotation;
+        public readonly EntityId Actor;
+
+        public DecorRotatePayload(Cell cell, byte rotation, EntityId actor)
+        {
+            Cell = cell;
+            Rotation = rotation;
+            Actor = actor;
+        }
+    }
+
+    /// <summary>0x113 移除请求载荷(Cell 可为 footprint 内任意一格)。</summary>
+    public readonly struct DecorRemovePayload
+    {
+        public readonly Cell Cell;
+        public readonly EntityId Actor;
+
+        public DecorRemovePayload(Cell cell, EntityId actor)
+        {
+            Cell = cell;
+            Actor = actor;
+        }
+    }
+
+    /// <summary>0x11F 变更事实载荷(0x114 移除事实复用:DecorRef=被移除件)。</summary>
+    public readonly struct DecorChangedPayload
+    {
+        public readonly Cell Anchor;
+        public readonly ushort DecorRef;
+        public readonly byte Rotation;
+        public readonly EntityId Actor;
+
+        public DecorChangedPayload(Cell anchor, ushort decorRef, byte rotation, EntityId actor)
+        {
+            Anchor = anchor;
+            DecorRef = decorRef;
+            Rotation = rotation;
+            Actor = actor;
+        }
+    }
+
     /// <summary>
     /// N-012a 装饰物层:纯表现物件,可与方块同格叠放(如墙上挂画),不参与碰撞/通行/寻路。
     /// 同一格同层只允许一个装饰;1×2 占两格,旋转 90°/270° 交换宽高(锚点仍为左上格)。
@@ -27,55 +89,6 @@ namespace SimCore.Domain.WorldCore
                 Anchor = anchor;
                 DecorRef = decorRef;
                 Rotation = rotation;
-            }
-        }
-
-        /// <summary>0x111 放置请求载荷。</summary>
-        public readonly struct DecorPlacePayload
-        {
-            public readonly Cell Anchor;
-            public readonly ushort DecorRef;
-            public readonly byte Rotation;
-            public readonly EntityId Actor;
-
-            public DecorPlacePayload(Cell anchor, ushort decorRef, byte rotation, EntityId actor)
-            {
-                Anchor = anchor;
-                DecorRef = decorRef;
-                Rotation = rotation;
-                Actor = actor;
-            }
-        }
-
-        /// <summary>0x112 旋转请求载荷(Cell 可为 footprint 内任意一格)。</summary>
-        public readonly struct DecorRotatePayload
-        {
-            public readonly Cell Cell;
-            public readonly byte Rotation;
-            public readonly EntityId Actor;
-
-            public DecorRotatePayload(Cell cell, byte rotation, EntityId actor)
-            {
-                Cell = cell;
-                Rotation = rotation;
-                Actor = actor;
-            }
-        }
-
-        /// <summary>0x11F 变更事实载荷。</summary>
-        public readonly struct DecorChangedPayload
-        {
-            public readonly Cell Anchor;
-            public readonly ushort DecorRef;
-            public readonly byte Rotation;
-            public readonly EntityId Actor;
-
-            public DecorChangedPayload(Cell anchor, ushort decorRef, byte rotation, EntityId actor)
-            {
-                Anchor = anchor;
-                DecorRef = decorRef;
-                Rotation = rotation;
-                Actor = actor;
             }
         }
 
@@ -148,6 +161,20 @@ namespace SimCore.Domain.WorldCore
             PublishDecorChanged(in updated, p.Actor);
         }
 
+        /// <summary>0x113 装饰物移除:按 footprint 内任意一格定位 → 移除 → 0x114。</summary>
+        public void OnDecorRemoveRequest(in SimEvent ev)
+        {
+            var p = _arena.GetRef<DecorRemovePayload>(ev.Payload);
+            if (!_decorByCell.TryGetValue(p.Cell, out DecorPlacement placement))
+            {
+                SimLog.Debug($"0x113 拒绝:格 {p.Cell} 没有装饰");
+                return;
+            }
+            if (!ValidateDecorActor(p.Actor, placement.Anchor)) return;
+            RemoveDecorPlacement(in placement);
+            PublishDecorRemoved(in placement, p.Actor);
+        }
+
         /// <summary>放置校验(桥/预览共用):已加载 + 朝向合法 + footprint 无同层装饰。</summary>
         public bool CanPlaceDecor(Cell anchor, ushort decorRef, byte rotation)
         {
@@ -162,7 +189,7 @@ namespace SimCore.Domain.WorldCore
                     if (!IsCellLoaded(new Cell(anchor.X + dx, anchor.Y + dy))) return false;
                 }
             }
-            return FootprintFree(anchor, in dto, rotation, default);
+            return FootprintFree(anchor, in dto, rotation, DecorNoIgnoreAnchor);
         }
 
         /// <summary>某格上的装饰(0x11F 后的只读查询;返回所属放置的锚点/朝向)。</summary>
@@ -180,6 +207,9 @@ namespace SimCore.Domain.WorldCore
         }
 
         // ==================== 内部 ====================
+
+        /// <summary>不忽略任何锚点的哨兵值(避免默认 Cell(0,0) 误当自身)。</summary>
+        private static readonly Cell DecorNoIgnoreAnchor = new Cell(int.MinValue, int.MinValue);
 
         private bool ValidateDecorActor(EntityId actor, Cell anchor)
         {
@@ -250,6 +280,15 @@ namespace SimCore.Domain.WorldCore
                 Fp32.Zero, handle));
         }
 
+        private void PublishDecorRemoved(in DecorPlacement placement, EntityId actor)
+        {
+            var payload = new DecorChangedPayload(placement.Anchor, placement.DecorRef,
+                placement.Rotation, actor);
+            uint handle = _arena.Alloc(payload);
+            _bus.Publish(SimEvent.Broadcast(EventIds.DecorRemoved, default, actor,
+                Fp32.Zero, handle));
+        }
+
         // ==================== 存档 ====================
 
         /// <summary>写出装饰层(按锚点排序;旧档无该字段 = 空)。</summary>
@@ -289,7 +328,7 @@ namespace SimCore.Domain.WorldCore
                 if (rot < 0 || rot > 3) continue;
                 if (!dto.Rotatable && rot != 0) continue;
                 var anchor = new Cell(x, y);
-                if (!FootprintFree(anchor, in dto, (byte)rot, default)) continue;
+                if (!FootprintFree(anchor, in dto, (byte)rot, DecorNoIgnoreAnchor)) continue;
                 AddDecorPlacement(new DecorPlacement(anchor, (ushort)id, (byte)rot));
             }
         }
