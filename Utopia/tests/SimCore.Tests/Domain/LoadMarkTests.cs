@@ -307,6 +307,47 @@ namespace SimCore.Tests.Domain
         }
 
         [Fact]
+        public void 加载标记_读档跳过无效owner_不进集合不占配额()
+        {
+            // L3 回归:owner=0 / generation=0(未使用槽位)的坏条目不得占常加载配额。
+            string root = TempRoot();
+            try
+            {
+                SimEngine a = NewEngine(root);
+                Assert.True(a.SaveGame(1));
+                uint valid = EntityId.FromParts(1000, 1).Value; // 合法 owner:index=1000, generation=1
+                RewriteSave(root, world =>
+                {
+                    world["pinned_chunks"] = new JsonArray
+                    {
+                        new JsonObject { ["x"] = 11, ["y"] = 11, ["owner"] = 0u }, // 无效:owner=0
+                        new JsonObject { ["x"] = 12, ["y"] = 12, ["owner"] = 7u }, // 无效:generation=0
+                        new JsonObject { ["x"] = 21, ["y"] = 21, ["owner"] = valid },
+                        new JsonObject { ["x"] = 22, ["y"] = 22, ["owner"] = valid },
+                        new JsonObject { ["x"] = 23, ["y"] = 23, ["owner"] = valid },
+                    };
+                });
+
+                var b = SimEngine.Create(DataDir(), 20261120, root);
+                Assert.True(b.LoadGame(1), b.LastLoadError + " | " + string.Join(" | ", SimLog.Recent(8)));
+                Assert.Equal(3, b.WorldCore.PinnedChunkCount);
+                Assert.False(b.WorldCore.IsChunkPinned(new ChunkPos(11, 11)), "owner=0 的条目不应进入常加载集合");
+                Assert.False(b.WorldCore.IsChunkPinned(new ChunkPos(12, 12)), "generation=0 的条目不应进入常加载集合");
+                Assert.True(b.WorldCore.IsChunkPinned(new ChunkPos(21, 21)));
+                Assert.True(b.WorldCore.IsChunkPinned(new ChunkPos(22, 22)));
+                Assert.True(b.WorldCore.IsChunkPinned(new ChunkPos(23, 23)));
+
+                // 不占配额:只剩 1 个空位,第 4 个仍能放下(def pin 与放置走同一配额校验)。
+                Assert.True(b.WorldCore.DebugPinChunk(new ChunkPos(30, 30).Origin(), new EntityId(valid)));
+                Assert.Equal(DomainWorld.WorldCore.LoadMarkMax, b.WorldCore.PinnedChunkCount);
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [Fact]
         public void 加载标记_畸形pinned_chunks条目跳过_合法条目保留()
         {
             string root = TempRoot();
