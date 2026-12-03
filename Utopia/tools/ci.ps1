@@ -101,6 +101,10 @@ Write-Host "== 6n. lighting ambient selftest (headless script)"
 & $godot --headless --path . --script res://tests/lighting_ambient_selftest.gd
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "== 6o. decor view selftest (headless script)"
+& $godot --headless --path . --script res://tests/decor_view_selftest.gd
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 # Godot's --headless does not render: under headless the shot is never written at
 # all (_save_screenshot returns ERR_UNAVAILABLE, so no file exists -- not a black
 # image, no file). This step therefore MUST run windowed (no --headless).
