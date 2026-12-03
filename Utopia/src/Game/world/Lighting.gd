@@ -1,13 +1,14 @@
 extends Node2D
 ## 昼夜光照(模仿 Don't Starve 的"环境色 + 径向火光"):
-## - CanvasModulate 负责全局环境色:黎明偏蓝、白天中性、黄昏暖橙、夜晚近黑。
-## - PointLight2D 负责篝火/逻辑灯的暖色径向光,带轻微闪烁;夜里光源外只剩很暗的环境。
+## - CanvasModulate 负责全局环境色:黎明偏蓝、白天中性、黄昏暖橙、夜晚保留一层冷蓝底光。
+## - PointLight2D 负责篝火/逻辑灯的暖色径向光,带轻微闪烁;夜里光源外仍可辨认轮廓。
 ## - HUD 在独立 CanvasLayer,不受 CanvasModulate 影响。
 ##
 ## Don't Starve 的光源参数语义(radius/intensity/falloff/colour)对应到这里:
 ## radius = texture_scale(格), intensity = energy, falloff = 光照贴图 alpha 曲线,
 ## colour = light.color。篝火是暖橙,逻辑灯是冷蓝。
 
+const AMBIENT_CURVE := preload("res://src/Game/world/AmbientCurve.gd")
 const TICKS_PER_DAY := 9000
 const CAMPFIRE_BLOCK := 6
 const TORCH_BLOCK := 85
@@ -37,21 +38,11 @@ var _player_light: PointLight2D
 var _lamp_ref := 0
 var _scan_timer := 0.0
 var _flicker_t := 0.0
-var _ambient_keys: Array = []
 
 
 func initialize(b) -> void:
 	bridge = b
 	process_priority = 10
-	_ambient_keys = [
-		[0, Color(0.62, 0.70, 0.88)],       # 黎明:冷蓝(保留可读性)
-		[1500, Color(1.0, 1.0, 1.0)],       # 白天:中性
-		[5250, Color(1.0, 0.80, 0.58)],     # 黄昏:暖橙
-		[6000, Color(0.16, 0.17, 0.26)],    # 入夜
-		[6375, Color(0.075, 0.085, 0.15)],  # 深夜
-		[8250, Color(0.075, 0.085, 0.15)],  # 黎明前
-		[9000, Color(0.62, 0.70, 0.88)],    # 下一次黎明
-	]
 	_light_texture = _make_light_texture()
 	_modulate = CanvasModulate.new()
 	_modulate.name = "Ambient"
@@ -77,37 +68,18 @@ func _process(delta: float) -> void:
 
 func _update_ambient() -> void:
 	var tod := int(bridge.get_tick_count()) % TICKS_PER_DAY
-	var c := _ambient_at(tod)
-	# 有方向光时,昼夜主要由 DirectionalLight2D 承担:环境只留低强度冷暖底光,
-	# 避免和太阳双重压暗(技术设计 12 §8.2)。
-	if sun_shading:
-		c = Color(c.r * 0.55 + 0.100, c.g * 0.55 + 0.105, c.b * 0.55 + 0.135, 1.0)
-	# 天气压暗:雨/雪略暗,风暴更暗并偏冷。
-	var weather := int(bridge.get_weather())
-	if weather != 0:
-		var k := 0.78 if weather == 3 else 0.90
-		c = Color(c.r * k, c.g * k, minf(1.0, c.b * k + 0.03), 1.0)
+	# 曲线本身是纯函数(AmbientCurve);方向光/天气变换也抽在同一个文件里。
+	var c := AMBIENT_CURVE.apply_lighting(_ambient_at(tod), sun_shading, int(bridge.get_weather()))
 	_modulate.color = c
 
 
 func _ambient_at(tod: int) -> Color:
-	for i in range(_ambient_keys.size() - 1):
-		var a: Array = _ambient_keys[i]
-		var b: Array = _ambient_keys[i + 1]
-		if tod >= int(a[0]) and tod < int(b[0]):
-			var t := float(tod - int(a[0])) / float(int(b[0]) - int(a[0]))
-			t = t * t * (3.0 - 2.0 * t)  # smoothstep
-			var ca: Color = a[1]
-			var cb: Color = b[1]
-			return ca.lerp(cb, t)
-	return _ambient_keys[0][1]
+	return AMBIENT_CURVE.at(tod)
 
 
 func _light_factor() -> float:
 	# 环境越暗,光源越明显;白天几乎不额外加光。
-	var c := _modulate.color
-	var luma := 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-	return clampf((1.0 - luma) * 1.15, 0.0, 1.0)
+	return clampf((1.0 - AMBIENT_CURVE.luma(_modulate.color)) * 1.15, 0.0, 1.0)
 
 
 ## 扫描半径必须盖住整个可见矩形:相机最远 zoom=1.5 时 1280 宽可见约 53 格。
