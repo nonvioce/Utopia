@@ -61,7 +61,11 @@ namespace SimCore.Domain.WorldCore
             return Math.Max(Math.Abs(c.X - playerCell.X), Math.Abs(c.Y - playerCell.Y)) <= max;
         }
 
-        /// <summary>指定区块最近被模拟循环访问的 tick(未常加载返回 0)。</summary>
+        /// <summary>
+        /// 指定区块最近被模拟循环访问的 tick。未常加载返回 0;
+        /// 常加载但最近一次访问恰为 tick 0 时也返回 0(0 是哨兵,此时与未访问不可区分)。
+        /// 该值只供观测/测试,不参与模拟判定。
+        /// </summary>
         public ulong PinnedChunkLastTick(ChunkPos cp)
             => _pinnedLastTick.TryGetValue(cp, out ulong tick) ? tick : 0;
 
@@ -151,8 +155,8 @@ namespace SimCore.Domain.WorldCore
         }
 
         /// <summary>
-        /// 读回常加载区块集合;字段缺失按空集合。条目须 x/y/owner 均为合法数值,
-        /// 否则整条跳过(不把坏条目钉到 (0,0),也不占配额)。
+        /// 读回常加载区块集合;字段缺失按空集合。条目须 x/y/owner 均为合法数值且
+        /// owner 为有效实体句柄,否则整条跳过(不把坏条目钉到 (0,0)、不进集合,也不占配额)。
         /// </summary>
         private void LoadLoadMarkSave(JsonObject? section)
         {
@@ -165,9 +169,13 @@ namespace SimCore.Domain.WorldCore
                 if (o["x"] is not JsonValue xv || !xv.TryGetValue(out int x)) continue;
                 if (o["y"] is not JsonValue yv || !yv.TryGetValue(out int y)) continue;
                 if (o["owner"] is not JsonValue ov || !ov.TryGetValue(out uint owner)) continue;
+                // L3:owner=0 / generation=0 是无效句柄(越界或从未使用的槽位),整条跳过。
+                // 旧实现只跳过 owner 存储,坏条目仍占配额、仍留在常加载集合里。
+                var ownerId = new EntityId(owner);
+                if (!ownerId.IsValid) continue;
                 var cp = new ChunkPos(x, y);
                 if (!_pinnedChunks.Add(cp)) continue; // 重复条目跳过
-                _pinnedOwners[cp] = new EntityId(owner);
+                _pinnedOwners[cp] = ownerId;
                 _loadedChunks.Add(cp);
             }
         }

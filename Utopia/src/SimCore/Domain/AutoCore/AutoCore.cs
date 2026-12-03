@@ -103,6 +103,9 @@ namespace SimCore.Domain.AutoCore
 
         private readonly Dictionary<uint, MachineInstance> _machines = new Dictionary<uint, MachineInstance>();
         private readonly Dictionary<Cell, uint> _machineAtCell = new Dictionary<Cell, uint>();
+        // L5:本 tick 的「格是否被模拟」缓存。同 tick 同格只查一次 WorldCore;
+        // 玩家位置与常加载集合在 AutoCore.Tick 期间不变,故按 Cell 缓存结果等价。
+        private readonly Dictionary<Cell, bool> _simCellCache = new Dictionary<Cell, bool>();
         private readonly List<NetEdge> _edges = new List<NetEdge>();
         private readonly Dictionary<uint, HashSet<EntityId>> _spawned = new Dictionary<uint, HashSet<EntityId>>();
         private uint _nextMachineId = 1;
@@ -332,6 +335,7 @@ namespace SimCore.Domain.AutoCore
 
         public void Tick()
         {
+            _simCellCache.Clear(); // L5:模拟判定缓存按 tick 失效
             if (_dirty) RebuildGraphs();
             // B4-e:有状态元件在固定点求值前锁存本 tick 输出,求值后采样输入边沿。
             UpdateStatefulSources();
@@ -342,8 +346,18 @@ namespace SimCore.Domain.AutoCore
             TickAutoHarvest();
         }
 
-        /// <summary>机器是否继续模拟:统一查询 WorldCore(玩家模拟半径 ∪ 常加载区块)。</summary>
-        private bool InSimDistance(Cell cell) => _worldQuery.IsCellSimulated(cell);
+        /// <summary>
+        /// 机器是否继续模拟:统一查询 WorldCore(玩家模拟半径 ∪ 常加载区块)。
+        /// L5:结果按 tick 缓存,同 tick 内同格(信号迭代/机器处理/管道转运/侦测器/计数器)
+        /// 只查一次,避免每 tick 对同一格重复 HashSet + Exists + Get。
+        /// </summary>
+        private bool InSimDistance(Cell cell)
+        {
+            if (_simCellCache.TryGetValue(cell, out bool simulated)) return simulated;
+            simulated = _worldQuery.IsCellSimulated(cell);
+            _simCellCache[cell] = simulated;
+            return simulated;
+        }
 
         private void ProcessMachines()
         {

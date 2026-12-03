@@ -167,6 +167,30 @@ namespace SimCore.Tests.Domain
         }
 
         [Fact]
+        public void 模拟距离_边界内一格继续_边界外一格暂停()
+        {
+            // L5 行为护栏:模拟判定缓存不得改变边界语义(玩家格 ±sim_distance_chunks×32 含边界)。
+            SimEngine engine = TestSim.NewEngine();
+            Cell c = PlayerCell(engine);
+            int max = Math.Max(1, engine.Content.Automation.SimDistanceChunks) * ChunkPos.Size;
+            Cell inside = new Cell(c.X + max, c.Y);        // 恰在边界上 = 模拟
+            Cell outside = new Cell(c.X + max + 1, c.Y);   // 边界外一格 = 暂停
+
+            ushort smelterRef = engine.Content.MachineIdOf("machine:smelter");
+            uint insideMachine = engine.Auto.DebugAddMachine(smelterRef, inside, engine.Player);
+            uint outsideMachine = engine.Auto.DebugAddMachine(smelterRef, outside, engine.Player);
+            Assert.NotEqual(0u, insideMachine);
+            Assert.NotEqual(0u, outsideMachine);
+            ushort ore = engine.Content.ItemIdOf("item:stone_ore");
+            Assert.True(engine.Auto.DebugInsert(insideMachine, ore, 2));
+            Assert.True(engine.Auto.DebugInsert(outsideMachine, ore, 2));
+
+            for (int i = 0; i < 120; i++) engine.Tick();
+            Assert.True(engine.Auto.OutputCount(insideMachine) > 0, "边界内机器应继续模拟");
+            Assert.Equal(0, engine.Auto.OutputCount(outsideMachine)); // 边界外一格应暂停
+        }
+
+        [Fact]
         public void 存档_朝向信号时钟活塞往返()
         {
             string saveRoot = Path.Combine(Path.GetTempPath(), "simcore_p3_save_" + Guid.NewGuid().ToString("N"));
