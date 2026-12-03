@@ -151,6 +151,142 @@ def draw_wind_chime(img, base, accent, detail):
     dot(img, 7, 8, blend(base, (255, 255, 255, 255), 4))
 
 
+# ==================== N-012b 第二批(12 件) ====================
+# 仍只用 fill/dot/blend 三种图元;1×2 件画布为 16×32。
+
+
+def draw_candlestick(img, base, accent, detail):
+    fill(img, 5, 13, 10, 14, base)   # 底盘
+    fill(img, 7, 8, 8, 12, base)     # 柱身
+    fill(img, 6, 6, 9, 7, detail)    # 烛托
+    fill(img, 7, 4, 8, 5, accent)    # 蜡烛
+    fill(img, 7, 1, 8, 3, blend(accent, (255, 255, 255, 255), 4))  # 火苗
+    dot(img, 5, 12, detail)
+    dot(img, 10, 12, detail)
+
+
+def draw_hanging_lamp(img, base, accent, detail):
+    fill(img, 3, 0, 12, 1, detail)   # 横梁
+    fill(img, 7, 1, 8, 3, detail)    # 吊链
+    fill(img, 3, 4, 12, 5, detail)   # 上盖
+    fill(img, 4, 6, 11, 11, base)    # 灯框
+    fill(img, 5, 6, 10, 10, accent)  # 灯罩
+    fill(img, 3, 11, 12, 12, detail) # 下盖
+    dot(img, 7, 8, blend(accent, (255, 255, 255, 255), 4))
+    dot(img, 8, 8, blend(accent, (255, 255, 255, 255), 4))
+
+
+def draw_crate_stack(img, base, accent, detail):
+    fill(img, 2, 2, 13, 14, base)    # 上箱
+    fill(img, 2, 17, 13, 29, base)   # 下箱
+    fill(img, 7, 2, 8, 14, detail)
+    fill(img, 7, 17, 8, 29, detail)
+    fill(img, 1, 7, 14, 8, accent)   # 箱板
+    fill(img, 1, 22, 14, 23, accent)
+    for i in range(9):
+        dot(img, 3 + i, 9 + i, detail)
+        dot(img, 12 - i, 9 + i, detail)
+        dot(img, 3 + i, 24 + i, detail)
+        dot(img, 12 - i, 24 + i, detail)
+
+
+def draw_vine(img, base, accent, detail):
+    fill(img, 7, 0, 8, 15, detail)   # 藤茎
+    for y in range(2, 15, 3):
+        dot(img, 6, y, base)
+        dot(img, 9, y + 1, accent)
+        dot(img, 5, y + 2, accent)
+    fill(img, 6, 3, 8, 4, accent)
+    fill(img, 8, 9, 10, 10, base)
+    dot(img, 7, 15, accent)
+
+
+def draw_flower_pot(img, base, accent, detail):
+    fill(img, 4, 8, 11, 9, base)     # 盆沿
+    fill(img, 5, 10, 10, 14, base)   # 盆身
+    fill(img, 6, 13, 9, 14, blend(base, detail, 2))
+    for x in (5, 7, 9):
+        fill(img, x, 4, x, 7, detail)  # 花茎
+    dot(img, 5, 3, accent)
+    dot(img, 7, 2, accent)
+    dot(img, 9, 3, accent)
+    dot(img, 6, 5, blend(accent, (255, 255, 255, 255), 2))
+
+
+def draw_stone_bench(img, base, accent, detail):
+    fill(img, 1, 5, 14, 9, base)     # 石面
+    fill(img, 1, 5, 14, 5, accent)   # 前缘高光
+    fill(img, 2, 10, 4, 29, detail)  # 左腿
+    fill(img, 11, 10, 13, 29, detail)
+    fill(img, 2, 20, 13, 21, base)   # 横撑
+    fill(img, 3, 6, 5, 7, blend(accent, (255, 255, 255, 255), 2))
+    dot(img, 8, 7, detail)
+
+
+def draw_water_vat(img, base, accent, detail):
+    fill(img, 3, 4, 12, 14, base)    # 缸身
+    fill(img, 4, 3, 11, 4, base)
+    fill(img, 4, 5, 11, 6, accent)   # 水面
+    fill(img, 3, 9, 12, 10, detail)  # 箍
+    fill(img, 3, 12, 12, 13, detail)
+    dot(img, 6, 6, blend(accent, (255, 255, 255, 255), 4))
+    dot(img, 9, 5, blend(accent, (255, 255, 255, 255), 3))
+
+
+def draw_market_stall(img, base, accent, detail):
+    fill(img, 0, 2, 15, 8, base)     # 棚顶
+    for x in (2, 5, 8, 11, 14):
+        fill(img, x, 2, x, 8, accent)  # 条纹
+    fill(img, 0, 8, 15, 9, detail)   # 檐口
+    fill(img, 1, 9, 2, 30, detail)   # 左柱
+    fill(img, 13, 9, 14, 30, detail) # 右柱
+    fill(img, 1, 18, 14, 21, base)   # 柜台
+    fill(img, 1, 18, 14, 18, accent)
+    dot(img, 6, 24, accent)
+    dot(img, 9, 24, accent)
+
+
+def draw_wine_flag(img, base, accent, detail):
+    fill(img, 2, 0, 3, 15, detail)   # 旗杆
+    fill(img, 4, 1, 13, 8, base)     # 旗面
+    for i in range(3):
+        fill(img, 4 + i, 9 + i, 13 - i, 9 + i, base)  # 燕尾
+    fill(img, 6, 3, 10, 6, accent)   # 酒字块
+    dot(img, 12, 2, detail)
+    dot(img, 2, 0, accent)
+
+
+def draw_bridge_rail(img, base, accent, detail):
+    fill(img, 2, 2, 3, 29, detail)   # 左柱
+    fill(img, 12, 2, 13, 29, detail) # 右柱
+    fill(img, 1, 6, 14, 8, base)     # 上横栏
+    fill(img, 1, 6, 14, 6, accent)
+    fill(img, 1, 22, 14, 24, base)   # 下横栏
+    fill(img, 1, 22, 14, 22, accent)
+    fill(img, 2, 0, 3, 2, base)      # 柱帽
+    fill(img, 12, 0, 13, 2, base)
+
+
+def draw_notice_post(img, base, accent, detail):
+    fill(img, 7, 7, 8, 15, detail)   # 立柱
+    fill(img, 2, 1, 13, 8, base)     # 告示板
+    fill(img, 3, 2, 12, 7, accent)   # 纸面
+    fill(img, 4, 3, 9, 3, detail)    # 字行
+    fill(img, 4, 5, 11, 5, detail)
+    dot(img, 2, 1, detail)
+
+
+def draw_stone_lion(img, base, accent, detail):
+    fill(img, 2, 12, 13, 14, detail) # 底座
+    fill(img, 3, 6, 12, 12, base)    # 身
+    fill(img, 5, 3, 11, 7, base)     # 头
+    fill(img, 4, 2, 12, 4, detail)   # 鬃毛
+    dot(img, 6, 5, accent)           # 眼
+    dot(img, 10, 5, accent)
+    fill(img, 5, 9, 10, 10, detail)  # 前爪
+    dot(img, 7, 7, detail)           # 鼻
+
+
 PATTERNS = {
     "torch": draw_torch,
     "bench": draw_bench,
@@ -162,6 +298,18 @@ PATTERNS = {
     "haystack": draw_haystack,
     "sign": draw_sign,
     "wind_chime": draw_wind_chime,
+    "candlestick": draw_candlestick,
+    "hanging_lamp": draw_hanging_lamp,
+    "crate_stack": draw_crate_stack,
+    "vine": draw_vine,
+    "flower_pot": draw_flower_pot,
+    "stone_bench": draw_stone_bench,
+    "water_vat": draw_water_vat,
+    "market_stall": draw_market_stall,
+    "wine_flag": draw_wine_flag,
+    "bridge_rail": draw_bridge_rail,
+    "notice_post": draw_notice_post,
+    "stone_lion": draw_stone_lion,
 }
 
 

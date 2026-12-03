@@ -4,7 +4,7 @@
     "handle": 1,
     "name": "火把",
     "category": "functional",
-    "theme": "common",
+    "theme": "none",
     "size": "1x1",
     "rotatable": true,
     "sort": 10,
@@ -26,7 +26,7 @@
     "handle": 2,
     "name": "木凳",
     "category": "functional",
-    "theme": "common",
+    "theme": "none",
     "size": "1x2",
     "rotatable": true,
     "sort": 20,
@@ -43,7 +43,7 @@
     "handle": 3,
     "name": "挂画",
     "category": "functional",
-    "theme": "common",
+    "theme": "none",
     "size": "1x1",
     "rotatable": true,
     "sort": 30,
@@ -60,7 +60,7 @@
     "handle": 4,
     "name": "货架",
     "category": "functional",
-    "theme": "common",
+    "theme": "none",
     "size": "1x2",
     "rotatable": true,
     "sort": 40,
@@ -77,7 +77,7 @@
     "handle": 5,
     "name": "花坛",
     "category": "decorative",
-    "theme": "common",
+    "theme": "none",
     "size": "1x1",
     "rotatable": false,
     "sort": 50,
@@ -94,7 +94,7 @@
     "handle": 6,
     "name": "石灯笼",
     "category": "decorative",
-    "theme": "common",
+    "theme": "none",
     "size": "1x1",
     "rotatable": false,
     "sort": 60,
@@ -116,7 +116,7 @@
     "handle": 7,
     "name": "旗帜",
     "category": "decorative",
-    "theme": "common",
+    "theme": "none",
     "size": "1x1",
     "rotatable": true,
     "sort": 70,
@@ -133,7 +133,7 @@
     "handle": 8,
     "name": "草堆",
     "category": "decorative",
-    "theme": "common",
+    "theme": "none",
     "size": "1x1",
     "rotatable": false,
     "sort": 80,
@@ -150,7 +150,7 @@
     "handle": 9,
     "name": "木牌",
     "category": "theme",
-    "theme": "village",
+    "theme": "none",
     "size": "1x1",
     "rotatable": true,
     "sort": 90,
@@ -167,7 +167,7 @@
     "handle": 10,
     "name": "风铃",
     "category": "theme",
-    "theme": "village",
+    "theme": "none",
     "size": "1x1",
     "rotatable": false,
     "sort": 100,
@@ -176,6 +176,220 @@
       "base": "#6a8aa8",
       "accent": "#d8e4ee",
       "detail": "#3a4a58",
+      "directional": false
+    }
+  },
+  {
+    "id": "decor:candlestick",
+    "handle": 11,
+    "name": "烛台",
+    "category": "functional",
+    "theme": "none",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 110,
+    "art": {
+      "pattern": "candlestick",
+      "base": "#8a7a5a",
+      "accent": "#f2e2b0",
+      "detail": "#3a3020",
+      "directional": false
+    },
+    "light": {
+      "color": "#ffcf7a",
+      "radius": 2,
+      "energy": 45
+    }
+  },
+  {
+    "id": "decor:hanging_lamp",
+    "handle": 12,
+    "name": "挂灯",
+    "category": "functional",
+    "theme": "none",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 120,
+    "art": {
+      "pattern": "hanging_lamp",
+      "base": "#7a5230",
+      "accent": "#ffd98a",
+      "detail": "#3a2410",
+      "directional": false
+    },
+    "light": {
+      "color": "#ffd07a",
+      "radius": 3,
+      "energy": 65
+    }
+  },
+  {
+    "id": "decor:crate_stack",
+    "handle": 13,
+    "name": "木箱堆",
+    "category": "functional",
+    "theme": "none",
+    "size": "1x2",
+    "rotatable": true,
+    "sort": 130,
+    "art": {
+      "pattern": "crate_stack",
+      "base": "#8a5a2b",
+      "accent": "#c89b5a",
+      "detail": "#3a2410",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:vine",
+    "handle": 14,
+    "name": "藤蔓",
+    "category": "decorative",
+    "theme": "none",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 140,
+    "art": {
+      "pattern": "vine",
+      "base": "#3f6a32",
+      "accent": "#6fae4f",
+      "detail": "#2a3a20",
+      "directional": false
+    }
+  },
+  {
+    "id": "decor:flower_pot",
+    "handle": 15,
+    "name": "花盆",
+    "category": "decorative",
+    "theme": "none",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 150,
+    "art": {
+      "pattern": "flower_pot",
+      "base": "#a8553a",
+      "accent": "#d85a7a",
+      "detail": "#4c8a3a",
+      "directional": false
+    }
+  },
+  {
+    "id": "decor:stone_bench",
+    "handle": 16,
+    "name": "石凳",
+    "category": "decorative",
+    "theme": "none",
+    "size": "1x2",
+    "rotatable": true,
+    "sort": 160,
+    "art": {
+      "pattern": "stone_bench",
+      "base": "#8a8a86",
+      "accent": "#b8b8b2",
+      "detail": "#4a4a48",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:water_vat",
+    "handle": 17,
+    "name": "水缸",
+    "category": "decorative",
+    "theme": "none",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 170,
+    "art": {
+      "pattern": "water_vat",
+      "base": "#7a5230",
+      "accent": "#4f86b5",
+      "detail": "#3a2410",
+      "directional": false
+    }
+  },
+  {
+    "id": "decor:market_stall",
+    "handle": 18,
+    "name": "市集棚",
+    "category": "theme_town",
+    "theme": "town_market",
+    "size": "1x2",
+    "rotatable": true,
+    "sort": 180,
+    "art": {
+      "pattern": "market_stall",
+      "base": "#b24a3a",
+      "accent": "#e8d9b0",
+      "detail": "#5a3a20",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:wine_flag",
+    "handle": 19,
+    "name": "酒旗",
+    "category": "theme_town",
+    "theme": "town_market",
+    "size": "1x1",
+    "rotatable": true,
+    "sort": 190,
+    "art": {
+      "pattern": "wine_flag",
+      "base": "#8a2f2f",
+      "accent": "#e8d9b0",
+      "detail": "#5a4a2a",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:bridge_rail",
+    "handle": 20,
+    "name": "木桥栏",
+    "category": "theme_town",
+    "theme": "town_farm",
+    "size": "1x2",
+    "rotatable": true,
+    "sort": 200,
+    "art": {
+      "pattern": "bridge_rail",
+      "base": "#8a5a2b",
+      "accent": "#c89b5a",
+      "detail": "#3a2410",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:notice_post",
+    "handle": 21,
+    "name": "告示柱",
+    "category": "theme_town",
+    "theme": "town_temple",
+    "size": "1x1",
+    "rotatable": true,
+    "sort": 210,
+    "art": {
+      "pattern": "notice_post",
+      "base": "#8a5a2b",
+      "accent": "#e8d9b0",
+      "detail": "#3a2410",
+      "directional": true
+    }
+  },
+  {
+    "id": "decor:stone_lion",
+    "handle": 22,
+    "name": "石狮",
+    "category": "theme_town",
+    "theme": "town_temple",
+    "size": "1x1",
+    "rotatable": false,
+    "sort": 220,
+    "art": {
+      "pattern": "stone_lion",
+      "base": "#8a8a86",
+      "accent": "#d9c07a",
+      "detail": "#4a4a48",
       "directional": false
     }
   }

@@ -112,7 +112,8 @@ namespace SimCore.Content
 
             string category = OptString(e, "category");
             if (!DecorCategories.TryParse(category, out d.Category))
-                errors.Add($"{file}:装饰 {id} category 非法 \"{category}\"(应为 functional/decorative/theme)");
+                errors.Add($"{file}:装饰 {id} category 非法 \"{category}\""
+                    + "(应为 functional/decorative/theme/theme_town)");
 
             d.Theme = OptString(e, "theme");
             if (d.Theme.Length == 0)
@@ -258,6 +259,21 @@ namespace SimCore.Content
         /// <summary>按字符串 ID 查装饰物句柄(0 = 不存在)。</summary>
         public ushort DecorIdOf(string id) =>
             _decorIdByName.TryGetValue(id, out ushort h) ? h : (ushort)0;
+
+        /// <summary>
+        /// 按主题标签收集装饰(N-012b):句柄升序追加到 rows,返回条数。
+        /// 精确匹配 theme 字符串;空集合也返回 0,不报错。
+        /// </summary>
+        public int CopyDecorByTheme(string theme, List<DecorDto> rows)
+        {
+            rows.Clear();
+            for (int h = 1; h < _decor.Length; h++)
+            {
+                if (_decor[h].Id != 0 && _decor[h].Theme == theme)
+                    rows.Add(_decor[h]);
+            }
+            return rows.Count;
+        }
 
         /// <summary>装饰物表长度(句柄 1..N 连续;0 = 无数据)。</summary>
         public int DecorCount => _decor.Length;

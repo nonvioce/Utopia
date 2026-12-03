@@ -70,14 +70,14 @@ namespace SimCore.Tests.Domain
         }
 
         [Fact]
-        public void 注册表_十件装饰_句柄连续且尺寸合法()
+        public void 注册表_二十二件装饰_句柄连续且尺寸合法()
         {
             ContentDB db = ContentDB.Load(DataDir());
             Assert.Empty(db.Errors);
-            Assert.Equal(10, db.DecorCount);
-            for (ushort h = 1; h <= 10; h++)
+            Assert.Equal(22, db.DecorCount);
+            for (ushort h = 1; h <= 22; h++)
                 Assert.True(db.TryGetDecor(h, out _), $"句柄 {h} 应有装饰");
-            Assert.False(db.TryGetDecor(11, out _));
+            Assert.False(db.TryGetDecor(23, out _));
 
             Assert.True(db.TryGetDecor(db.DecorIdOf("decor:wood_bench"), out DecorDto bench));
             Assert.Equal(1, bench.SizeW);
@@ -87,6 +87,62 @@ namespace SimCore.Tests.Domain
             Assert.False(bed.Rotatable);
             Assert.True(db.TryGetDecor(db.DecorIdOf("decor:torch"), out DecorDto torch));
             Assert.True(torch.HasLight);
+            // 第二批:分类 theme_town + 两种 light 件
+            Assert.True(db.TryGetDecor(db.DecorIdOf("decor:market_stall"), out DecorDto stall));
+            Assert.Equal(DecorCategories.ThemeTown, stall.Category);
+            Assert.Equal("town_market", stall.Theme);
+            Assert.Equal(2, stall.SizeH);
+            Assert.True(db.TryGetDecor(db.DecorIdOf("decor:candlestick"), out DecorDto candle));
+            Assert.True(candle.HasLight);
+            Assert.True(db.TryGetDecor(db.DecorIdOf("decor:hanging_lamp"), out DecorDto lamp));
+            Assert.True(lamp.HasLight);
+        }
+
+        [Fact]
+        public void 注册表_二十二件装饰_theme合法且sort唯一()
+        {
+            ContentDB db = ContentDB.Load(DataDir());
+            Assert.Empty(db.Errors);
+            var allowedThemes = new HashSet<string>
+            {
+                "none", "town_market", "town_temple", "town_farm",
+            };
+            var sorts = new HashSet<int>();
+            int themed = 0;
+            for (ushort h = 1; h <= db.DecorCount; h++)
+            {
+                Assert.True(db.TryGetDecor(h, out DecorDto dto), $"句柄 {h} 应有装饰");
+                Assert.Contains(dto.Theme, allowedThemes);
+                Assert.True(sorts.Add(dto.Sort), $"sort 重复:{dto.Sort}({dto.StringId})");
+                if (dto.Theme != "none") themed++;
+            }
+            Assert.Equal(5, themed);
+        }
+
+        [Fact]
+        public void 主题筛选_按theme返回正确子集()
+        {
+            ContentDB db = ContentDB.Load(DataDir());
+            Assert.Empty(db.Errors);
+            var rows = new List<DecorDto>();
+
+            Assert.Equal(2, db.CopyDecorByTheme("town_market", rows));
+            Assert.All(rows, d => Assert.Equal("town_market", d.Theme));
+            Assert.Contains(rows, d => d.StringId == "decor:market_stall");
+            Assert.Contains(rows, d => d.StringId == "decor:wine_flag");
+
+            Assert.Equal(2, db.CopyDecorByTheme("town_temple", rows));
+            Assert.All(rows, d => Assert.Equal("town_temple", d.Theme));
+            Assert.Contains(rows, d => d.StringId == "decor:notice_post");
+            Assert.Contains(rows, d => d.StringId == "decor:stone_lion");
+
+            Assert.Equal(1, db.CopyDecorByTheme("town_farm", rows));
+            Assert.Equal("decor:bridge_rail", rows[0].StringId);
+
+            // 精确匹配:none 是剩余 17 件;未知主题返回空集合。
+            Assert.Equal(17, db.CopyDecorByTheme("none", rows));
+            Assert.Equal(0, db.CopyDecorByTheme("town_unknown", rows));
+            Assert.Empty(rows);
         }
 
         [Fact]

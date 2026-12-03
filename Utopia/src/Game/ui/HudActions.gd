@@ -34,6 +34,17 @@ func decor_active() -> bool:
 	return _decor_bar_open and decor_bar != null and decor_bar.active()
 
 
+## 装饰栏是否展开(键盘 1–4 切分类的入口条件)。
+func decor_bar_open() -> bool:
+	return _decor_bar_open and decor_bar != null and decor_bar.visible
+
+
+## 切换装饰分类标签(0 全部 / 1 功能 / 2 观赏 / 3 主题)。
+func set_decor_category(index: int) -> void:
+	if decor_bar != null:
+		decor_bar.set_category(index)
+
+
 func decor_handle() -> int:
 	return decor_bar.selected_handle() if decor_bar != null else 0
 

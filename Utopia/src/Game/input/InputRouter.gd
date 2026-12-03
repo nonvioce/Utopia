@@ -294,7 +294,13 @@ func _handle_key(key: int) -> void:
 				hud.toast("放置朝向:%s" % ["北", "东", "南", "西"][_machine_rot])
 		KEY_SHIFT:
 			_dodge()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			# 装饰栏展开时 1–4 切分类;其余情况仍是快捷栏选择。
+			if hud.decor_bar_open():
+				hud.set_decor_category(key - KEY_1)
+				return
+			_select_hotbar(key - KEY_1)
+		KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			_select_hotbar(key - KEY_1)
 
 

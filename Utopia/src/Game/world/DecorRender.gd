@@ -1,11 +1,13 @@
 extends Node2D
-## N-012a 装饰物表现层:绘制 SimCore 的装饰放置 + 半透明放置预览。
+## N-012a/N-012b 装饰物表现层:绘制 SimCore 的装饰放置 + 半透明放置预览。
 ## 数据只经 SimHost 查询(get_decor_placements_json),本脚本不维护权威列表。
 ## 图集为 tools/gen_decor_atlas.py 程序生成;本文件只读,不新增位图。
+## N-012b:light>0 的装饰在夜间叠加径向柔光(纯表现,不参与模拟)。
 
 const ATLAS_JSON := "res://assets/decor/decor_atlas.json"
 const ATLAS_PNG := "res://assets/decor/decor_atlas.png"
 const DECOR_JSON := "res://data/decor/decor.json"
+const AMBIENT_CURVE := preload("res://src/Game/world/AmbientCurve.gd")
 const CELL_PX := 16
 
 ## 绘制顺序(同一 WorldView 下):地形区块 -100 < 装饰 -50 < 采集物 -40 < 角色/实体 0。
@@ -16,15 +18,21 @@ const Z_ACTOR := 0
 const PREVIEW_ALPHA := 0.55
 const POLL_INTERVAL := 0.2
 
+## 环境光 luma 低于该阈值才显示柔光;阈值本身是纯函数的一部分,headless 自测直接断言。
+const GLOW_DARK_LUMA := 0.45
+const GLOW_LAYERS := 5
+
 var bridge
 var _atlas: Texture2D
 var _rects: Dictionary = {}      # 字符串 ID → 未旋转图集 Rect2
 var _rotatable: Dictionary = {}  # 字符串 ID → bool(注册表)
+var _light_info: Dictionary = {} # 字符串 ID → {color:Color, radius:int, energy:int}
 var _placements: Array = []
 var _last_json := ""
 var _dirty := true
 var _poll := 0.0
 var _last_transform := Transform2D()
+var _ambient_luma := 1.0
 var _preview_on := false
 var _preview_id := ""
 var _preview_rot := 0
@@ -36,6 +44,15 @@ var _preview_key := ""
 ## 装饰层必须画在方块之上、采集物/角色之下(headless 自测断言此常量)。
 static func layer_order_ok() -> bool:
 	return Z_BLOCK < Z_DECOR and Z_DECOR < Z_GATHERABLE and Z_DECOR < Z_ACTOR
+
+
+## 夜间柔光强度(0..1):环境光 luma >= GLOW_DARK_LUMA 时为 0(白天不显示);
+## 越暗越强,再线性乘 light.energy/100。纯函数,headless 自测直接断言。
+static func glow_strength(luma: float, energy: int) -> float:
+	if luma >= GLOW_DARK_LUMA:
+		return 0.0
+	var darkness := (GLOW_DARK_LUMA - luma) / GLOW_DARK_LUMA
+	return clampf(darkness, 0.0, 1.0) * clampf(float(energy) / 100.0, 0.0, 1.0)
 
 
 func setup(b, atlas_texture: Texture2D = null) -> void:
@@ -99,6 +116,7 @@ func clear_preview() -> void:
 func _load_atlas() -> void:
 	_rects.clear()
 	_rotatable.clear()
+	_light_info.clear()
 	var text := FileAccess.get_file_as_string(ATLAS_JSON)
 	var parsed = JSON.parse_string(text) if text != "" else null
 	if not (parsed is Dictionary):
@@ -112,13 +130,23 @@ func _load_atlas() -> void:
 	var registry = JSON.parse_string(FileAccess.get_file_as_string(DECOR_JSON))
 	if registry is Array:
 		for entry in registry:
-			if entry is Dictionary:
-				_rotatable[str(entry.get("id", ""))] = bool(entry.get("rotatable", false))
+			if not (entry is Dictionary):
+				continue
+			var id := str(entry.get("id", ""))
+			_rotatable[id] = bool(entry.get("rotatable", false))
+			var light = entry.get("light")
+			if light is Dictionary:
+				_light_info[id] = {
+					"color": Color(str(light.get("color", "#ffffff"))),
+					"radius": int(light.get("radius", 0)),
+					"energy": int(light.get("energy", 0)),
+				}
 
 
 func _process(delta: float) -> void:
 	if bridge == null or not bridge.is_ready():
 		return
+	_ambient_luma = _compute_ambient_luma()
 	var ct := get_viewport().get_canvas_transform()
 	if ct != _last_transform:
 		_last_transform = ct
@@ -130,6 +158,15 @@ func _process(delta: float) -> void:
 	if _dirty:
 		_dirty = false
 		queue_redraw()
+
+
+## 当前环境光 luma:与 Lighting 同一曲线(默认开方向光)。bridge 未就绪按白天处理。
+func _compute_ambient_luma() -> float:
+	if bridge == null or not bridge.is_ready():
+		return 1.0
+	var tod := int(bridge.get_tick_count())
+	var weather := int(bridge.get_weather())
+	return AMBIENT_CURVE.luma(AMBIENT_CURVE.final_ambient(tod, true, weather))
 
 
 func _refresh() -> void:
@@ -153,6 +190,12 @@ func _draw() -> void:
 	if _atlas == null:
 		return
 	var view_rect := _visible_world_rect()
+	# 夜间先铺柔光,再画所有装饰精灵(光源在物件下方,不遮挡本体)。
+	if _ambient_luma < GLOW_DARK_LUMA:
+		for p in _placements:
+			var lid := str(p.get("id", ""))
+			if lid != "":
+				_draw_glow(lid, Vector2i(int(p.get("x", 0)), int(p.get("y", 0))), view_rect)
 	for p in _placements:
 		var id := str(p.get("id", ""))
 		if id == "":
@@ -166,6 +209,28 @@ func _draw() -> void:
 
 
 ## 按格左上锚点绘制;1×2 的 90°/270° 通过画布旋转得到 32×16。
+## 径向柔光:多层同心圆,外圈低 alpha、内圈高 alpha。强度只由纯函数决定。
+func _draw_glow(id: String, cell: Vector2i, view_rect: Rect2) -> void:
+	var info = _light_info.get(id)
+	if info == null:
+		return
+	var strength := glow_strength(_ambient_luma, int(info["energy"]))
+	var radius := float(info["radius"]) * CELL_PX
+	if strength <= 0.0 or radius <= 0.0:
+		return
+	var center := Vector2(cell.x * CELL_PX + CELL_PX * 0.5,
+		cell.y * CELL_PX + CELL_PX * 0.5)
+	if view_rect.size != Vector2.ZERO \
+			and not view_rect.intersects(Rect2(center - Vector2(radius, radius),
+				Vector2(radius, radius) * 2.0)):
+		return
+	var color: Color = info["color"]
+	for i in range(GLOW_LAYERS, 0, -1):
+		var t := float(i) / float(GLOW_LAYERS)
+		var alpha := strength * 0.09 * (1.0 - t + 0.15)
+		draw_circle(center, radius * t, Color(color.r, color.g, color.b, alpha))
+
+
 func _draw_sprite(id: String, cell: Vector2i, rotation: int, tint: Color,
 		view_rect: Rect2) -> void:
 	var src := source_rect(id)

@@ -11,7 +11,10 @@ const ATLAS_JSON := "res://assets/decor/decor_atlas.json"
 const ATLAS_PNG := "res://assets/decor/decor_atlas.png"
 const DECOR_JSON := "res://data/decor/decor.json"
 const VIEW_SCRIPT := "res://src/Game/world/DecorRender.gd"
+const DECOR_FILTER := preload("res://src/Game/ui/DecorFilter.gd")
+const AMBIENT_CURVE := preload("res://src/Game/world/AmbientCurve.gd")
 const CELL_PX := 16
+const EXPECTED_DECOR := 22  # N-012b:10 + 12
 
 
 func _init() -> void:
@@ -43,6 +46,10 @@ func _init() -> void:
 	if not _case_sizes(entries, render):
 		return
 	if not _case_rotation(render, entries):
+		return
+	if not _case_filter(entries):
+		return
+	if not _case_glow(render):
 		return
 
 	render.free()
@@ -76,6 +83,8 @@ func _case_layer_order(render, view_script) -> bool:
 
 ## 1) 图集 rect 条目数 == 注册表装饰条目数,id 集合完全一致,且 DecorRender 真载入。
 func _case_count(atlas: Dictionary, entries: Array, render) -> bool:
+	if entries.size() != EXPECTED_DECOR:
+		return _fail("条目数一致", "registry=%d expected=%d" % [entries.size(), EXPECTED_DECOR])
 	if atlas.size() != entries.size():
 		return _fail("条目数一致", "atlas=%d registry=%d" % [atlas.size(), entries.size()])
 	if render.rect_count() != entries.size():
@@ -198,7 +207,79 @@ func _case_rotation(render, entries: Array) -> bool:
 	if int(render.atlas_rect(seen_1x2, 2).size.x) != 16 \
 			or int(render.atlas_rect(seen_1x2, 2).size.y) != 32:
 		return _fail("旋转取 rect", "%s rot=2(180°)应回到 16×32" % seen_1x2)
+	# N-012b 新件锁:可旋转 1×2 市集棚横竖互换,不可旋转 1×1 烛台四向不变。
+	var stall := render.atlas_rect("decor:market_stall", 0)
+	if stall.size != Vector2(16, 32):
+		return _fail("旋转取 rect", "decor:market_stall 基础 rect 应为 16×32: %s" % str(stall))
+	if render.atlas_rect("decor:market_stall", 1).size != Vector2(32, 16):
+		return _fail("旋转取 rect", "decor:market_stall rot=1 应交换为 32×16")
+	var candle := render.atlas_rect("decor:candlestick", 0)
+	for rot in [1, 2, 3]:
+		if render.atlas_rect("decor:candlestick", rot) != candle:
+			return _fail("旋转取 rect", "decor:candlestick 1×1 四向应相同(rot=%d)" % rot)
 	print("[DecorViewSelftest] 旋转取 rect_1×2=%d/1×1=%d OK" % [rots_1x2, rots_1x1])
+	return true
+
+
+## 5) 分类筛选纯函数:全部 22;功能/观赏/主题分别为 7/8/7;
+##    主题包含通用 theme 与镇子 theme_town;三类互不重叠且并集 == 全部。
+## 可证伪性:把 theme 分支改成只匹配 "theme" 后,主题只剩 2 件,断言立即失败。
+func _case_filter(entries: Array) -> bool:
+	var all_ids: Array = DECOR_FILTER.filter_by_category(entries, "all")
+	if all_ids.size() != EXPECTED_DECOR:
+		return _fail("分类筛选", "all=%d expected=%d" % [all_ids.size(), EXPECTED_DECOR])
+	var seen := {}
+	for id in all_ids:
+		if seen.has(id):
+			return _fail("分类筛选", "all 含重复 id: %s" % id)
+		seen[id] = true
+	var func_ids: Array = DECOR_FILTER.filter_by_category(entries, "functional")
+	var dec_ids: Array = DECOR_FILTER.filter_by_category(entries, "decorative")
+	var theme_ids: Array = DECOR_FILTER.filter_by_category(entries, "theme")
+	if func_ids.size() != 7 or dec_ids.size() != 8 or theme_ids.size() != 7:
+		return _fail("分类筛选", "功能/观赏/主题=%d/%d/%d,期望 7/8/7"
+			% [func_ids.size(), dec_ids.size(), theme_ids.size()])
+	for pair in [["decor:candlestick", func_ids], ["decor:water_vat", dec_ids],
+			["decor:wood_sign", theme_ids], ["decor:market_stall", theme_ids]]:
+		if not (pair[1] as Array).has(pair[0]):
+			return _fail("分类筛选", "%s 应在对应分类里" % pair[0])
+	if theme_ids.has("decor:torch"):
+		return _fail("分类筛选", "decor:torch 不应出现在主题分类")
+	var union := {}
+	for group in [func_ids, dec_ids, theme_ids]:
+		for id in group:
+			if union.has(id):
+				return _fail("分类筛选", "分类重叠: %s" % id)
+			union[id] = true
+	if union.size() != all_ids.size():
+		return _fail("分类筛选", "三类并集 %d != 全部 %d" % [union.size(), all_ids.size()])
+	print("[DecorViewSelftest] 分类筛选 all=22 功能=7 观赏=8 主题=7 OK")
+	return true
+
+
+## 6) 夜间柔光曲线:白天/阈值处 == 0;夜间 > 0;越暗越强;energy=0 恒 0。
+##    再用真实昼夜曲线取白天 1500 tick / 深夜 6375 tick 复核。
+## 可证伪性:去掉 glow_strength 的 luma 阈值后白天会 >0,第一条断言失败。
+func _case_glow(render) -> bool:
+	var threshold := float(render.get_script().get_script_constant_map()["GLOW_DARK_LUMA"])
+	if render.glow_strength(1.0, 80) != 0.0:
+		return _fail("夜间柔光", "白天 luma=1.0 应为 0")
+	if render.glow_strength(threshold, 80) != 0.0:
+		return _fail("夜间柔光", "阈值处应恰为 0")
+	var night: float = render.glow_strength(0.2, 80)
+	if night <= 0.0:
+		return _fail("夜间柔光", "夜间 luma=0.2 应 >0")
+	if render.glow_strength(0.1, 80) < night:
+		return _fail("夜间柔光", "更暗时强度不应下降")
+	if render.glow_strength(0.1, 0) != 0.0:
+		return _fail("夜间柔光", "energy=0 应恒为 0")
+	var day_luma := AMBIENT_CURVE.luma(AMBIENT_CURVE.final_ambient(1500, true, 0))
+	var night_luma := AMBIENT_CURVE.luma(AMBIENT_CURVE.final_ambient(6375, true, 0))
+	if render.glow_strength(day_luma, 80) != 0.0:
+		return _fail("夜间柔光", "真实白天 luma=%.3f 应为 0" % day_luma)
+	if render.glow_strength(night_luma, 80) <= 0.0:
+		return _fail("夜间柔光", "真实深夜 luma=%.3f 应 >0" % night_luma)
+	print("[DecorViewSelftest] 夜间柔光 day=%.3f night=%.3f OK" % [day_luma, night_luma])
 	return true
 
 

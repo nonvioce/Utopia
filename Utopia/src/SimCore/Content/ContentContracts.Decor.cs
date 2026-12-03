@@ -1,14 +1,16 @@
 namespace SimCore.Content
 {
-    /// <summary>装饰物分类(data/decor/decor.json;N-012a)。</summary>
+    /// <summary>装饰物分类(data/decor/decor.json;N-012a/N-012b)。</summary>
     public static class DecorCategories
     {
-        /// <summary>功能观赏:火把/木凳/挂画/货架。</summary>
+        /// <summary>功能观赏:火把/木凳/挂画/货架/烛台/挂灯/木箱堆。</summary>
         public const byte Functional = 1;
-        /// <summary>纯观赏:花坛/石灯笼/旗帜/草堆。</summary>
+        /// <summary>纯观赏:花坛/石灯笼/旗帜/草堆/藤蔓/花盆/石凳/水缸。</summary>
         public const byte Decorative = 2;
-        /// <summary>主题套件:供 N-011 按主题批量筛选。</summary>
+        /// <summary>主题套件(通用):木牌/风铃。</summary>
         public const byte Theme = 3;
+        /// <summary>镇子主题套件(N-012b):市集棚/酒旗/木桥栏/告示柱/石狮。</summary>
+        public const byte ThemeTown = 4;
 
         /// <summary>数据表字符串 → 分类(未知 = false)。</summary>
         public static bool TryParse(string text, out byte category)
@@ -18,6 +20,7 @@ namespace SimCore.Content
                 case "functional": category = Functional; return true;
                 case "decorative": category = Decorative; return true;
                 case "theme": category = Theme; return true;
+                case "theme_town": category = ThemeTown; return true;
                 default: category = 0; return false;
             }
         }
@@ -28,6 +31,7 @@ namespace SimCore.Content
             Functional => "functional",
             Decorative => "decorative",
             Theme => "theme",
+            ThemeTown => "theme_town",
             _ => "unknown",
         };
     }
@@ -45,6 +49,19 @@ namespace SimCore.Content
         public const byte Haystack = 8;
         public const byte Sign = 9;
         public const byte WindChime = 10;
+        // N-012b 第二批
+        public const byte Candlestick = 11;
+        public const byte HangingLamp = 12;
+        public const byte CrateStack = 13;
+        public const byte Vine = 14;
+        public const byte FlowerPot = 15;
+        public const byte StoneBench = 16;
+        public const byte WaterVat = 17;
+        public const byte MarketStall = 18;
+        public const byte WineFlag = 19;
+        public const byte BridgeRail = 20;
+        public const byte NoticePost = 21;
+        public const byte StoneLion = 22;
 
         /// <summary>数据表字符串 → 图案(未知 = false)。</summary>
         public static bool TryParse(string text, out byte pattern)
@@ -61,6 +78,18 @@ namespace SimCore.Content
                 case "haystack": pattern = Haystack; return true;
                 case "sign": pattern = Sign; return true;
                 case "wind_chime": pattern = WindChime; return true;
+                case "candlestick": pattern = Candlestick; return true;
+                case "hanging_lamp": pattern = HangingLamp; return true;
+                case "crate_stack": pattern = CrateStack; return true;
+                case "vine": pattern = Vine; return true;
+                case "flower_pot": pattern = FlowerPot; return true;
+                case "stone_bench": pattern = StoneBench; return true;
+                case "water_vat": pattern = WaterVat; return true;
+                case "market_stall": pattern = MarketStall; return true;
+                case "wine_flag": pattern = WineFlag; return true;
+                case "bridge_rail": pattern = BridgeRail; return true;
+                case "notice_post": pattern = NoticePost; return true;
+                case "stone_lion": pattern = StoneLion; return true;
                 default: pattern = 0; return false;
             }
         }
