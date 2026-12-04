@@ -184,15 +184,15 @@ def draw_crate_stack(img, base, accent, detail):
     fill(img, 1, 7, 14, 8, accent)   # 箱板
     fill(img, 1, 22, 14, 23, accent)
     for i in range(9):
-        dot(img, 3 + i, 9 + i, detail)
-        dot(img, 12 - i, 9 + i, detail)
-        dot(img, 3 + i, 24 + i, detail)
-        dot(img, 12 - i, 24 + i, detail)
+        dot(img, 3 + i, 6 + i, detail)
+        dot(img, 12 - i, 6 + i, detail)
+        dot(img, 3 + i, 21 + i, detail)
+        dot(img, 12 - i, 21 + i, detail)
 
 
 def draw_vine(img, base, accent, detail):
     fill(img, 7, 0, 8, 15, detail)   # 藤茎
-    for y in range(2, 15, 3):
+    for y in range(2, 14, 3):
         dot(img, 6, y, base)
         dot(img, 9, y + 1, accent)
         dot(img, 5, y + 2, accent)
