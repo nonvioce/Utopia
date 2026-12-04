@@ -55,6 +55,15 @@ class FakeWorld:
 	func set_hover_cell(_cell: Vector2i, _valid: bool) -> void:
 		pass
 
+	func clear_decor_preview() -> void:
+		pass
+
+	func set_decor_preview(_id: String, _rot: int, _cell: Vector2i, _valid: bool) -> void:
+		pass
+
+	func invalidate_decor() -> void:
+		pass
+
 
 class FakeHud:
 	var panel_open := false
@@ -89,6 +98,39 @@ class FakeHud:
 		nav_calls.append(Vector2i(dx, dy))
 
 	func toast(_msg: String) -> void:
+		pass
+
+	# 装饰栏(B)接口:InputRouter 的 _process 与按键分支会调用,假对象一律给无害默认值。
+	# decor_active / decor_bar_open 恒为 false,保证方向键走 ui_nav、数字键切快捷栏,
+	# 装饰逻辑不抢占原有路由(不改动下方任何断言)。
+	func decor_active() -> bool:
+		return false
+
+	func decor_bar_open() -> bool:
+		return false
+
+	func decor_handle() -> int:
+		return 0
+
+	func decor_id() -> String:
+		return ""
+
+	func decor_rot() -> int:
+		return 0
+
+	func toggle_decor_bar() -> void:
+		pass
+
+	func rotate_decor() -> bool:
+		return false
+
+	func cancel_decor() -> void:
+		pass
+
+	func set_decor_category(_index: int) -> void:
+		pass
+
+	func decor_cycle_category() -> void:
 		pass
 
 
