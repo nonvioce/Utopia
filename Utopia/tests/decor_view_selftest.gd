@@ -208,12 +208,12 @@ func _case_rotation(render, entries: Array) -> bool:
 			or int(render.atlas_rect(seen_1x2, 2).size.y) != 32:
 		return _fail("旋转取 rect", "%s rot=2(180°)应回到 16×32" % seen_1x2)
 	# N-012b 新件锁:可旋转 1×2 市集棚横竖互换,不可旋转 1×1 烛台四向不变。
-	var stall := render.atlas_rect("decor:market_stall", 0)
+	var stall: Rect2 = render.atlas_rect("decor:market_stall", 0)
 	if stall.size != Vector2(16, 32):
 		return _fail("旋转取 rect", "decor:market_stall 基础 rect 应为 16×32: %s" % str(stall))
 	if render.atlas_rect("decor:market_stall", 1).size != Vector2(32, 16):
 		return _fail("旋转取 rect", "decor:market_stall rot=1 应交换为 32×16")
-	var candle := render.atlas_rect("decor:candlestick", 0)
+	var candle: Rect2 = render.atlas_rect("decor:candlestick", 0)
 	for rot in [1, 2, 3]:
 		if render.atlas_rect("decor:candlestick", rot) != candle:
 			return _fail("旋转取 rect", "decor:candlestick 1×1 四向应相同(rot=%d)" % rot)

@@ -146,6 +146,75 @@ namespace SimCore.Tests.Domain
         }
 
         [Fact]
+        public void 分类_按category统计与名称映射()
+        {
+            ContentDB db = ContentDB.Load(DataDir());
+            Assert.Empty(db.Errors);
+            var counts = new Dictionary<byte, int>();
+            for (ushort h = 1; h <= db.DecorCount; h++)
+            {
+                Assert.True(db.TryGetDecor(h, out DecorDto dto), $"句柄 {h} 应有装饰");
+                counts.TryGetValue(dto.Category, out int n);
+                counts[dto.Category] = n + 1;
+            }
+
+            // 数据层固定分布:功能 7 / 观赏 8 / 通用主题 2 / 镇子主题 5。
+            // 删掉 ParseDecorRow 的 category 解析(全部落 0)或改错枚举,这里立刻红。
+            Assert.Equal(7, counts[DecorCategories.Functional]);
+            Assert.Equal(8, counts[DecorCategories.Decorative]);
+            Assert.Equal(2, counts[DecorCategories.Theme]);
+            Assert.Equal(5, counts[DecorCategories.ThemeTown]);
+
+            // Name ↔ TryParse 必须往返一致,否则 GDScript 栏位按字符串筛不到。
+            foreach (byte category in new[]
+            {
+                DecorCategories.Functional, DecorCategories.Decorative,
+                DecorCategories.Theme, DecorCategories.ThemeTown,
+            })
+            {
+                string name = DecorCategories.Name(category);
+                Assert.True(DecorCategories.TryParse(name, out byte back), name);
+                Assert.Equal(category, back);
+            }
+        }
+
+        [Fact]
+        public void 发光件_至少三件且光参数在合法范围()
+        {
+            ContentDB db = ContentDB.Load(DataDir());
+            Assert.Empty(db.Errors);
+            var lightIds = new HashSet<string>();
+            var lightPerCategory = new Dictionary<byte, int>();
+            for (ushort h = 1; h <= db.DecorCount; h++)
+            {
+                Assert.True(db.TryGetDecor(h, out DecorDto dto), $"句柄 {h} 应有装饰");
+                if (!dto.HasLight) continue;
+                lightIds.Add(dto.StringId);
+                lightPerCategory.TryGetValue(dto.Category, out int n);
+                lightPerCategory[dto.Category] = n + 1;
+                // light 存在时三个字段必须齐全且在解析器声明的范围内。
+                Assert.InRange(dto.LightRadius, 1, 8);
+                Assert.InRange(dto.LightEnergy, 1, 100);
+            }
+
+            // 火把/烛台/挂灯必须发光(任务书点名);石灯笼也带光,故实际 ≥3。
+            // 删掉 ParseDecorLight 后 HasLight 全为 false,这里立即红。
+            Assert.Contains("decor:torch", lightIds);
+            Assert.Contains("decor:candlestick", lightIds);
+            Assert.Contains("decor:hanging_lamp", lightIds);
+            Assert.True(lightIds.Count >= 3, $"发光件只有 {lightIds.Count} 件");
+            Assert.Equal(4, lightIds.Count);
+
+            // 每个分类的发光件数落在 0..3:功能 3(火把/烛台/挂灯)、
+            // 观赏 1(石灯笼)、主题两分类各 0。
+            foreach (int n in lightPerCategory.Values)
+                Assert.InRange(n, 0, 3);
+            Assert.Equal(3, lightPerCategory[DecorCategories.Functional]);
+            Assert.Equal(1, lightPerCategory[DecorCategories.Decorative]);
+            Assert.False(lightPerCategory.ContainsKey(DecorCategories.ThemeTown));
+        }
+
+        [Fact]
         public void 注册表_缺id必须报错()
         {
             string data = CopyDataToTemp();
