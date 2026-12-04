@@ -10,6 +10,8 @@ extends SceneTree
 ##     → 焦点遍历先吃掉 Tab,用例 1 的 toggles 保持 0,立即红。
 ##   - 删掉 `_input` 里方向键/数字键分支 → 用例 2 的 ui_nav/快捷栏断言立即红。
 ##   - 恢复 `_unhandled_input` 面板分支对所有事件 return(吞掉手柄) → 用例 3 红。
+##   - 删掉 `_handle_key` 里 `if hud.decor_bar_open():` 分支(InputRouter.gd:299)
+##     → 用例 4/6 的 decor_category_calls 恒空,立即红;改成恒真 → 用例 5 红。
 
 const ROUTER_SCRIPT := "res://src/Game/input/InputRouter.gd"
 
@@ -71,6 +73,8 @@ class FakeHud:
 	var toggles := 0
 	var nav_calls: Array = []
 	var hotbar := -1
+	var decor_bar := false                 # 装饰栏是否展开(可控)
+	var decor_category_calls: Array = []  # 记录 set_decor_category 的入参
 
 	func set_panel(open: bool) -> void:
 		inventory_open = open
@@ -100,14 +104,14 @@ class FakeHud:
 	func toast(_msg: String) -> void:
 		pass
 
-	# 装饰栏(B)接口:InputRouter 的 _process 与按键分支会调用,假对象一律给无害默认值。
-	# decor_active / decor_bar_open 恒为 false,保证方向键走 ui_nav、数字键切快捷栏,
-	# 装饰逻辑不抢占原有路由(不改动下方任何断言)。
+	# 装饰栏(B)接口:InputRouter 的 _process 与按键分支会调用。
+	# decor_active 恒 false(未选中具体装饰);decor_bar_open 由 decor_bar 控制,默认 false,
+	# 保证原有用例 1–3 的方向键走 ui_nav、数字键切快捷栏,装饰逻辑不抢占原有路由。
 	func decor_active() -> bool:
 		return false
 
 	func decor_bar_open() -> bool:
-		return false
+		return decor_bar
 
 	func decor_handle() -> int:
 		return 0
@@ -127,8 +131,8 @@ class FakeHud:
 	func cancel_decor() -> void:
 		pass
 
-	func set_decor_category(_index: int) -> void:
-		pass
+	func set_decor_category(index: int) -> void:
+		decor_category_calls.append(index)
 
 	func decor_cycle_category() -> void:
 		pass
@@ -168,6 +172,12 @@ func _run() -> void:
 	if not await _case_nav_and_hotbar_while_open():
 		return
 	if not await _case_gamepad_y_toggles():
+		return
+	if not await _case_decor_keys_open():
+		return
+	if not await _case_decor_keys_closed():
+		return
+	if not await _case_decor_keys_priority():
 		return
 	print("[InventoryToggleSelftest] OK")
 	quit(0)
@@ -228,6 +238,73 @@ func _case_gamepad_y_toggles() -> bool:
 	if not _hud.inventory_open or _hud.toggles != 2:
 		return _fail(title, "关着时按 Y 没重新打开: open=%s toggles=%d"
 			% [_hud.inventory_open, _hud.toggles])
+	print("[InventoryToggleSelftest] %s OK" % title)
+	return true
+
+
+## 4) 装饰栏展开时 1–4 切分类:KEY_1→0 / KEY_2→1 / KEY_3→2 / KEY_4→3,
+##    且不改动快捷栏(装饰分支优先于默认快捷栏选择)。
+## 注:FakeHud 把 decor_bar_open() 与 has_panel_open() 解耦,只为隔离 _handle_key 的
+##    KEY_1–4 分支;开面板是走用例 2 已验证的 _input 数字键投递路径。
+## 可证伪点:删掉 InputRouter.gd `if hud.decor_bar_open():` 分支(改成无条件
+##    _select_hotbar)→ decor_category_calls 恒空,本用例立即红。
+func _case_decor_keys_open() -> bool:
+	var title := "装饰栏展开_1到4切分类"
+	_hud.set_panel(true)
+	_hud.decor_bar = true
+	_hud.decor_category_calls.clear()
+	_hud.hotbar = -1
+	_router._hotbar_selected = 0
+	for k in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		await _send_key(k)
+	if _hud.decor_category_calls != [0, 1, 2, 3]:
+		return _fail(title, "1–4 未切分类: %s" % str(_hud.decor_category_calls))
+	if _hud.hotbar != -1 or _router._hotbar_selected != 0:
+		return _fail(title, "装饰栏展开时 1–4 不应改动快捷栏: hotbar=%s selected=%s"
+			% [_hud.hotbar, _router._hotbar_selected])
+	print("[InventoryToggleSelftest] %s OK" % title)
+	return true
+
+
+## 5) 装饰栏关闭时 1–4 仍走原快捷栏选择,不进入装饰分类分支(原行为不回归)。
+## 可证伪点:把 `if hud.decor_bar_open():` 改成恒真(无条件切分类)
+##    → 快捷栏断言立即红。
+func _case_decor_keys_closed() -> bool:
+	var title := "装饰栏关闭_1到4仍切快捷栏"
+	_hud.set_panel(true)
+	_hud.decor_bar = false
+	_hud.decor_category_calls.clear()
+	_hud.hotbar = -1
+	_router._hotbar_selected = 0
+	for k in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		await _send_key(k)
+		if _hud.hotbar != k - KEY_1 or _router._hotbar_selected != k - KEY_1:
+			return _fail(title, "KEY_%d 未切到快捷栏 %d: hotbar=%s selected=%s"
+				% [k - KEY_1 + 1, k - KEY_1, _hud.hotbar, _router._hotbar_selected])
+	if _hud.decor_category_calls.size() != 0:
+		return _fail(title, "装饰栏关闭时不应调用 set_decor_category: %s"
+			% str(_hud.decor_category_calls))
+	print("[InventoryToggleSelftest] %s OK" % title)
+	return true
+
+
+## 6) 装饰优先于机器模式:两者同时激活时 1–4 仍切分类,机器模式不抢按键。
+##    (实现里 KEY_1–4 分支不检查 mode,本用例锁住这一优先级不回归。)
+func _case_decor_keys_priority() -> bool:
+	var title := "装饰栏展开且机器模式_1到4仍切分类"
+	_hud.set_panel(true)
+	_hud.decor_bar = true
+	_hud.decor_category_calls.clear()
+	_hud.hotbar = -1
+	_router._hotbar_selected = 0
+	# InputRouterBase.gd: `enum WorldMode { NORMAL, BUILD, DIG, MACHINE }` → MACHINE = 3。
+	_router.mode = 3
+	await _send_key(KEY_2)
+	_router.mode = 0
+	if _hud.decor_category_calls != [1]:
+		return _fail(title, "机器模式抢走了 1–4: %s" % str(_hud.decor_category_calls))
+	if _hud.hotbar != -1 or _router._hotbar_selected != 0:
+		return _fail(title, "机器模式下装饰分类不应改动快捷栏")
 	print("[InventoryToggleSelftest] %s OK" % title)
 	return true
 

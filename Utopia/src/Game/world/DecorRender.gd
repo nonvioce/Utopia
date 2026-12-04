@@ -18,7 +18,11 @@ const Z_ACTOR := 0
 const PREVIEW_ALPHA := 0.55
 const POLL_INTERVAL := 0.2
 
-## 环境光 luma 低于该阈值才显示柔光;阈值本身是纯函数的一部分,headless 自测直接断言。
+## 夜间柔光阈值:环境光 luma < 0.45 才显示柔光,>= 0.45(白天)不显示。
+## 阈值由纯函数 glow_visible() 唯一持有;headless 自测写死 0.45 核对此常量
+## (见 tests/decor_view_selftest.gd 用例 6)。注释写 0.45,代码就必须是 0.45。
+## 被测点:把它改成 0.0,或把 glow_visible 里 `luma < GLOW_DARK_LUMA` 改坏成 `luma < 0.0`,
+## 自测的夜间断言立即变红。
 const GLOW_DARK_LUMA := 0.45
 const GLOW_LAYERS := 5
 
@@ -46,10 +50,18 @@ static func layer_order_ok() -> bool:
 	return Z_BLOCK < Z_DECOR and Z_DECOR < Z_GATHERABLE and Z_DECOR < Z_ACTOR
 
 
-## 夜间柔光强度(0..1):环境光 luma >= GLOW_DARK_LUMA 时为 0(白天不显示);
-## 越暗越强,再线性乘 light.energy/100。纯函数,headless 自测直接断言。
+## 夜间是否启用柔光:全局唯一的阈值判断(_draw 绘制开关与 glow_strength 共用,
+## 不另写第二份,避免两处阈值漂移)。headless 自测直接断言本函数。
+## 被测点就是下面这一行:把 `luma < GLOW_DARK_LUMA` 改坏成 `luma < 0.0`,
+## 自测「luma=0.2 应启用 / 夜间 >0 / 真实深夜 >0」立即变红。
+static func glow_visible(luma: float) -> bool:
+	return luma < GLOW_DARK_LUMA
+
+
+## 夜间柔光强度(0..1):白天(luma >= 0.45)为 0;越暗越强,再线性乘 light.energy/100。
+## 阈值判断委托给 glow_visible()。纯函数,headless 自测直接断言。
 static func glow_strength(luma: float, energy: int) -> float:
-	if luma >= GLOW_DARK_LUMA:
+	if not glow_visible(luma):
 		return 0.0
 	var darkness := (GLOW_DARK_LUMA - luma) / GLOW_DARK_LUMA
 	return clampf(darkness, 0.0, 1.0) * clampf(float(energy) / 100.0, 0.0, 1.0)
@@ -191,7 +203,8 @@ func _draw() -> void:
 		return
 	var view_rect := _visible_world_rect()
 	# 夜间先铺柔光,再画所有装饰精灵(光源在物件下方,不遮挡本体)。
-	if _ambient_luma < GLOW_DARK_LUMA:
+	# 阈值判断见 glow_visible()(被测点),本行与纯函数共用同一判断。
+	if glow_visible(_ambient_luma):
 		for p in _placements:
 			var lid := str(p.get("id", ""))
 			if lid != "":

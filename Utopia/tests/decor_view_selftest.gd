@@ -15,6 +15,10 @@ const DECOR_FILTER := preload("res://src/Game/ui/DecorFilter.gd")
 const AMBIENT_CURVE := preload("res://src/Game/world/AmbientCurve.gd")
 const CELL_PX := 16
 const EXPECTED_DECOR := 22  # N-012b:10 + 12
+## 夜间柔光阈值「规格值」:写死在本文件,绝不由被测脚本反查——
+## 用实现自己的常量当输入再断言输出为 0 是恒真的伪断言(Q5)。
+## 注释写 0.45,DecorRender.gd 的 GLOW_DARK_LUMA 就必须是 0.45。
+const GLOW_DARK_LUMA := 0.45
 
 
 func _init() -> void:
@@ -257,29 +261,55 @@ func _case_filter(entries: Array) -> bool:
 	return true
 
 
-## 6) 夜间柔光曲线:白天/阈值处 == 0;夜间 > 0;越暗越强;energy=0 恒 0。
-##    再用真实昼夜曲线取白天 1500 tick / 深夜 6375 tick 复核。
-## 可证伪性:去掉 glow_strength 的 luma 阈值后白天会 >0,第一条断言失败。
+## 6) 夜间柔光:阈值 0.45 是白天/夜间的唯一开关;所有期望值写死在本文件,
+##    不再「调用被测函数取阈值再与自身比较」(那是恒真的伪断言,Q5)。
+## 可证伪性(改坏哪一行 → 哪条断言红):
+##   - 被测点 A:DecorRender.gd `const GLOW_DARK_LUMA := 0.45` 改成 `0.0`
+##     → 「实现常量 == 0.45」「glow_visible(0.2) 应为 true」「luma=0.2 应 >0」
+##       「真实深夜 >0」全红。
+##   - 被测点 B:DecorRender.gd `glow_visible()` 的
+##     `return luma < GLOW_DARK_LUMA` 改坏成 `return luma < 0.0`
+##     (即评审示例「luma < 0.35 → luma < 0.0」,本分支实际阈值是 0.45)
+##     → 同上,夜间断言全红。
+##   - 旧注释称「去掉阈值后白天会 >0,第一条断言失败」与 clampf 实现矛盾(白天仍为 0),
+##     本用例已更正:改坏阈值会让「夜间」塌成 0,而不是让白天 >0。
+## 注释与实现一致:注释写 0.45,DecorRender.gd:26 的常量就必须是 0.45(断言 ① 守护)。
 func _case_glow(render) -> bool:
-	var threshold := float(render.get_script().get_script_constant_map()["GLOW_DARK_LUMA"])
+	# ① 实现常量必须等于写死的规格值(读实现来「核对」,不是拿它当期望值)。
+	var impl_threshold := float(render.get_script().get_script_constant_map()["GLOW_DARK_LUMA"])
+	if impl_threshold != GLOW_DARK_LUMA:
+		return _fail("夜间柔光", "DecorRender GLOW_DARK_LUMA=%.3f,规格为 %.2f"
+			% [impl_threshold, GLOW_DARK_LUMA])
+	# ② 阈值判断两侧:0.45 以下启用、阈值处/白天关闭;越暗越强;energy=0 恒 0。
+	#    被测点 B:DecorRender.gd glow_visible() 的 `return luma < GLOW_DARK_LUMA`。
+	if not render.glow_visible(0.2):
+		return _fail("夜间柔光", "glow_visible(0.2) 应为 true(0.2 < 0.45)")
+	if render.glow_visible(GLOW_DARK_LUMA) or render.glow_visible(1.0):
+		return _fail("夜间柔光", "阈值 0.45 与白天 1.0 不应启用柔光")
 	if render.glow_strength(1.0, 80) != 0.0:
 		return _fail("夜间柔光", "白天 luma=1.0 应为 0")
-	if render.glow_strength(threshold, 80) != 0.0:
-		return _fail("夜间柔光", "阈值处应恰为 0")
+	if render.glow_strength(GLOW_DARK_LUMA, 80) != 0.0:
+		return _fail("夜间柔光", "阈值 0.45 处应恰为 0")
 	var night: float = render.glow_strength(0.2, 80)
 	if night <= 0.0:
-		return _fail("夜间柔光", "夜间 luma=0.2 应 >0")
+		return _fail("夜间柔光", "luma=0.2(<0.45)应 >0:阈值判断改坏会让柔光恒为 0")
 	if render.glow_strength(0.1, 80) < night:
 		return _fail("夜间柔光", "更暗时强度不应下降")
 	if render.glow_strength(0.1, 0) != 0.0:
 		return _fail("夜间柔光", "energy=0 应恒为 0")
+	# ③ 真实昼夜曲线复核(期望符号写死,不拿被测函数输出当期望值):
+	#    白天 1500 tick / 深夜 6375 tick 的 luma 必须落在 0.45 两侧,断言才有意义。
 	var day_luma := AMBIENT_CURVE.luma(AMBIENT_CURVE.final_ambient(1500, true, 0))
 	var night_luma := AMBIENT_CURVE.luma(AMBIENT_CURVE.final_ambient(6375, true, 0))
+	if day_luma <= GLOW_DARK_LUMA or night_luma >= GLOW_DARK_LUMA:
+		return _fail("夜间柔光", "真实昼夜 luma 未跨越阈值 %.2f: day=%.3f night=%.3f"
+			% [GLOW_DARK_LUMA, day_luma, night_luma])
 	if render.glow_strength(day_luma, 80) != 0.0:
 		return _fail("夜间柔光", "真实白天 luma=%.3f 应为 0" % day_luma)
 	if render.glow_strength(night_luma, 80) <= 0.0:
-		return _fail("夜间柔光", "真实深夜 luma=%.3f 应 >0" % night_luma)
-	print("[DecorViewSelftest] 夜间柔光 day=%.3f night=%.3f OK" % [day_luma, night_luma])
+		return _fail("夜间柔光", "真实深夜 luma=%.3f 应 >0:阈值改坏后塌成 0" % night_luma)
+	print("[DecorViewSelftest] 夜间柔光 阈值=%.2f day=%.3f night=%.3f OK"
+		% [GLOW_DARK_LUMA, day_luma, night_luma])
 	return true
 
 
