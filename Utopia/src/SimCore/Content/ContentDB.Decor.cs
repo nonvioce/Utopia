@@ -267,7 +267,7 @@ namespace SimCore.Content
         public int CopyDecorByTheme(string theme, List<DecorDto> rows)
         {
             rows.Clear();
-            for (int h = 1; h < _decor.Length; h++)
+            for (int h = 0; h < _decor.Length; h++)
             {
                 if (_decor[h].Id != 0 && _decor[h].Theme == theme)
                     rows.Add(_decor[h]);
