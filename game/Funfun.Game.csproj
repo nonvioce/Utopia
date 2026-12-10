@@ -15,6 +15,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Funfun.Sim.Abstractions/Funfun.Sim.Abstractions.csproj" />
-    <ProjectReference Include="dev/Funfun.Game.DevSim.csproj" Condition="'$(Configuration)' == 'Debug'" />
+    <!-- Godot 的 .NET 导出走 ExportDebug 配置（Godot.NET.Sdk 为它定义 DEBUG），
+         只写 Debug 会让演示 APK 静默丢失 DevSim.dll，安装后启动即退出。 -->
+    <ProjectReference Include="dev/Funfun.Game.DevSim.csproj"
+                      Condition="'$(Configuration)' == 'Debug' or '$(Configuration)' == 'ExportDebug'" />
   </ItemGroup>
 </Project>

@@ -18,12 +18,18 @@ export LD_LIBRARY_PATH=/opt/data/tools/icu/root/usr/lib/aarch64-linux-gnu:$LD_LI
 
 ## 2. 编译
 
+Godot 的 .NET 导出插件要求 `project.godot` 同目录有解决方案文件，否则拒绝
+`dotnet publish`（APK 里就不会有 .dll）。所以统一走 `Funfun.Game.sln`：
+
 ```bash
 # Debug：引用 game/dev 假模拟器
-python3 -I tools/dotnet9.py build game/Funfun.Game.csproj -c Debug
+python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Debug
 
 # Release：不引用 dev 假模拟器
-python3 -I tools/dotnet9.py build game/Funfun.Game.csproj -c Release
+python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Release
+
+# ExportDebug：Android 导出插件实际 publish 用的配置（同样带 DevSim）
+python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c ExportDebug
 ```
 
 契约工程单独编译：
