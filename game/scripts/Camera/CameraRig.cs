@@ -14,6 +14,8 @@ public partial class CameraRig : Node2D
     private const float InertiaDamping = 9f;
     private const float InertiaStop = 3f;
     private const float InertiaCarry = 10f;
+    private const float IntroDuration = 1.2f;
+    private const float IntroStartScale = 0.90f;
 
     private Camera2D _camera = null!;
     private Rect2 _world;
@@ -22,6 +24,9 @@ public partial class CameraRig : Node2D
     private float _minZoom = MinZoom;
     private float _cellSize = 48f;
     private Vector2 _velocity;
+    private Tween? _introTween;
+    private Vector2 _introTargetPosition;
+    private float _introTargetZoom = DefaultZoom;
 
     public override void _Ready()
     {
@@ -76,8 +81,54 @@ public partial class CameraRig : Node2D
         ClampPosition();
     }
 
+    /// <summary>
+    /// 轻量开场：从当前缩放的 90% 推到正常值，1.2 秒内完成；拖动/缩放/点击可提前结束。
+    /// </summary>
+    public void BeginIntro()
+    {
+        if (_introTween is not null || _world.Size.X <= 0f || _world.Size.Y <= 0f)
+        {
+            return;
+        }
+
+        _introTargetZoom = _camera.Zoom.X;
+        _introTargetPosition = _camera.Position;
+        _camera.Zoom = new Vector2(_introTargetZoom * IntroStartScale, _introTargetZoom * IntroStartScale);
+        ClampPosition();
+
+        _introTween = CreateTween();
+        _introTween.TweenProperty(
+                _camera,
+                "zoom",
+                new Vector2(_introTargetZoom, _introTargetZoom),
+                IntroDuration)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        _introTween.TweenCallback(Callable.From(FinishIntro));
+    }
+
+    public void SkipIntro()
+    {
+        if (_introTween is null)
+        {
+            return;
+        }
+
+        _introTween.Kill();
+        FinishIntro();
+    }
+
+    private void FinishIntro()
+    {
+        _introTween = null;
+        _camera.Zoom = new Vector2(_introTargetZoom, _introTargetZoom);
+        _camera.Position = _introTargetPosition;
+        ClampPosition();
+    }
+
     public void Pan(Vector2 screenDelta)
     {
+        SkipIntro();
         float zoom = _camera.Zoom.X;
         Vector2 worldDelta = -screenDelta / zoom;
         _camera.Position += worldDelta;
@@ -88,6 +139,7 @@ public partial class CameraRig : Node2D
 
     public void ZoomAt(Vector2 screenPosition, float factor)
     {
+        SkipIntro();
         _velocity = Vector2.Zero;
         float oldZoom = _camera.Zoom.X;
         float newZoom = Mathf.Clamp(oldZoom * factor, _minZoom, MaxZoom);
@@ -121,6 +173,7 @@ public partial class CameraRig : Node2D
 
     public void ResetView()
     {
+        SkipIntro();
         _velocity = Vector2.Zero;
         Fit(_world, GetViewportRect().Size, _bandTop, _bandBottom, _cellSize);
     }
@@ -128,6 +181,7 @@ public partial class CameraRig : Node2D
     /// <summary>把相机直接对准某个世界坐标并设置缩放（截图 / 跳转用）。</summary>
     public void FocusOn(Vector2 worldPosition, float zoom)
     {
+        SkipIntro();
         _velocity = Vector2.Zero;
         float clamped = Mathf.Clamp(zoom, _minZoom, MaxZoom);
         _camera.Zoom = new Vector2(clamped, clamped);

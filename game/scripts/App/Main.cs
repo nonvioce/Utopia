@@ -86,6 +86,10 @@ public partial class Main : Node
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
         FitCamera();
+        if (_shotPath.Length == 0 && !_fontCheckRequested)
+        {
+            _cameraRig.BeginIntro();
+        }
 
         if (_shotPath.Length > 0)
         {
@@ -149,7 +153,11 @@ public partial class Main : Node
         _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
         _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
 
-        _picker.CellPicked += (x, y) => _world.SelectCell(x, y);
+        _picker.CellPicked += (x, y) =>
+        {
+            _cameraRig.SkipIntro();
+            _world.SelectCell(x, y);
+        };
         _picker.DragDelta += delta => _cameraRig.Pan(delta);
         _picker.ZoomAt += (position, factor) => _cameraRig.ZoomAt(position, factor);
 
