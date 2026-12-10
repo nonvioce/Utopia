@@ -18,8 +18,17 @@ public partial class InfoPanel : PanelContainer
         Animal,
     }
 
+    /// <summary>固定面板高度（设计像素）：底栏上方停靠，不随内容伸缩挤压操作栏。</summary>
+    public const float PanelHeight = 324f;
+
+    private const float SlideDistance = 28f;
+    private const float SlideSeconds = 0.15f;
+
     [Signal]
     public delegate void ActionRequestedEventHandler(string action);
+
+    private Tween? _slideTween;
+    private bool _shown;
 
     private Label _title = null!;
     private Label _state = null!;
@@ -57,6 +66,7 @@ public partial class InfoPanel : PanelContainer
         _action = GetNode<Button>("InfoVBox/InfoActionButton");
         _progress.Visible = false;
         _action.Visible = false;
+        Modulate = new Color(1f, 1f, 1f, 0f);
         _action.Pressed += () => EmitSignal(SignalName.ActionRequested, _actionKind);
     }
 
@@ -93,7 +103,7 @@ public partial class InfoPanel : PanelContainer
         _selectedPlot = info.PlotValue;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
-        Visible = true;
+        ShowPanel();
         _progress.Visible = false;
         _action.Visible = false;
         _actionKind = string.Empty;
@@ -123,7 +133,7 @@ public partial class InfoPanel : PanelContainer
         _selectedPlot = 0;
         _selectedBuilding = info.BuildingValue;
         _selectedAnimal = 0;
-        Visible = true;
+        ShowPanel();
         _title.Text = $"建筑 · {info.BuildingName} ({info.X},{info.Y}) {info.WidthCells}×{info.HeightCells}";
         _progress.Visible = info.HasRecipe;
         _progress.Value = info.Progress * 100f;
@@ -161,7 +171,7 @@ public partial class InfoPanel : PanelContainer
         _selectedPlot = 0;
         _selectedBuilding = 0;
         _selectedAnimal = info.AnimalValue;
-        Visible = true;
+        ShowPanel();
         _title.Text = $"动物 · {info.AnimalName} ({info.X},{info.Y}) · 存栏 {info.Stock}";
         _progress.Visible = true;
         _progress.Value = info.Progress * 100f;
@@ -194,10 +204,66 @@ public partial class InfoPanel : PanelContainer
         _selectedPlot = 0;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
-        Visible = false;
+        HidePanel();
         _progress.Visible = false;
         _action.Visible = false;
         _actionKind = string.Empty;
+    }
+
+    /// <summary>0.15 秒从操作栏后方向上滑入并淡入；重复刷新只更新内容，不重播动画。</summary>
+    private void ShowPanel()
+    {
+        Visible = true;
+        if (_shown)
+        {
+            return;
+        }
+
+        _shown = true;
+        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+    }
+
+    /// <summary>0.15 秒下滑淡出，结束后才真正隐藏，语义上的模式已立即清空。</summary>
+    private void HidePanel()
+    {
+        if (!Visible || !_shown)
+        {
+            Visible = false;
+            return;
+        }
+
+        _shown = false;
+        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+    }
+
+    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
+    {
+        _slideTween?.Kill();
+        _slideTween = null;
+        Position = new Vector2(Position.X, fromY);
+        Modulate = new Color(1f, 1f, 1f, fromAlpha);
+
+        _slideTween = CreateTween();
+        _slideTween.SetParallel(true);
+        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
+        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
+    }
+
+    private void FinishSlide()
+    {
+        _slideTween = null;
+        if (_shown)
+        {
+            Position = new Vector2(Position.X, -PanelHeight);
+            Modulate = Colors.White;
+            return;
+        }
+
+        Visible = false;
+        Modulate = new Color(1f, 1f, 1f, 0f);
     }
 
     /// <summary>每 10 tick 按当前模式重新读取 World；面板打开不改变相机 Fit。</summary>

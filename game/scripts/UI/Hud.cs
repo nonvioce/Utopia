@@ -122,7 +122,7 @@ public partial class Hud : Control
         _weatherIcon = GetNode<WeatherIcon>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherIcon");
         _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonLabel");
         _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
-        _infoPanel = GetNode<InfoPanel>("SafeMargin/VBox/InfoPanel");
+        _infoPanel = GetNode<InfoPanel>("SafeMargin/VBox/InfoSlot/InfoPanel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
@@ -706,6 +706,16 @@ public partial class Hud : Control
         float top = Mathf.Max(0f, topBar.GlobalPosition.Y + topBar.Size.Y);
         float bottom = Mathf.Max(0f, viewportHeight - actionBar.GlobalPosition.Y);
         return (top, bottom);
+    }
+
+    /// <summary>
+    /// 信息面板上沿的屏幕 Y：面板固定高度、底边贴在操作栏上方，
+    /// 相机据此把选中物抬到面板之上，不让底栏盖住建筑/动物。
+    /// </summary>
+    public float GetInfoPanelTop()
+    {
+        Control actionBar = GetNode<Control>("SafeMargin/VBox/ActionBar");
+        return Mathf.Max(0f, actionBar.GlobalPosition.Y - InfoPanel.PanelHeight);
     }
 
 }

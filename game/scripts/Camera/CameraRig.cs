@@ -25,6 +25,7 @@ public partial class CameraRig : Node2D
     private float _cellSize = 48f;
     private Vector2 _velocity;
     private Tween? _introTween;
+    private Tween? _revealTween;
     private Vector2 _introTargetPosition;
     private float _introTargetZoom = DefaultZoom;
 
@@ -36,6 +37,7 @@ public partial class CameraRig : Node2D
     /// <summary>兼容旧调用：未测量 HUD 时先用默认缩放居中。</summary>
     public void Bind(Rect2 world, float cellSize = 48f)
     {
+        StopReveal();
         _world = world;
         _cellSize = cellSize;
         _bandTop = 0f;
@@ -60,6 +62,7 @@ public partial class CameraRig : Node2D
             return;
         }
 
+        StopReveal();
         _world = world;
         _cellSize = cellSize;
         _bandTop = Mathf.Max(0f, top);
@@ -129,6 +132,7 @@ public partial class CameraRig : Node2D
     public void Pan(Vector2 screenDelta)
     {
         SkipIntro();
+        StopReveal();
         float zoom = _camera.Zoom.X;
         Vector2 worldDelta = -screenDelta / zoom;
         _camera.Position += worldDelta;
@@ -140,6 +144,7 @@ public partial class CameraRig : Node2D
     public void ZoomAt(Vector2 screenPosition, float factor)
     {
         SkipIntro();
+        StopReveal();
         _velocity = Vector2.Zero;
         float oldZoom = _camera.Zoom.X;
         float newZoom = Mathf.Clamp(oldZoom * factor, _minZoom, MaxZoom);
@@ -174,6 +179,7 @@ public partial class CameraRig : Node2D
     public void ResetView()
     {
         SkipIntro();
+        StopReveal();
         _velocity = Vector2.Zero;
         Fit(_world, GetViewportRect().Size, _bandTop, _bandBottom, _cellSize);
     }
@@ -182,11 +188,77 @@ public partial class CameraRig : Node2D
     public void FocusOn(Vector2 worldPosition, float zoom)
     {
         SkipIntro();
+        StopReveal();
         _velocity = Vector2.Zero;
         float clamped = Mathf.Clamp(zoom, _minZoom, MaxZoom);
         _camera.Zoom = new Vector2(clamped, clamped);
         _camera.Position = worldPosition;
         ClampPosition();
+    }
+
+    /// <summary>
+    /// 把世界矩形抬到屏幕可用区间 [topLimit, bottomLimit] 内：只沿 Y 轴微调相机，
+    /// 让底部信息面板不盖住选中的建筑/动物/地块。已有空间就不动，避免每次点击都抖。
+    /// </summary>
+    public void RevealRect(Rect2 worldRect, float topLimit, float bottomLimit, bool instant = false)
+    {
+        if (_world.Size.X <= 0f || _world.Size.Y <= 0f || bottomLimit <= topLimit)
+        {
+            return;
+        }
+
+        StopReveal();
+        _velocity = Vector2.Zero;
+        Vector2 viewport = GetViewportRect().Size;
+        float zoom = _camera.Zoom.X;
+        float screenMin = (worldRect.Position.Y - _camera.Position.Y) * zoom + viewport.Y * 0.5f;
+        float screenMax = (worldRect.End.Y - _camera.Position.Y) * zoom + viewport.Y * 0.5f;
+
+        float shift = 0f;
+        if (screenMax > bottomLimit)
+        {
+            shift = screenMax - bottomLimit;
+        }
+        else if (screenMin < topLimit)
+        {
+            shift = screenMin - topLimit;
+        }
+
+        if (Mathf.Abs(shift) < 0.5f)
+        {
+            return;
+        }
+
+        var target = new Vector2(_camera.Position.X, _camera.Position.Y + shift / zoom);
+        if (instant)
+        {
+            _camera.Position = target;
+            ClampPosition();
+            return;
+        }
+
+        _revealTween = CreateTween();
+        _revealTween.TweenProperty(_camera, "position", target, 0.15f)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        _revealTween.TweenCallback(Callable.From(FinishReveal));
+    }
+
+    private void FinishReveal()
+    {
+        _revealTween = null;
+        ClampPosition();
+    }
+
+    private void StopReveal()
+    {
+        if (_revealTween is null)
+        {
+            return;
+        }
+
+        _revealTween.Kill();
+        _revealTween = null;
     }
 
     /// <summary>当前缩放；--fontcheck 用来断言地图确实铺满可视宽度。</summary>

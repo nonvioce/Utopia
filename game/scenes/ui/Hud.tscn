@@ -116,34 +116,46 @@ autowrap_mode = 2
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="InfoPanel" type="PanelContainer" parent="SafeMargin/VBox"]
-visible = false
+[node name="InfoSlot" type="Control" parent="SafeMargin/VBox"]
 layout_mode = 2
+mouse_filter = 2
+
+[node name="InfoPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -324.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
 script = ExtResource("5_info")
 
-[node name="InfoVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoPanel"]
+[node name="InfoVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/InfoPanel"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+[node name="TitleLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 layout_mode = 2
 text = "地块"
 
-[node name="StateLabel" type="Label" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+[node name="StateLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 layout_mode = 2
 text = "状态"
 
-[node name="ValueLabel" type="Label" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+[node name="ValueLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 layout_mode = 2
 text = "数值"
 
-[node name="InfoProgress" type="ProgressBar" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+[node name="InfoProgress" type="ProgressBar" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 visible = false
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 show_percentage = false
 
-[node name="InfoActionButton" type="Button" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+[node name="InfoActionButton" type="Button" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 visible = false
 custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
