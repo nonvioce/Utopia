@@ -67,7 +67,8 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 3. 固定步推进 600 tick（不等待真实时间）。
 4. 校验地形节点数/图块数、地块数/地块节点数、作物精灵数、建筑数、动物数、
    工人数、游客数、动画/阴影数、成熟地块数、仓库摞数；再推进到 20:00 校验夜晚色调，
-   打开仓库/种子/操作面板并压入 3 条通知，校验面板切换与队列不丢。
+   打开仓库/种子/操作面板并压入 3 条通知，校验面板切换与队列不丢；
+   在仓库选中番茄卖 1 + 卖光，校验库存归零与金币增量等于 `Rules.Price.SellValue` 之和。
 5. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
 最近一次本机输出：
@@ -89,8 +90,9 @@ animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=13
+noticesAdded=3 queue=15
 warehousePanel=True seedPanel=True actionPanel=True
+warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
 result=PASS
 ```
 
@@ -106,7 +108,8 @@ python3 -I tools/godot.py --headless --path game -- --fontcheck
    （`assets/fonts/FusionPixel-12px-zh_hans.woff2`）。
 2. 对 HUD/提示实际用到的中文逐字调用 `Font.HasChar`，缺字直接列出并以非 0 退出。
 3. 断言默认字号 ≥ 28、顶/底栏在屏幕内、相机按地图尺寸铺满可视区。
-4. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
+4. 打开仓库面板等一帧，断言 Header + 两行格子落在固定高度内、卖货按钮不出底栏。
+5. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
 
 ### 4.2 截图模式（需显示环境，CI 用）
 
@@ -117,8 +120,11 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/main.png"
 # 选中一块地
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/selected.png" --demo=select
 
-# 仓库面板
+# 仓库面板（默认选中第一个有库存的作物，显示估值/单价/卖货按钮）
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/warehouse.png" --demo=warehouse
+
+# 仓库卖光番茄：截图包含「卖出 N 单位」提示、库存归零与金币变化
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/sold.png" --demo=sold
 
 # 种子选择面板
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/seeds.png" --demo=seeds
