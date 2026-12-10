@@ -63,6 +63,8 @@ public partial class BuildingView : Node2D
         _smokeEnabled = windmill || buildingId == "house_a" || buildingId == "house_b";
         if (_smokeEnabled)
         {
+            // 不同建筑用不同随机序列，烟囱不会整齐划一地同时冒烟。
+            _rng.Seed = (ulong)(buildingId.GetHashCode() & 0x7FFFFFFF) + 1UL;
             _smokeOrigin = windmill
                 ? new Vector2(0f, -_height + 26f)
                 : new Vector2(0f, -_height + 12f);

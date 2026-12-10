@@ -90,7 +90,8 @@ public partial class VisitorLayerView : Node
             walkRow: 1,
             frameCount: 6,
             scale: WorldMetrics.Scale,
-            animate: true);
+            animate: true,
+            frameStride: 2);
         view.SetTarget(Feet(visitor.GridX, visitor.GridY), instant);
         _views[id] = view;
     }

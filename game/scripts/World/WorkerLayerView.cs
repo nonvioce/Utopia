@@ -45,7 +45,8 @@ public partial class WorkerLayerView : Node
                 walkRow: 1,
                 frameCount: 6,
                 scale: WorldMetrics.Scale,
-                animate: true);
+                animate: true,
+                frameStride: 2);
             view.SetTarget(Feet(worker.GridX, worker.GridY), instant: true);
             _views[entity.Value] = view;
             index++;

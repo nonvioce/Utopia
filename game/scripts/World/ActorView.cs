@@ -20,6 +20,7 @@ public partial class ActorView : Node2D
     private int _baselinePx = 41;
     private int _walkRow;
     private int _frameCount = 6;
+    private int _frameStep = 1;
     private int _frame;
     private float _frameTimer;
     private bool _walkAnimated;
@@ -57,11 +58,13 @@ public partial class ActorView : Node2D
         int walkRow,
         int frameCount,
         float scale,
-        bool animate)
+        bool animate,
+        int frameStride = 1)
     {
         ConfigureBase(sheet, frameSize, baselinePx, scale);
         _walkRow = walkRow;
         _frameCount = Mathf.Max(1, frameCount);
+        _frameStep = Mathf.Max(1, frameStride);
         _walkAnimated = animate;
         _idleAnimated = false;
         _idleFrameCount = 1;
@@ -180,7 +183,7 @@ public partial class ActorView : Node2D
         if (_frameTimer >= 1f)
         {
             _frameTimer -= 1f;
-            ApplyFrame((_frame + 1) % _frameCount);
+            ApplyFrame((_frame + _frameStep) % _frameCount);
         }
     }
 
