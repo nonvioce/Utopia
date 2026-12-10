@@ -25,11 +25,23 @@ public sealed class ResourceCatalog
         Flowers = Load("res://assets/decor/flowers.png");
         Barn = Load("res://assets/buildings/barn.png");
         House = Load("res://assets/buildings/house.png");
+        House2 = Load("res://assets/buildings/house2.png");
+        Coop = Load("res://assets/buildings/coop.png");
+        Shed = Load("res://assets/buildings/shed.png");
+        Silo = Load("res://assets/buildings/silo.png");
+        Windmill = Load("res://assets/buildings/windmill.png");
+        Stall = Load("res://assets/buildings/stall.png");
         Farmer = Load("res://assets/actors/farmer.png");
+        FarmerBuba = Load("res://assets/actors/farmer_buba.png");
+        VisitorKaty = Load("res://assets/actors/visitor_katy.png");
+        VisitorChloe = Load("res://assets/actors/visitor_chloe.png");
+        Chicken = Load("res://assets/animals/chicken.png");
+        Cow = Load("res://assets/animals/cow.png");
         Panel = Load("res://assets/ui/panel.png");
         Icons = Load("res://assets/ui/icons.png");
         OtherIcons = Load("res://assets/ui/other_icons.png");
         ResourceIcons = Load("res://assets/ui/resources_icons.png");
+        FarmingIcons = Load("res://assets/ui/farming_icons.png");
         Font = GD.Load<Font>("res://assets/fonts/FusionPixel-12px-zh_hans.woff2");
         UiTheme = GD.Load<Theme>("res://assets/ui/FunfunTheme.tres");
     }
@@ -56,7 +68,29 @@ public sealed class ResourceCatalog
 
     public Texture2D House { get; }
 
+    public Texture2D House2 { get; }
+
+    public Texture2D Coop { get; }
+
+    public Texture2D Shed { get; }
+
+    public Texture2D Silo { get; }
+
+    public Texture2D Windmill { get; }
+
+    public Texture2D Stall { get; }
+
     public Texture2D Farmer { get; }
+
+    public Texture2D FarmerBuba { get; }
+
+    public Texture2D VisitorKaty { get; }
+
+    public Texture2D VisitorChloe { get; }
+
+    public Texture2D Chicken { get; }
+
+    public Texture2D Cow { get; }
 
     public Texture2D Panel { get; }
 
@@ -65,6 +99,8 @@ public sealed class ResourceCatalog
     public Texture2D OtherIcons { get; }
 
     public Texture2D ResourceIcons { get; }
+
+    public Texture2D FarmingIcons { get; }
 
     public Font Font { get; }
 
@@ -120,8 +156,76 @@ public sealed class ResourceCatalog
             column = Mathf.Clamp(stage + 1, 1, 6);
         }
 
-        Texture2D atlas = definition.SpriteSheet.Contains("crops2", StringComparison.Ordinal) ? Crops2 : Crops;
+        Texture2D atlas = LoadSheet(definition.SpriteSheet);
         return Region(atlas, column, definition.SpriteRow);
+    }
+
+    /// <summary>作物的成品图标（图集最后一列），仓库/种子面板用。</summary>
+    public Texture2D CropIcon(CropDef definition)
+    {
+        if (definition.SpriteRow < 0)
+        {
+            return Region(Crops, 0, 0);
+        }
+
+        int column = definition.StageFrames.Count > 0
+            ? definition.StageFrames[definition.StageFrames.Count - 1]
+            : 6;
+        Texture2D atlas = LoadSheet(definition.SpriteSheet);
+        return Region(atlas, column, definition.SpriteRow);
+    }
+
+    /// <summary>
+    /// 种子面板图标：来自 Cute_Fantasy_Icons_Farming 图集。
+    /// 图集每行是「成品图、种子袋」交替排列，这里按作物取成品图。
+    /// </summary>
+    public Texture2D? SeedIcon(string cropId) => cropId switch
+    {
+        "tomato" => Region(FarmingIcons, 0, 1),
+        "carrot" => Region(FarmingIcons, 2, 1),
+        "pumpkin" => Region(FarmingIcons, 0, 3),
+        "corn" => Region(FarmingIcons, 0, 4),
+        _ => null,
+    };
+
+    /// <summary>内容 id → 建筑整图。未知 id 返回谷仓，避免出现空贴图。</summary>
+    public Texture2D BuildingTexture(string id) => id switch
+    {
+        "house_a" => House,
+        "house_b" => House2,
+        "workshop" => Windmill,
+        "coop" => Coop,
+        "barn" => Barn,
+        "warehouse" => Shed,
+        "granary" => Silo,
+        "shop" => Stall,
+        _ => Barn,
+    };
+
+    /// <summary>内容 id → 动物图集。</summary>
+    public Texture2D AnimalTexture(string id) => id == "cow" ? Cow : Chicken;
+
+    /// <summary>动物单帧尺寸：鸡 64×64，牛 64×48。</summary>
+    public Vector2I AnimalFrameSize(string id) => id == "cow" ? new Vector2I(64, 48) : new Vector2I(64, 64);
+
+    /// <summary>工人图集（按实体顺序轮换，避免所有工人长得一样）。</summary>
+    public Texture2D WorkerSheet(int index) => index % 2 == 0 ? Farmer : FarmerBuba;
+
+    /// <summary>游客图集。</summary>
+    public Texture2D VisitorSheet(int index) => index % 2 == 0 ? VisitorKaty : VisitorChloe;
+
+    /// <summary>人物图集单帧尺寸。</summary>
+    public static Vector2I ActorFrameSize => new(64, 64);
+
+    private Texture2D LoadSheet(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return Crops;
+        }
+
+        Texture2D texture = Load(path);
+        return texture ?? Crops;
     }
 
     private Texture2D Load(string path)

@@ -17,6 +17,7 @@ from PIL import Image
 
 CUTE = "Cute_Fantasy.zip"
 UI = "Cute_Fantasy_UI.zip"
+ICONS_FARMING = "Cute_Fantasy_Icons_Farming.zip"
 
 # target relative path -> (archive, member)
 FILES = {
@@ -31,16 +32,30 @@ FILES = {
     "decor/flowers.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Flowers.png"),
     "buildings/barn.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Barn/Barn_Base_Red.png"),
     "buildings/house.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Houses/Wood/House_1_Wood_Base_Red.png"),
+    "buildings/house2.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Houses/Wood/House_2_Wood_Base_Red.png"),
+    "buildings/coop.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Coop/Coop_Base_Red.png"),
+    "buildings/shed.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Shed/Shed_Base_Red.png"),
+    "buildings/silo.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Silo/Silo.png"),
+    "buildings/windmill.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Windmill/Windmill.png"),
     "actors/farmer.png": (CUTE, "Cute_Fantasy/NPCs (Premade)/Farmer_Bob.png"),
+    "actors/farmer_buba.png": (CUTE, "Cute_Fantasy/NPCs (Premade)/Farmer_Buba.png"),
+    "actors/visitor_katy.png": (CUTE, "Cute_Fantasy/NPCs (Premade)/Bartender_Katy.png"),
+    "actors/visitor_chloe.png": (CUTE, "Cute_Fantasy/NPCs (Premade)/Chef_Chloe.png"),
+    "animals/chicken.png": (CUTE, "Cute_Fantasy/Animals/Chicken/Chicken_01.png"),
+    "animals/cow.png": (CUTE, "Cute_Fantasy/Animals/Cow/Cow_01.png"),
     "ui/icons.png": (CUTE, "Cute_Fantasy/Icons/Outline/Food_Icons_Outline.png"),
     "ui/other_icons.png": (CUTE, "Cute_Fantasy/Icons/Outline/Other_Icons_Outline.png"),
     "ui/resources_icons.png": (CUTE, "Cute_Fantasy/Icons/Outline/Resources_Icons_Outline.png"),
+    "ui/farming_icons.png": (ICONS_FARMING, "Cute_Fantasy_Icons_Farming/16x16/Farming_all_16x16.png"),
     "ui/premade.png": (UI, "Cute_Fantasy_UI/UI/UI_Premade.png"),
     "ui/font.ttf": (UI, "Cute_Fantasy_UI/Fonts/CuteFantasy-5x9.ttf"),
 }
 
 # UI_Premade.png (512x256): the plain bottom bar, used as a 9-slice panel.
 PANEL_REGION = (112, 112, 224, 128)
+
+# Market_Stalls.png: four 48x48 stalls; take the red/white one for the shop.
+STALL_REGION = (0, 0, 48, 48)
 
 
 def main() -> int:
@@ -51,6 +66,7 @@ def main() -> int:
     archives = {
         CUTE: zipfile.ZipFile(os.path.join(src, CUTE)),
         UI: zipfile.ZipFile(os.path.join(src, UI)),
+        ICONS_FARMING: zipfile.ZipFile(os.path.join(src, ICONS_FARMING)),
     }
     for rel, (archive, member) in FILES.items():
         out = os.path.join(dst, rel)
@@ -62,6 +78,11 @@ def main() -> int:
     panel = Image.open(io.BytesIO(archives[UI].read("Cute_Fantasy_UI/UI/UI_Premade.png")))
     panel.crop(PANEL_REGION).save(os.path.join(dst, "ui/panel.png"))
     print("cropped ui/panel.png", PANEL_REGION)
+
+    stalls = Image.open(io.BytesIO(archives[CUTE].read(
+        "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Stalls/Market_Stalls.png")))
+    stalls.crop(STALL_REGION).save(os.path.join(dst, "buildings/stall.png"))
+    print("cropped buildings/stall.png", STALL_REGION)
     return 0
 
 

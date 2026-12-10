@@ -20,6 +20,14 @@
 - 来源：https://kenmi-art.itch.io/cute-fantasy-rpg
 - 许可：同上（随 Cute Fantasy 系列发布）。
 
+## Cute Fantasy Icons（Farming）
+
+- 作者：Kenmi
+- 包名：Cute Fantasy Icons · Farming
+- 来源：https://kenmi-art.itch.io/cute-fantasy-rpg
+- 许可：同上（随 Cute Fantasy 系列发布）。
+- 用途：种子选择面板的作物图标（`ui/farming_icons.png`）。
+
 ## Fusion Pixel Font（中文字体）
 
 - 作者：TakWolf
@@ -45,7 +53,19 @@
 | `decor/flowers.png` | `Cute_Fantasy/Outdoor decoration/Flowers.png` |
 | `buildings/barn.png` | `Cute_Fantasy/Buildings/.../Barn/Barn_Base_Red.png` |
 | `buildings/house.png` | `Cute_Fantasy/Buildings/.../House_1_Wood_Base_Red.png` |
+| `buildings/house2.png` | `Cute_Fantasy/Buildings/.../Houses/Wood/House_2_Wood_Base_Red.png` |
+| `buildings/coop.png` | `Cute_Fantasy/Buildings/.../Unique_Buildings/Coop/Coop_Base_Red.png` |
+| `buildings/shed.png` | `Cute_Fantasy/Buildings/.../Unique_Buildings/Shed/Shed_Base_Red.png` |
+| `buildings/silo.png` | `Cute_Fantasy/Buildings/.../Unique_Buildings/Silo/Silo.png` |
+| `buildings/windmill.png` | `Cute_Fantasy/Buildings/.../Unique_Buildings/Windmill/Windmill.png` |
+| `buildings/stall.png` | `Cute_Fantasy/Buildings/.../Unique_Buildings/Stalls/Market_Stalls.png` 裁切 (0,0–48,48) |
 | `actors/farmer.png` | `Cute_Fantasy/NPCs (Premade)/Farmer_Bob.png` |
+| `actors/farmer_buba.png` | `Cute_Fantasy/NPCs (Premade)/Farmer_Buba.png` |
+| `actors/visitor_katy.png` | `Cute_Fantasy/NPCs (Premade)/Bartender_Katy.png` |
+| `actors/visitor_chloe.png` | `Cute_Fantasy/NPCs (Premade)/Chef_Chloe.png` |
+| `animals/chicken.png` | `Cute_Fantasy/Animals/Chicken/Chicken_01.png` |
+| `animals/cow.png` | `Cute_Fantasy/Animals/Cow/Cow_01.png` |
+| `ui/farming_icons.png` | `Cute_Fantasy_Icons_Farming/16x16/Farming_all_16x16.png` |
 | `ui/icons.png` | `Cute_Fantasy/Icons/Outline/Food_Icons_Outline.png` |
 | `ui/other_icons.png` | `Cute_Fantasy/Icons/Outline/Other_Icons_Outline.png` |
 | `ui/resources_icons.png` | `Cute_Fantasy/Icons/Outline/Resources_Icons_Outline.png` |
