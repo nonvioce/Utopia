@@ -223,13 +223,13 @@ public sealed class DevRules :
 
     // —— IWorkerRules ——
 
-    public int HousingCapacity() => 2;
+    public int HousingCapacity() => 6;
 
-    public int HousingUsed() => 1;
+    public int HousingUsed() => _owner.WorkerCount;
 
     public bool HasHousingCapacity() => true;
 
-    public int WorkerCount() => 1;
+    public int WorkerCount() => _owner.WorkerCount;
 
     public long TotalWages() => 0;
 

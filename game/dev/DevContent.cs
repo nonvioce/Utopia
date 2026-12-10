@@ -56,15 +56,15 @@ public sealed class DevContent : IContent
         Crops = new DevContentTable<CropDef>(BuildCrops(), c => c.Id);
         Skills = Empty<SkillDef>();
         Weathers = new DevContentTable<WeatherDef>(BuildWeathers(), w => w.Id);
-        Buildings = Empty<BuildingDef>();
+        Buildings = new DevContentTable<BuildingDef>(BuildBuildings(), b => b.Id);
         Combinations = Empty<CombinationDef>();
         CombinationRecipes = Empty<CombinationRecipeDef>();
-        FactoryRecipes = Empty<FactoryRecipeDef>();
+        FactoryRecipes = new DevContentTable<FactoryRecipeDef>(BuildFactoryRecipes(), r => r.Id);
         Workers = Empty<WorkerDef>();
         Equipment = Empty<EquipmentDef>();
         Items = Empty<ItemDef>();
         Lunches = Empty<LunchDef>();
-        Animals = Empty<AnimalDef>();
+        Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
         GatheringNodes = Empty<GatheringNodeDef>();
         LandParcels = Empty<LandParcelDef>();
         Vehicles = Empty<VehicleDef>();
@@ -221,6 +221,10 @@ public sealed class DevContent : IContent
         yield return Crop("corn", "玉米", 2, 7, 55, 14);
         yield return Crop("pumpkin", "南瓜", 3, 8, 80, 18);
         yield return Crop("tomato", "番茄", 0, 6, 40, 10);
+        // 产物也走作物表（契约里 AnimalProduced / FactoryJobCompleted 用 CropHandle）。
+        yield return Product("egg", "鸡蛋", 0, 0, 12);
+        yield return Product("milk", "牛奶", 0, 1, 20);
+        yield return Product("flour", "面粉", 1, 0, 35);
     }
 
     private static CropDef Crop(string id, string name, int row, int yield, long price, long seed)
@@ -245,6 +249,102 @@ public sealed class DevContent : IContent
         };
     }
 
+    private static CropDef Product(string id, string name, int row, int column, long price)
+    {
+        return new CropDef
+        {
+            Id = id,
+            Name = name,
+            Plantable = false,
+            GrowTicks = 0,
+            StageCount = 1,
+            YieldUnits = 1,
+            SellPrice = price,
+            SeedCost = 0,
+            WaterRangeMin = 0,
+            WaterRangeMax = 100,
+            Workload = Array.Empty<int>(),
+            Seasons = Array.Empty<int>(),
+            SpriteSheet = "res://assets/ui/icons.png",
+            SpriteRow = row,
+            StageFrames = new[] { column },
+        };
+    }
+
+    private static IEnumerable<BuildingDef> BuildBuildings()
+    {
+        yield return Building("house_a", "住宅", 2, 2, housing: 2);
+        yield return Building("house_b", "木屋", 2, 2, housing: 1);
+        yield return Building("workshop", "加工坊", 2, 2);
+        yield return Building("coop", "鸡舍", 2, 2);
+        yield return Building("barn", "畜舍", 2, 2);
+        yield return Building("warehouse", "仓库", 2, 2);
+        yield return Building("granary", "粮仓", 1, 1);
+        yield return Building("shop", "商店", 1, 1);
+    }
+
+    private static BuildingDef Building(string id, string name, int width, int height, int housing = 0)
+    {
+        return new BuildingDef
+        {
+            Id = id,
+            Name = name,
+            WidthCells = width,
+            HeightCells = height,
+            Housing = housing,
+            BuildCost = 100,
+            BuildTicks = 0,
+            Upkeep = 0,
+            Removal = 0,
+            SeasonBonusPercent = Array.Empty<int>(),
+        };
+    }
+
+    private static IEnumerable<AnimalDef> BuildAnimals()
+    {
+        yield return Animal("chicken", "鸡", "egg", 3, 420, "corn", 1, 120);
+        yield return Animal("cow", "奶牛", "milk", 5, 600, "corn", 2, 320);
+    }
+
+    private static AnimalDef Animal(
+        string id,
+        string name,
+        string product,
+        int yield,
+        int produceTicks,
+        string feed,
+        int feedUnits,
+        long buyCost)
+    {
+        return new AnimalDef
+        {
+            Id = id,
+            Name = name,
+            BuyCost = buyCost,
+            FeedCrop = feed,
+            FeedUnits = feedUnits,
+            GrowTicks = 0,
+            ProduceTicks = produceTicks,
+            Product = product,
+            YieldUnits = yield,
+        };
+    }
+
+    private static IEnumerable<FactoryRecipeDef> BuildFactoryRecipes()
+    {
+        yield return new FactoryRecipeDef
+        {
+            Id = "mill_flour",
+            Name = "磨面粉",
+            Building = "workshop",
+            Inputs = new[] { new FactoryInputDef("corn", 1) },
+            OutputCrop = "flour",
+            OutputUnits = 1,
+            DurationTicks = 240,
+            ElementWeights = new[] { 10000, 0, 0, 0, 0, 0, 0, 0 },
+        };
+    }
+
     private static IEnumerable<WeatherDef> BuildWeathers()
     {
         yield return new WeatherDef { Id = "rainy", Name = "雨", GrowBp = 9000, WaterPoints = 3, Rain = true };
@@ -256,7 +356,7 @@ public sealed class DevContent : IContent
         string[] hours = new string[24];
         for (int i = 0; i < hours.Length; i++)
         {
-            hours[i] = i is >= 18 or <= 5 ? "rainy" : "sunny";
+            hours[i] = i >= 19 ? "rainy" : "sunny";
         }
 
         return new CalendarDef
@@ -274,36 +374,48 @@ public sealed class DevContent : IContent
 
     private static MapDef BuildMap()
     {
+        // 15×13：左侧 8×8 耕地，右侧放建筑，底部留出工人/游客活动区。
         var plots = new List<PlotSlotDef>(64);
-        for (int y = 1; y <= 8; y++)
+        for (int y = 2; y <= 9; y++)
         {
-            for (int x = 1; x <= 8; x++)
+            for (int x = 2; x <= 9; x++)
             {
                 plots.Add(new PlotSlotDef(x, y, PlotUnlock.Initial));
             }
         }
 
         var roads = new List<GridPoint>();
-        for (int i = 0; i < 10; i++)
+        for (int x = 0; x < 15; x++)
         {
-            roads.Add(new GridPoint(i, 0));
-            roads.Add(new GridPoint(i, 9));
-            roads.Add(new GridPoint(0, i));
-            roads.Add(new GridPoint(9, i));
+            roads.Add(new GridPoint(x, 0));
+            roads.Add(new GridPoint(x, 12));
+        }
+
+        for (int y = 0; y < 13; y++)
+        {
+            roads.Add(new GridPoint(0, y));
+            roads.Add(new GridPoint(10, y));
+            roads.Add(new GridPoint(14, y));
+        }
+
+        for (int x = 0; x <= 14; x++)
+        {
+            roads.Add(new GridPoint(x, 10));
+            roads.Add(new GridPoint(x, 11));
         }
 
         return new MapDef
         {
-            Width = 10,
-            Height = 10,
+            Width = 15,
+            Height = 13,
             TilesPerCell = 2,
             Plots = plots,
-            Blocks = Array.Empty<MapBlockDef>(),
-            WorkerSpawn = new GridPoint(0, 5),
-            BarnDoor = new GridPoint(0, 0),
-            Garages = new[] { new GridPoint(9, 5) },
-            VisitorGate = new GridPoint(9, 0),
-            VisitorQueue = new[] { new GridPoint(9, 1), new GridPoint(9, 2) },
+            Blocks = new[] { new MapBlockDef(1, 11, 2, 1, MapBlockKind.Water) },
+            WorkerSpawn = new GridPoint(2, 10),
+            BarnDoor = new GridPoint(12, 1),
+            Garages = new[] { new GridPoint(13, 12) },
+            VisitorGate = new GridPoint(14, 12),
+            VisitorQueue = new[] { new GridPoint(13, 12), new GridPoint(12, 12), new GridPoint(11, 12) },
             InitialRoads = roads,
         };
     }
