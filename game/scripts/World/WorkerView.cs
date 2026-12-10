@@ -19,8 +19,11 @@ public partial class WorkerView : Node2D
         _sprite = GetNode<Sprite2D>("Sprite");
         _sprite.Centered = false;
         _sprite.Texture = ResourceCatalog.Instance.FarmerSprite;
-        _sprite.Scale = new Vector2(0.75f, 0.75f);
-        _sprite.Position = new Vector2(-24, -48);
+        // 与 ActorView 用同一套比例尺和脚底 baseline（帧 64×64，脚底 y=41）。
+        _sprite.Scale = new Vector2(WorldMetrics.Scale, WorldMetrics.Scale);
+        _sprite.Position = new Vector2(
+            -32f * WorldMetrics.Scale,
+            -ResourceCatalog.ActorBaselinePx * WorldMetrics.Scale);
     }
 
     public void Bind(EntityId entity, ISimulation sim, float cellSize)

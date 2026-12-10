@@ -21,7 +21,7 @@ public partial class ActorView : Node2D
     private int _frame;
     private float _frameTimer;
     private bool _animate;
-    private float _scale = 0.75f;
+    private float _scale = WorldMetrics.Scale;
     private Vector2 _target;
     private bool _hasTarget;
 
