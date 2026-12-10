@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -17,12 +17,16 @@
 [ext_resource type="Theme" path="res://assets/ui/FunfunTheme.tres" id="12_theme"]
 [ext_resource type="Script" path="res://scripts/World/WorldAtmosphere.cs" id="13_atmosphere"]
 [ext_resource type="Script" path="res://scripts/World/WorldTint.cs" id="14_tint"]
+[ext_resource type="Script" path="res://scripts/App/SaveService.cs" id="15_save"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
 
 [node name="SimHost" type="Node" parent="."]
 script = ExtResource("2_sim")
+
+[node name="SaveService" type="Node" parent="."]
+script = ExtResource("15_save")
 
 [node name="World" type="Node2D" parent="."]
 script = ExtResource("3_world")
