@@ -18,6 +18,7 @@ public sealed class DevSimulation : ISimulation
 {
     private const int StageTicks = 150;
     private const int NewGameStartHour = 9;
+    private const int FeedCyclesPerFeed = 1;
     private const long ProgressPerTick = RuleUnits.ProgressPerTick / StageTicks;
 
     private sealed class WorkerAgent
@@ -205,6 +206,12 @@ public sealed class DevSimulation : ISimulation
             case SellCrop sell:
                 return Sell(sell);
 
+            case StartFactoryJob start:
+                return StartFactory(start);
+
+            case FeedAnimals feed:
+                return Feed(feed);
+
             case SetSpeed setSpeed:
                 _speed = setSpeed.Speed;
                 Emit(new SpeedChanged(_tick, ++_seq, _speed));
@@ -314,6 +321,12 @@ public sealed class DevSimulation : ISimulation
 
                 return CommandResult.Ok(sell.Units * sellDef.SellPrice);
 
+            case StartFactoryJob start:
+                return ValidateStartFactory(start);
+
+            case FeedAnimals feed:
+                return ValidateFeed(feed);
+
             case SetSpeed setSpeed:
                 return _content.Time.SpeedMultipliers.Contains(setSpeed.Speed)
                     ? CommandResult.Ok()
@@ -327,6 +340,82 @@ public sealed class DevSimulation : ISimulation
             default:
                 return CommandResult.Fail(CommandError.InvalidArgument);
         }
+    }
+
+    private CommandResult ValidateStartFactory(StartFactoryJob start)
+    {
+        if (!_content.FactoryRecipes.TryGet(start.RecipeId, out FactoryRecipeDef recipe, out _))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!_content.Buildings.TryGetHandle(recipe.Building, out _))
+        {
+            return CommandResult.Fail(CommandError.InvalidRecipe);
+        }
+
+        if (!TryFindBuilding(recipe.Building, out GridPosition origin, out _))
+        {
+            return CommandResult.Fail(CommandError.BuildingRequired);
+        }
+
+        if (ActiveJobAt(origin) is not null)
+        {
+            // dev 的加工坊一次只跑一个作业；正式模拟层若有排队规则以契约为准。
+            return CommandResult.Fail(CommandError.RecipeLocked);
+        }
+
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            FactoryInputDef input = recipe.Inputs[i];
+            if (!_content.Crops.TryGetHandle(input.Crop, out int cropHandle))
+            {
+                return CommandResult.Fail(CommandError.InvalidRecipe);
+            }
+
+            int stock = StockOf(input.Crop);
+            if (stock < input.Units)
+            {
+                return CommandResult.Fail(
+                    CommandError.MissingIngredient,
+                    required: input.Units - stock,
+                    subject: cropHandle);
+            }
+        }
+
+        return CommandResult.Ok(amount: recipe.OutputUnits);
+    }
+
+    private CommandResult ValidateFeed(FeedAnimals feed)
+    {
+        if (!_content.Animals.TryGet(feed.AnimalId, out AnimalDef animal, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        int count = CountAnimals(handle);
+        if (count == 0)
+        {
+            return CommandResult.Fail(CommandError.NoAnimals);
+        }
+
+        if (string.IsNullOrEmpty(animal.FeedCrop) || animal.FeedUnits <= 0
+            || !_content.Crops.TryGetHandle(animal.FeedCrop, out int feedHandle))
+        {
+            return CommandResult.Fail(CommandError.FeedNotConfigured);
+        }
+
+        long needed = (long)animal.FeedUnits * count;
+        int stock = StockOf(animal.FeedCrop);
+        if (stock < needed)
+        {
+            return CommandResult.Fail(
+                CommandError.MissingFeed,
+                required: needed - stock,
+                subject: feedHandle);
+        }
+
+        return CommandResult.Ok(amount: count);
     }
 
     public IReadOnlyList<ISimEvent> DrainEvents()
@@ -1104,22 +1193,8 @@ public sealed class DevSimulation : ISimulation
             _world.Add(entity, new GridPosition { X = x, Y = y });
         }
 
-        if (_content.FactoryRecipes.TryGetHandle("mill_flour", out int recipe))
-        {
-            FactoryRecipeDef def = _content.FactoryRecipes[recipe];
-            int job = _world.Create();
-            _world.Add(job, new GridPosition { X = 16, Y = 19 });
-            _world.Add(job, new FactoryJob
-            {
-                RecipeHandle = recipe,
-                StartTick = _tick,
-                EndTick = _tick + def.DurationTicks,
-                Done = false,
-                Quality = 0,
-            });
-            _jobs.Add(new EntityId(job));
-            Emit(new FactoryJobStarted(0, ++_seq, new EntityId(job), recipe, def.DurationTicks));
-        }
+        // 加工作业不再在开局自动循环：由建筑面板的「开工」通过 StartFactoryJob 创建，
+        // 这样进度条、原料扣除与完工事件都能从一条真实命令链观察。
     }
 
     private void BuildAnimals()
@@ -1145,7 +1220,8 @@ public sealed class DevSimulation : ISimulation
             _world.Add(entity, new Animal
             {
                 AnimalHandle = handle,
-                FeedCycles = 2,
+                // 开局只给一次产出额度：约 600 tick 后动物进入饥饿态，面板与喂食命令可观察。
+                FeedCycles = 1,
                 MatureTick = _tick,
                 NextProduceTick = _tick + def.ProduceTicks,
             });
@@ -1519,12 +1595,21 @@ public sealed class DevSimulation : ISimulation
             }
 
             AnimalDef def = _content.Animals[animal.AnimalHandle];
+            if (animal.FeedCycles <= 0)
+            {
+                // 饥饿：不产出，把计时往后推，喂食后再重新进入产出周期。
+                animal.NextProduceTick = _tick + Math.Max(1, def.ProduceTicks);
+                _world.Set(entity, animal);
+                continue;
+            }
+
             if (!_content.Crops.TryGetHandle(def.Product, out int productHandle))
             {
                 continue;
             }
 
             AddToBarn(def.Product, def.YieldUnits);
+            animal.FeedCycles--;
             animal.NextProduceTick = _tick + Math.Max(1, def.ProduceTicks);
             _world.Set(entity, animal);
             Emit(new AnimalProduced(_tick, ++_seq, animal.AnimalHandle, productHandle, def.YieldUnits, 0));
@@ -1541,6 +1626,11 @@ public sealed class DevSimulation : ISimulation
                 continue;
             }
 
+            if (!_content.FactoryRecipes.Contains(job.RecipeHandle))
+            {
+                continue;
+            }
+
             FactoryRecipeDef recipe = _content.FactoryRecipes[job.RecipeHandle];
             if (_content.Crops.TryGetHandle(recipe.OutputCrop, out int outputHandle))
             {
@@ -1548,11 +1638,8 @@ public sealed class DevSimulation : ISimulation
                 Emit(new FactoryJobCompleted(_tick, ++_seq, jobEntity, job.RecipeHandle, outputHandle, recipe.OutputUnits, job.Quality));
             }
 
-            job.StartTick = _tick;
-            job.EndTick = _tick + Math.Max(1, recipe.DurationTicks);
-            job.Done = false;
+            job.Done = true;
             _world.Set(jobEntity, job);
-            Emit(new FactoryJobStarted(_tick, ++_seq, jobEntity, job.RecipeHandle, job.EndTick));
         }
     }
 
@@ -1570,6 +1657,131 @@ public sealed class DevSimulation : ISimulation
                 PriceBonus = 0,
             });
         }
+    }
+
+    private CommandResult StartFactory(StartFactoryJob start)
+    {
+        _content.FactoryRecipes.TryGet(start.RecipeId, out FactoryRecipeDef recipe, out int recipeHandle);
+        if (!TryFindBuilding(recipe.Building, out GridPosition origin, out _))
+        {
+            return CommandResult.Fail(CommandError.BuildingRequired);
+        }
+
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            AddToBarn(recipe.Inputs[i].Crop, -recipe.Inputs[i].Units);
+        }
+
+        // 同一格上的旧作业已经完成时清掉，保证「新作业」只有一份可观察进度。
+        for (int i = _jobs.Count - 1; i >= 0; i--)
+        {
+            EntityId old = _jobs[i];
+            if (_world.TryGet(old, out FactoryJob oldJob)
+                && _world.TryGet(old, out GridPosition oldAt)
+                && oldAt.X == origin.X && oldAt.Y == origin.Y
+                && oldJob.Done)
+            {
+                _world.Destroy(old.Value);
+                _jobs.RemoveAt(i);
+            }
+        }
+
+        int duration = Math.Max(1, recipe.DurationTicks);
+        int job = _world.Create();
+        _world.Add(job, new GridPosition { X = origin.X, Y = origin.Y });
+        _world.Add(job, new FactoryJob
+        {
+            RecipeHandle = recipeHandle,
+            StartTick = _tick,
+            EndTick = _tick + duration,
+            Done = false,
+            Quality = 0,
+        });
+        _jobs.Add(new EntityId(job));
+        Emit(new FactoryJobStarted(_tick, ++_seq, new EntityId(job), recipeHandle, _tick + duration));
+        return CommandResult.Ok(entity: new EntityId(job), amount: recipe.OutputUnits);
+    }
+
+    private CommandResult Feed(FeedAnimals feed)
+    {
+        _content.Animals.TryGet(feed.AnimalId, out AnimalDef def, out int handle);
+        int count = 0;
+        IReadOnlyList<EntityId> animals = _world.EntitiesWith<Animal>();
+        for (int i = 0; i < animals.Count; i++)
+        {
+            EntityId entity = animals[i];
+            if (!_world.TryGet(entity, out Animal animal) || animal.AnimalHandle != handle)
+            {
+                continue;
+            }
+
+            animal.FeedCycles += FeedCyclesPerFeed;
+            _world.Set(entity, animal);
+            count++;
+        }
+
+        long feedUnits = (long)def.FeedUnits * count;
+        AddToBarn(def.FeedCrop, -(int)feedUnits);
+        Emit(new AnimalsFed(_tick, ++_seq, handle, count, (int)feedUnits));
+        return CommandResult.Ok(amount: count);
+    }
+
+    private int CountAnimals(int handle)
+    {
+        int count = 0;
+        IReadOnlyList<EntityId> animals = _world.EntitiesWith<Animal>();
+        for (int i = 0; i < animals.Count; i++)
+        {
+            if (_world.Get<Animal>(animals[i]).AnimalHandle == handle)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private bool TryFindBuilding(string buildingId, out GridPosition origin, out EntityId entity)
+    {
+        origin = default;
+        entity = EntityId.None;
+        if (!_content.Buildings.TryGetHandle(buildingId, out int handle))
+        {
+            return false;
+        }
+
+        IReadOnlyList<EntityId> buildings = _world.EntitiesWith<Building, GridPosition>();
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            Building building = _world.Get<Building>(buildings[i]);
+            if (building.BuildingHandle != handle)
+            {
+                continue;
+            }
+
+            origin = _world.Get<GridPosition>(buildings[i]);
+            entity = buildings[i];
+            return true;
+        }
+
+        return false;
+    }
+
+    private EntityId? ActiveJobAt(GridPosition origin)
+    {
+        for (int i = 0; i < _jobs.Count; i++)
+        {
+            EntityId jobEntity = _jobs[i];
+            if (_world.TryGet(jobEntity, out FactoryJob job)
+                && _world.TryGet(jobEntity, out GridPosition at)
+                && !job.Done
+                && at.X == origin.X && at.Y == origin.Y)
+            {
+                return jobEntity;
+            }
+        }
+
+        return null;
     }
 
     private void Plant(PlantCrop plant)

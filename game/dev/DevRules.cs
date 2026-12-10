@@ -407,11 +407,49 @@ public sealed class DevRules :
 
     // —— IProductionRules ——
 
-    public int AnimalCount(int animalHandle) => 0;
+    public int AnimalCount(int animalHandle)
+    {
+        int count = 0;
+        IReadOnlyList<EntityId> animals = World.EntitiesWith<Animal>();
+        for (int i = 0; i < animals.Count; i++)
+        {
+            if (World.Get<Animal>(animals[i]).AnimalHandle == animalHandle)
+            {
+                count++;
+            }
+        }
 
-    public int HungryAnimalCount(int animalHandle) => 0;
+        return count;
+    }
 
-    public long FeedUnitsNeeded(int animalHandle) => 0;
+    public int HungryAnimalCount(int animalHandle)
+    {
+        int count = 0;
+        IReadOnlyList<EntityId> animals = World.EntitiesWith<Animal>();
+        for (int i = 0; i < animals.Count; i++)
+        {
+            Animal animal = World.Get<Animal>(animals[i]);
+            if (animal.AnimalHandle == animalHandle && animal.FeedCycles <= 0)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public long FeedUnitsNeeded(int animalHandle)
+    {
+        if (!Content.Animals.Contains(animalHandle))
+        {
+            return 0;
+        }
+
+        AnimalDef def = Content.Animals[animalHandle];
+        return string.IsNullOrEmpty(def.FeedCrop) || def.FeedUnits <= 0
+            ? 0
+            : (long)def.FeedUnits * HungryAnimalCount(animalHandle);
+    }
 
     public bool IsNodeReady(int nodeHandle) => false;
 
