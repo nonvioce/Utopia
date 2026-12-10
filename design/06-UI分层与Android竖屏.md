@@ -22,7 +22,9 @@ UI (CanvasLayer, layer=10)
          ├─ ActionRow
          │  ├─ CurrentSeedButton（打开种子面板）
          │  ├─ PlantButton / WaterButton / HarvestButton / SellButton
-         ├─ WarehousePanel（4 列网格：作物图标 + 数量，数量取 Rules.Inventory）
+         ├─ WarehousePanel（UI/WarehousePanel.cs）
+         │  ├─ WarehouseHeader（估值/选中作物/单价 + 「卖 1」「卖光」）
+         │  └─ WarehouseGrid（4 列：作物图标 + 数量，数量取 Rules.Inventory）
          └─ SeedPanel（Cute Icons 图标按钮，点击切换当前种子）
 ```
 
