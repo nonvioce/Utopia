@@ -69,7 +69,9 @@ python3 -I tools/godot.py --headless --path game -- --smoke
    工人数、游客数、动画/阴影数、成熟地块数、仓库摞数；再推进到 20:00 校验夜晚色调，
    打开仓库/种子/操作面板并压入 3 条通知，校验面板切换与队列不丢；
    在仓库选中番茄卖 1 + 卖光，校验库存归零与金币增量等于 `Rules.Price.SellValue` 之和。
-5. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
+5. 建筑/动物交互：点击加工坊任意占地格命中、面板出现、开工后进度 >0；
+   点击鸡命中、喂食后饥饿数下降；再点地块时动物/建筑选中让位。
+6. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
 最近一次本机输出：
 
@@ -90,9 +92,14 @@ animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=15
+noticesAdded=3 queue=7
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
+buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True
+animalPick=True chicken=339 panel=True feed=True hungry=3->0 cycles=0->1
+plotSwitch=True
+saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
+saveDetail: tick=1020/1020 gold=760/760 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=2/2 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
 result=PASS
 ```
 
@@ -128,6 +135,12 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/sold.png" --demo
 
 # 种子选择面板
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/seeds.png" --demo=seeds
+
+# 建筑面板：选中加工坊并开工，显示多格选中框、进度条与「开工」按钮
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/building.png" --demo=building
+
+# 动物面板：推进到鸡饥饿，显示选中椭圆、饥饿状态与「喂食」按钮
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/animal.png" --demo=animal
 
 # 夜晚 + 雨天（推进到 20:00，dev 日历此时为雨天）
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/nightrain.png" --demo=nightrain
