@@ -12,6 +12,9 @@ public partial class SafeArea : MarginContainer
     private const int FallbackTop = 32;
     private const int FallbackBottom = 56;
 
+    // 底栏按钮再额外留 32 设计像素：面板下沿不贴屏幕边，手势导航区也能完整点到。
+    private const int ActionBarBottomBreathing = 32;
+
     public override void _Ready()
     {
         Apply();
@@ -49,6 +52,9 @@ public partial class SafeArea : MarginContainer
                 bottom = Mathf.Max(FallbackBottom, Mathf.RoundToInt(insetBottom * scaleY));
             }
         }
+
+        // 安全区只负责「不被系统栏挡住」，底栏还需要自己的呼吸留白。
+        bottom += ActionBarBottomBreathing;
 
         int maxX = Mathf.Max(0, Mathf.RoundToInt(design.X / 3f));
         int maxY = Mathf.Max(0, Mathf.RoundToInt(design.Y / 3f));

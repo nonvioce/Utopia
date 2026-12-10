@@ -409,7 +409,12 @@ public partial class Main : Node
             && actionBarBottom <= viewport.Y + 0.5f
             && actionBarBottom > actionBar.GlobalPosition.Y;
         bool bandOk = bandTop >= 0f && bandBottom >= 0f && bandTop + bandBottom < viewport.Y;
-        if (!barsInside || !bandOk)
+        // 底栏下沿必须留出呼吸区（SafeArea 兜底 56 + 32），贴屏幕边就会裁切。
+        // 这个检查同时守住截图里「按钮下沿被切」的回归。
+        const float BottomBarMinGap = 72f;
+        float bottomGap = viewport.Y - actionBarBottom;
+        bool bottomGapOk = bottomGap >= BottomBarMinGap;
+        if (!barsInside || !bandOk || !bottomGapOk)
         {
             ok = false;
         }
@@ -435,7 +440,10 @@ public partial class Main : Node
         report.AppendLine(
             "cameraZoom=" + zoom.ToString("0.###")
             + " covered=" + coveredWidth.ToString("0.0") + "x" + coveredHeight.ToString("0.0"));
-        report.AppendLine("bars_inside=" + barsInside + " band_ok=" + bandOk + " camera_ok=" + cameraOk);
+        report.AppendLine(
+            "bars_inside=" + barsInside + " band_ok=" + bandOk
+            + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
+            + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
         GD.Print(report.ToString());
