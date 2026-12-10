@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Funfun.Sim;
+using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
 using Funfun.Game.Assets;
@@ -27,6 +28,7 @@ public partial class Main : Node
     private CameraRig _cameraRig = null!;
     private WorldPicker _picker = null!;
     private WorldAtmosphere _atmosphere = null!;
+    private WorldTint _tint = null!;
     private Hud _hud = null!;
     private Camera2D _camera = null!;
     private string _shotPath = string.Empty;
@@ -42,6 +44,7 @@ public partial class Main : Node
         _camera = GetNode<Camera2D>("CameraRig/Camera2D");
         _picker = GetNode<WorldPicker>("Picker");
         _atmosphere = GetNode<WorldAtmosphere>("Atmosphere/Overlay");
+        _tint = GetNode<WorldTint>("WorldTint");
         _hud = GetNode<Hud>("UI/Hud");
 
         if (!SimulationBootstrap.TryCreate(out _, out ISimulation? sim, out string error))
@@ -54,6 +57,7 @@ public partial class Main : Node
         _simHost.Bind(sim);
         _world.Bind(sim, _simHost);
         _atmosphere.Bind(sim);
+        _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
         _cameraRig.Bind(_world.WorldRect);
         _picker.Bind(_camera, WorldRoot.CellSize);
@@ -119,6 +123,7 @@ public partial class Main : Node
     {
         _simHost.Ticked += _world.OnTicked;
         _simHost.Ticked += _atmosphere.OnTicked;
+        _simHost.Ticked += _tint.OnTicked;
         _simHost.Ticked += _hud.OnTicked;
         _simHost.GoldChanged += _hud.SetGold;
         _simHost.DateChanged += _hud.SetDate;
@@ -126,6 +131,7 @@ public partial class Main : Node
         _simHost.PausedChanged += _hud.SetPaused;
         _simHost.WeatherChanged += _hud.SetWeather;
         _simHost.WeatherChanged += _atmosphere.SetWeather;
+        _simHost.WeatherChanged += _tint.SetWeather;
         _simHost.Notice += _hud.ShowNotice;
         _simHost.CommandRejected += _hud.ShowNotice;
 
@@ -229,6 +235,17 @@ public partial class Main : Node
         int visitors = _world.VisitorCount;
         int mature = _world.MaturePlotCount();
         int barnSlots = sim.Rules.Inventory.BarnSlotCount();
+        MapDef map = sim.Content.Map;
+        int wideBuildings = 0;
+        foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = sim.World.Get<Building>(entity);
+            if (sim.Content.Buildings.Contains(building.BuildingHandle)
+                && sim.Content.Buildings[building.BuildingHandle].WidthCells >= 4)
+            {
+                wideBuildings++;
+            }
+        }
 
         int noticeBefore = _hud.NoticeTotal;
         _hud.ShowNotice("通知一");
@@ -244,15 +261,24 @@ public partial class Main : Node
         _hud.OpenActions();
         bool actionOpen = !_hud.WarehouseOpen && !_hud.SeedPanelOpen;
 
+        // 600 tick = 16:00，再推 120 tick 到 00:00，验证夜晚 CanvasModulate 真的压成偏蓝。
+        _simHost.StepTicks(120);
+        Color night = _tint.Color;
+        bool nightTint = night.R <= 0.56f && night.G <= 0.63f && night.B >= 0.84f;
+
+        bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool ok = plots == 64
             && plotNodes == 64
             && cropSprites >= 10
             && buildings >= 8
+            && wideBuildings >= 5
             && animals >= 5
             && workers == 3
             && visitors >= 2
             && mature >= 2
             && barnSlots >= 6
+            && mapOk
+            && nightTint
             && noticesAdded == 3
             && noticeQueued
             && warehouseOpen
@@ -262,14 +288,17 @@ public partial class Main : Node
         string report =
             "== smoke test ==\n"
             + "tick=" + sim.Tick + "\n"
+            + "map=" + map.Width + "x" + map.Height + " mapOk=" + mapOk + "\n"
             + "plots=" + plots + "\n"
             + "plotNodes=" + plotNodes + "\n"
             + "cropSprites=" + cropSprites + "\n"
-            + "buildings=" + buildings + "\n"
+            + "buildings=" + buildings + " wide(>=4 cells)=" + wideBuildings + "\n"
             + "animals=" + animals + "\n"
             + "workers=" + workers + "\n"
             + "visitors=" + visitors + "\n"
             + "maturePlots=" + mature + "\n"
+            + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
+            + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"
             + "noticesAdded=" + noticesAdded + " queue=" + _hud.NoticeQueueLength + "\n"
             + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
@@ -337,9 +366,11 @@ public partial class Main : Node
         switch (_demoMode)
         {
             case "":
+                AdvanceToDaytime(sim);
                 return;
 
             case "select":
+                AdvanceToDaytime(sim);
                 if (TryFindCropPlot(sim, matureOnly: false, out int cropPlot, out _))
                 {
                     _world.SelectPlot(cropPlot);
@@ -359,10 +390,12 @@ public partial class Main : Node
                 return;
 
             case "warehouse":
+                AdvanceToDaytime(sim);
                 _hud.OpenWarehouse();
                 return;
 
             case "seeds":
+                AdvanceToDaytime(sim);
                 _hud.OpenSeeds();
                 return;
 
@@ -380,6 +413,25 @@ public partial class Main : Node
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
                     + "（支持 select / mature / warehouse / seeds / nightrain）");
                 return;
+        }
+    }
+
+    /// <summary>
+    /// 截图默认从 00:00 开局，会撞上夜晚色调；白天四张图先推进到 09:00。
+    /// 只推进时钟，不改任何状态字段；--demo=nightrain 不调用。
+    /// </summary>
+    private void AdvanceToDaytime(ISimulation sim)
+    {
+        int hour = sim.Date.Hour;
+        if (hour >= 6 && hour < 19)
+        {
+            return;
+        }
+
+        int delta = ((9 - hour + 24) % 24) * sim.Calendar.TicksPerHour;
+        if (delta > 0)
+        {
+            _simHost.StepTicks(delta);
         }
     }
 
@@ -483,13 +535,35 @@ public partial class Main : Node
             ok = false;
         }
 
+        // 白色 Logo 不能被顶栏裁切：标题必须完整落在顶栏内、也在屏幕内。
+        Control titleLabel = _hud.GetNode<Control>("SafeMargin/VBox/TopBar/TopVBox/TopRow/TitleLabel");
+        bool titleInside = titleLabel.GlobalPosition.X >= topBar.GlobalPosition.X - 0.5f
+            && titleLabel.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && titleLabel.GlobalPosition.X + titleLabel.Size.X <= viewport.X + 0.5f
+            && titleLabel.GlobalPosition.Y + titleLabel.Size.Y <= topBarBottom + 0.5f;
+        if (!titleInside)
+        {
+            ok = false;
+        }
+
+        // 雨幕层必须在 UI 层下面，否则雨丝会盖住按钮和文字。
+        var atmosphereLayer = GetNode<CanvasLayer>("Atmosphere");
+        var uiLayer = GetNode<CanvasLayer>("UI");
+        bool layersOk = atmosphereLayer.Layer < uiLayer.Layer;
+        if (!layersOk)
+        {
+            ok = false;
+        }
+
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
         float coveredHeight = _world.WorldRect.Size.Y * zoom;
         // FitCamera 在 HUD 上下各留 8px 呼吸空间，验收用同一口径。
         float availableHeight = viewport.Y - (bandTop + 8f) - (bandBottom + 8f);
+        // cover：宽高都必须铺满可视区，任何一边露出空底色都算失败。
         bool cameraOk = zoom > 0f
-            && (coveredWidth >= viewport.X - 1f || coveredHeight >= availableHeight - 1f);
+            && coveredWidth >= viewport.X - 1f
+            && coveredHeight >= availableHeight - 1f;
         if (!cameraOk)
         {
             ok = false;
@@ -507,7 +581,9 @@ public partial class Main : Node
         report.AppendLine(
             "bars_inside=" + barsInside + " band_ok=" + bandOk
             + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
-            + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk);
+            + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk
+            + " title_inside=" + titleInside + " layers_ok=" + layersOk
+            + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
         GD.Print(report.ToString());

@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -16,6 +16,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/Hud.tscn" id="11_hud"]
 [ext_resource type="Theme" path="res://assets/ui/FunfunTheme.tres" id="12_theme"]
 [ext_resource type="Script" path="res://scripts/World/WorldAtmosphere.cs" id="13_atmosphere"]
+[ext_resource type="Script" path="res://scripts/World/WorldTint.cs" id="14_tint"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -63,6 +64,9 @@ enabled = true
 
 [node name="Picker" type="Node" parent="."]
 script = ExtResource("10_picker")
+
+[node name="WorldTint" type="CanvasModulate" parent="."]
+script = ExtResource("14_tint")
 
 [node name="Atmosphere" type="CanvasLayer" parent="."]
 layer = 5

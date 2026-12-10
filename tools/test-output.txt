@@ -1,14 +1,16 @@
 == smoke test ==
-tick=600
+tick=720
+map=28x30 mapOk=True
 plots=64
 plotNodes=64
 cropSprites=10
-buildings=8
+buildings=8 wide(>=4 cells)=6
 animals=5
 workers=3
 visitors=2
 maturePlots=9
+nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=9
+noticesAdded=3 queue=10
 warehousePanel=True seedPanel=True actionPanel=True
 result=PASS
