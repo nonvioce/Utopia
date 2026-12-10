@@ -59,6 +59,10 @@ jobs:
       - name: Headless smoke
         run: godot --headless --path game -- --smoke
 
+      # PR 门禁也检查中文字形与竖屏布局，别等 master 截图才发现「囗」。
+      - name: Font and layout check (headless)
+        run: godot --headless --path game -- --fontcheck
+
       - name: Upload smoke report
         if: always()
         uses: actions/upload-artifact@v4
@@ -100,6 +104,10 @@ jobs:
 
       - name: Import project (generate .godot/)
         run: godot --headless --path game --import
+
+      # 中文字形 + 竖屏布局自检：缺字/字号过小/按钮越界/相机没铺满都会非 0 退出。
+      - name: Font and layout check (headless)
+        run: godot --headless --path game -- --fontcheck
 
       - name: Capture screenshots (xvfb)
         run: |
@@ -190,7 +198,10 @@ jobs:
           retention-days: 7
 
   # Android 出包：runner 自带 SDK，只补装 platform 35 / build-tools 35。
-  # gradle_build=false，走预编译 android_release.apk，避开 AGP/JDK/Gradle 版本坑。
+  # gradle_build=false，走预编译 android_debug.apk，避开 AGP/JDK/Gradle 版本坑。
+  #
+  # 当前产物是「演示包」：Debug 程序集 + game/dev 假模拟器，正式 Funfun.Sim 尚未交付。
+  # Release 包留给模拟层交付后再启用（见文件末尾注释），不要为了变绿伪造 Release 可运行。
   android:
     needs: build
     if: github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
@@ -293,15 +304,21 @@ jobs:
             exit 1
           }
 
-      - name: Build C# assemblies (Release)
+      # 演示包用 Debug 程序集：正式模拟层未交付，Debug 会带上 game/dev 假模拟器，
+      # 安装后能真正打开看画面；Release 当前启动即退出。
+      - name: Build C# assemblies (Debug demo)
         run: |
           set -euo pipefail
           log="$GITHUB_WORKSPACE/android.log"
-          echo "== dotnet build game/Funfun.Game.csproj -c Release ==" | tee "$log"
-          dotnet build game/Funfun.Game.csproj -c Release 2>&1 | tee -a "$log"
-          test -f game/.godot/mono/temp/bin/Release/Funfun.Game.dll || {
-            echo "::error::Funfun.Game.dll not found in .godot/mono/temp/bin/Release"
+          echo "== dotnet build game/Funfun.Game.csproj -c Debug ==" | tee "$log"
+          dotnet build game/Funfun.Game.csproj -c Debug 2>&1 | tee -a "$log"
+          test -f game/.godot/mono/temp/bin/Debug/Funfun.Game.dll || {
+            echo "::error::Funfun.Game.dll not found in .godot/mono/temp/bin/Debug"
             find game -maxdepth 8 -name '*.dll' | head -30 || true
+            exit 1
+          }
+          test -f game/.godot/mono/temp/bin/Debug/Funfun.Game.DevSim.dll || {
+            echo "::error::Funfun.Game.DevSim.dll not found; demo APK would have no simulation"
             exit 1
           }
 
@@ -355,9 +372,9 @@ jobs:
           done
           cat "$settings_dir/editor_settings-4.tres"
 
-      # --export-release 要求 release keystore。这里显式把 CI 生成的 debug
-      # keystore 同时用于 debug/release，保证能产出可侧载 APK；不修改提交到仓库的
-      # export_presets.cfg，只在 runner 工作区注入。
+      # Debug 导出使用 debug keystore。这里同时注入 debug/release 两组键，
+      # 保留以后切回 --export-release 的路径；不修改提交到仓库的 export_presets.cfg，
+      # 只在 runner 工作区注入。
       - name: Inject keystore into export preset
         shell: bash
         env:
@@ -395,27 +412,28 @@ jobs:
           PY
           grep -nE '^keystore/' game/export_presets.cfg
 
-      - name: Export release APK
+      # 演示包：Debug 导出，产物名明确写 debug，避免和将来的正式 Release 包混淆。
+      - name: Export debug demo APK
         run: |
           set -euo pipefail
           log="$GITHUB_WORKSPACE/android.log"
-          apk="$GITHUB_WORKSPACE/game/build/android/funfun.apk"
+          apk="$GITHUB_WORKSPACE/game/build/android/funfun-demo-debug.apk"
           mkdir -p "$(dirname "$apk")"
-          echo "== godot --headless --path game --export-release Android ==" | tee -a "$log"
+          echo "== godot --headless --path game --export-debug Android ==" | tee -a "$log"
           rc=0
-          timeout 900 godot --headless --path game --export-release "Android" "$apk" \
+          timeout 900 godot --headless --path game --export-debug "Android" "$apk" \
             >>"$log" 2>&1 || rc=$?
           tail -n 150 "$log"
           if [ "$rc" -ne 0 ]; then
-            echo "::error::godot --export-release failed (rc=$rc)"
+            echo "::error::godot --export-debug failed (rc=$rc)"
             exit "$rc"
           fi
 
-      - name: Assert APK artifact
+      - name: Assert debug demo APK
         shell: bash
         run: |
           set -euo pipefail
-          apk="game/build/android/funfun.apk"
+          apk="game/build/android/funfun-demo-debug.apk"
           test -f "$apk" || { echo "::error::APK missing: $apk"; exit 1; }
           size="$(stat -c%s "$apk")"
           echo "APK size: $size bytes"
@@ -440,6 +458,8 @@ jobs:
           check_apk_entry 'classes\.dex' 'classes.dex'
           check_apk_entry 'lib/arm64-v8a/libgodot_android\.so' 'arm64-v8a libgodot_android.so'
           check_apk_entry '(^|[[:space:]])[^[:space:]]*Funfun\.Game\.dll$' 'Funfun.Game.dll'
+          # Debug 演示包必须带假模拟器，否则安装后启动即退出。
+          check_apk_entry '(^|[[:space:]])[^[:space:]]*Funfun\.Game\.DevSim\.dll$' 'Funfun.Game.DevSim.dll'
 
           aapt2="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt2 | sort -V | tail -n 1)"
           test -x "$aapt2" || { echo "::error::aapt2 not found"; exit 1; }
@@ -452,13 +472,41 @@ jobs:
             echo "::error::APK versionCode is not 1"; exit 1;
           }
 
-      - name: Upload APK
-        if: always() && hashFiles('game/build/android/funfun.apk') != ''
+          # badging 不带方向信息，直接看 Manifest：screenOrientation=0x1 即 portrait。
+          "$aapt2" dump xmltree "$apk" --file AndroidManifest.xml > /tmp/funfun-manifest.txt
+          grep -E 'screenOrientation' /tmp/funfun-manifest.txt || {
+            echo "::error::AndroidManifest.xml has no screenOrientation"; exit 1;
+          }
+          grep -Eq 'screenOrientation.*=(0x0*1|1|portrait)([^0-9a-zA-Z]|$)' /tmp/funfun-manifest.txt || {
+            echo "::error::APK is not portrait (screenOrientation != 1/portrait)"; exit 1;
+          }
+
+      - name: Upload debug demo APK
+        if: always() && hashFiles('game/build/android/funfun-demo-debug.apk') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: funfun-apk
-          path: game/build/android/funfun.apk
+          name: funfun-demo-apk
+          path: game/build/android/funfun-demo-debug.apk
           retention-days: 14
+
+      # ------------------------------------------------------------------
+      # 正式 Release 导出：等模拟层 Funfun.Sim 交付后再启用。
+      # 现在启用只会得到「启动即退出」的 APK（Release 分支没有模拟实现），
+      # 属于假绿，所以先保留为注释步骤，不在 CI 里跑。
+      #
+      # - name: Build C# assemblies (Release)
+      #   run: dotnet build game/Funfun.Game.csproj -c Release
+      #
+      # - name: Export release APK
+      #   run: |
+      #     godot --headless --path game --export-release "Android" \
+      #       "$GITHUB_WORKSPACE/game/build/android/funfun-release.apk"
+      #
+      # - uses: actions/upload-artifact@v4
+      #   with:
+      #     name: funfun-release-apk
+      #     path: game/build/android/funfun-release.apk
+      # ------------------------------------------------------------------
 
       - name: Upload android log on failure
         if: failure()
