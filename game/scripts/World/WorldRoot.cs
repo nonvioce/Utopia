@@ -21,7 +21,11 @@ public partial class WorldRoot : Node2D
     private TerrainView _terrain = null!;
     private PlotLayerView _plots = null!;
     private CropLayerView _crops = null!;
-    private EntityLayerView _entities = null!;
+    private Node2D _actors = null!;
+    private BuildingLayerView _buildings = null!;
+    private AnimalLayerView _animals = null!;
+    private WorkerLayerView _workers = null!;
+    private VisitorLayerView _visitors = null!;
     private DecorView _decor = null!;
     private ISimulation? _sim;
     private MapDef? _map;
@@ -31,7 +35,13 @@ public partial class WorldRoot : Node2D
 
     public int ActiveCropCount => _crops?.ActiveCount ?? 0;
 
-    public int WorkerCount => _entities?.Count ?? 0;
+    public int BuildingCount => _buildings?.Count ?? 0;
+
+    public int AnimalCount => _animals?.Count ?? 0;
+
+    public int WorkerCount => _workers?.Count ?? 0;
+
+    public int VisitorCount => _visitors?.Count ?? 0;
 
     public int SelectedPlot => _selected;
 
@@ -44,7 +54,12 @@ public partial class WorldRoot : Node2D
         _terrain = GetNode<TerrainView>("Terrain");
         _plots = GetNode<PlotLayerView>("Plots");
         _crops = GetNode<CropLayerView>("Crops");
-        _entities = GetNode<EntityLayerView>("Entities");
+        _actors = GetNode<Node2D>("Actors");
+        _actors.YSortEnabled = true;
+        _buildings = GetNode<BuildingLayerView>("Buildings");
+        _animals = GetNode<AnimalLayerView>("Animals");
+        _workers = GetNode<WorkerLayerView>("Workers");
+        _visitors = GetNode<VisitorLayerView>("Visitors");
         _decor = GetNode<DecorView>("Decor");
     }
 
@@ -55,7 +70,10 @@ public partial class WorldRoot : Node2D
 
         _terrain.Bind(sim, _map, CellSize);
         _crops.Bind(sim, CellSize);
-        _entities.Bind(sim, CellSize);
+        _buildings.Bind(sim, CellSize, _actors);
+        _animals.Bind(sim, CellSize, _actors);
+        _workers.Bind(sim, CellSize, _actors);
+        _visitors.Bind(sim, CellSize, _actors);
         _decor.Bind(_map, CellSize);
 
         foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
@@ -104,9 +122,16 @@ public partial class WorldRoot : Node2D
         _crops.Refresh(plotId);
     }
 
+    public void OnVisitorArrived(int visitorId) => _visitors.OnVisitorArrived(visitorId);
+
+    public void OnVisitorDeparted(int visitorId) => _visitors.OnVisitorDeparted(visitorId);
+
     public void OnTicked(long tick)
     {
-        _entities.OnTicked(tick);
+        _buildings.OnTicked(tick);
+        _animals.OnTicked(tick);
+        _workers.OnTicked(tick);
+        _visitors.OnTicked(tick);
         if (tick % 20 == 0)
         {
             _plots.RefreshSelected();

@@ -1,0 +1,116 @@
+using Funfun.Sim;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Godot;
+
+namespace Funfun.Game.World;
+
+/// <summary>
+/// 游客层：VisitorArrived/Departed 事件驱动节点取还，对象池复用。
+/// 位置来自 Visitor 组件的 GridX/GridY，显示插值只发生在视图层。
+/// </summary>
+public partial class VisitorLayerView : Node
+{
+    private readonly Dictionary<int, ActorView> _views = new();
+    private readonly Stack<ActorView> _pool = new();
+    private PackedScene _scene = null!;
+    private Node2D _actorRoot = null!;
+    private ISimulation? _sim;
+    private float _cellSize;
+
+    public int Count => _views.Count;
+
+    public override void _Ready()
+    {
+        _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
+    }
+
+    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    {
+        _sim = sim;
+        _cellSize = cellSize;
+        _actorRoot = actorRoot;
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Visitor>())
+        {
+            Visitor visitor = sim.World.Get<Visitor>(entity);
+            Attach(entity.Value, visitor, instant: true);
+        }
+    }
+
+    public void OnVisitorArrived(int visitorId)
+    {
+        if (_sim is null || _views.ContainsKey(visitorId))
+        {
+            return;
+        }
+
+        var entity = new EntityId(visitorId);
+        if (_sim.World.TryGet(entity, out Visitor visitor))
+        {
+            Attach(visitorId, visitor, instant: true);
+        }
+    }
+
+    public void OnVisitorDeparted(int visitorId)
+    {
+        if (!_views.Remove(visitorId, out ActorView? view))
+        {
+            return;
+        }
+
+        view.Visible = false;
+        _pool.Push(view);
+    }
+
+    public void OnTicked(long tick)
+    {
+        if (_sim is null || tick % 4 != 0)
+        {
+            return;
+        }
+
+        foreach ((int id, ActorView view) in _views)
+        {
+            if (_sim.World.TryGet(new EntityId(id), out Visitor visitor))
+            {
+                view.SetTarget(Feet(visitor.GridX, visitor.GridY));
+            }
+        }
+    }
+
+    private void Attach(int id, Visitor visitor, bool instant)
+    {
+        ActorView view = Acquire();
+        view.Configure(
+            ResourceCatalog.Instance.VisitorSheet(id),
+            ResourceCatalog.ActorFrameSize,
+            walkRow: 1,
+            frameCount: 6,
+            scale: 0.75f,
+            animate: true);
+        view.SetTarget(Feet(visitor.GridX, visitor.GridY), instant);
+        _views[id] = view;
+    }
+
+    private Vector2 Feet(int x, int y) =>
+        new(x * _cellSize + _cellSize * 0.5f, (y + 1) * _cellSize);
+
+    private ActorView Acquire()
+    {
+        ActorView view;
+        if (_pool.Count > 0)
+        {
+            view = _pool.Pop();
+            view.Visible = true;
+        }
+        else
+        {
+            view = _scene.Instantiate<ActorView>();
+            _actorRoot.AddChild(view);
+        }
+
+        return view;
+    }
+}

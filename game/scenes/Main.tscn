@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -6,12 +6,16 @@
 [ext_resource type="Script" path="res://scripts/World/TerrainView.cs" id="4_terrain"]
 [ext_resource type="Script" path="res://scripts/World/PlotLayerView.cs" id="5_plots"]
 [ext_resource type="Script" path="res://scripts/World/CropLayerView.cs" id="6_crops"]
-[ext_resource type="Script" path="res://scripts/World/EntityLayerView.cs" id="7_entities"]
+[ext_resource type="Script" path="res://scripts/World/BuildingLayerView.cs" id="7_buildings"]
+[ext_resource type="Script" path="res://scripts/World/AnimalLayerView.cs" id="7a_animals"]
+[ext_resource type="Script" path="res://scripts/World/WorkerLayerView.cs" id="7b_workers"]
+[ext_resource type="Script" path="res://scripts/World/VisitorLayerView.cs" id="7c_visitors"]
 [ext_resource type="Script" path="res://scripts/World/DecorView.cs" id="8_decor"]
 [ext_resource type="Script" path="res://scripts/Camera/CameraRig.cs" id="9_camera"]
 [ext_resource type="Script" path="res://scripts/Input/WorldPicker.cs" id="10_picker"]
 [ext_resource type="PackedScene" path="res://scenes/ui/Hud.tscn" id="11_hud"]
 [ext_resource type="Theme" path="res://assets/ui/FunfunTheme.tres" id="12_theme"]
+[ext_resource type="Script" path="res://scripts/World/WorldAtmosphere.cs" id="13_atmosphere"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -31,8 +35,20 @@ script = ExtResource("5_plots")
 [node name="Crops" type="Node2D" parent="World"]
 script = ExtResource("6_crops")
 
-[node name="Entities" type="Node2D" parent="World"]
-script = ExtResource("7_entities")
+[node name="Actors" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Buildings" type="Node" parent="World"]
+script = ExtResource("7_buildings")
+
+[node name="Animals" type="Node" parent="World"]
+script = ExtResource("7a_animals")
+
+[node name="Workers" type="Node" parent="World"]
+script = ExtResource("7b_workers")
+
+[node name="Visitors" type="Node" parent="World"]
+script = ExtResource("7c_visitors")
 
 [node name="Decor" type="Node2D" parent="World"]
 script = ExtResource("8_decor")
@@ -47,6 +63,19 @@ enabled = true
 
 [node name="Picker" type="Node" parent="."]
 script = ExtResource("10_picker")
+
+[node name="Atmosphere" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Overlay" type="Control" parent="Atmosphere"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("13_atmosphere")
 
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 10

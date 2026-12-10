@@ -54,6 +54,27 @@ public partial class SimHost : Node
     public delegate void CropDiedEventHandler(int plotId, int cropHandle, int cause);
 
     [Signal]
+    public delegate void VisitorArrivedEventHandler(int visitorId, int visitorIndex, int satisfaction);
+
+    [Signal]
+    public delegate void VisitorDepartedEventHandler(int visitorId);
+
+    [Signal]
+    public delegate void AnimalProducedEventHandler(int animalHandle, int cropHandle, int units, int quality);
+
+    [Signal]
+    public delegate void WorkerTaskStartedEventHandler(int workerId, int task);
+
+    [Signal]
+    public delegate void WorkerTaskCompletedEventHandler(int workerId, int task);
+
+    [Signal]
+    public delegate void WorkerAteLunchEventHandler(int workerId);
+
+    [Signal]
+    public delegate void FactoryJobCompletedEventHandler(int cropHandle, int units);
+
+    [Signal]
     public delegate void NoticeEventHandler(string text);
 
     [Signal]
@@ -243,6 +264,36 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.CropDied, died.Plot.Value, died.CropHandle, (int)died.Cause);
                     break;
 
+                case Funfun.Sim.Events.VisitorArrived arrived:
+                    EmitSignal(SignalName.VisitorArrived, arrived.Visitor.Value, arrived.VisitorIndex, arrived.Satisfaction);
+                    break;
+
+                case Funfun.Sim.Events.VisitorDeparted departed:
+                    EmitSignal(SignalName.VisitorDeparted, departed.Visitor.Value);
+                    break;
+
+                case Funfun.Sim.Events.AnimalProduced produced:
+                    EmitSignal(SignalName.AnimalProduced, produced.AnimalHandle, produced.CropHandle, produced.Units, produced.Quality);
+                    EmitSignal(SignalName.Notice, "动物产出 " + produced.Units + " " + CropName(produced.CropHandle));
+                    break;
+
+                case Funfun.Sim.Events.WorkerTaskStarted started:
+                    EmitSignal(SignalName.WorkerTaskStarted, started.Worker.Value, (int)started.Task);
+                    break;
+
+                case Funfun.Sim.Events.WorkerTaskCompleted completed:
+                    EmitSignal(SignalName.WorkerTaskCompleted, completed.Worker.Value, (int)completed.Task);
+                    break;
+
+                case Funfun.Sim.Events.WorkerAteLunch lunch:
+                    EmitSignal(SignalName.WorkerAteLunch, lunch.Worker.Value);
+                    break;
+
+                case Funfun.Sim.Events.FactoryJobCompleted factory:
+                    EmitSignal(SignalName.FactoryJobCompleted, factory.CropHandle, factory.Units);
+                    EmitSignal(SignalName.Notice, "加工完成 +" + factory.Units + " " + CropName(factory.CropHandle));
+                    break;
+
                 case Funfun.Sim.Events.DisasterStarted disaster:
                     EmitSignal(SignalName.Notice, "灾害清除了 " + disaster.KilledCrops + " 株作物");
                     break;
@@ -256,6 +307,13 @@ public partial class SimHost : Node
                     break;
             }
         }
+    }
+
+    private string CropName(int cropHandle)
+    {
+        return _sim is not null && _sim.Content.Crops.Contains(cropHandle)
+            ? _sim.Content.Crops[cropHandle].Name
+            : "作物";
     }
 
     private void UpdateSingletons(bool force)
