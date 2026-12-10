@@ -1,0 +1,20 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Funfun.Game</RootNamespace>
+    <AssemblyName>Funfun.Game</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="dev/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../src/Funfun.Sim.Abstractions/Funfun.Sim.Abstractions.csproj" />
+    <ProjectReference Include="dev/Funfun.Game.DevSim.csproj" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+</Project>

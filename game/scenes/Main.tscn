@@ -1,0 +1,53 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
+[ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
+[ext_resource type="Script" path="res://scripts/World/WorldRoot.cs" id="3_world"]
+[ext_resource type="Script" path="res://scripts/World/TerrainView.cs" id="4_terrain"]
+[ext_resource type="Script" path="res://scripts/World/PlotLayerView.cs" id="5_plots"]
+[ext_resource type="Script" path="res://scripts/World/CropLayerView.cs" id="6_crops"]
+[ext_resource type="Script" path="res://scripts/World/EntityLayerView.cs" id="7_entities"]
+[ext_resource type="Script" path="res://scripts/World/DecorView.cs" id="8_decor"]
+[ext_resource type="Script" path="res://scripts/Camera/CameraRig.cs" id="9_camera"]
+[ext_resource type="Script" path="res://scripts/Input/WorldPicker.cs" id="10_picker"]
+[ext_resource type="PackedScene" path="res://scenes/ui/Hud.tscn" id="11_hud"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_main")
+
+[node name="SimHost" type="Node" parent="."]
+script = ExtResource("2_sim")
+
+[node name="World" type="Node2D" parent="."]
+script = ExtResource("3_world")
+
+[node name="Terrain" type="Node2D" parent="World"]
+script = ExtResource("4_terrain")
+
+[node name="Plots" type="Node2D" parent="World"]
+script = ExtResource("5_plots")
+
+[node name="Crops" type="Node2D" parent="World"]
+script = ExtResource("6_crops")
+
+[node name="Entities" type="Node2D" parent="World"]
+script = ExtResource("7_entities")
+
+[node name="Decor" type="Node2D" parent="World"]
+script = ExtResource("8_decor")
+
+[node name="CameraRig" type="Node2D" parent="."]
+script = ExtResource("9_camera")
+
+[node name="Camera2D" type="Camera2D" parent="CameraRig"]
+position = Vector2(240, 240)
+zoom = Vector2(2.2, 2.2)
+enabled = true
+
+[node name="Picker" type="Node" parent="."]
+script = ExtResource("10_picker")
+
+[node name="UI" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Hud" parent="UI" instance=ExtResource("11_hud")]

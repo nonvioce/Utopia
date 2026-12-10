@@ -1,0 +1,322 @@
+using System;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Godot;
+
+namespace Funfun.Game.Sim;
+
+/// <summary>
+/// 表现层里唯一持有 <see cref="ISimulation"/> 的节点：按契约帧序推进、翻译事件、转发命令。
+/// 不做规则计算，不判断按钮可用性（一律走 Validate）。
+/// </summary>
+public partial class SimHost : Node
+{
+    [Signal]
+    public delegate void TickedEventHandler(long tick);
+
+    [Signal]
+    public delegate void DayStartedEventHandler(long dayIndex);
+
+    [Signal]
+    public delegate void GoldChangedEventHandler(long gold);
+
+    [Signal]
+    public delegate void DateChangedEventHandler(int year, int month, int week, int hour, int minute);
+
+    [Signal]
+    public delegate void SpeedChangedEventHandler(int speed);
+
+    [Signal]
+    public delegate void PausedChangedEventHandler(bool paused);
+
+    [Signal]
+    public delegate void WeatherChangedEventHandler(int weatherHandle);
+
+    [Signal]
+    public delegate void CropPlantedEventHandler(int plotId, int cropHandle);
+
+    [Signal]
+    public delegate void CropStageAdvancedEventHandler(int plotId, int cropHandle, int stage);
+
+    [Signal]
+    public delegate void CropMaturedEventHandler(int plotId, int cropHandle);
+
+    [Signal]
+    public delegate void CropWateredEventHandler(int plotId, int cropHandle);
+
+    [Signal]
+    public delegate void CropHarvestedEventHandler(int plotId, int cropHandle, int units, int quality);
+
+    [Signal]
+    public delegate void CropDiedEventHandler(int plotId, int cropHandle, int cause);
+
+    [Signal]
+    public delegate void NoticeEventHandler(string text);
+
+    [Signal]
+    public delegate void CommandRejectedEventHandler(string text);
+
+    private ISimulation? _sim;
+    private long _lastGold = long.MinValue;
+    private long _lastDateKey = long.MinValue;
+    private int _lastSpeed = int.MinValue;
+    private bool _lastPaused;
+
+    /// <summary>true = 每帧用真实时间 Update；false = 只按 StepTicks 固定步推进。</summary>
+    public bool Realtime { get; set; }
+
+    public ISimulation Simulation => _sim!;
+
+    public bool IsBound => _sim is not null;
+
+    public override void _Process(double delta)
+    {
+        if (!Realtime || _sim is null)
+        {
+            return;
+        }
+
+        _sim.Update(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        ProcessFrame();
+    }
+
+    public void Bind(ISimulation sim)
+    {
+        _sim = sim ?? throw new ArgumentNullException(nameof(sim));
+        UpdateSingletons(force: true);
+    }
+
+    /// <summary>固定步推进（headless 自测 / 主动快进）。</summary>
+    public void StepTicks(int ticks)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        _sim.Step(ticks);
+        ProcessFrame();
+    }
+
+    public bool TryPlant(int plotValue, string cropId) =>
+        Run(new PlantCrop(new EntityId(plotValue), cropId));
+
+    public bool TryWater(int plotValue) =>
+        Run(new WaterPlot(new EntityId(plotValue)));
+
+    public bool TryHarvest(int plotValue) =>
+        Run(new HarvestPlot(new EntityId(plotValue)));
+
+    public bool TrySell(string cropId, int units) =>
+        Run(new SellCrop(cropId, units));
+
+    public bool CanPlant(int plotValue, string cropId) => Can(new PlantCrop(new EntityId(plotValue), cropId));
+
+    public bool CanWater(int plotValue) => Can(new WaterPlot(new EntityId(plotValue)));
+
+    public bool CanHarvest(int plotValue) => Can(new HarvestPlot(new EntityId(plotValue)));
+
+    public bool CanSell(string cropId, int units) => Can(new SellCrop(cropId, units));
+
+    public void RequestSpeed(int speed)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        Run(new SetSpeed(speed));
+    }
+
+    public void SetPaused(bool paused)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        _sim.SetPaused(paused);
+        UpdateSingletons(force: false);
+    }
+
+    public void TogglePause()
+    {
+        if (_sim is not null)
+        {
+            SetPaused(!_sim.IsPaused);
+        }
+    }
+
+    public IReadOnlyList<int> SpeedOptions => _sim?.Content.Time.SpeedMultipliers ?? Array.Empty<int>();
+
+    private bool Can(ICommand command)
+    {
+        return _sim is not null && _sim.Validate(command).IsSuccess;
+    }
+
+    private bool Run(ICommand command)
+    {
+        if (_sim is null)
+        {
+            return false;
+        }
+
+        CommandResult check = _sim.Validate(command);
+        if (!check.IsSuccess)
+        {
+            EmitSignal(SignalName.CommandRejected, CommandErrorText.Describe(check));
+            return false;
+        }
+
+        CommandResult result = _sim.Execute(command);
+        if (!result.IsSuccess)
+        {
+            EmitSignal(SignalName.CommandRejected, CommandErrorText.Describe(result));
+            return false;
+        }
+
+        ProcessFrame();
+        return true;
+    }
+
+    private void ProcessFrame()
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        ProcessEvents();
+        UpdateSingletons(force: false);
+        EmitSignal(SignalName.Ticked, _sim.Tick);
+    }
+
+    private void ProcessEvents()
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<ISimEvent> events = _sim.DrainEvents();
+        for (int i = 0; i < events.Count; i++)
+        {
+            switch (events[i])
+            {
+                case Funfun.Sim.Events.DayStarted day:
+                    EmitSignal(SignalName.DayStarted, day.DayIndex);
+                    break;
+
+                case Funfun.Sim.Events.SpeedChanged speed:
+                    EmitSignal(SignalName.SpeedChanged, speed.Speed);
+                    break;
+
+                case Funfun.Sim.Events.WeatherChanged weather:
+                    EmitSignal(SignalName.WeatherChanged, weather.WeatherHandle);
+                    break;
+
+                case Funfun.Sim.Events.CropPlanted planted:
+                    EmitSignal(SignalName.CropPlanted, planted.Plot.Value, planted.CropHandle);
+                    break;
+
+                case Funfun.Sim.Events.CropStageAdvanced advanced:
+                    EmitSignal(SignalName.CropStageAdvanced, advanced.Plot.Value, advanced.CropHandle, advanced.Stage);
+                    break;
+
+                case Funfun.Sim.Events.CropMatured matured:
+                    EmitSignal(SignalName.CropMatured, matured.Plot.Value, matured.CropHandle);
+                    break;
+
+                case Funfun.Sim.Events.CropWatered watered:
+                    EmitSignal(SignalName.CropWatered, watered.Plot.Value, watered.CropHandle);
+                    break;
+
+                case Funfun.Sim.Events.CropHarvested harvested:
+                    EmitSignal(SignalName.CropHarvested, harvested.Plot.Value, harvested.CropHandle, harvested.Units, harvested.Quality);
+                    EmitSignal(SignalName.Notice, "收获 " + harvested.Units + " 单位");
+                    break;
+
+                case Funfun.Sim.Events.CropDied died:
+                    EmitSignal(SignalName.CropDied, died.Plot.Value, died.CropHandle, (int)died.Cause);
+                    break;
+
+                case Funfun.Sim.Events.DisasterStarted disaster:
+                    EmitSignal(SignalName.Notice, "灾害清除了 " + disaster.KilledCrops + " 株作物");
+                    break;
+
+                case Funfun.Sim.Events.OfflineSettled offline:
+                    EmitSignal(SignalName.Notice, "挂机结算 " + offline.OfflineTicks + " tick");
+                    break;
+
+                case Funfun.Sim.Events.ClockRolledBack:
+                    EmitSignal(SignalName.Notice, "检测到系统时间回拨");
+                    break;
+            }
+        }
+    }
+
+    private void UpdateSingletons(bool force)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        if (_sim.World.TryFirst<Wallet>(out EntityId wallet))
+        {
+            long gold = _sim.World.Get<Wallet>(wallet).Gold;
+            if (force || gold != _lastGold)
+            {
+                _lastGold = gold;
+                EmitSignal(SignalName.GoldChanged, gold);
+            }
+        }
+
+        DateOnlyKey date = new(_sim.Date);
+        if (force || date.Key != _lastDateKey)
+        {
+            _lastDateKey = date.Key;
+            EmitSignal(SignalName.DateChanged, date.Year, date.Month, date.Week, date.Hour, date.Minute);
+        }
+
+        if (force || _sim.Speed != _lastSpeed)
+        {
+            _lastSpeed = _sim.Speed;
+            EmitSignal(SignalName.SpeedChanged, _lastSpeed);
+        }
+
+        if (force || _sim.IsPaused != _lastPaused)
+        {
+            _lastPaused = _sim.IsPaused;
+            EmitSignal(SignalName.PausedChanged, _lastPaused);
+        }
+    }
+
+    private readonly struct DateOnlyKey
+    {
+        public DateOnlyKey(Funfun.Sim.Time.GameDate date)
+        {
+            Year = date.Year;
+            Month = date.Month;
+            Week = date.WeekOfMonth;
+            Hour = date.Hour;
+            Minute = date.Minute;
+            Key = ((((long)Year * 12 + Month) * 8 + Week) * 24 + Hour) * 60 + Minute;
+        }
+
+        public int Year { get; }
+
+        public int Month { get; }
+
+        public int Week { get; }
+
+        public int Hour { get; }
+
+        public int Minute { get; }
+
+        public long Key { get; }
+    }
+}

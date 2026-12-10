@@ -1,0 +1,36 @@
+using Funfun.Sim;
+
+namespace Funfun.Game.Sim;
+
+/// <summary>把模拟层的失败码翻译成玩家可读文案；模拟层不产出玩家文案。</summary>
+public static class CommandErrorText
+{
+    public static string Describe(CommandResult result)
+    {
+        return result.Error switch
+        {
+            CommandError.None => string.Empty,
+            CommandError.UnknownContent => "没有这个内容",
+            CommandError.UnknownEntity => "目标不存在",
+            CommandError.InvalidArgument => "参数不对",
+            CommandError.InsufficientGold => result.Required > 0
+                ? $"金币不够，还差 {result.Required}"
+                : "金币不够",
+            CommandError.NotAPlot => "这不是可耕种的地块",
+            CommandError.PlotFallowed => "这块地在撂荒",
+            CommandError.PlotOccupied => "这块地已经有作物了",
+            CommandError.PlotClaimed => "工人正在这块地上作业",
+            CommandError.CropNotPlantable => "这种作物不能播种",
+            CommandError.SeasonNotAllowed => "当前季节不能种这种作物",
+            CommandError.CropLocked => "这种作物还没解锁",
+            CommandError.NoCrop => "这块地上没有作物",
+            CommandError.CropNotMature => "还没成熟，再等等",
+            CommandError.PlotNotFallowed => "这块地没有撂荒",
+            CommandError.NotEnoughStock => result.Required > 0
+                ? $"库存不够，还差 {result.Required}"
+                : "库存不够",
+            CommandError.InvalidSpeed => "这个速度档不可用",
+            _ => $"操作失败（错误码 {(int)result.Error}）",
+        };
+    }
+}
