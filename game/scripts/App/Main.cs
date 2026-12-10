@@ -159,16 +159,17 @@ public partial class Main : Node
         _simHost.CropDied += (plotId, cropHandle, cause) => _world.RefreshPlot(plotId);
         _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
         _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
+        _simHost.FactoryJobStarted += (jobId, recipeHandle) => _world.RefreshJobs();
+        _simHost.FactoryJobCompleted += (cropHandle, units) => _world.RefreshJobs();
 
-        _picker.CellPicked += (x, y) =>
-        {
-            _cameraRig.SkipIntro();
-            _world.SelectCell(x, y);
-        };
+        _picker.BindPickSource(_world.PickCell);
+        _picker.EntityPicked += OnEntityPicked;
         _picker.DragDelta += delta => _cameraRig.Pan(delta);
         _picker.ZoomAt += (position, factor) => _cameraRig.ZoomAt(position, factor);
 
         _world.PlotSelected += OnPlotSelected;
+        _world.BuildingSelected += OnBuildingSelected;
+        _world.AnimalSelected += OnAnimalSelected;
         _hud.ActionRequested += OnActionRequested;
         _hud.SellRequested += OnSellRequested;
         _hud.SpeedRequested += _simHost.RequestSpeed;
@@ -256,6 +257,30 @@ public partial class Main : Node
         _hud.SetPaused(sim.IsPaused);
     }
 
+    private void OnEntityPicked(int entityId, int kind)
+    {
+        _cameraRig.SkipIntro();
+        switch ((WorldPickKind)kind)
+        {
+            case WorldPickKind.Animal:
+                _world.SelectAnimal(entityId);
+                break;
+
+            case WorldPickKind.Building:
+                _world.SelectBuilding(entityId);
+                break;
+
+            case WorldPickKind.Plot:
+                _world.SelectPlot(entityId);
+                break;
+
+            default:
+                // 工人没有面板；点中工人时只清选中，避免穿透到脚下的地块。
+                _world.ClearSelection();
+                break;
+        }
+    }
+
     private void OnPlotSelected(int plotId)
     {
         if (plotId == 0)
@@ -265,6 +290,30 @@ public partial class Main : Node
         else
         {
             _hud.ShowPlot(_world.GetPlotInfo(plotId));
+        }
+    }
+
+    private void OnBuildingSelected(int buildingId)
+    {
+        if (buildingId == 0)
+        {
+            _hud.ClearSelection();
+        }
+        else
+        {
+            _hud.ShowBuilding(_world.GetBuildingInfo(buildingId));
+        }
+    }
+
+    private void OnAnimalSelected(int animalId)
+    {
+        if (animalId == 0)
+        {
+            _hud.ClearSelection();
+        }
+        else
+        {
+            _hud.ShowAnimal(_world.GetAnimalInfo(animalId));
         }
     }
 
@@ -309,6 +358,36 @@ public partial class Main : Node
             case "sell":
                 _simHost.TrySell(_hud.CurrentCropId, 1);
                 break;
+
+            case "factory":
+            {
+                int building = _world.SelectedBuilding;
+                if (building != 0)
+                {
+                    BuildingInfo info = _world.GetBuildingInfo(building);
+                    if (info.HasRecipe && _simHost.TryStartFactoryJob(info.RecipeId))
+                    {
+                        _hud.ShowBuilding(_world.GetBuildingInfo(building));
+                    }
+                }
+
+                break;
+            }
+
+            case "feed":
+            {
+                int animal = _world.SelectedAnimal;
+                if (animal != 0)
+                {
+                    AnimalInfo info = _world.GetAnimalInfo(animal);
+                    if (_simHost.TryFeedAnimals(info.AnimalId))
+                    {
+                        _hud.ShowAnimal(_world.GetAnimalInfo(animal));
+                    }
+                }
+
+                break;
+            }
 
             case "deselect":
                 _world.ClearSelection();
@@ -402,6 +481,85 @@ public partial class Main : Node
         bool seedOpen = _hud.SeedPanelOpen && !_hud.WarehouseOpen;
         _hud.OpenActions();
         bool actionOpen = !_hud.WarehouseOpen && !_hud.SeedPanelOpen;
+
+        // 建筑/动物交互：Picker 命中 → WorldRoot 选中 → Hud 面板 → 按钮命令，全链路走同一条。
+        WorldPick workshopPick = _world.PickCell(16, 19);
+        // (13,6) 不是住宅原点，但落在 house_a 的 5×8 占地里，验证多格命中。
+        WorldPick widePick = _world.PickCell(13, 6);
+        bool buildingPickOk = workshopPick.Kind == WorldPickKind.Building
+            && workshopPick.EntityId != 0
+            && widePick.Kind == WorldPickKind.Building
+            && widePick.EntityId != 0
+            && widePick.EntityId != workshopPick.EntityId;
+
+        bool buildingPanelOk = false;
+        bool factoryProgressOk = false;
+        float factoryProgress = 0f;
+        if (workshopPick.Kind == WorldPickKind.Building)
+        {
+            _picker.PickCell(16, 19);
+            buildingPanelOk = _hud.BuildingPanelOpen
+                && _world.SelectedBuilding == workshopPick.EntityId
+                && _world.SelectedPlot == 0
+                && _world.SelectedAnimal == 0
+                && _hud.InfoProgressVisible
+                && _hud.InfoActionVisible
+                && _hud.InfoActionText == "开工";
+            BuildingInfo building = _world.GetBuildingInfo(workshopPick.EntityId);
+            if (building.HasRecipe)
+            {
+                _hud.PressInfoAction();
+                _simHost.StepTicks(60);
+                BuildingInfo after = _world.GetBuildingInfo(workshopPick.EntityId);
+                factoryProgress = after.Progress;
+                factoryProgressOk = after.IsWorking
+                    && after.Progress > 0f
+                    && after.Progress < 1f;
+            }
+        }
+
+        WorldPick chickenPick = _world.PickCell(2, 23);
+        bool animalPickOk = chickenPick.Kind == WorldPickKind.Animal && chickenPick.EntityId != 0;
+        bool animalPanelOk = false;
+        bool feedOk = false;
+        int hungryBeforeFeed = 0;
+        int hungryAfterFeed = 0;
+        int feedCyclesBefore = 0;
+        int feedCyclesAfter = 0;
+        if (animalPickOk)
+        {
+            _picker.PickCell(2, 23);
+            AnimalInfo before = _world.GetAnimalInfo(chickenPick.EntityId);
+            animalPanelOk = _hud.AnimalPanelOpen
+                && _world.SelectedAnimal == chickenPick.EntityId
+                && _world.SelectedPlot == 0
+                && _world.SelectedBuilding == 0
+                && _hud.InfoProgressVisible
+                && _hud.InfoActionVisible
+                && _hud.InfoActionText == "喂食";
+            hungryBeforeFeed = sim.Rules.Production.HungryAnimalCount(before.AnimalHandle);
+            feedCyclesBefore = before.FeedCycles;
+            _hud.PressInfoAction();
+            AnimalInfo after = _world.GetAnimalInfo(chickenPick.EntityId);
+            hungryAfterFeed = sim.Rules.Production.HungryAnimalCount(after.AnimalHandle);
+            feedCyclesAfter = after.FeedCycles;
+            feedOk = before.Hungry
+                && before.NeedsFeed
+                && after.FeedCycles > before.FeedCycles
+                && hungryAfterFeed < hungryBeforeFeed;
+        }
+
+        // 点地块必须把动物/建筑选中态让出来，反过来也不保留地块框。
+        bool plotSwitchOk = false;
+        if (animalPickOk)
+        {
+            _picker.PickCell(2, 6);
+            plotSwitchOk = _world.SelectedAnimal == 0
+                && _world.SelectedBuilding == 0
+                && _world.SelectedPlot != 0
+                && _hud.PlotPanelOpen
+                && !_hud.AnimalPanelOpen;
+        }
 
         // 推进到 20:00（dev 日历此时既入夜又下雨），验证夜晚 CanvasModulate 真的压成偏蓝。
         StepToHour(sim, 20);
@@ -524,6 +682,13 @@ public partial class Main : Node
             && sellOk
             && seedOpen
             && actionOpen
+            && buildingPickOk
+            && buildingPanelOk
+            && factoryProgressOk
+            && animalPickOk
+            && animalPanelOk
+            && feedOk
+            && plotSwitchOk
             && saveRoundTrip
             && fileRoundTrip
             && badSaveRejected
@@ -553,6 +718,14 @@ public partial class Main : Node
             + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
             + "warehouseSell: crop=tomato sold=" + soldUnits + " gold=" + soldGold
             + " expected=" + soldExpected + " sellOk=" + sellOk + "\n"
+            + "buildingPick=" + buildingPickOk + " workshop=" + workshopPick.EntityId
+            + " wideCell=" + widePick.EntityId + " panel=" + buildingPanelOk
+            + " factoryProgress=" + factoryProgress.ToString("0.00") + " factoryOk=" + factoryProgressOk + "\n"
+            + "animalPick=" + animalPickOk + " chicken=" + chickenPick.EntityId
+            + " panel=" + animalPanelOk + " feed=" + feedOk
+            + " hungry=" + hungryBeforeFeed + "->" + hungryAfterFeed
+            + " cycles=" + feedCyclesBefore + "->" + feedCyclesAfter + "\n"
+            + "plotSwitch=" + plotSwitchOk + "\n"
             + "saveRoundTrip=" + saveRoundTrip + " fileRoundTrip=" + fileRoundTrip
             + " badSaveRejected=" + badSaveRejected + " rebindOk=" + rebindOk + "\n"
             + "saveDetail: " + roundTripDetail + "\n"
@@ -598,7 +771,7 @@ public partial class Main : Node
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -700,6 +873,38 @@ public partial class Main : Node
                 _hud.OpenSystemPanel(_saveService.DescribeSlot());
                 return;
 
+            case "building":
+                // 点加工坊 → 面板开工 → 推进 90 tick，截图里同时有选中框、进度条和按钮。
+                AdvanceToDaytime(sim);
+                if (TryFindBuilding(sim, "workshop", out int workshop, out Vector2 workshopPosition))
+                {
+                    _world.SelectBuilding(workshop);
+                    BuildingInfo info = _world.GetBuildingInfo(workshop);
+                    if (info.HasRecipe && _simHost.CanStartFactoryJob(info.RecipeId))
+                    {
+                        _simHost.TryStartFactoryJob(info.RecipeId);
+                    }
+
+                    _simHost.StepTicks(90);
+                    _world.SelectBuilding(workshop);
+                    _cameraRig.FocusOn(workshopPosition, 2.6f);
+                }
+
+                return;
+
+            case "animal":
+                // 先推进到鸡第一次产出之后（FeedCycles=0），截图显示饥饿状态与喂食按钮。
+                AdvanceToDaytime(sim);
+                _simHost.StepTicks(430);
+                AdvanceToDaytime(sim);
+                if (TryFindAnimal(sim, "chicken", out int chicken, out Vector2 chickenPosition))
+                {
+                    _world.SelectAnimal(chicken);
+                    _cameraRig.FocusOn(chickenPosition, 3.2f);
+                }
+
+                return;
+
             case "nightrain":
                 // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
                 StepToHour(sim, 20);
@@ -712,7 +917,7 @@ public partial class Main : Node
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / nightrain / system）");
                 return;
         }
     }
@@ -741,6 +946,71 @@ public partial class Main : Node
         {
             _simHost.StepTicks(delta);
         }
+    }
+
+    private static bool TryFindBuilding(
+        ISimulation sim,
+        string buildingId,
+        out int buildingValue,
+        out Vector2 worldPosition)
+    {
+        buildingValue = 0;
+        worldPosition = Vector2.Zero;
+        if (!sim.Content.Buildings.TryGetHandle(buildingId, out int handle))
+        {
+            return false;
+        }
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = sim.World.Get<Building>(entity);
+            if (building.BuildingHandle != handle)
+            {
+                continue;
+            }
+
+            BuildingDef definition = sim.Content.Buildings[handle];
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            buildingValue = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + definition.WidthCells * 0.5f) * WorldRoot.CellSize,
+                (grid.Y + definition.HeightCells * 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFindAnimal(
+        ISimulation sim,
+        string animalId,
+        out int animalValue,
+        out Vector2 worldPosition)
+    {
+        animalValue = 0;
+        worldPosition = Vector2.Zero;
+        if (!sim.Content.Animals.TryGetHandle(animalId, out int handle))
+        {
+            return false;
+        }
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Animal, GridPosition>())
+        {
+            Animal animal = sim.World.Get<Animal>(entity);
+            if (animal.AnimalHandle != handle)
+            {
+                continue;
+            }
+
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            animalValue = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + 0.5f) * WorldRoot.CellSize,
+                (grid.Y + 1f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
     }
 
     private static bool TryFindCropPlot(
@@ -953,6 +1223,7 @@ public partial class Main : Node
         sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
         sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
         sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取");
+        sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
 
