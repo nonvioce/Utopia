@@ -27,6 +27,7 @@ public sealed class ResourceCatalog
         Farmland = Load("res://assets/tiles/farmland.png");
         FarmlandWet = Load("res://assets/tiles/farmland_wet.png");
         Road = Load("res://assets/tiles/road.png");
+        PathBlob = Load("res://assets/tiles/path_blob.png");
         Water = Load("res://assets/tiles/water.png");
         Crops = Load("res://assets/crops/crops.png");
         Crops2 = Load("res://assets/crops/crops2.png");
@@ -62,6 +63,9 @@ public sealed class ResourceCatalog
     public Texture2D FarmlandWet { get; }
 
     public Texture2D Road { get; }
+
+    /// <summary>Cute_Fantasy 土路/草地过渡砖（7×7 blob，16px 一格）。</summary>
+    public Texture2D PathBlob { get; }
 
     public Texture2D Water { get; }
 
@@ -138,8 +142,6 @@ public sealed class ResourceCatalog
 
     public Texture2D FarmlandWetTile => Region(FarmlandWet, 1, 1);
 
-    public Texture2D RoadTile => Region(Road, 1, 2);
-
     public Texture2D WaterTile => Region(Water, 1, 2);
 
     public AtlasTexture GoldIcon => Region(ResourceIcons, 4, 1);
@@ -154,9 +156,41 @@ public sealed class ResourceCatalog
     public (int SourceId, Vector2I Coords) TerrainTile(TileKind kind) => kind switch
     {
         TileKind.Tilled => (FarmlandSourceId, new Vector2I(1, 1)),
-        TileKind.Road => (RoadSourceId, new Vector2I(1, 2)),
+        TileKind.Road => RoadTile(0),
         TileKind.Water => (WaterSourceId, new Vector2I(1, 2)),
         _ => (GrassSourceId, Vector2I.Zero),
+    };
+
+    /// <summary>
+    /// 土路四邻接掩码 → blob 图块坐标。掩码位：N=1、E=2、S=4、W=8，
+    /// 置位表示该侧邻接草地，需要画草地过渡边。表由 Cute_Fantasy 的
+    /// Grass_Tiles_1_Blob_TEST.png 逐 tile 边缘采样得到，TerrainView 只查表。
+    /// 15（四侧都是草）在源包里没有独立土路心，退回竖直路心，避免出现石板方块。
+    /// </summary>
+    public (int SourceId, Vector2I Coords) RoadTile(int mask)
+    {
+        Vector2I coords = RoadTileCoords[Mathf.Clamp(mask, 0, RoadTileCoords.Length - 1)];
+        return (RoadSourceId, coords);
+    }
+
+    private static readonly Vector2I[] RoadTileCoords =
+    {
+        new(3, 1),  // 0000 四面接路
+        new(2, 0),  // 0001 N 草
+        new(4, 1),  // 0010 E 草
+        new(5, 0),  // 0011 N+E 草
+        new(3, 2),  // 0100 S 草
+        new(5, 6),  // 0101 N+S 草（横向路）
+        new(4, 2),  // 0110 E+S 草
+        new(6, 1),  // 0111 N+E+S 草（向西开口）
+        new(0, 3),  // 1000 W 草
+        new(5, 1),  // 1001 N+W 草
+        new(6, 5),  // 1010 E+W 草（纵向路）
+        new(0, 1),  // 1011 N+E+W 草（向南开口）
+        new(0, 5),  // 1100 S+W 草
+        new(1, 0),  // 1101 N+S+W 草（向东开口）
+        new(1, 6),  // 1110 E+S+W 草（向北开口）
+        new(6, 5),  // 1111 单格土路退回纵向路心
     };
 
     private TileSet BuildTerrainTileSet()
@@ -164,7 +198,7 @@ public sealed class ResourceCatalog
         var tileSet = new TileSet { TileSize = new Vector2I(16, 16) };
         AddTerrainSource(tileSet, GrassSourceId, Grass, new Vector2I(0, 0));
         AddTerrainSource(tileSet, FarmlandSourceId, Farmland, new Vector2I(1, 1));
-        AddTerrainSource(tileSet, RoadSourceId, Road, new Vector2I(1, 2));
+        AddTerrainSourceGrid(tileSet, RoadSourceId, PathBlob, new Vector2I(7, 7));
         AddTerrainSource(tileSet, WaterSourceId, Water, new Vector2I(1, 2));
         return tileSet;
     }
@@ -177,6 +211,24 @@ public sealed class ResourceCatalog
             TextureRegionSize = new Vector2I(16, 16),
         };
         source.CreateTile(coords);
+        tileSet.AddSource(source, sourceId);
+    }
+
+    private static void AddTerrainSourceGrid(TileSet tileSet, int sourceId, Texture2D texture, Vector2I tiles)
+    {
+        var source = new TileSetAtlasSource
+        {
+            Texture = texture,
+            TextureRegionSize = new Vector2I(16, 16),
+        };
+        for (int y = 0; y < tiles.Y; y++)
+        {
+            for (int x = 0; x < tiles.X; x++)
+            {
+                source.CreateTile(new Vector2I(x, y));
+            }
+        }
+
         tileSet.AddSource(source, sourceId);
     }
 

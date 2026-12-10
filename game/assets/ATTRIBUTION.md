@@ -45,7 +45,8 @@
 | `tiles/grass.png` | `Cute_Fantasy/Tiles/Grass/Grass_1_Middle.png` |
 | `tiles/farmland.png` | `Cute_Fantasy/Tiles/FarmLand/FarmLand_Tile.png` |
 | `tiles/farmland_wet.png` | `Cute_Fantasy/Tiles/FarmLand/FarmLand_Wet_Tile.png` |
-| `tiles/road.png` | `Cute_Fantasy/Tiles/Cobble_Road/Cobble_Road_1.png` |
+| `tiles/road.png` | `Cute_Fantasy/Tiles/Cobble_Road/Cobble_Road_1.png`（第 12 批起场景不再使用，保留导出） |
+| `tiles/path_blob.png` | `Cute_Fantasy/Tiles/Grass/Grass_Tiles_1_Blob_TEST.png`（土路/草地过渡砖） |
 | `tiles/water.png` | `Cute_Fantasy/Tiles/Water/Water_Tile_1.png` |
 | `crops/crops.png` | `Cute_Fantasy/Crops/Crops.png` |
 | `crops/crops2.png` | `Cute_Fantasy/Crops/Crops_2.png` |

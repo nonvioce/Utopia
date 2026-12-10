@@ -75,9 +75,41 @@ public partial class TerrainView : TileMapLayer
                 TileKind kind = _tiles.TryGetValue((x, y), out TileKind value)
                     ? value
                     : TileKind.Grass;
-                (int sourceId, Vector2I coords) = assets.TerrainTile(kind);
+                (int sourceId, Vector2I coords) = kind == TileKind.Road
+                    ? assets.RoadTile(RoadMask(x, y))
+                    : assets.TerrainTile(kind);
                 SetCell(new Vector2I(x, y), sourceId, coords);
             }
         }
     }
+
+    /// <summary>四邻接掩码：N=1、E=2、S=4、W=8；该侧是草地（含地图外）就置位。</summary>
+    private int RoadMask(int x, int y)
+    {
+        int mask = 0;
+        if (IsGrass(x, y - 1))
+        {
+            mask |= 1;
+        }
+
+        if (IsGrass(x + 1, y))
+        {
+            mask |= 2;
+        }
+
+        if (IsGrass(x, y + 1))
+        {
+            mask |= 4;
+        }
+
+        if (IsGrass(x - 1, y))
+        {
+            mask |= 8;
+        }
+
+        return mask;
+    }
+
+    private bool IsGrass(int x, int y) =>
+        !_tiles.TryGetValue((x, y), out TileKind kind) || kind == TileKind.Grass;
 }

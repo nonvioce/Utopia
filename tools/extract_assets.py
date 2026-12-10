@@ -25,6 +25,8 @@ FILES = {
     "tiles/farmland.png": (CUTE, "Cute_Fantasy/Tiles/FarmLand/FarmLand_Tile.png"),
     "tiles/farmland_wet.png": (CUTE, "Cute_Fantasy/Tiles/FarmLand/FarmLand_Wet_Tile.png"),
     "tiles/road.png": (CUTE, "Cute_Fantasy/Tiles/Cobble_Road/Cobble_Road_1.png"),
+    # 土路/草地过渡砖：7×7 blob，按四邻接掩码取 tile（见 ResourceCatalog.RoadTile）。
+    "tiles/path_blob.png": (CUTE, "Cute_Fantasy/Tiles/Grass/Grass_Tiles_1_Blob_TEST.png"),
     "tiles/water.png": (CUTE, "Cute_Fantasy/Tiles/Water/Water_Tile_1.png"),
     "crops/crops.png": (CUTE, "Cute_Fantasy/Crops/Crops.png"),
     "crops/crops2.png": (CUTE, "Cute_Fantasy/Crops/Crops_2.png"),
