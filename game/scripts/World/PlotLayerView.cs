@@ -31,6 +31,20 @@ public partial class PlotLayerView : Node2D
         _plots[entity.Value] = view;
     }
 
+    /// <summary>读档重建前清空旧地块节点；映射与选中态一并归零。</summary>
+    public void Clear()
+    {
+        foreach (PlotView view in _plots.Values)
+        {
+            view.Visible = false;
+            RemoveChild(view);
+            view.QueueFree();
+        }
+
+        _plots.Clear();
+        _selected = 0;
+    }
+
     public void Refresh(int plotId)
     {
         if (_plots.TryGetValue(plotId, out PlotView? view) && view is not null)

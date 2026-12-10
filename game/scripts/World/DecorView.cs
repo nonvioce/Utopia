@@ -137,6 +137,8 @@ public partial class DecorView : Node2D
     {
         foreach (Sprite2D sprite in _sprites)
         {
+            sprite.Visible = false;
+            RemoveChild(sprite);
             sprite.QueueFree();
         }
 

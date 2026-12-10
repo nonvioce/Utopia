@@ -39,6 +39,18 @@ public partial class VisitorLayerView : Node
         }
     }
 
+    /// <summary>读档重建时归还游客节点到对象池，并清空实体映射。</summary>
+    public void Clear()
+    {
+        foreach (ActorView view in _views.Values)
+        {
+            view.Visible = false;
+            _pool.Push(view);
+        }
+
+        _views.Clear();
+    }
+
     public void OnVisitorArrived(int visitorId)
     {
         if (_sim is null || _views.ContainsKey(visitorId))

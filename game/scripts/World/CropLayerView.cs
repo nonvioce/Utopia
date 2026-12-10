@@ -25,6 +25,16 @@ public partial class CropLayerView : Node2D
         _cellSize = cellSize;
     }
 
+    /// <summary>读档重建时把在用精灵全部还回对象池，池本身保留复用。</summary>
+    public void Clear()
+    {
+        var active = new List<int>(_active.Keys);
+        for (int i = 0; i < active.Count; i++)
+        {
+            Release(active[i]);
+        }
+    }
+
     public void Refresh(int plotId)
     {
         if (_sim is null)

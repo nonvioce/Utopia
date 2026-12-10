@@ -83,6 +83,20 @@ public partial class BuildingLayerView : Node
         }
     }
 
+    /// <summary>读档重建时归还建筑节点到对象池，并清空实体映射。</summary>
+    public void Clear()
+    {
+        foreach (BuildingView view in _views.Values)
+        {
+            view.SetProduction(0f, false);
+            view.Visible = false;
+            _pool.Push(view);
+        }
+
+        _views.Clear();
+        _jobs.Clear();
+    }
+
     public void OnTicked(long tick)
     {
         if (_sim is null || tick % 10 != 0)

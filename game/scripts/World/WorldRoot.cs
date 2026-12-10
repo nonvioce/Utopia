@@ -55,6 +55,11 @@ public partial class WorldRoot : Node2D
 
     public int VisitorCount => _visitors?.Count ?? 0;
 
+    /// <summary>actor 根下的实际节点数；读档重建后必须与首次绑定时一致，不能翻倍。</summary>
+    public int ActorNodeCount => _actors?.GetChildCount() ?? 0;
+
+    public int PlotNodeCount => _plots?.GetChildCount() ?? 0;
+
     public int SelectedPlot => _selected;
 
     public Rect2 WorldRect => _map is null
@@ -99,6 +104,26 @@ public partial class WorldRoot : Node2D
         {
             _crops.Refresh(plotId);
         }
+    }
+
+    /// <summary>
+    /// 读档重建：把旧世界节点全部清掉（子层按对象池归还），再用新实例重新 Bind。
+    /// 只由 Main 的读档调用链触发，避免出现双份世界。
+    /// </summary>
+    public void Rebind(ISimulation sim, SimHost host)
+    {
+        ClearSelection();
+        _sim = null;
+        _map = null;
+        _selected = 0;
+        _cellToPlot.Clear();
+        _plots.Clear();
+        _crops.Clear();
+        _buildings.Clear();
+        _animals.Clear();
+        _workers.Clear();
+        _visitors.Clear();
+        Bind(sim, host);
     }
 
     public void SelectCell(int x, int y)
