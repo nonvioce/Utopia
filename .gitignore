@@ -1,0 +1,27 @@
+# ---- .NET 构建产物 ----
+bin/
+obj/
+*.user
+*.suo
+
+# ---- Godot ----
+.godot/
+.mono/
+.import/
+export/
+*.apk
+*.aab
+*.keystore
+
+# ---- 运行时 / 本地 ----
+saves/
+tests/**/TestResults/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# ---- 素材解包工作区（原始包在仓库外 NAS 素材/） ----
+.assetwork/
