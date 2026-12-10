@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
 [ext_resource type="Script" path="res://scripts/UI/WeatherIcon.cs" id="3_weather"]
 [ext_resource type="Script" path="res://scripts/UI/WarehousePanel.cs" id="4_warehouse"]
+[ext_resource type="Script" path="res://scripts/UI/InfoPanel.cs" id="5_info"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -118,6 +119,7 @@ size_flags_vertical = 3
 [node name="InfoPanel" type="PanelContainer" parent="SafeMargin/VBox"]
 visible = false
 layout_mode = 2
+script = ExtResource("5_info")
 
 [node name="InfoVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoPanel"]
 layout_mode = 2
@@ -134,6 +136,18 @@ text = "状态"
 [node name="ValueLabel" type="Label" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
 layout_mode = 2
 text = "数值"
+
+[node name="InfoProgress" type="ProgressBar" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+visible = false
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+show_percentage = false
+
+[node name="InfoActionButton" type="Button" parent="SafeMargin/VBox/InfoPanel/InfoVBox"]
+visible = false
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+text = "开工"
 
 [node name="ActionBar" type="PanelContainer" parent="SafeMargin/VBox"]
 layout_mode = 2

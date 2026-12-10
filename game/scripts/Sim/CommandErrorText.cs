@@ -29,6 +29,17 @@ public static class CommandErrorText
             CommandError.NotEnoughStock => result.Required > 0
                 ? $"库存不够，还差 {result.Required}"
                 : "库存不够",
+            CommandError.BuildingRequired => "缺少对应建筑",
+            CommandError.MissingIngredient => result.Required > 0
+                ? $"原料不够，还差 {result.Required}"
+                : "原料不够",
+            CommandError.InvalidRecipe => "配方不可用",
+            CommandError.RecipeLocked => "配方未解锁或加工坊正忙",
+            CommandError.NoAnimals => "没有这种动物的存栏",
+            CommandError.FeedNotConfigured => "这种动物不需要喂食",
+            CommandError.MissingFeed => result.Required > 0
+                ? $"饲料不够，还差 {result.Required}"
+                : "饲料不够",
             CommandError.InvalidSpeed => "这个速度档不可用",
             _ => $"操作失败（错误码 {(int)result.Error}）",
         };

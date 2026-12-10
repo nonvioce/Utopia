@@ -50,9 +50,6 @@ public partial class Hud : Control
     private Label _weatherLabel = null!;
     private Label _seasonLabel = null!;
     private Label _noticeLabel = null!;
-    private Label _infoTitle = null!;
-    private Label _infoState = null!;
-    private Label _infoValue = null!;
     private Label _seedTitle = null!;
     private WeatherIcon _weatherIcon = null!;
     private Button _speedButton = null!;
@@ -70,7 +67,7 @@ public partial class Hud : Control
     private WarehousePanel _warehouse = null!;
     private Control _seedPanel = null!;
     private GridContainer _seedGrid = null!;
-    private PanelContainer _infoPanel = null!;
+    private InfoPanel _infoPanel = null!;
     private Control _systemOverlay = null!;
     private Label _systemTitle = null!;
     private Label _systemInfo = null!;
@@ -78,7 +75,6 @@ public partial class Hud : Control
     private Button _loadButton = null!;
     private Button _closeButton = null!;
     private SimHost _host = null!;
-    private WorldRoot _world = null!;
     private ButtonGroup _tabGroup = new();
     private BottomMode _mode = BottomMode.Action;
     private int _selectedPlot;
@@ -101,6 +97,22 @@ public partial class Hud : Control
 
     public bool SystemPanelOpen => _systemOverlay.Visible;
 
+    public bool InfoPanelVisible => _infoPanel.Visible;
+
+    public bool BuildingPanelOpen => _infoPanel.BuildingOpen;
+
+    public bool AnimalPanelOpen => _infoPanel.AnimalOpen;
+
+    public bool PlotPanelOpen => _infoPanel.PlotOpen;
+
+    public bool InfoProgressVisible => _infoPanel.ProgressVisible;
+
+    public bool InfoActionVisible => _infoPanel.ActionVisible;
+
+    public bool InfoActionDisabled => _infoPanel.ActionDisabled;
+
+    public string InfoActionText => _infoPanel.ActionText;
+
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
@@ -110,10 +122,7 @@ public partial class Hud : Control
         _weatherIcon = GetNode<WeatherIcon>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherIcon");
         _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonLabel");
         _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
-        _infoPanel = GetNode<PanelContainer>("SafeMargin/VBox/InfoPanel");
-        _infoTitle = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/TitleLabel");
-        _infoState = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/StateLabel");
-        _infoValue = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/ValueLabel");
+        _infoPanel = GetNode<InfoPanel>("SafeMargin/VBox/InfoPanel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
@@ -139,6 +148,7 @@ public partial class Hud : Control
 
         ApplyTheme();
         _infoPanel.Visible = false;
+        _infoPanel.ActionRequested += action => EmitSignal(SignalName.ActionRequested, action);
         _warehouse.Visible = false;
         _seedPanel.Visible = false;
         _systemOverlay.Visible = false;
@@ -183,7 +193,6 @@ public partial class Hud : Control
     public void Bind(SimHost host, WorldRoot world)
     {
         _host = host;
-        _world = world;
 
         _cropIds.Clear();
         IContentTable<CropDef> crops = host.Simulation.Content.Crops;
@@ -200,6 +209,7 @@ public partial class Hud : Control
             _currentCropId = _cropIds[0];
         }
 
+        _infoPanel.Bind(host, world);
         _warehouse.Bind(host);
         _warehouse.Refresh();
         BuildSeedGrid();
@@ -256,38 +266,36 @@ public partial class Hud : Control
 
     public void ShowPlot(PlotInfo info)
     {
-        if (info.IsEmpty)
-        {
-            _selectedPlot = 0;
-            _infoPanel.Visible = false;
-            UpdateButtons();
-            return;
-        }
+        _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
+        _infoPanel.ShowPlot(info);
+        UpdateButtons();
+    }
 
-        _selectedPlot = info.PlotValue;
-        _infoPanel.Visible = true;
-        _infoTitle.Text = $"地块 ({info.X},{info.Y}) · {info.CropName}";
-        if (!info.HasCrop)
-        {
-            _infoState.Text = info.Fallowed ? "空地 · 撂荒" : "空地 · 可播种";
-            _infoValue.Text = "选择作物后点「播种」";
-        }
-        else
-        {
-            string mature = info.Mature ? " · 已成熟" : string.Empty;
-            _infoState.Text = $"阶段 {info.Stage + 1}/{info.StageCount}{mature} · 水分 {info.Water}";
-            _infoValue.Text = $"预计 {info.HarvestUnits} 单位 · 约 {info.SellValue} 金";
-        }
+    /// <summary>建筑信息条：委托给 InfoPanel，Hud 只负责底栏地块按钮状态。</summary>
+    public void ShowBuilding(BuildingInfo info)
+    {
+        _selectedPlot = 0;
+        _infoPanel.ShowBuilding(info);
+        UpdateButtons();
+    }
 
+    /// <summary>动物信息条：委托给 InfoPanel，Hud 只负责底栏地块按钮状态。</summary>
+    public void ShowAnimal(AnimalInfo info)
+    {
+        _selectedPlot = 0;
+        _infoPanel.ShowAnimal(info);
         UpdateButtons();
     }
 
     public void ClearSelection()
     {
         _selectedPlot = 0;
-        _infoPanel.Visible = false;
+        _infoPanel.Clear();
         UpdateButtons();
     }
+
+    /// <summary>smoke/演示用：走与点击按钮完全相同的信号链路。</summary>
+    public void PressInfoAction() => _infoPanel.PressAction();
 
     public void ShowNotice(string text)
     {
@@ -314,10 +322,7 @@ public partial class Hud : Control
         }
 
         UpdateButtons();
-        if (_selectedPlot != 0 && _world is not null)
-        {
-            ShowPlot(_world.GetPlotInfo(_selectedPlot));
-        }
+        _infoPanel.OnTicked();
 
         if (_mode == BottomMode.Warehouse && tick % 20 == 0)
         {
@@ -645,7 +650,7 @@ public partial class Hud : Control
         foreach (Label label in new[]
         {
             _goldLabel, _dateLabel, _weatherLabel, _seasonLabel,
-            _infoTitle, _infoState, _infoValue, _seedTitle, _systemTitle, _systemInfo,
+            _seedTitle, _systemTitle, _systemInfo,
         })
         {
             label.AddThemeColorOverride("font_color", text);
@@ -685,6 +690,7 @@ public partial class Hud : Control
         _actionTab.AddThemeFontSizeOverride("font_size", 26);
         _warehouseTab.AddThemeFontSizeOverride("font_size", 26);
         _seedTab.AddThemeFontSizeOverride("font_size", 26);
+        _infoPanel.ApplyStyles();
         _warehouse.ApplyStyles();
     }
 

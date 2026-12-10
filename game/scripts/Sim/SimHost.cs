@@ -72,7 +72,13 @@ public partial class SimHost : Node
     public delegate void WorkerAteLunchEventHandler(int workerId);
 
     [Signal]
+    public delegate void FactoryJobStartedEventHandler(int jobId, int recipeHandle);
+
+    [Signal]
     public delegate void FactoryJobCompletedEventHandler(int cropHandle, int units);
+
+    [Signal]
+    public delegate void AnimalsFedEventHandler(int animalHandle, int animals, int feedUnits);
 
     [Signal]
     public delegate void NoticeEventHandler(string text);
@@ -133,6 +139,16 @@ public partial class SimHost : Node
 
     public bool TrySell(string cropId, int units) =>
         Run(new SellCrop(cropId, units));
+
+    public bool TryStartFactoryJob(string recipeId) =>
+        Run(new StartFactoryJob(recipeId));
+
+    public bool TryFeedAnimals(string animalId) =>
+        Run(new FeedAnimals(animalId));
+
+    public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
+
+    public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
 
     public bool CanPlant(int plotValue, string cropId) => Can(new PlantCrop(new EntityId(plotValue), cropId));
 
@@ -293,9 +309,20 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.WorkerAteLunch, lunch.Worker.Value);
                     break;
 
+                case Funfun.Sim.Events.FactoryJobStarted started:
+                    EmitSignal(SignalName.FactoryJobStarted, started.Job.Value, started.RecipeHandle);
+                    EmitSignal(SignalName.Notice, "开工 " + RecipeName(started.RecipeHandle));
+                    break;
+
                 case Funfun.Sim.Events.FactoryJobCompleted factory:
                     EmitSignal(SignalName.FactoryJobCompleted, factory.CropHandle, factory.Units);
                     EmitSignal(SignalName.Notice, "加工完成 +" + factory.Units + " " + CropName(factory.CropHandle));
+                    break;
+
+                case Funfun.Sim.Events.AnimalsFed fed:
+                    EmitSignal(SignalName.AnimalsFed, fed.AnimalHandle, fed.Animals, fed.FeedUnits);
+                    EmitSignal(SignalName.Notice, "喂食 " + fed.Animals + " 头 · 消耗 "
+                        + fed.FeedUnits + " " + FeedName(fed.AnimalHandle));
                     break;
 
                 case Funfun.Sim.Events.DisasterStarted disaster:
@@ -318,6 +345,30 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Crops.Contains(cropHandle)
             ? _sim.Content.Crops[cropHandle].Name
             : "作物";
+    }
+
+    private string RecipeName(int recipeHandle)
+    {
+        return _sim is not null && _sim.Content.FactoryRecipes.Contains(recipeHandle)
+            ? _sim.Content.FactoryRecipes[recipeHandle].Name
+            : "加工";
+    }
+
+    private string FeedName(int animalHandle)
+    {
+        if (_sim is null || !_sim.Content.Animals.Contains(animalHandle))
+        {
+            return "饲料";
+        }
+
+        string feed = _sim.Content.Animals[animalHandle].FeedCrop;
+        if (string.IsNullOrEmpty(feed) || !_sim.Content.Crops.TryGet(feed, out CropDef? definition, out _)
+            || definition is null)
+        {
+            return "饲料";
+        }
+
+        return definition.Name;
     }
 
     private void UpdateSingletons(bool force)
