@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
 [ext_resource type="Script" path="res://scripts/UI/WeatherIcon.cs" id="3_weather"]
+[ext_resource type="Script" path="res://scripts/UI/WarehousePanel.cs" id="4_warehouse"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -212,10 +213,26 @@ anchors_preset = 10
 anchor_right = 1.0
 grow_horizontal = 2
 theme_override_constants/separation = 8
+script = ExtResource("4_warehouse")
 
-[node name="WarehouseTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
+[node name="WarehouseHeader" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WarehouseTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "仓库"
+
+[node name="SellOneButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
+custom_minimum_size = Vector2(120, 56)
+layout_mode = 2
+text = "卖 1"
+
+[node name="SellAllButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
+custom_minimum_size = Vector2(120, 56)
+layout_mode = 2
+text = "卖光"
 
 [node name="WarehouseGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2

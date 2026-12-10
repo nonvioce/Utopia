@@ -30,6 +30,9 @@ public partial class Hud : Control
     [Signal]
     public delegate void PauseRequestedEventHandler(bool paused);
 
+    [Signal]
+    public delegate void SellRequestedEventHandler(string cropId, int units);
+
     private readonly List<string> _cropIds = new();
     private readonly Queue<string> _notices = new();
 
@@ -41,7 +44,6 @@ public partial class Hud : Control
     private Label _infoTitle = null!;
     private Label _infoState = null!;
     private Label _infoValue = null!;
-    private Label _warehouseTitle = null!;
     private Label _seedTitle = null!;
     private WeatherIcon _weatherIcon = null!;
     private Button _speedButton = null!;
@@ -55,9 +57,8 @@ public partial class Hud : Control
     private Button _warehouseTab = null!;
     private Button _seedTab = null!;
     private Control _actionRow = null!;
-    private Control _warehousePanel = null!;
+    private WarehousePanel _warehouse = null!;
     private Control _seedPanel = null!;
-    private GridContainer _warehouseGrid = null!;
     private GridContainer _seedGrid = null!;
     private PanelContainer _infoPanel = null!;
     private SimHost _host = null!;
@@ -78,7 +79,7 @@ public partial class Hud : Control
 
     public string CurrentNotice => _noticeCurrent;
 
-    public bool WarehouseOpen => _warehousePanel.Visible;
+    public bool WarehouseOpen => _warehouse.Visible;
 
     public bool SeedPanelOpen => _seedPanel.Visible;
 
@@ -98,11 +99,9 @@ public partial class Hud : Control
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
-        _warehousePanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
+        _warehouse = GetNode<WarehousePanel>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
         _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel");
-        _warehouseGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseGrid");
         _seedGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedGrid");
-        _warehouseTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseTitle");
         _seedTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedTitle");
         _currentSeedButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/CurrentSeedButton");
         _plantButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/PlantButton");
@@ -115,7 +114,7 @@ public partial class Hud : Control
 
         ApplyTheme();
         _infoPanel.Visible = false;
-        _warehousePanel.Visible = false;
+        _warehouse.Visible = false;
         _seedPanel.Visible = false;
 
         _tabGroup.AllowUnpress = false;
@@ -132,6 +131,7 @@ public partial class Hud : Control
         _waterButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "water");
         _harvestButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "harvest");
         _sellButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "sell");
+        _warehouse.SellRequested += (cropId, units) => EmitSignal(SignalName.SellRequested, cropId, units);
         _speedButton.Pressed += OnSpeedPressed;
         _pauseButton.Pressed += OnPausePressed;
     }
@@ -170,6 +170,7 @@ public partial class Hud : Control
             _currentCropId = _cropIds[0];
         }
 
+        _warehouse.Bind(host);
         BuildSeedGrid();
         UpdateSeedButton();
         SetSpeed(host.Simulation.Speed);
@@ -301,6 +302,8 @@ public partial class Hud : Control
 
     public string CurrentCropId => _currentCropId;
 
+    public string SelectedWarehouseCropId => _warehouse.SelectedCropId;
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo)
@@ -331,7 +334,7 @@ public partial class Hud : Control
     {
         _mode = mode;
         _actionRow.Visible = mode == BottomMode.Action;
-        _warehousePanel.Visible = mode == BottomMode.Warehouse;
+        _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;
         _actionTab.ButtonPressed = mode == BottomMode.Action;
         _warehouseTab.ButtonPressed = mode == BottomMode.Warehouse;
@@ -339,66 +342,18 @@ public partial class Hud : Control
 
         if (mode == BottomMode.Warehouse)
         {
-            RefreshWarehouse();
+            _warehouse.Refresh();
         }
     }
 
-    private void RefreshWarehouse()
-    {
-        ClearChildren(_warehouseGrid);
-        if (_host is null)
-        {
-            return;
-        }
+    /// <summary>仓库子面板入口：Main/smoke 只通过 Hud 调，不直接摸子节点。</summary>
+    public void RefreshWarehouse() => _warehouse.Refresh();
 
-        IContentTable<CropDef> crops = _host.Simulation.Content.Crops;
-        for (int i = 0; i < crops.Count; i++)
-        {
-            CropDef definition = crops[i];
-            int units = _host.Simulation.Rules.Inventory.CountUnits(i);
-            _warehouseGrid.AddChild(MakeItemCell(definition, units));
-        }
-    }
+    public void SelectWarehouseCrop(string cropId) => _warehouse.SelectCrop(cropId);
 
-    private Control MakeItemCell(CropDef definition, int units)
-    {
-        // 固定高度，保证「操作/仓库/种子」三块面板切换时底栏不改变高度。
-        var cell = new VBoxContainer
-        {
-            CustomMinimumSize = new Vector2(108, 108),
-            Alignment = BoxContainer.AlignmentMode.Center,
-        };
+    public void SellSelected(int units) => _warehouse.SellSelected(units);
 
-        var icon = new TextureRect
-        {
-            Texture = ResourceCatalog.Instance.CropIcon(definition),
-            CustomMinimumSize = new Vector2(52, 52),
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-        };
-        cell.AddChild(icon);
-
-        var name = new Label
-        {
-            Text = definition.Name,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.Off,
-        };
-        name.AddThemeFontSizeOverride("font_size", 22);
-        cell.AddChild(name);
-
-        var count = new Label
-        {
-            Text = "×" + units,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        count.AddThemeFontSizeOverride("font_size", 24);
-        count.AddThemeColorOverride("font_color", units > 0
-            ? new Color(1f, 0.9f, 0.55f)
-            : new Color(0.72f, 0.68f, 0.62f));
-        cell.AddChild(count);
-        return cell;
-    }
+    public int SelectedWarehouseStock() => _warehouse.SelectedStock();
 
     private void BuildSeedGrid()
     {
@@ -623,7 +578,7 @@ public partial class Hud : Control
         foreach (Label label in new[]
         {
             _goldLabel, _dateLabel, _weatherLabel, _seasonLabel,
-            _infoTitle, _infoState, _infoValue, _warehouseTitle, _seedTitle,
+            _infoTitle, _infoState, _infoValue, _seedTitle,
         })
         {
             label.AddThemeColorOverride("font_color", text);
@@ -634,14 +589,14 @@ public partial class Hud : Control
 
         // 顶栏比底栏多留一圈内边距，Logo 与统计行都不贴边。
         GetNode<PanelContainer>("SafeMargin/VBox/TopBar")
-            .AddThemeStyleboxOverride("panel", MakePanelStyle(30, 20, 30, 20));
+            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(30, 20, 30, 20));
         foreach (PanelContainer panel in new[]
         {
             _infoPanel,
             GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
         })
         {
-            panel.AddThemeStyleboxOverride("panel", MakePanelStyle(24, 16, 24, 16));
+            panel.AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(24, 16, 24, 16));
         }
 
         foreach (Button button in new[]
@@ -650,12 +605,13 @@ public partial class Hud : Control
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab,
         })
         {
-            ApplyButtonStyle(button);
+            UiStyles.ApplyButtonStyle(button);
         }
 
         _actionTab.AddThemeFontSizeOverride("font_size", 26);
         _warehouseTab.AddThemeFontSizeOverride("font_size", 26);
         _seedTab.AddThemeFontSizeOverride("font_size", 26);
+        _warehouse.ApplyStyles();
     }
 
     /// <summary>
@@ -672,56 +628,4 @@ public partial class Hud : Control
         return (top, bottom);
     }
 
-    private static StyleBoxTexture MakePanelStyle(
-        int left = 24,
-        int top = 14,
-        int right = 24,
-        int bottom = 14)
-    {
-        return new StyleBoxTexture
-        {
-            Texture = ResourceCatalog.Instance.Panel,
-            TextureMarginLeft = 6,
-            TextureMarginTop = 6,
-            TextureMarginRight = 6,
-            TextureMarginBottom = 6,
-            ContentMarginLeft = left,
-            ContentMarginTop = top,
-            ContentMarginRight = right,
-            ContentMarginBottom = bottom,
-        };
-    }
-
-    private static void ApplyButtonStyle(Button button)
-    {
-        button.AddThemeFontSizeOverride("font_size", 30);
-        button.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
-        // 禁用态也要能读清：底色别压太暗，文字保持接近实色而不是半透明灰。
-        button.AddThemeColorOverride("font_disabled_color", new Color(0.24f, 0.17f, 0.11f, 0.92f));
-        button.AddThemeStyleboxOverride("normal", MakeButtonBox(new Color(0.93f, 0.78f, 0.55f)));
-        button.AddThemeStyleboxOverride("hover", MakeButtonBox(new Color(1f, 0.86f, 0.62f)));
-        button.AddThemeStyleboxOverride("pressed", MakeButtonBox(new Color(0.82f, 0.66f, 0.44f)));
-        button.AddThemeStyleboxOverride("disabled", MakeButtonBox(new Color(0.78f, 0.70f, 0.61f)));
-    }
-
-    private static StyleBoxFlat MakeButtonBox(Color color)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = color,
-            BorderColor = new Color(0.35f, 0.22f, 0.13f),
-            BorderWidthLeft = 2,
-            BorderWidthTop = 2,
-            BorderWidthRight = 2,
-            BorderWidthBottom = 3,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            ContentMarginLeft = 12,
-            ContentMarginTop = 8,
-            ContentMarginRight = 12,
-            ContentMarginBottom = 8,
-        };
-    }
 }

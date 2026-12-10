@@ -14,6 +14,7 @@ animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=13
+noticesAdded=3 queue=15
 warehousePanel=True seedPanel=True actionPanel=True
+warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
 result=PASS

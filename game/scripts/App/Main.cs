@@ -163,6 +163,7 @@ public partial class Main : Node
 
         _world.PlotSelected += OnPlotSelected;
         _hud.ActionRequested += OnActionRequested;
+        _hud.SellRequested += OnSellRequested;
         _hud.SpeedRequested += _simHost.RequestSpeed;
         _hud.PauseRequested += _simHost.SetPaused;
     }
@@ -192,6 +193,15 @@ public partial class Main : Node
         else
         {
             _hud.ShowPlot(_world.GetPlotInfo(plotId));
+        }
+    }
+
+    /// <summary>仓库面板发起的卖货：执行成功后立刻刷新库存与估值，不等下一次 Ticked 对账。</summary>
+    private void OnSellRequested(string cropId, int units)
+    {
+        if (_simHost.TrySell(cropId, units))
+        {
+            _hud.RefreshWarehouse();
         }
     }
 
@@ -279,6 +289,42 @@ public partial class Main : Node
 
         _hud.OpenWarehouse();
         bool warehouseOpen = _hud.WarehouseOpen;
+
+        // 仓库卖货：选中番茄 → 卖 1 → 卖光；库存与金币差额必须和 Rules 的预估一致，
+        // 证明表现层没有自己算价格、也没有绕开 SellCrop 改库存。
+        bool sellOk = false;
+        int soldUnits = 0;
+        long soldGold = 0;
+        long soldExpected = 0;
+        if (sim.Content.Crops.TryGetHandle("tomato", out int tomatoHandle)
+            && sim.World.TryFirst<Wallet>(out EntityId walletEntity))
+        {
+            long goldBefore = sim.World.Get<Wallet>(walletEntity).Gold;
+            int stockBefore = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            _hud.SelectWarehouseCrop("tomato");
+            bool selectedOk = _hud.SelectedWarehouseCropId == "tomato";
+            long priceOne = sim.Rules.Price.SellValue(tomatoHandle, 1);
+            _hud.SellSelected(1);
+            int stockAfterOne = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            long priceRest = sim.Rules.Price.SellValue(tomatoHandle, stockAfterOne);
+            if (stockAfterOne > 0)
+            {
+                _hud.SellSelected(stockAfterOne);
+            }
+
+            int stockAfter = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            long goldAfter = sim.World.Get<Wallet>(walletEntity).Gold;
+            soldUnits = stockBefore - stockAfter;
+            soldGold = goldAfter - goldBefore;
+            soldExpected = priceOne + (stockAfterOne > 0 ? priceRest : 0);
+            sellOk = selectedOk
+                && stockBefore > 0
+                && stockAfter == 0
+                && soldUnits == stockBefore
+                && soldGold == soldExpected
+                && _hud.SelectedWarehouseCropId == "tomato";
+        }
+
         _hud.OpenSeeds();
         bool seedOpen = _hud.SeedPanelOpen && !_hud.WarehouseOpen;
         _hud.OpenActions();
@@ -311,6 +357,7 @@ public partial class Main : Node
             && noticesAdded == 3
             && noticeQueued
             && warehouseOpen
+            && sellOk
             && seedOpen
             && actionOpen;
 
@@ -336,6 +383,8 @@ public partial class Main : Node
             + "barnSlots=" + barnSlots + "\n"
             + "noticesAdded=" + noticesAdded + " queue=" + _hud.NoticeQueueLength + "\n"
             + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
+            + "warehouseSell: crop=tomato sold=" + soldUnits + " gold=" + soldGold
+            + " expected=" + soldExpected + " sellOk=" + sellOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
@@ -430,6 +479,22 @@ public partial class Main : Node
                 _hud.OpenWarehouse();
                 return;
 
+            case "sold":
+                // 截图证据：选中番茄卖光，画面同时能看到卖货提示、库存归零与金币变化。
+                AdvanceToDaytime(sim);
+                _hud.OpenWarehouse();
+                if (sim.Content.Crops.TryGetHandle("tomato", out int tomatoHandle))
+                {
+                    _hud.SelectWarehouseCrop("tomato");
+                    int units = sim.Rules.Inventory.CountUnits(tomatoHandle);
+                    if (units > 0)
+                    {
+                        _hud.SellSelected(units);
+                    }
+                }
+
+                return;
+
             case "seeds":
                 AdvanceToDaytime(sim);
                 _hud.OpenSeeds();
@@ -447,7 +512,7 @@ public partial class Main : Node
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / seeds / nightrain）");
+                    + "（支持 select / mature / warehouse / sold / seeds / nightrain）");
                 return;
         }
     }
@@ -508,7 +573,7 @@ public partial class Main : Node
     /// 中文字形 + 竖屏布局自检。任何一项失败都以非 0 退出码结束，让 CI 直接红。
     /// 只检查本项目 HUD/提示实际用到的字符，不做泛化的字体覆盖报告。
     /// </summary>
-    private void RunFontCheckAndQuit(ISimulation sim)
+    private async void RunFontCheckAndQuit(ISimulation sim)
     {
         bool ok = true;
         var report = new StringBuilder();
@@ -598,6 +663,26 @@ public partial class Main : Node
             ok = false;
         }
 
+        // 仓库面板：Header + 两行格子必须落在固定 258 高的 PanelBody 内，
+        // 新增的卖货按钮不能被顶出底栏，也不能把底栏撑高挤掉主画面。
+        _hud.OpenWarehouse();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control panelBody = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
+        Control warehousePanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
+        Control sellAllButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader/SellAllButton");
+        float panelBodyBottom = panelBody.GlobalPosition.Y + panelBody.Size.Y;
+        float warehouseBottom = warehousePanel.GlobalPosition.Y + warehousePanel.Size.Y;
+        bool warehouseFits = warehousePanel.Size.Y > 0f && warehouseBottom <= panelBodyBottom + 0.5f;
+        bool sellButtonsInside = sellAllButton.Size.Y > 0f
+            && sellAllButton.GlobalPosition.Y + sellAllButton.Size.Y <= actionBarBottom + 0.5f;
+        if (!warehouseFits || !sellButtonsInside)
+        {
+            ok = false;
+        }
+
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
         float coveredHeight = _world.WorldRect.Size.Y * zoom;
@@ -626,6 +711,7 @@ public partial class Main : Node
             + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
             + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk
             + " title_inside=" + titleInside + " layers_ok=" + layersOk
+            + " warehouse_fits=" + warehouseFits + " sell_buttons_inside=" + sellButtonsInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -637,6 +723,7 @@ public partial class Main : Node
     {
         var sample = new StringBuilder();
         sample.Append("金币天气速度继续暂停地块空地可播种撂荒选择作物后点播种阶段已成熟水分预计单位约金浇水收获卖");
+        sample.Append("卖出估值选中单价卖光仓库");
         sample.Append("没有这个内容目标不存在参数不对不够还差这不是可耕种的地块这块地在撂荒已经有作物了工人正在这块地上作业");
         sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
         sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");

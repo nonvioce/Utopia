@@ -1,0 +1,61 @@
+using Funfun.Game.Assets;
+using Godot;
+
+namespace Funfun.Game.UI;
+
+/// <summary>HUD 与子面板共用的小样式工厂；只组装 Godot 样式资源，不碰游戏状态。</summary>
+internal static class UiStyles
+{
+    public static void ApplyButtonStyle(Button button)
+    {
+        button.AddThemeFontSizeOverride("font_size", 30);
+        button.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
+        // 禁用态也要能读清：底色别压太暗，文字保持接近实色而不是半透明灰。
+        button.AddThemeColorOverride("font_disabled_color", new Color(0.24f, 0.17f, 0.11f, 0.92f));
+        button.AddThemeStyleboxOverride("normal", MakeButtonBox(new Color(0.93f, 0.78f, 0.55f)));
+        button.AddThemeStyleboxOverride("hover", MakeButtonBox(new Color(1f, 0.86f, 0.62f)));
+        button.AddThemeStyleboxOverride("pressed", MakeButtonBox(new Color(0.82f, 0.66f, 0.44f)));
+        button.AddThemeStyleboxOverride("disabled", MakeButtonBox(new Color(0.78f, 0.70f, 0.61f)));
+    }
+
+    public static StyleBoxFlat MakeButtonBox(Color color)
+    {
+        return new StyleBoxFlat
+        {
+            BgColor = color,
+            BorderColor = new Color(0.35f, 0.22f, 0.13f),
+            BorderWidthLeft = 2,
+            BorderWidthTop = 2,
+            BorderWidthRight = 2,
+            BorderWidthBottom = 3,
+            CornerRadiusTopLeft = 10,
+            CornerRadiusTopRight = 10,
+            CornerRadiusBottomLeft = 10,
+            CornerRadiusBottomRight = 10,
+            ContentMarginLeft = 12,
+            ContentMarginTop = 8,
+            ContentMarginRight = 12,
+            ContentMarginBottom = 8,
+        };
+    }
+
+    public static StyleBoxTexture MakePanelStyle(
+        int left = 24,
+        int top = 14,
+        int right = 24,
+        int bottom = 14)
+    {
+        return new StyleBoxTexture
+        {
+            Texture = ResourceCatalog.Instance.Panel,
+            TextureMarginLeft = 6,
+            TextureMarginTop = 6,
+            TextureMarginRight = 6,
+            TextureMarginBottom = 6,
+            ContentMarginLeft = left,
+            ContentMarginTop = top,
+            ContentMarginRight = right,
+            ContentMarginBottom = bottom,
+        };
+    }
+}

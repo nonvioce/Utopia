@@ -264,6 +264,10 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.CropDied, died.Plot.Value, died.CropHandle, (int)died.Cause);
                     break;
 
+                case Funfun.Sim.Events.CropSold sold:
+                    EmitSignal(SignalName.Notice, "卖出 " + sold.Units + " 单位 +" + sold.Gold + " 金");
+                    break;
+
                 case Funfun.Sim.Events.VisitorArrived arrived:
                     EmitSignal(SignalName.VisitorArrived, arrived.Visitor.Value, arrived.VisitorIndex, arrived.Satisfaction);
                     break;
