@@ -45,9 +45,10 @@ public partial class AnimalLayerView : Node
             view.Configure(
                 assets.AnimalTexture(definition.Id),
                 assets.AnimalFrameSize(definition.Id),
+                baselinePx: assets.AnimalBaselinePx(definition.Id),
                 walkRow: 0,
                 frameCount: 1,
-                scale: 0.75f,
+                scale: WorldMetrics.Scale,
                 animate: false);
             view.SetTarget(CellCenter(at), instant: true);
             _views[entity.Value] = view;

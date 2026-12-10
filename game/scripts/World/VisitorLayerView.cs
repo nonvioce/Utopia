@@ -86,9 +86,10 @@ public partial class VisitorLayerView : Node
         view.Configure(
             ResourceCatalog.Instance.VisitorSheet(id),
             ResourceCatalog.ActorFrameSize,
+            baselinePx: ResourceCatalog.ActorBaselinePx,
             walkRow: 1,
             frameCount: 6,
-            scale: 0.75f,
+            scale: WorldMetrics.Scale,
             animate: true);
         view.SetTarget(Feet(visitor.GridX, visitor.GridY), instant);
         _views[id] = view;

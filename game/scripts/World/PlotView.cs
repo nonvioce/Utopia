@@ -29,7 +29,7 @@ public partial class PlotView : Node2D
     {
         _entity = entity;
         _sim = sim;
-        float scale = cellSize / 16f;
+        float scale = WorldMetrics.Scale;
         _base.Scale = new Vector2(scale, scale);
         _highlight.Points = new Vector2[]
         {

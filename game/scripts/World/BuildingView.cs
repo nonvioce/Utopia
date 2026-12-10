@@ -20,9 +20,10 @@ public partial class BuildingView : Node2D
         _progress.AddThemeStyleboxOverride("fill", MakeBar(new Color(1f, 0.78f, 0.3f)));
     }
 
-    public void Configure(Texture2D texture, float cellSize, int widthCells)
+    /// <summary>贴图已裁到内容区域、按统一比例尺缩放；节点原点就是建筑落地点。</summary>
+    public void Configure(Texture2D texture)
     {
-        float scale = widthCells * cellSize / Mathf.Max(1f, texture.GetWidth());
+        float scale = WorldMetrics.Scale;
         float width = texture.GetWidth() * scale;
         float height = texture.GetHeight() * scale;
         _sprite.Texture = texture;

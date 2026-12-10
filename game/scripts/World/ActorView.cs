@@ -15,6 +15,7 @@ public partial class ActorView : Node2D
     private Sprite2D _sprite = null!;
     private Texture2D? _sheet;
     private Vector2I _frameSize = new(64, 64);
+    private int _baselinePx = 41;
     private int _walkRow;
     private int _frameCount = 6;
     private int _frame;
@@ -32,10 +33,14 @@ public partial class ActorView : Node2D
         _sprite.Centered = false;
     }
 
-    /// <summary>配置一张角色图集；walkRow 为行走动画所在行，frameCount 为列数。</summary>
+    /// <summary>
+    /// 配置一张角色图集；walkRow 为行走动画所在行，frameCount 为列数，
+    /// baselinePx 是帧内「脚底」到帧顶的源图像素（帧有透明留白，不能按帧高对齐）。
+    /// </summary>
     public void Configure(
         Texture2D sheet,
         Vector2I frameSize,
+        int baselinePx,
         int walkRow,
         int frameCount,
         float scale,
@@ -43,6 +48,7 @@ public partial class ActorView : Node2D
     {
         _sheet = sheet;
         _frameSize = frameSize;
+        _baselinePx = baselinePx;
         _walkRow = walkRow;
         _frameCount = Mathf.Max(1, frameCount);
         _scale = scale;
@@ -134,6 +140,6 @@ public partial class ActorView : Node2D
                 _frameSize.Y),
         };
         _sprite.Scale = new Vector2(_scale, _scale);
-        _sprite.Position = new Vector2(-_frameSize.X * _scale * 0.5f, -_frameSize.Y * _scale);
+        _sprite.Position = new Vector2(-_frameSize.X * _scale * 0.5f, -_baselinePx * _scale);
     }
 }

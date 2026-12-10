@@ -11,6 +11,7 @@ public sealed class ResourceCatalog
     public static ResourceCatalog Instance { get; } = new();
 
     private readonly Dictionary<string, Texture2D> _cache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Texture2D> _buildingCache = new(StringComparer.Ordinal);
 
     private ResourceCatalog()
     {
@@ -116,6 +117,15 @@ public sealed class ResourceCatalog
         };
     }
 
+    private static AtlasTexture Crop(Texture2D atlas, int x, int y, int width, int height)
+    {
+        return new AtlasTexture
+        {
+            Atlas = atlas,
+            Region = new Rect2(x, y, width, height),
+        };
+    }
+
     public Texture2D FarmlandTile => Region(Farmland, 1, 1);
 
     public Texture2D FarmlandWetTile => Region(FarmlandWet, 1, 1);
@@ -126,7 +136,8 @@ public sealed class ResourceCatalog
 
     public AtlasTexture GoldIcon => Region(ResourceIcons, 4, 1);
 
-    public AtlasTexture TreeSprite => Region(Tree, 1, 0, 32);
+    // 树图集 96×64：第 1 行才是完整树冠，第 0 行是裁掉的碎片。
+    public AtlasTexture TreeSprite => Region(Tree, 1, 1, 32);
 
     public AtlasTexture FlowerSprite => Region(Flowers, 0, 0);
 
@@ -188,25 +199,57 @@ public sealed class ResourceCatalog
         _ => null,
     };
 
-    /// <summary>内容 id → 建筑整图。未知 id 返回谷仓，避免出现空贴图。</summary>
-    public Texture2D BuildingTexture(string id) => id switch
+    /// <summary>
+    /// 内容 id → 建筑贴图。只裁内容区域（去掉源图透明留白），
+    /// 缩放统一由 <see cref="Funfun.Game.World.WorldMetrics.Scale"/> 决定，不在这里适配占地。
+    /// 未知 id 返回谷仓，避免出现空贴图。
+    /// </summary>
+    public Texture2D BuildingTexture(string id)
     {
-        "house_a" => House,
-        "house_b" => House2,
-        "workshop" => Windmill,
-        "coop" => Coop,
-        "barn" => Barn,
-        "warehouse" => Shed,
-        "granary" => Silo,
-        "shop" => Stall,
-        _ => Barn,
-    };
+        if (_buildingCache.TryGetValue(id, out Texture2D? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        Texture2D texture = id switch
+        {
+            // 裁剪参数来自源图实际内容包围盒（Cute_Fantasy 源图 16px 一格）。
+            "house_a" => Crop(House, 13, 1, 70, 114),
+            "house_b" => Crop(House2, 13, 1, 120, 114),
+            "workshop" => ComposeWindmill(),
+            "coop" => Crop(Coop, 13, 9, 54, 117),
+            "barn" => Crop(Barn, 13, 14, 102, 117),
+            "warehouse" => Crop(Shed, 13, 6, 70, 93),
+            "granary" => Crop(Silo, 9, 8, 31, 69),
+            "shop" => Crop(Stall, 1, 10, 46, 38),
+            _ => Crop(Barn, 13, 14, 102, 117),
+        };
+        _buildingCache[id] = texture;
+        return texture;
+    }
+
+    /// <summary>
+    /// 风车源图把塔身和叶片拆成两块：塔身 (11,0,43,111)，叶片 (69,14,54,54)。
+    /// 合成一张贴图后再统一缩放，避免出现「塔边漂着一组叶片」。
+    /// </summary>
+    private Texture2D ComposeWindmill()
+    {
+        Image sheet = Windmill.GetImage();
+        Image canvas = Image.CreateEmpty(60, 118, false, Image.Format.Rgba8);
+        canvas.Fill(new Color(0f, 0f, 0f, 0f));
+        canvas.BlendRect(sheet, new Rect2I(69, 14, 54, 54), new Vector2I(3, 0));
+        canvas.BlendRect(sheet, new Rect2I(11, 0, 43, 111), new Vector2I(8, 7));
+        return ImageTexture.CreateFromImage(canvas);
+    }
 
     /// <summary>内容 id → 动物图集。</summary>
     public Texture2D AnimalTexture(string id) => id == "cow" ? Cow : Chicken;
 
-    /// <summary>动物单帧尺寸：鸡 64×64，牛 64×48。</summary>
-    public Vector2I AnimalFrameSize(string id) => id == "cow" ? new Vector2I(64, 48) : new Vector2I(64, 64);
+    /// <summary>动物单帧尺寸：两种动物图集都是 32×32 一格。</summary>
+    public Vector2I AnimalFrameSize(string id) => new(32, 32);
+
+    /// <summary>动物帧内脚底到帧顶的源图像素（帧底部有留白）。</summary>
+    public int AnimalBaselinePx(string id) => id == "cow" ? 27 : 24;
 
     /// <summary>工人图集（按实体顺序轮换，避免所有工人长得一样）。</summary>
     public Texture2D WorkerSheet(int index) => index % 2 == 0 ? Farmer : FarmerBuba;
@@ -216,6 +259,9 @@ public sealed class ResourceCatalog
 
     /// <summary>人物图集单帧尺寸。</summary>
     public static Vector2I ActorFrameSize => new(64, 64);
+
+    /// <summary>人物帧内脚底到帧顶的源图像素（帧 64 高，角色脚底在 y=41）。</summary>
+    public const int ActorBaselinePx = 41;
 
     private Texture2D LoadSheet(string path)
     {

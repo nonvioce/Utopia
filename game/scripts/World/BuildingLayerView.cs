@@ -52,13 +52,11 @@ public partial class BuildingLayerView : Node
 
             BuildingDef definition = sim.Content.Buildings[building.BuildingHandle];
             BuildingView view = Acquire();
+            // 占地来自内容表（dev 已按源图内容还原），贴图本身按统一比例尺缩放。
             view.Position = new Vector2(
                 at.X * cellSize + definition.WidthCells * cellSize * 0.5f,
                 (at.Y + definition.HeightCells) * cellSize);
-            view.Configure(
-                ResourceCatalog.Instance.BuildingTexture(definition.Id),
-                cellSize,
-                definition.WidthCells);
+            view.Configure(ResourceCatalog.Instance.BuildingTexture(definition.Id));
             _views[entity.Value] = view;
 
             if (jobByCell.TryGetValue((at.X, at.Y), out int jobId))

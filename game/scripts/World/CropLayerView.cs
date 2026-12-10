@@ -49,7 +49,7 @@ public partial class CropLayerView : Node2D
         CropDef definition = _sim.Content.Crops[crop.CropHandle];
         sprite.Texture = ResourceCatalog.Instance.CropTexture(definition, crop.Stage, crop.Mature);
         sprite.Position = new Vector2(position.X * _cellSize, position.Y * _cellSize);
-        float scale = _cellSize / 16f;
+        float scale = WorldMetrics.Scale;
         sprite.Scale = new Vector2(scale, scale);
         sprite.Modulate = crop.Mature ? new Color(1f, 1f, 0.86f) : Colors.White;
         sprite.Visible = true;

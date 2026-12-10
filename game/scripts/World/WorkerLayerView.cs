@@ -41,9 +41,10 @@ public partial class WorkerLayerView : Node
             view.Configure(
                 assets.WorkerSheet(index),
                 ResourceCatalog.ActorFrameSize,
+                baselinePx: ResourceCatalog.ActorBaselinePx,
                 walkRow: 1,
                 frameCount: 6,
-                scale: 0.75f,
+                scale: WorldMetrics.Scale,
                 animate: true);
             view.SetTarget(Feet(worker.GridX, worker.GridY), instant: true);
             _views[entity.Value] = view;
