@@ -273,14 +273,16 @@ public sealed class DevContent : IContent
 
     private static IEnumerable<BuildingDef> BuildBuildings()
     {
-        yield return Building("house_a", "住宅", 2, 2, housing: 2);
-        yield return Building("house_b", "木屋", 2, 2, housing: 1);
-        yield return Building("workshop", "加工坊", 2, 2);
-        yield return Building("coop", "鸡舍", 2, 2);
-        yield return Building("barn", "畜舍", 2, 2);
-        yield return Building("warehouse", "仓库", 2, 2);
-        yield return Building("granary", "粮仓", 1, 1);
-        yield return Building("shop", "商店", 1, 1);
+        // 占地按源图内容像素 ÷ 16 向上取整，和表现层 3 倍比例尺一致；
+        // 不要再把 6 格宽的房屋塞进 1 格。
+        yield return Building("house_a", "住宅", 5, 8, housing: 2);
+        yield return Building("house_b", "木屋", 8, 8, housing: 1);
+        yield return Building("workshop", "加工坊", 4, 8);
+        yield return Building("coop", "鸡舍", 4, 8);
+        yield return Building("barn", "畜舍", 7, 8);
+        yield return Building("warehouse", "仓库", 5, 6);
+        yield return Building("granary", "粮仓", 2, 5);
+        yield return Building("shop", "商店", 3, 3);
     }
 
     private static BuildingDef Building(string id, string name, int width, int height, int housing = 0)
@@ -374,9 +376,10 @@ public sealed class DevContent : IContent
 
     private static MapDef BuildMap()
     {
-        // 15×13：左侧 8×8 耕地，右侧放建筑，底部留出工人/游客活动区。
+        // 28×30 竖屏地图：比例接近 1080×1920 的可视区，相机 cover 后
+        // 整屏都是农场；左侧 8×8 耕地，右侧三排建筑，底部水池/畜栏/入口。
         var plots = new List<PlotSlotDef>(64);
-        for (int y = 2; y <= 9; y++)
+        for (int y = 6; y <= 13; y++)
         {
             for (int x = 2; x <= 9; x++)
             {
@@ -385,37 +388,36 @@ public sealed class DevContent : IContent
         }
 
         var roads = new List<GridPoint>();
-        for (int x = 0; x < 15; x++)
+        for (int x = 0; x < 28; x++)
         {
             roads.Add(new GridPoint(x, 0));
-            roads.Add(new GridPoint(x, 12));
+            roads.Add(new GridPoint(x, 5));
+            roads.Add(new GridPoint(x, 14));
+            roads.Add(new GridPoint(x, 18));
+            roads.Add(new GridPoint(x, 27));
+            roads.Add(new GridPoint(x, 29));
         }
 
-        for (int y = 0; y < 13; y++)
+        for (int y = 0; y < 30; y++)
         {
             roads.Add(new GridPoint(0, y));
             roads.Add(new GridPoint(10, y));
-            roads.Add(new GridPoint(14, y));
-        }
-
-        for (int x = 0; x <= 14; x++)
-        {
-            roads.Add(new GridPoint(x, 10));
-            roads.Add(new GridPoint(x, 11));
+            roads.Add(new GridPoint(27, y));
         }
 
         return new MapDef
         {
-            Width = 15,
-            Height = 13,
+            Width = 28,
+            Height = 30,
             TilesPerCell = 2,
             Plots = plots,
-            Blocks = new[] { new MapBlockDef(1, 11, 2, 1, MapBlockKind.Water) },
-            WorkerSpawn = new GridPoint(2, 10),
-            BarnDoor = new GridPoint(12, 1),
-            Garages = new[] { new GridPoint(13, 12) },
-            VisitorGate = new GridPoint(14, 12),
-            VisitorQueue = new[] { new GridPoint(13, 12), new GridPoint(12, 12), new GridPoint(11, 12) },
+            // 水池 3×2，放在畜栏上方，避开所有工作/游客路径。
+            Blocks = new[] { new MapBlockDef(3, 20, 3, 2, MapBlockKind.Water) },
+            WorkerSpawn = new GridPoint(1, 5),
+            BarnDoor = new GridPoint(18, 18),
+            Garages = new[] { new GridPoint(26, 28) },
+            VisitorGate = new GridPoint(27, 28),
+            VisitorQueue = new[] { new GridPoint(26, 28), new GridPoint(25, 28), new GridPoint(24, 28) },
             InitialRoads = roads,
         };
     }

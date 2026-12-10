@@ -435,16 +435,17 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildBuildings()
     {
+        // 右侧三排：x 是占地左上角，y 是占地顶行；具体占地见 DevContent.BuildBuildings。
         (string Id, int X, int Y)[] layout =
         {
-            ("house_a", 11, 2),
-            ("house_b", 13, 2),
-            ("coop", 11, 5),
-            ("barn", 13, 5),
-            ("warehouse", 11, 8),
-            ("workshop", 13, 8),
-            ("shop", 11, 11),
-            ("granary", 13, 11),
+            ("house_a", 11, 1),
+            ("house_b", 16, 1),
+            ("granary", 24, 1),
+            ("coop", 11, 10),
+            ("barn", 15, 10),
+            ("shop", 22, 10),
+            ("warehouse", 11, 19),
+            ("workshop", 16, 19),
         };
 
         foreach ((string id, int x, int y) in layout)
@@ -463,7 +464,7 @@ public sealed class DevSimulation : ISimulation
         {
             FactoryRecipeDef def = _content.FactoryRecipes[recipe];
             int job = _world.Create();
-            _world.Add(job, new GridPosition { X = 13, Y = 8 });
+            _world.Add(job, new GridPosition { X = 16, Y = 19 });
             _world.Add(job, new FactoryJob
             {
                 RecipeHandle = recipe,
@@ -479,13 +480,14 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildAnimals()
     {
+        // 畜栏在左下草地 x=1..5 / y=22..26，围栏由表现层按动物包围盒绘制。
         (string Id, int X, int Y)[] layout =
         {
-            ("chicken", 3, 10),
-            ("chicken", 4, 10),
-            ("chicken", 5, 10),
-            ("cow", 3, 11),
-            ("cow", 5, 11),
+            ("chicken", 2, 23),
+            ("chicken", 3, 23),
+            ("chicken", 4, 23),
+            ("cow", 2, 25),
+            ("cow", 4, 25),
         };
 
         foreach ((string id, int x, int y) in layout)
@@ -542,11 +544,12 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildWorkers()
     {
+        // 只走农田四周的道路/草地，不穿建筑、不进水池、不踩畜栏。
         GridPoint[][] paths =
         {
-            new[] { new GridPoint(2, 10), new GridPoint(2, 3), new GridPoint(9, 3), new GridPoint(9, 10), new GridPoint(2, 10) },
-            new[] { new GridPoint(4, 10), new GridPoint(4, 4), new GridPoint(7, 4), new GridPoint(7, 10), new GridPoint(4, 10) },
-            new[] { new GridPoint(6, 10), new GridPoint(6, 5), new GridPoint(8, 5), new GridPoint(8, 10), new GridPoint(6, 10) },
+            new[] { new GridPoint(1, 5), new GridPoint(10, 5), new GridPoint(10, 14), new GridPoint(1, 14), new GridPoint(1, 5) },
+            new[] { new GridPoint(1, 4), new GridPoint(10, 4), new GridPoint(10, 15), new GridPoint(1, 15), new GridPoint(1, 4) },
+            new[] { new GridPoint(0, 5), new GridPoint(10, 5), new GridPoint(10, 14), new GridPoint(0, 14), new GridPoint(0, 5) },
         };
 
         for (int i = 0; i < paths.Length; i++)
@@ -585,8 +588,8 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildVisitors()
     {
-        SpawnVisitor(14, 12, 3);
-        SpawnVisitor(13, 12, 4);
+        SpawnVisitor(27, 28, 3);
+        SpawnVisitor(26, 28, 4);
     }
 
     private void SpawnVisitor(int x, int y, int index)
@@ -611,11 +614,13 @@ public sealed class DevSimulation : ISimulation
         _visitors.Add(new VisitorAgent
         {
             Entity = new EntityId(entity),
+            // 入口 → 右侧主路 → 农田顶/底道路 → 回入口；全程道路/草地。
             Path = new[]
             {
-                new GridPoint(14, 12), new GridPoint(11, 12), new GridPoint(11, 10),
-                new GridPoint(6, 10), new GridPoint(2, 10), new GridPoint(2, 11),
-                new GridPoint(8, 11), new GridPoint(14, 12),
+                new GridPoint(27, 28), new GridPoint(27, 27), new GridPoint(10, 27),
+                new GridPoint(10, 5), new GridPoint(1, 5), new GridPoint(1, 14),
+                new GridPoint(10, 14), new GridPoint(10, 27), new GridPoint(27, 27),
+                new GridPoint(27, 28),
             },
             PathIndex = 0,
             NextMoveTick = (int)_tick + 30,
@@ -799,7 +804,7 @@ public sealed class DevSimulation : ISimulation
             agent.LastCell = cell;
 
             // 走到耕地旁边就停下来干一会儿，视图层能看到 Working/Resting 两种状态。
-            if (cell.Y <= 9 && cell.Y >= 2)
+            if (cell.Y >= 5 && cell.Y <= 14 && cell.X <= 10)
             {
                 agent.Phase = "working";
                 agent.TicksInPhase = 0;
@@ -848,7 +853,7 @@ public sealed class DevSimulation : ISimulation
         if (_visitors.Count == 0 && _tick >= _nextVisitorSpawnTick)
         {
             _nextVisitorSpawnTick = _tick + 240;
-            SpawnVisitor(14, 12, _nextVisitorIndex++);
+            SpawnVisitor(27, 28, _nextVisitorIndex++);
         }
     }
 
