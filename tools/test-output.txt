@@ -1,16 +1,19 @@
 == smoke test ==
-tick=720
+tick=1020
+startHour=9 startDaytime=True
 map=28x30 mapOk=True
 plots=64
 plotNodes=64
+terrainNodes=1 terrainTiles=1680 expected=1680 terrainOk=True
 cropSprites=10
 buildings=8 wide(>=4 cells)=6
-animals=5
+animals=5 idleAnimated=5
 workers=3
 visitors=2
+animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=10
+noticesAdded=3 queue=13
 warehousePanel=True seedPanel=True actionPanel=True
 result=PASS

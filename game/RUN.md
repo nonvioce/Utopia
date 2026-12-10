@@ -63,26 +63,33 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 `--smoke` 会：
 
 1. 通过 `SimulationBootstrap` 创建模拟（Debug 用 dev 假模拟器）。
-2. 固定步推进 600 tick（不等待真实时间）。
-3. 校验地块数 / 地块节点数 / 作物精灵数 / 建筑数 / 动物数 / 工人数 / 游客数 /
-   成熟地块数 / 仓库摞数；再打开仓库、种子面板并压入 3 条通知，校验面板切换与队列不丢。
-4. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
+2. 断言 dev 新档从 **09:00 白天**开始。
+3. 固定步推进 600 tick（不等待真实时间）。
+4. 校验地形节点数/图块数、地块数/地块节点数、作物精灵数、建筑数、动物数、
+   工人数、游客数、动画/阴影数、成熟地块数、仓库摞数；再推进到 20:00 校验夜晚色调，
+   打开仓库/种子/操作面板并压入 3 条通知，校验面板切换与队列不丢。
+5. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
 最近一次本机输出：
 
 ```text
 == smoke test ==
-tick=600
+tick=1020
+startHour=9 startDaytime=True
+map=28x30 mapOk=True
 plots=64
 plotNodes=64
+terrainNodes=1 terrainTiles=1680 expected=1680 terrainOk=True
 cropSprites=10
-buildings=8
-animals=5
+buildings=8 wide(>=4 cells)=6
+animals=5 idleAnimated=5
 workers=3
 visitors=2
+animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
+nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=9
+noticesAdded=3 queue=13
 warehousePanel=True seedPanel=True actionPanel=True
 result=PASS
 ```
@@ -121,9 +128,10 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/nightrain.png" -
 ```
 
 `--shot=` 等 30 帧后保存 viewport PNG 并以退出码 0 结束；`--demo=` 只驱动表现层
-（选中地块、打开面板、推进 tick 到夜晚/雨天），不重算规则。截图模式必须用 Debug 构建
-（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，`--headless --shot` 走 dummy renderer
-拿不到纹理，真实截图由 CI 的 `screenshots` job 产出。
+（选中地块、打开面板、推进 tick 到夜晚/雨天），不重算规则。dev 新档是 09:00 白天，
+正常运行时会有 1.2 秒相机推近开场；截图模式与 `--fontcheck` 不播开场，保证画面稳定。
+截图模式必须用 Debug 构建（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，
+`--headless --shot` 走 dummy renderer 拿不到纹理，真实截图由 CI 的 `screenshots` job 产出。
 
 ## 5. Debug / Release 行为差异
 
