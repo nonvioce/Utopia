@@ -492,6 +492,7 @@ public partial class Hud : Control
             Text = (delta > 0 ? "+" : string.Empty) + delta,
             ZIndex = 100,
             MouseFilter = MouseFilterEnum.Ignore,
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
         label.AddThemeFontSizeOverride("font_size", 40);
         label.AddThemeColorOverride("font_color", delta > 0
@@ -499,11 +500,13 @@ public partial class Hud : Control
             : new Color(1f, 0.45f, 0.4f));
         AddChild(label);
 
-        Vector2 start = _goldLabel.GlobalPosition - GlobalPosition + new Vector2(0f, -18f);
+        // 金币栏正下方飘落，水平方向与金币对齐，不会盖住右侧日期。
+        Vector2 start = _goldLabel.GlobalPosition - GlobalPosition
+            + new Vector2(0f, _goldLabel.Size.Y + 2f);
         label.Position = start;
         Tween tween = CreateTween();
         tween.SetParallel(true);
-        tween.TweenProperty(label, "position", start + new Vector2(0f, -76f), 1.1f);
+        tween.TweenProperty(label, "position", start + new Vector2(0f, 54f), 1.1f);
         tween.TweenProperty(label, "modulate:a", 0f, 1.1f);
         tween.Chain().TweenCallback(Callable.From(label.QueueFree));
     }

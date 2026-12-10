@@ -11,12 +11,17 @@ public partial class CameraRig : Node2D
     private const float MinZoom = 0.5f;
     private const float MaxZoom = 4.0f;
     private const float DefaultZoom = 2.25f;
+    private const float InertiaDamping = 9f;
+    private const float InertiaStop = 3f;
+    private const float InertiaCarry = 10f;
 
     private Camera2D _camera = null!;
     private Rect2 _world;
     private float _bandTop;
     private float _bandBottom;
     private float _minZoom = MinZoom;
+    private float _cellSize = 48f;
+    private Vector2 _velocity;
 
     public override void _Ready()
     {
@@ -24,12 +29,14 @@ public partial class CameraRig : Node2D
     }
 
     /// <summary>兼容旧调用：未测量 HUD 时先用默认缩放居中。</summary>
-    public void Bind(Rect2 world)
+    public void Bind(Rect2 world, float cellSize = 48f)
     {
         _world = world;
+        _cellSize = cellSize;
         _bandTop = 0f;
         _bandBottom = 0f;
         _minZoom = MinZoom;
+        _velocity = Vector2.Zero;
         _camera.Zoom = new Vector2(DefaultZoom, DefaultZoom);
         _camera.Position = world.GetCenter();
         ClampPosition();
@@ -40,17 +47,19 @@ public partial class CameraRig : Node2D
     /// 取 cover（铺满可视区）而不是 contain（完整装下地图），
     /// 宁可让地图边缘探出屏幕，也不在上下留出整块空底色。
     /// </summary>
-    public void Fit(Rect2 world, Vector2 viewport, float top, float bottom)
+    public void Fit(Rect2 world, Vector2 viewport, float top, float bottom, float cellSize = 48f)
     {
         if (world.Size.X <= 0f || world.Size.Y <= 0f)
         {
-            Bind(world);
+            Bind(world, cellSize);
             return;
         }
 
         _world = world;
+        _cellSize = cellSize;
         _bandTop = Mathf.Max(0f, top);
         _bandBottom = Mathf.Max(0f, bottom);
+        _velocity = Vector2.Zero;
         float availableHeight = Mathf.Max(1f, viewport.Y - _bandTop - _bandBottom);
 
         float zoom = Mathf.Max(viewport.X / world.Size.X, availableHeight / world.Size.Y);
@@ -70,12 +79,16 @@ public partial class CameraRig : Node2D
     public void Pan(Vector2 screenDelta)
     {
         float zoom = _camera.Zoom.X;
-        _camera.Position -= screenDelta / zoom;
+        Vector2 worldDelta = -screenDelta / zoom;
+        _camera.Position += worldDelta;
+        // 拖拽停止后按这个速度衰减，形成轻微惯性；只在表现层移动相机。
+        _velocity = worldDelta * InertiaCarry;
         ClampPosition();
     }
 
     public void ZoomAt(Vector2 screenPosition, float factor)
     {
+        _velocity = Vector2.Zero;
         float oldZoom = _camera.Zoom.X;
         float newZoom = Mathf.Clamp(oldZoom * factor, _minZoom, MaxZoom);
         if (Mathf.IsEqualApprox(oldZoom, newZoom))
@@ -93,14 +106,29 @@ public partial class CameraRig : Node2D
         ClampPosition();
     }
 
+    public override void _Process(double delta)
+    {
+        if (_velocity.LengthSquared() <= InertiaStop * InertiaStop)
+        {
+            _velocity = Vector2.Zero;
+            return;
+        }
+
+        _camera.Position += _velocity * (float)delta;
+        _velocity *= Mathf.Exp(-InertiaDamping * (float)delta);
+        ClampPosition();
+    }
+
     public void ResetView()
     {
-        Fit(_world, GetViewportRect().Size, _bandTop, _bandBottom);
+        _velocity = Vector2.Zero;
+        Fit(_world, GetViewportRect().Size, _bandTop, _bandBottom, _cellSize);
     }
 
     /// <summary>把相机直接对准某个世界坐标并设置缩放（截图 / 跳转用）。</summary>
     public void FocusOn(Vector2 worldPosition, float zoom)
     {
+        _velocity = Vector2.Zero;
         float clamped = Mathf.Clamp(zoom, _minZoom, MaxZoom);
         _camera.Zoom = new Vector2(clamped, clamped);
         _camera.Position = worldPosition;
@@ -124,12 +152,18 @@ public partial class CameraRig : Node2D
         float halfY = availableHeight / (2f * zoom);
         Vector2 center = _world.GetCenter();
 
-        float x = _world.Size.X <= halfX * 2f
+        // 允许相机越过地图边界 1 格，露出边缘草地而不是把地图硬顶在屏幕边。
+        float margin = _cellSize;
+        float minX = _world.Position.X + halfX - margin;
+        float maxX = _world.End.X - halfX + margin;
+        float x = _world.Size.X + margin * 2f <= halfX * 2f
             ? center.X
-            : Mathf.Clamp(_camera.Position.X, _world.Position.X + halfX, _world.End.X - halfX);
+            : Mathf.Clamp(_camera.Position.X, minX, maxX);
 
+        float minY = _world.Position.Y + halfY - margin;
+        float maxY = _world.End.Y - halfY + margin;
         float y;
-        if (_world.Size.Y <= halfY * 2f)
+        if (_world.Size.Y + margin * 2f <= halfY * 2f)
         {
             // 地图比可视区矮：在 HUD 之间的中心居中，而不是整屏中心。
             float bandCenterY = _bandTop + availableHeight * 0.5f;
@@ -137,7 +171,7 @@ public partial class CameraRig : Node2D
         }
         else
         {
-            y = Mathf.Clamp(_camera.Position.Y, _world.Position.Y + halfY, _world.End.Y - halfY);
+            y = Mathf.Clamp(_camera.Position.Y, minY, maxY);
         }
 
         _camera.Position = new Vector2(x, y);

@@ -13,6 +13,9 @@ public partial class PlotView : Node2D
     private Line2D _highlight = null!;
     private ISimulation? _sim;
     private EntityId _entity;
+    private Tween? _selectTween;
+    private float _baseScale = WorldMetrics.Scale;
+    private bool _selected;
 
     public int PlotValue => _entity.Value;
 
@@ -29,8 +32,8 @@ public partial class PlotView : Node2D
     {
         _entity = entity;
         _sim = sim;
-        float scale = WorldMetrics.Scale;
-        _base.Scale = new Vector2(scale, scale);
+        _baseScale = WorldMetrics.Scale;
+        _base.Scale = new Vector2(_baseScale, _baseScale);
         _highlight.Points = new Vector2[]
         {
             new(0, 0), new(cellSize, 0), new(cellSize, cellSize), new(0, cellSize), new(0, 0),
@@ -66,8 +69,45 @@ public partial class PlotView : Node2D
         }
     }
 
+    /// <summary>
+    /// 选中反馈：描边淡入 + 底板 4%（约 2px）回弹，取消时淡出而不是硬切。
+    /// 只改表现，不碰地块状态。
+    /// </summary>
     public void SetSelected(bool selected)
     {
-        _highlight.Visible = selected;
+        _selected = selected;
+        _selectTween?.Kill();
+        _selectTween = null;
+
+        if (selected)
+        {
+            _highlight.Visible = true;
+            _highlight.Modulate = new Color(1f, 1f, 1f, 0f);
+            _base.Scale = new Vector2(_baseScale * 1.04f, _baseScale * 1.04f);
+
+            _selectTween = CreateTween();
+            _selectTween.SetParallel(true);
+            _selectTween.TweenProperty(_highlight, "modulate:a", 1f, 0.12f);
+            _selectTween.TweenProperty(_base, "scale", new Vector2(_baseScale, _baseScale), 0.16f)
+                .SetTrans(Tween.TransitionType.Back)
+                .SetEase(Tween.EaseType.Out);
+            return;
+        }
+
+        if (!_highlight.Visible)
+        {
+            return;
+        }
+
+        _selectTween = CreateTween();
+        _selectTween.TweenProperty(_highlight, "modulate:a", 0f, 0.1f);
+        _selectTween.TweenProperty(_base, "scale", new Vector2(_baseScale, _baseScale), 0.12f);
+        _selectTween.Chain().TweenCallback(Callable.From(() =>
+        {
+            if (!_selected)
+            {
+                _highlight.Visible = false;
+            }
+        }));
     }
 }

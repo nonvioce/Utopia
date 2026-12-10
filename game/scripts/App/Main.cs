@@ -59,7 +59,7 @@ public partial class Main : Node
         _atmosphere.Bind(sim);
         _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
-        _cameraRig.Bind(_world.WorldRect);
+        _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         _picker.Bind(_camera, WorldRoot.CellSize);
 
         ConnectSignals();
@@ -102,7 +102,12 @@ public partial class Main : Node
     {
         (float top, float bottom) = _hud.GetSafeBand();
         // 上下各留 8px 呼吸空间，地图边缘不贴面板。
-        _cameraRig.Fit(_world.WorldRect, GetViewport().GetVisibleRect().Size, top + 8f, bottom + 8f);
+        _cameraRig.Fit(
+            _world.WorldRect,
+            GetViewport().GetVisibleRect().Size,
+            top + 8f,
+            bottom + 8f,
+            WorldRoot.CellSize);
     }
 
     public override void _Process(double delta)
