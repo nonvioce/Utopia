@@ -17,6 +17,7 @@ namespace Funfun.Game.DevSim;
 public sealed class DevSimulation : ISimulation
 {
     private const int StageTicks = 150;
+    private const int NewGameStartHour = 9;
     private const long ProgressPerTick = RuleUnits.ProgressPerTick / StageTicks;
 
     private sealed class WorkerAgent
@@ -73,7 +74,16 @@ public sealed class DevSimulation : ISimulation
         _calendar = new DevCalendar(content.Time);
         _rules = new DevRules(this);
         _lastUpdateMs = startRealUnixMs;
+        // dev 新档从白天 09:00 开始：首屏不是夜晚，也不影响正式模拟层口径。
+        _tick = NewGameStartTick(content.Time);
+        _nextVisitorSpawnTick = _tick + 240;
         BuildWorld(content.NewGame.Gold);
+    }
+
+    private static long NewGameStartTick(TimeDef time)
+    {
+        long ticksPerHour = Math.Max(1, time.TicksPerDay / time.HoursPerDay);
+        return ticksPerHour * NewGameStartHour;
     }
 
     internal DevContent ContentTyped => _content;
@@ -341,7 +351,7 @@ public sealed class DevSimulation : ISimulation
         _walletId = _world.Create();
         _world.Add(_walletId, new Wallet { Gold = gold });
         _clockId = _world.Create();
-        _world.Add(_clockId, new SimClock { Tick = 0, EventSeq = 0 });
+        _world.Add(_clockId, new SimClock { Tick = _tick, EventSeq = 0 });
 
         foreach (PlotSlotDef slot in _content.Map.Plots)
         {
@@ -387,14 +397,14 @@ public sealed class DevSimulation : ISimulation
             _world.Add(plotId, new Crop
             {
                 CropHandle = cropHandle,
-                PlantedTick = 0,
+                PlantedTick = _tick,
                 Stage = i % 3,
                 StageProgress = 0,
                 Mature = false,
                 Harvests = 0,
                 Water = 50,
-                WateredFromTick = 0,
-                WateredUntilTick = StageTicks,
+                WateredFromTick = _tick,
+                WateredUntilTick = _tick + StageTicks,
                 BonusPrice = 0,
                 BonusQuantity = 0,
             });
@@ -412,14 +422,14 @@ public sealed class DevSimulation : ISimulation
             _world.Add(plotId, new Crop
             {
                 CropHandle = (i + 2) % 4,
-                PlantedTick = 0,
+                PlantedTick = _tick,
                 Stage = 3,
                 StageProgress = RuleUnits.ProgressPerTick,
                 Mature = true,
                 Harvests = 0,
                 Water = 70,
-                WateredFromTick = 0,
-                WateredUntilTick = StageTicks,
+                WateredFromTick = _tick,
+                WateredUntilTick = _tick + StageTicks,
                 BonusPrice = 0,
                 BonusQuantity = 0,
             });
@@ -468,8 +478,8 @@ public sealed class DevSimulation : ISimulation
             _world.Add(job, new FactoryJob
             {
                 RecipeHandle = recipe,
-                StartTick = 0,
-                EndTick = def.DurationTicks,
+                StartTick = _tick,
+                EndTick = _tick + def.DurationTicks,
                 Done = false,
                 Quality = 0,
             });
@@ -502,8 +512,8 @@ public sealed class DevSimulation : ISimulation
             {
                 AnimalHandle = handle,
                 FeedCycles = 2,
-                MatureTick = 0,
-                NextProduceTick = def.ProduceTicks,
+                MatureTick = _tick,
+                NextProduceTick = _tick + def.ProduceTicks,
             });
             _world.Add(entity, new GridPosition { X = x, Y = y });
         }

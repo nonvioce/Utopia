@@ -224,6 +224,9 @@ public partial class Main : Node
     private void RunSmoke(ISimulation sim)
     {
         _simHost.Realtime = false;
+        // dev 新档从 09:00 开始：先验证首屏是白天，再推进到成熟与夜晚。
+        int startHour = sim.Date.Hour;
+        bool startDaytime = startHour == 9 && _tint.Color.R > 0.9f;
         _simHost.StepTicks(600);
 
         int plots = sim.World.Count<Soil>();
@@ -265,14 +268,15 @@ public partial class Main : Node
         _hud.OpenActions();
         bool actionOpen = !_hud.WarehouseOpen && !_hud.SeedPanelOpen;
 
-        // 600 tick = 16:00，再推 120 tick 到 00:00，验证夜晚 CanvasModulate 真的压成偏蓝。
-        _simHost.StepTicks(120);
+        // 推进到 20:00（dev 日历此时既入夜又下雨），验证夜晚 CanvasModulate 真的压成偏蓝。
+        StepToHour(sim, 20);
         Color night = _tint.Color;
         bool nightTint = night.R <= 0.56f && night.G <= 0.63f && night.B >= 0.84f;
 
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool ok = plots == 64
             && plotNodes == 64
+            && startDaytime
             && terrainOk
             && cropSprites >= 10
             && buildings >= 8
@@ -293,6 +297,7 @@ public partial class Main : Node
         string report =
             "== smoke test ==\n"
             + "tick=" + sim.Tick + "\n"
+            + "startHour=" + startHour + " startDaytime=" + startDaytime + "\n"
             + "map=" + map.Width + "x" + map.Height + " mapOk=" + mapOk + "\n"
             + "plots=" + plots + "\n"
             + "plotNodes=" + plotNodes + "\n"
@@ -386,8 +391,10 @@ public partial class Main : Node
                 return;
 
             case "mature":
-                // dev 假模拟器每阶段 150 tick；600 tick 保证预种作物进入成熟态。
+                // dev 假模拟器每阶段 150 tick；600 tick 保证预种作物进入成熟态，
+                // 再推回白天，截图不会变成夜景。
                 _simHost.StepTicks(600);
+                AdvanceToDaytime(sim);
                 if (TryFindCropPlot(sim, matureOnly: true, out int maturePlot, out Vector2 maturePosition))
                 {
                     _world.SelectPlot(maturePlot);
@@ -408,7 +415,7 @@ public partial class Main : Node
 
             case "nightrain":
                 // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
-                _simHost.StepTicks(300);
+                StepToHour(sim, 20);
                 if (TryFindCropPlot(sim, matureOnly: true, out int nightPlot, out _))
                 {
                     _world.SelectPlot(nightPlot);
@@ -424,8 +431,8 @@ public partial class Main : Node
     }
 
     /// <summary>
-    /// 截图默认从 00:00 开局，会撞上夜晚色调；白天四张图先推进到 09:00。
-    /// 只推进时钟，不改任何状态字段；--demo=nightrain 不调用。
+    /// 白天四张图确保停在 09:00–18:00。dev 新档本身是 09:00，这里只兜底
+    /// 其它演示模式推进过时间后的截图；只推进时钟，不改任何状态字段。
     /// </summary>
     private void AdvanceToDaytime(ISimulation sim)
     {
@@ -435,7 +442,14 @@ public partial class Main : Node
             return;
         }
 
-        int delta = ((9 - hour + 24) % 24) * sim.Calendar.TicksPerHour;
+        StepToHour(sim, 9);
+    }
+
+    /// <summary>按日历推进到目标小时（同小时不推进）。</summary>
+    private void StepToHour(ISimulation sim, int targetHour)
+    {
+        int hour = sim.Date.Hour;
+        int delta = ((targetHour - hour + 24) % 24) * sim.Calendar.TicksPerHour;
         if (delta > 0)
         {
             _simHost.StepTicks(delta);
