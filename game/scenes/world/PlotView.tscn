@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/World/PlotView.cs" id="1_plot"]
+[ext_resource type="Texture2D" path="res://assets/tiles/farmland.png" id="2_farmland"]
+
+[sub_resource type="AtlasTexture" id="Atlas_farmland"]
+atlas = ExtResource("2_farmland")
+region = Rect2(16, 16, 16, 16)
+
+[node name="PlotView" type="Node2D"]
+script = ExtResource("1_plot")
+
+[node name="Base" type="Sprite2D" parent="."]
+texture = SubResource("Atlas_farmland")
+centered = false
+scale = Vector2(3, 3)
+
+[node name="Highlight" type="Line2D" parent="."]
+visible = false
+z_index = 5
+points = PackedVector2Array(0, 0, 48, 0, 48, 48, 0, 48, 0, 0)
+width = 3
+default_color = Color(1, 0.86, 0.25, 1)

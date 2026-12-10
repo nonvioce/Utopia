@@ -1,0 +1,173 @@
+using Funfun.Sim;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Sim;
+using Godot;
+
+namespace Funfun.Game.World;
+
+/// <summary>
+/// 世界根：绑定期建立实体 id→节点映射，之后只按事件与低频对账做增量刷新。
+/// </summary>
+public partial class WorldRoot : Node2D
+{
+    public const float CellSize = 48f;
+
+    [Signal]
+    public delegate void PlotSelectedEventHandler(int plotId);
+
+    private readonly Dictionary<(int X, int Y), int> _cellToPlot = new();
+    private TerrainView _terrain = null!;
+    private PlotLayerView _plots = null!;
+    private CropLayerView _crops = null!;
+    private EntityLayerView _entities = null!;
+    private DecorView _decor = null!;
+    private ISimulation? _sim;
+    private MapDef? _map;
+    private int _selected;
+
+    public int PlotCount => _plots?.Count ?? 0;
+
+    public int ActiveCropCount => _crops?.ActiveCount ?? 0;
+
+    public int WorkerCount => _entities?.Count ?? 0;
+
+    public int SelectedPlot => _selected;
+
+    public Rect2 WorldRect => _map is null
+        ? new Rect2(0, 0, 0, 0)
+        : new Rect2(0, 0, _map.Width * CellSize, _map.Height * CellSize);
+
+    public override void _Ready()
+    {
+        _terrain = GetNode<TerrainView>("Terrain");
+        _plots = GetNode<PlotLayerView>("Plots");
+        _crops = GetNode<CropLayerView>("Crops");
+        _entities = GetNode<EntityLayerView>("Entities");
+        _decor = GetNode<DecorView>("Decor");
+    }
+
+    public void Bind(ISimulation sim, SimHost host)
+    {
+        _sim = sim;
+        _map = sim.Content.Map;
+
+        _terrain.Bind(sim, _map, CellSize);
+        _crops.Bind(sim, CellSize);
+        _entities.Bind(sim, CellSize);
+        _decor.Bind(_map, CellSize);
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            GridPosition position = sim.World.Get<GridPosition>(entity);
+            _plots.AddPlot(entity, position, sim, CellSize);
+            _cellToPlot[(position.X, position.Y)] = entity.Value;
+        }
+
+        foreach (int plotId in _cellToPlot.Values)
+        {
+            _crops.Refresh(plotId);
+        }
+    }
+
+    public void SelectCell(int x, int y)
+    {
+        if (_cellToPlot.TryGetValue((x, y), out int plotId))
+        {
+            SelectPlot(plotId);
+            return;
+        }
+
+        _selected = 0;
+        _plots.ClearSelection();
+        EmitSignal(SignalName.PlotSelected, 0);
+    }
+
+    public void SelectPlot(int plotId)
+    {
+        _selected = plotId;
+        _plots.Select(plotId);
+        EmitSignal(SignalName.PlotSelected, plotId);
+    }
+
+    public void ClearSelection()
+    {
+        _selected = 0;
+        _plots.ClearSelection();
+        EmitSignal(SignalName.PlotSelected, 0);
+    }
+
+    public void RefreshPlot(int plotId)
+    {
+        _plots.Refresh(plotId);
+        _crops.Refresh(plotId);
+    }
+
+    public void OnTicked(long tick)
+    {
+        _entities.OnTicked(tick);
+        if (tick % 20 == 0)
+        {
+            _plots.RefreshSelected();
+            if (_selected != 0)
+            {
+                _crops.Refresh(_selected);
+            }
+        }
+    }
+
+    public PlotInfo GetPlotInfo(int plotId)
+    {
+        if (_sim is null || plotId == 0)
+        {
+            return PlotInfo.Empty;
+        }
+
+        var entity = new EntityId(plotId);
+        if (!_sim.World.Exists(entity) || !_sim.World.TryGet(entity, out GridPosition position))
+        {
+            return PlotInfo.Empty;
+        }
+
+        bool hasCrop = _sim.World.TryGet(entity, out Crop crop);
+        _sim.World.TryGet(entity, out Soil soil);
+        string cropName = hasCrop ? _sim.Content.Crops[crop.CropHandle].Name : "空地";
+        int stageCount = hasCrop ? _sim.Content.Crops[crop.CropHandle].StageCount : 0;
+        int units = hasCrop ? _sim.Rules.Crops.HarvestUnits(entity, crop.CropHandle) : 0;
+        long sellValue = hasCrop ? _sim.Rules.Price.SellValue(crop.CropHandle, units) : 0;
+
+        return new PlotInfo(
+            plotId,
+            position.X,
+            position.Y,
+            hasCrop,
+            cropName,
+            crop.Stage,
+            stageCount,
+            crop.Mature,
+            crop.Water,
+            soil.Fallowed,
+            units,
+            sellValue);
+    }
+
+    public int MaturePlotCount()
+    {
+        if (_sim is null)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (int plotId in _cellToPlot.Values)
+        {
+            if (_sim.World.TryGet(new EntityId(plotId), out Crop crop) && crop.Mature)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+}
