@@ -311,7 +311,8 @@ public partial class SimHost : Node
 
                 case Funfun.Sim.Events.FactoryJobStarted started:
                     EmitSignal(SignalName.FactoryJobStarted, started.Job.Value, started.RecipeHandle);
-                    EmitSignal(SignalName.Notice, "开工 " + RecipeName(started.RecipeHandle));
+                    // 配方名与进度已在信息面板里，飘字只保留一条「已开工」，不重复播报。
+                    EmitSignal(SignalName.Notice, "已开工");
                     break;
 
                 case Funfun.Sim.Events.FactoryJobCompleted factory:
@@ -345,13 +346,6 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Crops.Contains(cropHandle)
             ? _sim.Content.Crops[cropHandle].Name
             : "作物";
-    }
-
-    private string RecipeName(int recipeHandle)
-    {
-        return _sim is not null && _sim.Content.FactoryRecipes.Contains(recipeHandle)
-            ? _sim.Content.FactoryRecipes[recipeHandle].Name
-            : "加工";
     }
 
     private string FeedName(int animalHandle)

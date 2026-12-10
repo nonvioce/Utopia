@@ -91,6 +91,10 @@ public partial class Hud : Control
 
     public string CurrentNotice => _noticeCurrent;
 
+    /// <summary>smoke 用：当前飘字或队列里是否出现了指定文案（不发事件、不改状态）。</summary>
+    public bool HasNotice(string text) =>
+        _noticeCurrent == text || _notices.Contains(text);
+
     public bool WarehouseOpen => _warehouse.Visible;
 
     public bool SeedPanelOpen => _seedPanel.Visible;

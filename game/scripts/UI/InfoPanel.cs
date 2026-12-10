@@ -153,9 +153,12 @@ public partial class InfoPanel : PanelContainer
             : $"空闲 · 可开工 {info.RecipeName}";
         _value.Text = $"原料 {info.InputSummary} → {info.OutputName}×{info.OutputUnits}";
         _actionKind = "factory";
-        _action.Text = "开工";
         _action.Visible = true;
-        _action.Disabled = _host is null || !_host.CanStartFactoryJob(info.RecipeId);
+        // 加工中不再显示「可开工」语义：文案切成加工中并禁用，进度条只表达进度。
+        _action.Text = info.IsWorking ? "加工中…" : "开工";
+        _action.Disabled = info.IsWorking
+            || _host is null
+            || !_host.CanStartFactoryJob(info.RecipeId);
     }
 
     /// <summary>动物模式：饥饿状态、产出周期与「喂食」按钮。</summary>
@@ -192,10 +195,12 @@ public partial class InfoPanel : PanelContainer
             _value.Text = $"下次产出 {info.ProductName}×{info.YieldUnits} · 还需 {info.TicksToProduce} tick";
         }
 
+        // 喂过一轮后 FeedCycles > 0，按钮按状态禁用，避免重复点同一次喂食。
+        bool canFeed = _host is not null && _host.CanFeedAnimals(info.AnimalId);
         _actionKind = info.NeedsFeed ? "feed" : string.Empty;
-        _action.Text = "喂食";
+        _action.Text = info.Hungry ? "喂食" : "已喂食";
         _action.Visible = info.NeedsFeed;
-        _action.Disabled = !info.NeedsFeed || _host is null || !_host.CanFeedAnimals(info.AnimalId);
+        _action.Disabled = !info.Hungry || !canFeed;
     }
 
     public void Clear()

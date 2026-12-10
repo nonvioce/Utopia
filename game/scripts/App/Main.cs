@@ -558,6 +558,8 @@ public partial class Main : Node
 
         bool buildingPanelOk = false;
         bool factoryProgressOk = false;
+        bool factoryNoticeOk = false;
+        bool factoryButtonOk = false;
         float factoryProgress = 0f;
         if (workshopPick.Kind == WorldPickKind.Building)
         {
@@ -573,12 +575,15 @@ public partial class Main : Node
             if (building.HasRecipe)
             {
                 _hud.PressInfoAction();
+                factoryNoticeOk = _hud.HasNotice("已开工");
                 _simHost.StepTicks(60);
                 BuildingInfo after = _world.GetBuildingInfo(workshopPick.EntityId);
                 factoryProgress = after.Progress;
                 factoryProgressOk = after.IsWorking
                     && after.Progress > 0f
                     && after.Progress < 1f;
+                // 加工中：按钮必须切文案并禁用，不能与进度条同时表达「可开工」。
+                factoryButtonOk = _hud.InfoActionText == "加工中…" && _hud.InfoActionDisabled;
             }
         }
 
@@ -586,6 +591,7 @@ public partial class Main : Node
         bool animalPickOk = chickenPick.Kind == WorldPickKind.Animal && chickenPick.EntityId != 0;
         bool animalPanelOk = false;
         bool feedOk = false;
+        bool feedButtonOk = false;
         int hungryBeforeFeed = 0;
         int hungryAfterFeed = 0;
         int feedCyclesBefore = 0;
@@ -611,6 +617,8 @@ public partial class Main : Node
                 && before.NeedsFeed
                 && after.FeedCycles > before.FeedCycles
                 && hungryAfterFeed < hungryBeforeFeed;
+            // 已喂食：按钮保持可见但切成「已喂食」并禁用，防止重复点。
+            feedButtonOk = _hud.InfoActionText == "已喂食" && _hud.InfoActionDisabled;
         }
 
         // 点地块必须把动物/建筑选中态让出来，反过来也不保留地块框。
@@ -749,9 +757,12 @@ public partial class Main : Node
             && buildingPickOk
             && buildingPanelOk
             && factoryProgressOk
+            && factoryNoticeOk
+            && factoryButtonOk
             && animalPickOk
             && animalPanelOk
             && feedOk
+            && feedButtonOk
             && plotSwitchOk
             && saveRoundTrip
             && fileRoundTrip
@@ -784,9 +795,10 @@ public partial class Main : Node
             + " expected=" + soldExpected + " sellOk=" + sellOk + "\n"
             + "buildingPick=" + buildingPickOk + " workshop=" + workshopPick.EntityId
             + " wideCell=" + widePick.EntityId + " panel=" + buildingPanelOk
-            + " factoryProgress=" + factoryProgress.ToString("0.00") + " factoryOk=" + factoryProgressOk + "\n"
+            + " factoryProgress=" + factoryProgress.ToString("0.00") + " factoryOk=" + factoryProgressOk
+            + " noticeOk=" + factoryNoticeOk + " buttonOk=" + factoryButtonOk + "\n"
             + "animalPick=" + animalPickOk + " chicken=" + chickenPick.EntityId
-            + " panel=" + animalPanelOk + " feed=" + feedOk
+            + " panel=" + animalPanelOk + " feed=" + feedOk + " feedButtonOk=" + feedButtonOk
             + " hungry=" + hungryBeforeFeed + "->" + hungryAfterFeed
             + " cycles=" + feedCyclesBefore + "->" + feedCyclesAfter + "\n"
             + "plotSwitch=" + plotSwitchOk + "\n"
