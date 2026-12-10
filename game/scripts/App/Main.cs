@@ -228,6 +228,8 @@ public partial class Main : Node
 
         int plots = sim.World.Count<Soil>();
         int plotNodes = _world.PlotCount;
+        int terrainNodes = _world.TerrainNodeCount;
+        int terrainTiles = _world.TerrainTileCount;
         int cropSprites = _world.ActiveCropCount;
         int buildings = _world.BuildingCount;
         int animals = _world.AnimalCount;
@@ -236,6 +238,8 @@ public partial class Main : Node
         int mature = _world.MaturePlotCount();
         int barnSlots = sim.Rules.Inventory.BarnSlotCount();
         MapDef map = sim.Content.Map;
+        int expectedTerrainTiles = TerrainView.ExpectedTileCount(map);
+        bool terrainOk = terrainNodes == 1 && terrainTiles == expectedTerrainTiles;
         int wideBuildings = 0;
         foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
         {
@@ -269,6 +273,7 @@ public partial class Main : Node
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool ok = plots == 64
             && plotNodes == 64
+            && terrainOk
             && cropSprites >= 10
             && buildings >= 8
             && wideBuildings >= 5
@@ -291,6 +296,8 @@ public partial class Main : Node
             + "map=" + map.Width + "x" + map.Height + " mapOk=" + mapOk + "\n"
             + "plots=" + plots + "\n"
             + "plotNodes=" + plotNodes + "\n"
+            + "terrainNodes=" + terrainNodes + " terrainTiles=" + terrainTiles
+            + " expected=" + expectedTerrainTiles + " terrainOk=" + terrainOk + "\n"
             + "cropSprites=" + cropSprites + "\n"
             + "buildings=" + buildings + " wide(>=4 cells)=" + wideBuildings + "\n"
             + "animals=" + animals + "\n"

@@ -33,6 +33,10 @@ public partial class WorldRoot : Node2D
 
     public int PlotCount => _plots?.Count ?? 0;
 
+    public int TerrainNodeCount => _terrain?.NodeCount ?? 0;
+
+    public int TerrainTileCount => _terrain?.TileCount ?? 0;
+
     public int ActiveCropCount => _crops?.ActiveCount ?? 0;
 
     public int BuildingCount => _buildings?.Count ?? 0;

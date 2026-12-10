@@ -27,7 +27,7 @@ script = ExtResource("2_sim")
 [node name="World" type="Node2D" parent="."]
 script = ExtResource("3_world")
 
-[node name="Terrain" type="Node2D" parent="World"]
+[node name="Terrain" type="TileMapLayer" parent="World"]
 script = ExtResource("4_terrain")
 
 [node name="Plots" type="Node2D" parent="World"]

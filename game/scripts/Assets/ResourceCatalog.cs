@@ -1,4 +1,5 @@
 using Funfun.Sim.Content;
+using Funfun.Sim.State;
 using Godot;
 
 namespace Funfun.Game.Assets;
@@ -10,8 +11,15 @@ public sealed class ResourceCatalog
 {
     public static ResourceCatalog Instance { get; } = new();
 
+    /// <summary>地形 TileSet 的 source id；地块类型到源/坐标的映射集中在本类。</summary>
+    private const int GrassSourceId = 0;
+    private const int FarmlandSourceId = 1;
+    private const int RoadSourceId = 2;
+    private const int WaterSourceId = 3;
+
     private readonly Dictionary<string, Texture2D> _cache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Texture2D> _buildingCache = new(StringComparer.Ordinal);
+    private TileSet? _terrainTileSet;
 
     private ResourceCatalog()
     {
@@ -135,6 +143,42 @@ public sealed class ResourceCatalog
     public Texture2D WaterTile => Region(Water, 1, 2);
 
     public AtlasTexture GoldIcon => Region(ResourceIcons, 4, 1);
+
+    /// <summary>
+    /// 地形专用 TileSet：每张图集一个 source，tile 尺寸 16×16。
+    /// 草地只有一张整图；耕地/道路/水面取源图里可平铺的中心块。
+    /// </summary>
+    public TileSet TerrainTileSet => _terrainTileSet ??= BuildTerrainTileSet();
+
+    /// <summary>地块类型 → TileSet source + 图集坐标，表现层其它地方不再硬编码。</summary>
+    public (int SourceId, Vector2I Coords) TerrainTile(TileKind kind) => kind switch
+    {
+        TileKind.Tilled => (FarmlandSourceId, new Vector2I(1, 1)),
+        TileKind.Road => (RoadSourceId, new Vector2I(1, 2)),
+        TileKind.Water => (WaterSourceId, new Vector2I(1, 2)),
+        _ => (GrassSourceId, Vector2I.Zero),
+    };
+
+    private TileSet BuildTerrainTileSet()
+    {
+        var tileSet = new TileSet { TileSize = new Vector2I(16, 16) };
+        AddTerrainSource(tileSet, GrassSourceId, Grass, new Vector2I(0, 0));
+        AddTerrainSource(tileSet, FarmlandSourceId, Farmland, new Vector2I(1, 1));
+        AddTerrainSource(tileSet, RoadSourceId, Road, new Vector2I(1, 2));
+        AddTerrainSource(tileSet, WaterSourceId, Water, new Vector2I(1, 2));
+        return tileSet;
+    }
+
+    private static void AddTerrainSource(TileSet tileSet, int sourceId, Texture2D texture, Vector2I coords)
+    {
+        var source = new TileSetAtlasSource
+        {
+            Texture = texture,
+            TextureRegionSize = new Vector2I(16, 16),
+        };
+        source.CreateTile(coords);
+        tileSet.AddSource(source, sourceId);
+    }
 
     // 树图集 96×64：第 1 行才是完整树冠，第 0 行是裁掉的碎片。
     public AtlasTexture TreeSprite => Region(Tree, 1, 1, 32);
