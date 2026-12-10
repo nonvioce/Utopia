@@ -1,0 +1,8 @@
+== smoke test ==
+tick=600
+plots=64
+plotNodes=64
+cropSprites=8
+workers=1
+maturePlots=5
+result=PASS
