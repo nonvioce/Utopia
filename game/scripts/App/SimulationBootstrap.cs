@@ -16,26 +16,30 @@ public static class SimulationBootstrap
 {
     public static bool TryCreate(
         [NotNullWhen(true)] out IContent? content,
+        out ISimulationFactory? factory,
         [NotNullWhen(true)] out ISimulation? simulation,
         out string error)
     {
 #if DEBUG
-        var factory = new DevSimulationFactory();
-        ContentLoadResult loaded = factory.LoadContent(new ContentLoadOptions("dev://builtin"));
+        var devFactory = new DevSimulationFactory();
+        ContentLoadResult loaded = devFactory.LoadContent(new ContentLoadOptions("dev://builtin"));
         if (!loaded.IsSuccess || loaded.Content is null)
         {
             content = null;
+            factory = null;
             simulation = null;
             error = "dev 内容加载失败。";
             return false;
         }
 
         content = loaded.Content;
-        simulation = factory.CreateNew(content, new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        factory = devFactory;
+        simulation = devFactory.CreateNew(content, new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
         error = string.Empty;
         return true;
 #else
         content = null;
+        factory = null;
         simulation = null;
         error = "正式模拟层 Funfun.Sim 尚未交付；Release 构建不注入 dev 假数据。";
         return false;

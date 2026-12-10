@@ -24,6 +24,7 @@ public partial class Main : Node
     private const string FontCheckArgument = "--fontcheck";
 
     private SimHost _simHost = null!;
+    private SaveService _saveService = null!;
     private WorldRoot _world = null!;
     private CameraRig _cameraRig = null!;
     private WorldPicker _picker = null!;
@@ -31,6 +32,8 @@ public partial class Main : Node
     private WorldTint _tint = null!;
     private Hud _hud = null!;
     private Camera2D _camera = null!;
+    private ISimulationFactory? _factory;
+    private IContent? _content;
     private string _shotPath = string.Empty;
     private int _shotFramesLeft = -1;
     private string _demoMode = string.Empty;
@@ -39,6 +42,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         _simHost = GetNode<SimHost>("SimHost");
+        _saveService = GetNode<SaveService>("SaveService");
         _world = GetNode<WorldRoot>("World");
         _cameraRig = GetNode<CameraRig>("CameraRig");
         _camera = GetNode<Camera2D>("CameraRig/Camera2D");
@@ -47,13 +51,16 @@ public partial class Main : Node
         _tint = GetNode<WorldTint>("WorldTint");
         _hud = GetNode<Hud>("UI/Hud");
 
-        if (!SimulationBootstrap.TryCreate(out _, out ISimulation? sim, out string error))
+        if (!SimulationBootstrap.TryCreate(out IContent? content, out ISimulationFactory? factory, out ISimulation? sim, out string error))
         {
             GD.PushError(error);
             GetTree().Quit(2);
             return;
         }
 
+        _content = content;
+        _factory = factory;
+        _saveService.Bind(factory);
         _simHost.Bind(sim);
         _world.Bind(sim, _simHost);
         _atmosphere.Bind(sim);
@@ -166,6 +173,71 @@ public partial class Main : Node
         _hud.SellRequested += OnSellRequested;
         _hud.SpeedRequested += _simHost.RequestSpeed;
         _hud.PauseRequested += _simHost.SetPaused;
+        _hud.SystemMenuRequested += OnSystemMenuRequested;
+        _hud.SaveRequested += OnSaveRequested;
+        _hud.LoadRequested += OnLoadRequested;
+    }
+
+    private void OnSystemMenuRequested()
+    {
+        _hud.SetLoadEnabled(_saveService.HasSave());
+        _hud.OpenSystemPanel(_saveService.DescribeSlot());
+    }
+
+    private void OnSaveRequested()
+    {
+        if (_saveService.Save(_simHost.Simulation, out SaveFileInfo info, out string error))
+        {
+            _hud.SetSystemInfo(_saveService.DescribeSlot());
+            _hud.SetLoadEnabled(true);
+            _hud.ShowNotice("已保存 · tick " + info.Tick + " · " + info.Date);
+        }
+        else
+        {
+            _hud.ShowNotice("保存失败：" + error);
+        }
+    }
+
+    private void OnLoadRequested()
+    {
+        if (_content is null)
+        {
+            _hud.ShowNotice("读档失败：内容未就绪。");
+            return;
+        }
+
+        SimulationLoadResult result = _saveService.Load(
+            _content,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        if (!result.IsSuccess || result.Simulation is null)
+        {
+            _hud.ShowNotice("读档失败：" + result.Message);
+            return;
+        }
+
+        ApplyLoadedSimulation(result.Simulation);
+        _hud.SetSystemInfo(_saveService.DescribeSlot());
+        _hud.CloseSystemPanel();
+        _hud.ShowNotice("已读取存档 · tick " + result.Simulation.Tick);
+    }
+
+    /// <summary>
+    /// 读档后替换唯一模拟实例：SimHost 重新 Bind、世界按新实例重建、HUD/氛围/相机刷新。
+    /// 调用链固定在 Main，不经过全局单例或事件总线。
+    /// </summary>
+    private void ApplyLoadedSimulation(ISimulation simulation)
+    {
+        _hud.PrepareRebind();
+        _simHost.Bind(simulation);
+        _world.Rebind(simulation, _simHost);
+        _atmosphere.Bind(simulation);
+        _tint.Bind(simulation);
+        _hud.Bind(_simHost, _world);
+        _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
+        RefreshInitialHud(simulation);
+        FitCamera();
+        _world.ClearSelection();
+        _hud.ClearSelection();
     }
 
     private void RefreshInitialHud(ISimulation sim)
@@ -285,7 +357,8 @@ public partial class Main : Node
         _hud.ShowNotice("通知二");
         _hud.ShowNotice("通知三");
         int noticesAdded = _hud.NoticeTotal - noticeBefore;
-        bool noticeQueued = _hud.NoticeQueueLength + 1 >= 3;
+        int noticeQueue = _hud.NoticeQueueLength;
+        bool noticeQueued = noticeQueue + 1 >= 3;
 
         _hud.OpenWarehouse();
         bool warehouseOpen = _hud.WarehouseOpen;
@@ -335,6 +408,97 @@ public partial class Main : Node
         Color night = _tint.Color;
         bool nightTint = night.R <= 0.56f && night.G <= 0.63f && night.B >= 0.84f;
 
+        // 存档往返：同一实例 Save → 新建实例 Load，核心状态必须逐项一致；坏文本只返回错误，不抛异常。
+        bool saveRoundTrip = false;
+        bool fileRoundTrip = false;
+        bool badSaveRejected = false;
+        bool rebindOk = false;
+        string roundTripDetail = "factory unavailable";
+        if (_factory is not null && _content is not null)
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string saved = sim.Save();
+            SimulationLoadResult loaded = _factory.Load(_content, saved, now);
+            if (loaded.IsSuccess && loaded.Simulation is not null)
+            {
+                ISimulation copy = loaded.Simulation;
+                int stockBefore = TotalStock(sim);
+                int stockAfter = TotalStock(copy);
+                int cropsBefore = sim.World.Count<Crop>();
+                int cropsAfter = copy.World.Count<Crop>();
+                int animalsBefore = sim.World.Count<Animal>();
+                int animalsAfter = copy.World.Count<Animal>();
+                int workersBefore = sim.World.Count<Worker>();
+                int workersAfter = copy.World.Count<Worker>();
+                int visitorsBefore = sim.World.Count<Visitor>();
+                int visitorsAfter = copy.World.Count<Visitor>();
+                int jobsBefore = sim.World.Count<FactoryJob>();
+                int jobsAfter = copy.World.Count<FactoryJob>();
+                long goldBefore = GoldOf(sim);
+                long goldAfter = GoldOf(copy);
+                saveRoundTrip = copy.Tick == sim.Tick
+                    && goldAfter == goldBefore
+                    && stockAfter == stockBefore
+                    && cropsAfter == cropsBefore
+                    && animalsAfter == animalsBefore
+                    && workersAfter == workersBefore
+                    && visitorsAfter == visitorsBefore
+                    && jobsAfter == jobsBefore
+                    && loaded.CatchUp.TicksRun == 0;
+                roundTripDetail = "tick=" + copy.Tick + "/" + sim.Tick
+                    + " gold=" + goldAfter + "/" + goldBefore
+                    + " stock=" + stockAfter + "/" + stockBefore
+                    + " crops=" + cropsAfter + "/" + cropsBefore
+                    + " animals=" + animalsAfter + "/" + animalsBefore
+                    + " workers=" + workersAfter + "/" + workersBefore
+                    + " visitors=" + visitorsAfter + "/" + visitorsBefore
+                    + " jobs=" + jobsAfter + "/" + jobsBefore
+                    + " catchUp=" + loaded.CatchUp.TicksRun;
+            }
+            else
+            {
+                roundTripDetail = loaded.Error + " " + loaded.Message;
+            }
+
+            SimulationLoadResult broken = _factory.Load(_content, "这不是存档", now);
+            badSaveRejected = !broken.IsSuccess && broken.Error != SaveError.None;
+
+            if (_saveService.Save(sim, out _, out string fileError))
+            {
+                SimulationLoadResult fromFile = _saveService.Load(_content, now);
+                fileRoundTrip = fromFile.IsSuccess
+                    && fromFile.Simulation is not null
+                    && fromFile.Simulation.Tick == sim.Tick
+                    && GoldOf(fromFile.Simulation) == GoldOf(sim)
+                    && TotalStock(fromFile.Simulation) == TotalStock(sim);
+                if (!fileRoundTrip)
+                {
+                    roundTripDetail += " fileError=" + fromFile.Error;
+                }
+                else
+                {
+                    ISimulation fileSim = fromFile.Simulation!;
+                    int actorNodesBefore = _world.ActorNodeCount;
+                    int plotNodesBefore = _world.PlotNodeCount;
+                    ApplyLoadedSimulation(fileSim);
+                    rebindOk = _world.PlotCount == 64
+                        && _world.PlotNodeCount == plotNodesBefore
+                        && _world.ActorNodeCount == actorNodesBefore
+                        && _world.WorkerCount == fileSim.World.Count<Worker>()
+                        && _world.VisitorCount == fileSim.World.Count<Visitor>()
+                        && _world.BuildingCount == fileSim.World.Count<Building>()
+                        && _world.ActiveCropCount == fileSim.World.Count<Crop>();
+                    roundTripDetail += " rebind=" + rebindOk
+                        + " actors=" + _world.ActorNodeCount + "/" + actorNodesBefore
+                        + " plots=" + _world.PlotNodeCount + "/" + plotNodesBefore;
+                }
+            }
+            else
+            {
+                roundTripDetail += " fileWriteError=" + fileError;
+            }
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -359,7 +523,11 @@ public partial class Main : Node
             && warehouseOpen
             && sellOk
             && seedOpen
-            && actionOpen;
+            && actionOpen
+            && saveRoundTrip
+            && fileRoundTrip
+            && badSaveRejected
+            && rebindOk;
 
         string report =
             "== smoke test ==\n"
@@ -381,15 +549,34 @@ public partial class Main : Node
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"
-            + "noticesAdded=" + noticesAdded + " queue=" + _hud.NoticeQueueLength + "\n"
+            + "noticesAdded=" + noticesAdded + " queue=" + noticeQueue + "\n"
             + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
             + "warehouseSell: crop=tomato sold=" + soldUnits + " gold=" + soldGold
             + " expected=" + soldExpected + " sellOk=" + sellOk + "\n"
+            + "saveRoundTrip=" + saveRoundTrip + " fileRoundTrip=" + fileRoundTrip
+            + " badSaveRejected=" + badSaveRejected + " rebindOk=" + rebindOk + "\n"
+            + "saveDetail: " + roundTripDetail + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
         WriteSmokeReport(report);
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private static long GoldOf(ISimulation simulation) =>
+        simulation.World.TryFirst<Wallet>(out EntityId wallet)
+            ? simulation.World.Get<Wallet>(wallet).Gold
+            : 0;
+
+    private static int TotalStock(ISimulation simulation)
+    {
+        int total = 0;
+        for (int i = 0; i < simulation.Content.Crops.Count; i++)
+        {
+            total += simulation.Rules.Inventory.CountUnits(i);
+        }
+
+        return total;
     }
 
     private static void WriteSmokeReport(string report)
@@ -411,7 +598,7 @@ public partial class Main : Node
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature</c>：截图前选中一块地 / 快进到成熟并相机聚焦。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -500,6 +687,19 @@ public partial class Main : Node
                 _hud.OpenSeeds();
                 return;
 
+            case "system":
+                // 先落一次真实存档，再打开系统面板，截图里能同时看到槽位时间与 tick。
+                AdvanceToDaytime(sim);
+                _saveService.Save(sim, out _, out string saveError);
+                if (saveError.Length > 0)
+                {
+                    GD.PushWarning("[Funfun] system 演示保存失败：" + saveError);
+                }
+
+                _hud.SetLoadEnabled(_saveService.HasSave());
+                _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                return;
+
             case "nightrain":
                 // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
                 StepToHour(sim, 20);
@@ -512,7 +712,7 @@ public partial class Main : Node
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / nightrain）");
+                    + "（支持 select / mature / warehouse / sold / seeds / nightrain / system）");
                 return;
         }
     }
@@ -683,6 +883,29 @@ public partial class Main : Node
             ok = false;
         }
 
+        // 顶栏新增的菜单按钮不能被挤出顶栏；系统面板打开后必须完整落在竖屏内。
+        Control menuButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
+        bool menuInside = menuButton.Size.X > 0f
+            && menuButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && menuButton.GlobalPosition.Y + menuButton.Size.Y <= topBarBottom + 0.5f;
+        _hud.OpenSystemPanel("槽位 1\n保存时间 2026-01-01 09:00\ntick 0 · 金币 0\nY1 M1 W1 09:00");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control systemPanel = _hud.GetNode<Control>("SystemOverlay/SystemPanel");
+        Rect2 systemRect = systemPanel.GetGlobalRect();
+        bool systemInside = systemPanel.Visible
+            && systemRect.Size.X > 0f
+            && systemRect.Size.Y > 0f
+            && systemRect.Position.X >= -0.5f
+            && systemRect.Position.Y >= -0.5f
+            && systemRect.End.X <= viewport.X + 0.5f
+            && systemRect.End.Y <= viewport.Y + 0.5f;
+        _hud.CloseSystemPanel();
+        if (!menuInside || !systemInside)
+        {
+            ok = false;
+        }
+
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
         float coveredHeight = _world.WorldRect.Size.Y * zoom;
@@ -712,6 +935,7 @@ public partial class Main : Node
             + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk
             + " title_inside=" + titleInside + " layers_ok=" + layersOk
             + " warehouse_fits=" + warehouseFits + " sell_buttons_inside=" + sellButtonsInside
+            + " menu_inside=" + menuInside + " system_inside=" + systemInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -728,6 +952,7 @@ public partial class Main : Node
         sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
         sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
         sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
+        sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
 
