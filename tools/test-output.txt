@@ -2,7 +2,13 @@
 tick=600
 plots=64
 plotNodes=64
-cropSprites=8
-workers=1
-maturePlots=5
+cropSprites=10
+buildings=8
+animals=5
+workers=3
+visitors=2
+maturePlots=9
+barnSlots=7
+noticesAdded=3 queue=9
+warehousePanel=True seedPanel=True actionPanel=True
 result=PASS

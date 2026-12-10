@@ -26,6 +26,7 @@ public partial class Main : Node
     private WorldRoot _world = null!;
     private CameraRig _cameraRig = null!;
     private WorldPicker _picker = null!;
+    private WorldAtmosphere _atmosphere = null!;
     private Hud _hud = null!;
     private Camera2D _camera = null!;
     private string _shotPath = string.Empty;
@@ -40,6 +41,7 @@ public partial class Main : Node
         _cameraRig = GetNode<CameraRig>("CameraRig");
         _camera = GetNode<Camera2D>("CameraRig/Camera2D");
         _picker = GetNode<WorldPicker>("Picker");
+        _atmosphere = GetNode<WorldAtmosphere>("Atmosphere/Overlay");
         _hud = GetNode<Hud>("UI/Hud");
 
         if (!SimulationBootstrap.TryCreate(out _, out ISimulation? sim, out string error))
@@ -51,6 +53,7 @@ public partial class Main : Node
 
         _simHost.Bind(sim);
         _world.Bind(sim, _simHost);
+        _atmosphere.Bind(sim);
         _hud.Bind(_simHost, _world);
         _cameraRig.Bind(_world.WorldRect);
         _picker.Bind(_camera, WorldRoot.CellSize);
@@ -115,12 +118,14 @@ public partial class Main : Node
     private void ConnectSignals()
     {
         _simHost.Ticked += _world.OnTicked;
+        _simHost.Ticked += _atmosphere.OnTicked;
         _simHost.Ticked += _hud.OnTicked;
         _simHost.GoldChanged += _hud.SetGold;
         _simHost.DateChanged += _hud.SetDate;
         _simHost.SpeedChanged += _hud.SetSpeed;
         _simHost.PausedChanged += _hud.SetPaused;
         _simHost.WeatherChanged += _hud.SetWeather;
+        _simHost.WeatherChanged += _atmosphere.SetWeather;
         _simHost.Notice += _hud.ShowNotice;
         _simHost.CommandRejected += _hud.ShowNotice;
 
@@ -130,6 +135,8 @@ public partial class Main : Node
         _simHost.CropWatered += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropHarvested += (plotId, cropHandle, units, quality) => _world.RefreshPlot(plotId);
         _simHost.CropDied += (plotId, cropHandle, cause) => _world.RefreshPlot(plotId);
+        _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
+        _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
 
         _picker.CellPicked += (x, y) => _world.SelectCell(x, y);
         _picker.DragDelta += delta => _cameraRig.Pan(delta);
@@ -216,9 +223,41 @@ public partial class Main : Node
         int plots = sim.World.Count<Soil>();
         int plotNodes = _world.PlotCount;
         int cropSprites = _world.ActiveCropCount;
+        int buildings = _world.BuildingCount;
+        int animals = _world.AnimalCount;
         int workers = _world.WorkerCount;
+        int visitors = _world.VisitorCount;
         int mature = _world.MaturePlotCount();
-        bool ok = plots == 64 && plotNodes == 64 && cropSprites >= 8 && workers == 1 && mature >= 1;
+        int barnSlots = sim.Rules.Inventory.BarnSlotCount();
+
+        int noticeBefore = _hud.NoticeTotal;
+        _hud.ShowNotice("通知一");
+        _hud.ShowNotice("通知二");
+        _hud.ShowNotice("通知三");
+        int noticesAdded = _hud.NoticeTotal - noticeBefore;
+        bool noticeQueued = _hud.NoticeQueueLength + 1 >= 3;
+
+        _hud.OpenWarehouse();
+        bool warehouseOpen = _hud.WarehouseOpen;
+        _hud.OpenSeeds();
+        bool seedOpen = _hud.SeedPanelOpen && !_hud.WarehouseOpen;
+        _hud.OpenActions();
+        bool actionOpen = !_hud.WarehouseOpen && !_hud.SeedPanelOpen;
+
+        bool ok = plots == 64
+            && plotNodes == 64
+            && cropSprites >= 10
+            && buildings >= 8
+            && animals >= 5
+            && workers == 3
+            && visitors >= 2
+            && mature >= 2
+            && barnSlots >= 6
+            && noticesAdded == 3
+            && noticeQueued
+            && warehouseOpen
+            && seedOpen
+            && actionOpen;
 
         string report =
             "== smoke test ==\n"
@@ -226,8 +265,14 @@ public partial class Main : Node
             + "plots=" + plots + "\n"
             + "plotNodes=" + plotNodes + "\n"
             + "cropSprites=" + cropSprites + "\n"
+            + "buildings=" + buildings + "\n"
+            + "animals=" + animals + "\n"
             + "workers=" + workers + "\n"
+            + "visitors=" + visitors + "\n"
             + "maturePlots=" + mature + "\n"
+            + "barnSlots=" + barnSlots + "\n"
+            + "noticesAdded=" + noticesAdded + " queue=" + _hud.NoticeQueueLength + "\n"
+            + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
@@ -313,8 +358,27 @@ public partial class Main : Node
 
                 return;
 
+            case "warehouse":
+                _hud.OpenWarehouse();
+                return;
+
+            case "seeds":
+                _hud.OpenSeeds();
+                return;
+
+            case "nightrain":
+                // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
+                _simHost.StepTicks(300);
+                if (TryFindCropPlot(sim, matureOnly: true, out int nightPlot, out _))
+                {
+                    _world.SelectPlot(nightPlot);
+                }
+
+                return;
+
             default:
-                GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode + "（支持 select / mature）");
+                GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
+                    + "（支持 select / mature / warehouse / seeds / nightrain）");
                 return;
         }
     }
@@ -457,6 +521,7 @@ public partial class Main : Node
         sample.Append("没有这个内容目标不存在参数不对不够还差这不是可耕种的地块这块地在撂荒已经有作物了工人正在这块地上作业");
         sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
         sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
+        sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
 
