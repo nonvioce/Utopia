@@ -20,9 +20,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 32
-theme_override_constants/margin_right = 32
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 36
 theme_override_constants/margin_bottom = 56
 script = ExtResource("2_safe")
 
@@ -42,8 +42,10 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 [node name="TitleLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 text = "FUNFUN"
+vertical_alignment = 1
 
 [node name="TopSpacer" type="Control" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
 layout_mode = 2
@@ -160,65 +162,80 @@ size_flags_horizontal = 3
 toggle_mode = true
 text = "种子"
 
-[node name="ActionRow" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
+[node name="PanelBody" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
+custom_minimum_size = Vector2(0, 300)
 layout_mode = 2
+
+[node name="ActionRow" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 80.0
+offset_bottom = 220.0
+grow_horizontal = 2
 theme_override_constants/separation = 12
 
-[node name="CurrentSeedButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/ActionRow"]
-custom_minimum_size = Vector2(210, 96)
+[node name="CurrentSeedButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
+custom_minimum_size = Vector2(210, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "种子"
 
-[node name="PlantButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/ActionRow"]
-custom_minimum_size = Vector2(100, 96)
+[node name="PlantButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
+custom_minimum_size = Vector2(100, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "播种"
 
-[node name="WaterButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/ActionRow"]
-custom_minimum_size = Vector2(100, 96)
+[node name="WaterButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
+custom_minimum_size = Vector2(100, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "浇水"
 
-[node name="HarvestButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/ActionRow"]
-custom_minimum_size = Vector2(100, 96)
+[node name="HarvestButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
+custom_minimum_size = Vector2(100, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "收获"
 
-[node name="SellButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/ActionRow"]
-custom_minimum_size = Vector2(100, 96)
+[node name="SellButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
+custom_minimum_size = Vector2(100, 140)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "卖 1"
 
-[node name="WarehousePanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
+[node name="WarehousePanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 visible = false
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
 theme_override_constants/separation = 8
 
-[node name="WarehouseTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel"]
+[node name="WarehouseTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2
 text = "仓库"
 
-[node name="WarehouseGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel"]
+[node name="WarehouseGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
 columns = 4
 
-[node name="SeedPanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
+[node name="SeedPanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 visible = false
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
 theme_override_constants/separation = 8
 
-[node name="SeedTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel"]
+[node name="SeedTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel"]
 layout_mode = 2
 text = "选择种子"
 
-[node name="SeedGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel"]
+[node name="SeedGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel"]
 layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10

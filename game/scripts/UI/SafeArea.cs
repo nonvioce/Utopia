@@ -8,8 +8,8 @@ namespace Funfun.Game.UI;
 /// </summary>
 public partial class SafeArea : MarginContainer
 {
-    private const int FallbackSide = 32;
-    private const int FallbackTop = 32;
+    private const int FallbackSide = 36;
+    private const int FallbackTop = 40;
     private const int FallbackBottom = 56;
 
     // 底栏按钮再额外留 32 设计像素：面板下沿不贴屏幕边，手势导航区也能完整点到。

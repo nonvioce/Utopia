@@ -97,18 +97,18 @@ public partial class Hud : Control
         _infoValue = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/ValueLabel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
-        _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow");
-        _warehousePanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel");
-        _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel");
-        _warehouseGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel/WarehouseGrid");
-        _seedGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel/SeedGrid");
-        _warehouseTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel/WarehouseTitle");
-        _seedTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel/SeedTitle");
-        _currentSeedButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/CurrentSeedButton");
-        _plantButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/PlantButton");
-        _waterButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/WaterButton");
-        _harvestButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/HarvestButton");
-        _sellButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/SellButton");
+        _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+        _warehousePanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
+        _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel");
+        _warehouseGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseGrid");
+        _seedGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedGrid");
+        _warehouseTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseTitle");
+        _seedTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedTitle");
+        _currentSeedButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/CurrentSeedButton");
+        _plantButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/PlantButton");
+        _waterButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/WaterButton");
+        _harvestButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/HarvestButton");
+        _sellButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/SellButton");
         _actionTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ActionTab");
         _warehouseTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab");
         _seedTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/SeedTab");
@@ -362,16 +362,17 @@ public partial class Hud : Control
 
     private Control MakeItemCell(CropDef definition, int units)
     {
+        // 固定高度，保证「操作/仓库/种子」三块面板切换时底栏不改变高度。
         var cell = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(120, 150),
+            CustomMinimumSize = new Vector2(108, 108),
             Alignment = BoxContainer.AlignmentMode.Center,
         };
 
         var icon = new TextureRect
         {
             Texture = ResourceCatalog.Instance.CropIcon(definition),
-            CustomMinimumSize = new Vector2(64, 64),
+            CustomMinimumSize = new Vector2(52, 52),
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
         };
@@ -383,7 +384,7 @@ public partial class Hud : Control
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.Off,
         };
-        name.AddThemeFontSizeOverride("font_size", 24);
+        name.AddThemeFontSizeOverride("font_size", 22);
         cell.AddChild(name);
 
         var count = new Label
@@ -391,7 +392,7 @@ public partial class Hud : Control
             Text = "×" + units,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        count.AddThemeFontSizeOverride("font_size", 26);
+        count.AddThemeFontSizeOverride("font_size", 24);
         count.AddThemeColorOverride("font_color", units > 0
             ? new Color(1f, 0.9f, 0.55f)
             : new Color(0.72f, 0.68f, 0.62f));
@@ -426,7 +427,7 @@ public partial class Hud : Control
                 ToggleMode = true,
                 ButtonGroup = group,
                 ButtonPressed = definition.Id == _currentCropId,
-                CustomMinimumSize = new Vector2(180, 120),
+                CustomMinimumSize = new Vector2(180, 140),
                 IconAlignment = HorizontalAlignment.Center,
             };
             string cropId = definition.Id;
@@ -609,7 +610,10 @@ public partial class Hud : Control
         }
 
         Label title = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/TopRow/TitleLabel");
-        title.AddThemeFontSizeOverride("font_size", 44);
+        // Logo 行固定高度 + 垂直居中：像素字体上下留白不同，不固定会在贴顶时切字。
+        title.CustomMinimumSize = new Vector2(0f, 64f);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.AddThemeFontSizeOverride("font_size", 40);
         title.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.62f));
 
         Color text = new(0.97f, 0.91f, 0.79f);
@@ -625,14 +629,16 @@ public partial class Hud : Control
         _noticeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
         _noticeLabel.AddThemeFontSizeOverride("font_size", 38);
 
+        // 顶栏比底栏多留一圈内边距，Logo 与统计行都不贴边。
+        GetNode<PanelContainer>("SafeMargin/VBox/TopBar")
+            .AddThemeStyleboxOverride("panel", MakePanelStyle(30, 20, 30, 20));
         foreach (PanelContainer panel in new[]
         {
-            GetNode<PanelContainer>("SafeMargin/VBox/TopBar"),
             _infoPanel,
             GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
         })
         {
-            panel.AddThemeStyleboxOverride("panel", MakePanelStyle());
+            panel.AddThemeStyleboxOverride("panel", MakePanelStyle(24, 16, 24, 16));
         }
 
         foreach (Button button in new[]
@@ -663,7 +669,11 @@ public partial class Hud : Control
         return (top, bottom);
     }
 
-    private static StyleBoxTexture MakePanelStyle()
+    private static StyleBoxTexture MakePanelStyle(
+        int left = 24,
+        int top = 14,
+        int right = 24,
+        int bottom = 14)
     {
         return new StyleBoxTexture
         {
@@ -672,10 +682,10 @@ public partial class Hud : Control
             TextureMarginTop = 6,
             TextureMarginRight = 6,
             TextureMarginBottom = 6,
-            ContentMarginLeft = 24,
-            ContentMarginTop = 14,
-            ContentMarginRight = 24,
-            ContentMarginBottom = 14,
+            ContentMarginLeft = left,
+            ContentMarginTop = top,
+            ContentMarginRight = right,
+            ContentMarginBottom = bottom,
         };
     }
 

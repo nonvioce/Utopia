@@ -8,7 +8,7 @@ namespace Funfun.Game.Camera;
 /// </summary>
 public partial class CameraRig : Node2D
 {
-    private const float MinZoom = 1.6f;
+    private const float MinZoom = 0.5f;
     private const float MaxZoom = 4.0f;
     private const float DefaultZoom = 2.25f;
 
@@ -37,7 +37,8 @@ public partial class CameraRig : Node2D
 
     /// <summary>
     /// 按地图实际尺寸和上下 HUD 留白计算缩放并居中：
-    /// 可视区 = 整屏减去顶栏/底栏，取能完整容纳地图的最大缩放。
+    /// 取 cover（铺满可视区）而不是 contain（完整装下地图），
+    /// 宁可让地图边缘探出屏幕，也不在上下留出整块空底色。
     /// </summary>
     public void Fit(Rect2 world, Vector2 viewport, float top, float bottom)
     {
@@ -52,8 +53,8 @@ public partial class CameraRig : Node2D
         _bandBottom = Mathf.Max(0f, bottom);
         float availableHeight = Mathf.Max(1f, viewport.Y - _bandTop - _bandBottom);
 
-        float zoom = Mathf.Min(viewport.X / world.Size.X, availableHeight / world.Size.Y);
-        zoom = Mathf.Clamp(zoom, 0.5f, 8f);
+        float zoom = Mathf.Max(viewport.X / world.Size.X, availableHeight / world.Size.Y);
+        zoom = Mathf.Clamp(zoom, MinZoom, 8f);
         _minZoom = Mathf.Min(MinZoom, zoom);
 
         _camera.Zoom = new Vector2(zoom, zoom);
