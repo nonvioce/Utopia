@@ -2,6 +2,7 @@ using Funfun.Sim;
 using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
+using Funfun.Game.Input;
 using Funfun.Game.Sim;
 using Godot;
 
@@ -17,6 +18,12 @@ public partial class WorldRoot : Node2D
     [Signal]
     public delegate void PlotSelectedEventHandler(int plotId);
 
+    [Signal]
+    public delegate void BuildingSelectedEventHandler(int buildingId);
+
+    [Signal]
+    public delegate void AnimalSelectedEventHandler(int animalId);
+
     private readonly Dictionary<(int X, int Y), int> _cellToPlot = new();
     private TerrainView _terrain = null!;
     private PlotLayerView _plots = null!;
@@ -30,6 +37,8 @@ public partial class WorldRoot : Node2D
     private ISimulation? _sim;
     private MapDef? _map;
     private int _selected;
+    private int _selectedBuilding;
+    private int _selectedAnimal;
 
     public int PlotCount => _plots?.Count ?? 0;
 
@@ -61,6 +70,10 @@ public partial class WorldRoot : Node2D
     public int PlotNodeCount => _plots?.GetChildCount() ?? 0;
 
     public int SelectedPlot => _selected;
+
+    public int SelectedBuilding => _selectedBuilding;
+
+    public int SelectedAnimal => _selectedAnimal;
 
     public Rect2 WorldRect => _map is null
         ? new Rect2(0, 0, 0, 0)
@@ -116,6 +129,8 @@ public partial class WorldRoot : Node2D
         _sim = null;
         _map = null;
         _selected = 0;
+        _selectedBuilding = 0;
+        _selectedAnimal = 0;
         _cellToPlot.Clear();
         _plots.Clear();
         _crops.Clear();
@@ -126,30 +141,131 @@ public partial class WorldRoot : Node2D
         Bind(sim, host);
     }
 
-    public void SelectCell(int x, int y)
+    /// <summary>
+    /// 按格拾取实体：动物/工人（单格，小体积）→ 建筑（多格占地）→ 地块。
+    /// 只做命中判断，不改变选中态，也不调任何命令。
+    /// </summary>
+    public WorldPick PickCell(int x, int y)
     {
-        if (_cellToPlot.TryGetValue((x, y), out int plotId))
+        if (_sim is null)
         {
-            SelectPlot(plotId);
-            return;
+            return WorldPick.None;
         }
 
-        _selected = 0;
-        _plots.ClearSelection();
-        EmitSignal(SignalName.PlotSelected, 0);
+        // 小体积实体优先：它们只占一格，却被多格建筑/地块覆盖时应该先被点到。
+        IReadOnlyList<EntityId> animals = _sim.World.EntitiesWith<Animal, GridPosition>();
+        for (int i = 0; i < animals.Count; i++)
+        {
+            GridPosition at = _sim.World.Get<GridPosition>(animals[i]);
+            if (at.X == x && at.Y == y)
+            {
+                return new WorldPick(animals[i].Value, WorldPickKind.Animal);
+            }
+        }
+
+        IReadOnlyList<EntityId> workers = _sim.World.EntitiesWith<Worker>();
+        for (int i = 0; i < workers.Count; i++)
+        {
+            Worker worker = _sim.World.Get<Worker>(workers[i]);
+            if (worker.GridX == x && worker.GridY == y)
+            {
+                return new WorldPick(workers[i].Value, WorldPickKind.Worker);
+            }
+        }
+
+        // 建筑多格：用内容表的占地宽高 + 原点格判断命中，不重复维护占格表。
+        IReadOnlyList<EntityId> buildings = _sim.World.EntitiesWith<Building, GridPosition>();
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            Building building = _sim.World.Get<Building>(buildings[i]);
+            if (!_sim.Content.Buildings.Contains(building.BuildingHandle))
+            {
+                continue;
+            }
+
+            BuildingDef definition = _sim.Content.Buildings[building.BuildingHandle];
+            GridPosition at = _sim.World.Get<GridPosition>(buildings[i]);
+            if (x >= at.X && x < at.X + definition.WidthCells
+                && y >= at.Y && y < at.Y + definition.HeightCells)
+            {
+                return new WorldPick(buildings[i].Value, WorldPickKind.Building);
+            }
+        }
+
+        if (_cellToPlot.TryGetValue((x, y), out int plotId))
+        {
+            return new WorldPick(plotId, WorldPickKind.Plot);
+        }
+
+        return WorldPick.None;
+    }
+
+    public void SelectCell(int x, int y)
+    {
+        WorldPick pick = PickCell(x, y);
+        switch (pick.Kind)
+        {
+            case WorldPickKind.Animal:
+                SelectAnimal(pick.EntityId);
+                break;
+
+            case WorldPickKind.Building:
+                SelectBuilding(pick.EntityId);
+                break;
+
+            case WorldPickKind.Plot:
+                SelectPlot(pick.EntityId);
+                break;
+
+            default:
+                ClearSelection();
+                break;
+        }
     }
 
     public void SelectPlot(int plotId)
     {
         _selected = plotId;
+        _selectedBuilding = 0;
+        _selectedAnimal = 0;
+        _buildings.Select(0);
+        _animals.Select(0);
         _plots.Select(plotId);
         EmitSignal(SignalName.PlotSelected, plotId);
+    }
+
+    /// <summary>选中建筑：取消地块/动物选中，保证同一时刻只有一种世界选中态。</summary>
+    public void SelectBuilding(int buildingId)
+    {
+        _selected = 0;
+        _selectedAnimal = 0;
+        _selectedBuilding = buildingId;
+        _plots.ClearSelection();
+        _animals.Select(0);
+        _buildings.Select(buildingId);
+        EmitSignal(SignalName.BuildingSelected, buildingId);
+    }
+
+    /// <summary>选中动物：取消地块/建筑选中。</summary>
+    public void SelectAnimal(int animalId)
+    {
+        _selected = 0;
+        _selectedBuilding = 0;
+        _selectedAnimal = animalId;
+        _plots.ClearSelection();
+        _buildings.Select(0);
+        _animals.Select(animalId);
+        EmitSignal(SignalName.AnimalSelected, animalId);
     }
 
     public void ClearSelection()
     {
         _selected = 0;
+        _selectedBuilding = 0;
+        _selectedAnimal = 0;
         _plots.ClearSelection();
+        _buildings.Select(0);
+        _animals.Select(0);
         EmitSignal(SignalName.PlotSelected, 0);
     }
 
@@ -158,6 +274,9 @@ public partial class WorldRoot : Node2D
         _plots.Refresh(plotId);
         _crops.Refresh(plotId);
     }
+
+    /// <summary>加工作业新增/完成时立即重算建筑→作业映射，进度条不用等低频对账。</summary>
+    public void RefreshJobs() => _buildings.RefreshJobs();
 
     public void OnVisitorArrived(int visitorId) => _visitors.OnVisitorArrived(visitorId);
 
@@ -177,6 +296,161 @@ public partial class WorldRoot : Node2D
                 _crops.Refresh(_selected);
             }
         }
+    }
+
+    /// <summary>建筑信息条数据：名称、占地、当前作业进度与可执行配方。</summary>
+    public BuildingInfo GetBuildingInfo(int buildingValue)
+    {
+        if (_sim is null || buildingValue == 0)
+        {
+            return BuildingInfo.Empty;
+        }
+
+        var entity = new EntityId(buildingValue);
+        if (!_sim.World.TryGet(entity, out Building building)
+            || !_sim.World.TryGet(entity, out GridPosition position)
+            || !_sim.Content.Buildings.Contains(building.BuildingHandle))
+        {
+            return BuildingInfo.Empty;
+        }
+
+        BuildingDef definition = _sim.Content.Buildings[building.BuildingHandle];
+        bool working = false;
+        float progress = 0f;
+        int activeRecipe = -1;
+        IReadOnlyList<EntityId> jobs = _sim.World.EntitiesWith<FactoryJob, GridPosition>();
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            if (!_sim.World.TryGet(jobs[i], out FactoryJob job)
+                || !_sim.World.TryGet(jobs[i], out GridPosition at)
+                || job.Done
+                || at.X != position.X || at.Y != position.Y)
+            {
+                continue;
+            }
+
+            working = true;
+            activeRecipe = job.RecipeHandle;
+            long duration = job.EndTick - job.StartTick;
+            progress = duration <= 0
+                ? 1f
+                : Mathf.Clamp((_sim.Tick - job.StartTick) / (float)duration, 0f, 1f);
+            break;
+        }
+
+        int recipeHandle = -1;
+        if (activeRecipe >= 0 && _sim.Content.FactoryRecipes.Contains(activeRecipe))
+        {
+            recipeHandle = activeRecipe;
+        }
+        else
+        {
+            for (int i = 0; i < _sim.Content.FactoryRecipes.Count; i++)
+            {
+                if (_sim.Content.FactoryRecipes[i].Building == definition.Id)
+                {
+                    recipeHandle = i;
+                    break;
+                }
+            }
+        }
+
+        string recipeId = string.Empty;
+        string recipeName = string.Empty;
+        string outputName = string.Empty;
+        int outputUnits = 0;
+        string inputSummary = string.Empty;
+        if (recipeHandle >= 0)
+        {
+            FactoryRecipeDef recipe = _sim.Content.FactoryRecipes[recipeHandle];
+            recipeId = recipe.Id;
+            recipeName = recipe.Name;
+            outputUnits = recipe.OutputUnits;
+            outputName = _sim.Content.Crops.TryGet(recipe.OutputCrop, out CropDef? output, out _)
+                && output is not null
+                ? output.Name
+                : recipe.OutputCrop;
+            var parts = new List<string>();
+            for (int i = 0; i < recipe.Inputs.Count; i++)
+            {
+                FactoryInputDef input = recipe.Inputs[i];
+                string cropName = _sim.Content.Crops.TryGet(input.Crop, out CropDef? crop, out _)
+                    && crop is not null
+                    ? crop.Name
+                    : input.Crop;
+                parts.Add(cropName + "×" + input.Units);
+            }
+
+            inputSummary = string.Join(" + ", parts);
+        }
+
+        return new BuildingInfo(
+            buildingValue,
+            position.X,
+            position.Y,
+            definition.WidthCells,
+            definition.HeightCells,
+            definition.Name,
+            working,
+            progress,
+            recipeId,
+            recipeName,
+            outputName,
+            outputUnits,
+            inputSummary);
+    }
+
+    /// <summary>动物信息条数据：饥饿状态、产出周期与饲料配置。</summary>
+    public AnimalInfo GetAnimalInfo(int animalValue)
+    {
+        if (_sim is null || animalValue == 0)
+        {
+            return AnimalInfo.Empty;
+        }
+
+        var entity = new EntityId(animalValue);
+        if (!_sim.World.TryGet(entity, out Animal animal)
+            || !_sim.World.TryGet(entity, out GridPosition position)
+            || !_sim.Content.Animals.Contains(animal.AnimalHandle))
+        {
+            return AnimalInfo.Empty;
+        }
+
+        AnimalDef definition = _sim.Content.Animals[animal.AnimalHandle];
+        bool needsFeed = !string.IsNullOrEmpty(definition.FeedCrop) && definition.FeedUnits > 0;
+        bool hungry = needsFeed && animal.FeedCycles <= 0;
+        long remaining = Math.Max(0, animal.NextProduceTick - _sim.Tick);
+        float progress = hungry || definition.ProduceTicks <= 0
+            ? (hungry ? 0f : 1f)
+            : Mathf.Clamp(1f - remaining / (float)definition.ProduceTicks, 0f, 1f);
+
+        string productName = _sim.Content.Crops.TryGet(definition.Product, out CropDef? product, out _)
+            && product is not null
+            ? product.Name
+            : definition.Product;
+        string feedName = _sim.Content.Crops.TryGet(definition.FeedCrop, out CropDef? feed, out _)
+            && feed is not null
+            ? feed.Name
+            : definition.FeedCrop;
+
+        return new AnimalInfo(
+            animalValue,
+            position.X,
+            position.Y,
+            definition.Id,
+            animal.AnimalHandle,
+            definition.Name,
+            animal.FeedCycles,
+            hungry,
+            needsFeed,
+            _sim.Rules.Production.AnimalCount(animal.AnimalHandle),
+            _sim.Rules.Production.HungryAnimalCount(animal.AnimalHandle),
+            progress,
+            remaining,
+            productName,
+            definition.YieldUnits,
+            feedName,
+            definition.FeedUnits);
     }
 
     public PlotInfo GetPlotInfo(int plotId)

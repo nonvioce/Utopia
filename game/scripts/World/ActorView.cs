@@ -38,6 +38,7 @@ public partial class ActorView : Node2D
     private float _shadowRadiusY = 5f;
     private Vector2 _target;
     private bool _hasTarget;
+    private bool _selected;
 
     public bool IsMoving => _hasTarget && Position.DistanceTo(_target) > 0.5f;
 
@@ -147,6 +148,18 @@ public partial class ActorView : Node2D
 
     public void SetTint(Color color) => _sprite.Modulate = color;
 
+    /// <summary>选中反馈：脚底画一圈金色椭圆，只改表现层绘制，不碰模拟状态。</summary>
+    public void SetSelected(bool selected)
+    {
+        if (_selected == selected)
+        {
+            return;
+        }
+
+        _selected = selected;
+        QueueRedraw();
+    }
+
     public override void _Process(double delta)
     {
         if (!_hasTarget)
@@ -252,5 +265,21 @@ public partial class ActorView : Node2D
         }
 
         DrawColoredPolygon(points, new Color(0f, 0f, 0f, 0.22f));
+
+        if (!_selected)
+        {
+            return;
+        }
+
+        var ring = new Vector2[ShadowSegments + 1];
+        for (int i = 0; i <= ShadowSegments; i++)
+        {
+            float angle = Mathf.Tau * i / ShadowSegments;
+            ring[i] = new Vector2(
+                Mathf.Cos(angle) * (_shadowRadiusX + 7f),
+                -2f + Mathf.Sin(angle) * (_shadowRadiusY + 5f));
+        }
+
+        DrawPolyline(ring, new Color(1f, 0.86f, 0.25f), 3f, true);
     }
 }

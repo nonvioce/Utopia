@@ -14,6 +14,7 @@ namespace Funfun.Game.World;
 public partial class BuildingLayerView : Node
 {
     private readonly Dictionary<int, BuildingView> _views = new();
+    private readonly Dictionary<int, GridPosition> _origins = new();
     private readonly Dictionary<int, int> _jobs = new();
     private readonly Stack<BuildingView> _pool = new();
     private PackedScene _scene = null!;
@@ -51,13 +52,6 @@ public partial class BuildingLayerView : Node
         _cellSize = cellSize;
         _actorRoot = actorRoot;
 
-        var jobByCell = new Dictionary<(int X, int Y), int>();
-        foreach (EntityId job in sim.World.EntitiesWith<FactoryJob, GridPosition>())
-        {
-            GridPosition at = sim.World.Get<GridPosition>(job);
-            jobByCell[(at.X, at.Y)] = job.Value;
-        }
-
         foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
         {
             Building building = sim.World.Get<Building>(entity);
@@ -73,14 +67,17 @@ public partial class BuildingLayerView : Node
             view.Position = new Vector2(
                 at.X * cellSize + definition.WidthCells * cellSize * 0.5f,
                 (at.Y + definition.HeightCells) * cellSize);
-            view.Configure(ResourceCatalog.Instance.BuildingTexture(definition.Id), definition.Id);
+            view.Configure(
+                ResourceCatalog.Instance.BuildingTexture(definition.Id),
+                definition.Id,
+                definition.WidthCells,
+                definition.HeightCells,
+                cellSize);
             _views[entity.Value] = view;
-
-            if (jobByCell.TryGetValue((at.X, at.Y), out int jobId))
-            {
-                _jobs[entity.Value] = jobId;
-            }
+            _origins[entity.Value] = at;
         }
+
+        RefreshJobs();
     }
 
     /// <summary>读档重建时归还建筑节点到对象池，并清空实体映射。</summary>
@@ -89,12 +86,63 @@ public partial class BuildingLayerView : Node
         foreach (BuildingView view in _views.Values)
         {
             view.SetProduction(0f, false);
+            view.SetSelected(false);
             view.Visible = false;
             _pool.Push(view);
         }
 
         _views.Clear();
+        _origins.Clear();
         _jobs.Clear();
+    }
+
+    /// <summary>
+    /// 重新按当前世界里的未完成作业建立「建筑 → 作业」映射。
+    /// StartFactoryJob 是运行期命令，不能只在 Bind 时扫一次。
+    /// </summary>
+    public void RefreshJobs()
+    {
+        _jobs.Clear();
+        if (_sim is null)
+        {
+            return;
+        }
+
+        var jobsByCell = new Dictionary<(int X, int Y), int>();
+        foreach (EntityId jobEntity in _sim.World.EntitiesWith<FactoryJob, GridPosition>())
+        {
+            FactoryJob job = _sim.World.Get<FactoryJob>(jobEntity);
+            if (job.Done)
+            {
+                continue;
+            }
+
+            GridPosition at = _sim.World.Get<GridPosition>(jobEntity);
+            jobsByCell[(at.X, at.Y)] = jobEntity.Value;
+        }
+
+        var entries = new List<KeyValuePair<int, GridPosition>>(_origins);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            int buildingId = entries[i].Key;
+            GridPosition at = entries[i].Value;
+            if (jobsByCell.TryGetValue((at.X, at.Y), out int jobId))
+            {
+                _jobs[buildingId] = jobId;
+            }
+            else if (_views.TryGetValue(buildingId, out BuildingView? idle))
+            {
+                idle.SetProduction(0f, false);
+            }
+        }
+    }
+
+    public void Select(int buildingId)
+    {
+        foreach ((int id, BuildingView view) in _views)
+        {
+            view.SetSelected(id == buildingId);
+        }
     }
 
     public void OnTicked(long tick)
@@ -104,6 +152,7 @@ public partial class BuildingLayerView : Node
             return;
         }
 
+        RefreshJobs();
         foreach ((int buildingId, int jobId) in _jobs)
         {
             if (!_views.TryGetValue(buildingId, out BuildingView? view)
@@ -114,7 +163,7 @@ public partial class BuildingLayerView : Node
 
             long duration = job.EndTick - job.StartTick;
             float fraction = duration <= 0 ? 0f : (tick - job.StartTick) / (float)duration;
-            view.SetProduction(fraction, true);
+            view.SetProduction(fraction, !job.Done);
         }
     }
 

@@ -15,8 +15,13 @@ public partial class BuildingView : Node2D
 
     private Sprite2D _sprite = null!;
     private ProgressBar _progress = null!;
+    private Line2D? _highlight;
     private Sprite2D? _tower;
     private Sprite2D? _blades;
+    private int _widthCells;
+    private int _heightCells;
+    private float _cellSize;
+    private bool _selected;
     private readonly RandomNumberGenerator _rng = new();
     private float _width;
     private float _height;
@@ -37,9 +42,22 @@ public partial class BuildingView : Node2D
         _progress.AddThemeStyleboxOverride("fill", MakeBar(new Color(1f, 0.78f, 0.3f)));
     }
 
-    /// <summary>贴图已裁到内容区域、按统一比例尺缩放；节点原点就是建筑落地点。</summary>
-    public void Configure(Texture2D texture, string buildingId)
+    /// <summary>
+    /// 贴图已裁到内容区域、按统一比例尺缩放；节点原点就是建筑落地点。
+    /// 占地宽高用于选中框，与实际可点击矩形保持同一份内容数据。
+    /// </summary>
+    public void Configure(
+        Texture2D texture,
+        string buildingId,
+        int widthCells,
+        int heightCells,
+        float cellSize)
     {
+        _widthCells = widthCells;
+        _heightCells = heightCells;
+        _cellSize = cellSize;
+        _selected = false;
+        ConfigureHighlight();
         float scale = WorldMetrics.Scale;
         _width = texture.GetWidth() * scale;
         _height = texture.GetHeight() * scale;
@@ -73,6 +91,43 @@ public partial class BuildingView : Node2D
         }
 
         SetProcess(IsAnimated);
+    }
+
+    /// <summary>选中框沿多格占地描边；节点原点是占地底边中点。</summary>
+    private void ConfigureHighlight()
+    {
+        if (_highlight is null)
+        {
+            _highlight = new Line2D
+            {
+                ZIndex = 6,
+                Width = 3,
+                DefaultColor = new Color(1f, 0.86f, 0.25f),
+                Visible = false,
+            };
+            AddChild(_highlight);
+        }
+
+        float halfWidth = _widthCells * _cellSize * 0.5f;
+        float height = _heightCells * _cellSize;
+        _highlight.Points = new Vector2[]
+        {
+            new(-halfWidth, -height),
+            new(halfWidth, -height),
+            new(halfWidth, 0f),
+            new(-halfWidth, 0f),
+            new(-halfWidth, -height),
+        };
+        _highlight.Visible = _selected;
+    }
+
+    public void SetSelected(bool selected)
+    {
+        _selected = selected;
+        if (_highlight is not null)
+        {
+            _highlight.Visible = selected;
+        }
     }
 
     private void ConfigureWindmill(float scale)

@@ -11,6 +11,9 @@ public partial class WorldPicker : Node
     public delegate void CellPickedEventHandler(int x, int y);
 
     [Signal]
+    public delegate void EntityPickedEventHandler(int entityId, int kind);
+
+    [Signal]
     public delegate void DragDeltaEventHandler(Vector2 delta);
 
     [Signal]
@@ -20,6 +23,7 @@ public partial class WorldPicker : Node
 
     private readonly Dictionary<int, Vector2> _touches = new();
     private Camera2D? _camera;
+    private Func<int, int, WorldPick>? _pickSource;
     private float _cellSize = 48f;
     private bool _mousePressed;
     private bool _mouseDragging;
@@ -39,6 +43,12 @@ public partial class WorldPicker : Node
         _camera = camera;
         _cellSize = cellSize;
     }
+
+    /// <summary>
+    /// 注入「格 → 实体」命中查询（由 WorldRoot 提供）。输入层只拿结果，
+    /// 不依赖 WorldRoot 的节点结构，也不参与任何规则判断。
+    /// </summary>
+    public void BindPickSource(Func<int, int, WorldPick> source) => _pickSource = source;
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -185,6 +195,17 @@ public partial class WorldPicker : Node
         }
     }
 
+    /// <summary>
+    /// 按格拾取并发出结果。公开给 smoke/演示直接复用同一命中链路，
+    /// 避免测试自己复制一套「哪格有建筑」的规则。
+    /// </summary>
+    public void PickCell(int x, int y)
+    {
+        EmitSignal(SignalName.CellPicked, x, y);
+        WorldPick pick = _pickSource?.Invoke(x, y) ?? WorldPick.None;
+        EmitSignal(SignalName.EntityPicked, pick.EntityId, (int)pick.Kind);
+    }
+
     private void EmitCell(Vector2 screenPosition)
     {
         if (_camera is null)
@@ -193,7 +214,7 @@ public partial class WorldPicker : Node
         }
 
         Vector2 world = _camera.GetCanvasTransform().AffineInverse() * screenPosition;
-        EmitSignal(SignalName.CellPicked, Mathf.FloorToInt(world.X / _cellSize), Mathf.FloorToInt(world.Y / _cellSize));
+        PickCell(Mathf.FloorToInt(world.X / _cellSize), Mathf.FloorToInt(world.Y / _cellSize));
     }
 
     private float PinchDistance()

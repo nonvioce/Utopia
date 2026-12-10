@@ -69,11 +69,20 @@ public partial class AnimalLayerView : Node
     {
         foreach (ActorView view in _views.Values)
         {
+            view.SetSelected(false);
             view.Visible = false;
             _pool.Push(view);
         }
 
         _views.Clear();
+    }
+
+    public void Select(int animalId)
+    {
+        foreach ((int id, ActorView view) in _views)
+        {
+            view.SetSelected(id == animalId);
+        }
     }
 
     public void OnTicked(long tick)
