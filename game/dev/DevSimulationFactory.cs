@@ -34,10 +34,51 @@ public sealed class DevSimulationFactory : ISimulationFactory
 
     public SimulationLoadResult Load(IContent content, string save, long realNowUnixMs)
     {
+        if (content is null)
+        {
+            throw new ArgumentNullException(nameof(content));
+        }
+
+        if (save is null)
+        {
+            throw new ArgumentNullException(nameof(save));
+        }
+
+        DevSaveReadResult parsed = DevSaveCodec.Read(save);
+        if (!parsed.IsSuccess)
+        {
+            return Fail(parsed.Error, parsed.Message);
+        }
+
+        try
+        {
+            DevContent dev = content as DevContent ?? new DevContent();
+            var simulation = new DevSimulation(dev, realNowUnixMs);
+            SaveError error = simulation.ApplySave(parsed.Body!, realNowUnixMs, out string message);
+            if (error != SaveError.None)
+            {
+                return Fail(error, message);
+            }
+
+            return new SimulationLoadResult(
+                simulation,
+                SaveError.None,
+                string.Empty,
+                Array.Empty<string>(),
+                new TickAdvanceResult(0, 0, false, false, 0, 0));
+        }
+        catch (Exception exception)
+        {
+            return Fail(SaveError.Malformed, "dev 假模拟器读档失败：" + exception.Message);
+        }
+    }
+
+    private static SimulationLoadResult Fail(SaveError error, string message)
+    {
         return new SimulationLoadResult(
             null,
-            SaveError.Malformed,
-            "dev 假模拟器不支持读档。",
+            error,
+            message,
             Array.Empty<string>(),
             default);
     }

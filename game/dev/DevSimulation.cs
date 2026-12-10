@@ -45,6 +45,7 @@ public sealed class DevSimulation : ISimulation
     private readonly DevWorld _world = new();
     private readonly List<ISimEvent> _events = new();
     private readonly List<int> _plotIds = new();
+    private readonly Dictionary<(int X, int Y), int> _plotIdByCell = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
     private readonly List<EntityId> _jobs = new();
@@ -340,7 +341,639 @@ public sealed class DevSimulation : ISimulation
         return copy;
     }
 
-    public string Save() => "{\"dev\":true,\"tick\":" + _tick + ",\"gold\":" + _gold + "}";
+    public string Save() => DevSaveCodec.Write(BuildSaveBody());
+
+    /// <summary>把当前世界编码成 dev 存档结构；正式模拟层交付后由他们自己实现 Save。</summary>
+    internal DevSaveBody BuildSaveBody()
+    {
+        var body = new DevSaveBody
+        {
+            Tick = _tick,
+            Seq = _seq,
+            Gold = _gold,
+            Speed = _speed,
+            NextVisitorIndex = _nextVisitorIndex,
+            NextVisitorSpawnTick = _nextVisitorSpawnTick,
+        };
+
+        if (_world.TryGet(new EntityId(_weatherId), out WeatherState weather))
+        {
+            body.Weather = new DevWeatherSave
+            {
+                LastWeekIndex = weather.LastWeekIndex,
+                WeatherId = WeatherIdOf(weather.WeatherHandle),
+                DisasterWeatherId = weather.DisasterHandle >= 0 ? WeatherIdOf(weather.DisasterHandle) : null,
+                LastDisasterWeek = weather.LastDisasterWeek,
+                LastDisasterKills = weather.LastDisasterKills,
+            };
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Tile, GridPosition>())
+        {
+            Tile tile = _world.Get<Tile>(entity);
+            GridPosition at = _world.Get<GridPosition>(entity);
+            body.Tiles.Add(new DevTileSave
+            {
+                X = at.X,
+                Y = at.Y,
+                Kind = (int)tile.Kind,
+                Blocked = tile.Blocked,
+            });
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = _world.Get<Building>(entity);
+            GridPosition at = _world.Get<GridPosition>(entity);
+            if (!_content.Buildings.Contains(building.BuildingHandle))
+            {
+                continue;
+            }
+
+            body.Buildings.Add(new DevBuildingSave
+            {
+                BuildingId = _content.Buildings[building.BuildingHandle].Id,
+                X = at.X,
+                Y = at.Y,
+            });
+        }
+
+        foreach (int plotId in _plotIds)
+        {
+            var entity = new EntityId(plotId);
+            if (!_world.TryGet(entity, out Soil soil) || !_world.TryGet(entity, out GridPosition at))
+            {
+                continue;
+            }
+
+            var plot = new DevPlotSave
+            {
+                X = at.X,
+                Y = at.Y,
+                Fallowed = soil.Fallowed,
+                FertilityBp = soil.FertilityBp,
+                LargeBlockPercent = soil.LargeBlockPercent,
+                TilledTick = soil.TilledTick,
+            };
+
+            if (_world.TryGet(entity, out Crop crop))
+            {
+                plot.Crop = new DevCropSave
+                {
+                    CropId = CropIdOf(crop.CropHandle),
+                    PlantedTick = crop.PlantedTick,
+                    Stage = crop.Stage,
+                    StageProgress = crop.StageProgress,
+                    Mature = crop.Mature,
+                    Harvests = crop.Harvests,
+                    Water = crop.Water,
+                    DryTicks = crop.DryTicks,
+                    FloodTicks = crop.FloodTicks,
+                    WateredFromTick = crop.WateredFromTick,
+                    WateredUntilTick = crop.WateredUntilTick,
+                    BonusPrice = crop.BonusPrice,
+                    BonusPriceAge = crop.BonusPriceAge,
+                    BonusQuantity = crop.BonusQuantity,
+                    BonusQuantityAge = crop.BonusQuantityAge,
+                };
+            }
+
+            body.Plots.Add(plot);
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Animal, GridPosition>())
+        {
+            Animal animal = _world.Get<Animal>(entity);
+            GridPosition at = _world.Get<GridPosition>(entity);
+            if (!_content.Animals.Contains(animal.AnimalHandle))
+            {
+                continue;
+            }
+
+            body.Animals.Add(new DevAnimalSave
+            {
+                AnimalId = _content.Animals[animal.AnimalHandle].Id,
+                X = at.X,
+                Y = at.Y,
+                FeedCycles = animal.FeedCycles,
+                MatureTick = animal.MatureTick,
+                NextProduceTick = animal.NextProduceTick,
+            });
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<BarnSlot>())
+        {
+            BarnSlot slot = _world.Get<BarnSlot>(entity);
+            if (!_content.Crops.Contains(slot.CropHandle))
+            {
+                continue;
+            }
+
+            body.Barn.Add(new DevBarnSave
+            {
+                CropId = _content.Crops[slot.CropHandle].Id,
+                Units = slot.Units,
+                Quality = slot.Quality,
+                PriceBonus = slot.PriceBonus,
+            });
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Worker>())
+        {
+            Worker worker = _world.Get<Worker>(entity);
+            WorkerAgent agent = null;
+            for (int i = 0; i < _workers.Count; i++)
+            {
+                if (_workers[i].Entity == entity)
+                {
+                    agent = _workers[i];
+                    break;
+                }
+            }
+
+            if (agent is null)
+            {
+                continue;
+            }
+
+            var saved = new DevWorkerSave
+            {
+                WorkerHandle = worker.WorkerHandle,
+                Power = worker.Power,
+                Brain = worker.Brain,
+                Satisfaction = worker.Satisfaction,
+                Stamina = worker.Stamina,
+                StaminaMax = worker.StaminaMax,
+                Activity = (int)worker.Activity,
+                Task = (int)worker.Task,
+                WorkDone = worker.WorkDone,
+                WorkRequired = worker.WorkRequired,
+                StaminaCounter = worker.StaminaCounter,
+                GridX = worker.GridX,
+                GridY = worker.GridY,
+                LastLunchDay = worker.LastLunchDay,
+                LunchHandle = worker.LunchHandle,
+                EquipmentHandle = worker.EquipmentHandle,
+                WorkBonusBp = worker.WorkBonusBp,
+                PathIndex = agent.PathIndex,
+                TicksInPhase = agent.TicksInPhase,
+                Phase = agent.Phase,
+                NextMoveTick = agent.NextMoveTick,
+                LunchDay = agent.LunchDay,
+                LastCellX = agent.LastCell.X,
+                LastCellY = agent.LastCell.Y,
+            };
+
+            if (worker.Plot != EntityId.None && _world.TryGet(worker.Plot, out GridPosition plotAt))
+            {
+                saved.PlotX = plotAt.X;
+                saved.PlotY = plotAt.Y;
+            }
+
+            for (int i = 0; i < agent.Path.Length; i++)
+            {
+                saved.Path.Add(new DevCellSave(agent.Path[i].X, agent.Path[i].Y));
+            }
+
+            body.Workers.Add(saved);
+        }
+
+        for (int i = 0; i < _visitors.Count; i++)
+        {
+            VisitorAgent agent = _visitors[i];
+            if (!_world.TryGet(agent.Entity, out Visitor visitor))
+            {
+                continue;
+            }
+
+            var saved = new DevVisitorSave
+            {
+                VisitorIndex = visitor.VisitorIndex,
+                ArrivedTick = visitor.ArrivedTick,
+                LeaveTick = visitor.LeaveTick,
+                SpentGold = visitor.SpentGold,
+                GoodsCropId = visitor.GoodsCropHandle >= 0 ? CropIdOf(visitor.GoodsCropHandle) : null,
+                GoodsUnits = visitor.GoodsUnits,
+                GridX = visitor.GridX,
+                GridY = visitor.GridY,
+                QueueIndex = visitor.QueueIndex,
+                Satisfaction = visitor.Satisfaction,
+                PathIndex = agent.PathIndex,
+                NextMoveTick = agent.NextMoveTick,
+            };
+
+            for (int p = 0; p < agent.Path.Length; p++)
+            {
+                saved.Path.Add(new DevCellSave(agent.Path[p].X, agent.Path[p].Y));
+            }
+
+            body.Visitors.Add(saved);
+        }
+
+        for (int i = 0; i < _jobs.Count; i++)
+        {
+            EntityId jobEntity = _jobs[i];
+            if (!_world.TryGet(jobEntity, out FactoryJob job) || !_world.TryGet(jobEntity, out GridPosition at)
+                || !_content.FactoryRecipes.Contains(job.RecipeHandle))
+            {
+                continue;
+            }
+
+            body.Jobs.Add(new DevJobSave
+            {
+                RecipeId = _content.FactoryRecipes[job.RecipeHandle].Id,
+                X = at.X,
+                Y = at.Y,
+                StartTick = job.StartTick,
+                EndTick = job.EndTick,
+                Done = job.Done,
+                Quality = job.Quality,
+            });
+        }
+
+        return body;
+    }
+
+    /// <summary>
+    /// 把 dev 存档套到当前实例上。先校验内容引用，再清空可变实体并重建；
+    /// 返回 <see cref="SaveError.None"/> 表示成功。调用方负责把异常挡在工厂外。
+    /// </summary>
+    internal SaveError ApplySave(DevSaveBody body, long realNowUnixMs, out string message)
+    {
+        message = string.Empty;
+        SaveError validation = ValidateSaveBody(body, out message);
+        if (validation != SaveError.None)
+        {
+            return validation;
+        }
+
+        _tick = body.Tick;
+        _seq = body.Seq;
+        _gold = body.Gold;
+        _speed = body.Speed > 0 ? body.Speed : 1;
+        _nextVisitorIndex = body.NextVisitorIndex;
+        _nextVisitorSpawnTick = body.NextVisitorSpawnTick;
+        _paused = false;
+        _lastUpdateMs = realNowUnixMs;
+        _pendingMs = 0;
+
+        DestroyAll<Tile>();
+        DestroyAll<Building>();
+        DestroyAll<Animal>();
+        DestroyAll<BarnSlot>();
+        DestroyAll<FactoryJob>();
+        DestroyAll<Worker>();
+        DestroyAll<Visitor>();
+
+        _barn.Clear();
+        _barnSlotIds.Clear();
+        _jobs.Clear();
+        _workers.Clear();
+        _visitors.Clear();
+
+        // 地块实体保持稳定 id：先全部回到空地，再按存档覆盖。
+        for (int i = 0; i < _plotIds.Count; i++)
+        {
+            int plotId = _plotIds[i];
+            _world.Remove<Crop>(plotId);
+            _world.Set(plotId, new Soil
+            {
+                Fallowed = false,
+                FertilityBp = 10000,
+                LargeBlockPercent = 0,
+                TilledTick = 0,
+            });
+        }
+
+        foreach (DevPlotSave plot in body.Plots)
+        {
+            int plotId = _plotIdByCell[(plot.X, plot.Y)];
+            _world.Set(plotId, new Soil
+            {
+                Fallowed = plot.Fallowed,
+                FertilityBp = plot.FertilityBp,
+                LargeBlockPercent = plot.LargeBlockPercent,
+                TilledTick = plot.TilledTick,
+            });
+
+            if (plot.Crop is null)
+            {
+                continue;
+            }
+
+            _content.Crops.TryGetHandle(plot.Crop.CropId, out int cropHandle);
+            _world.Add(plotId, new Crop
+            {
+                CropHandle = cropHandle,
+                PlantedTick = plot.Crop.PlantedTick,
+                Stage = plot.Crop.Stage,
+                StageProgress = plot.Crop.StageProgress,
+                Mature = plot.Crop.Mature,
+                Harvests = plot.Crop.Harvests,
+                Water = plot.Crop.Water,
+                DryTicks = plot.Crop.DryTicks,
+                FloodTicks = plot.Crop.FloodTicks,
+                WateredFromTick = plot.Crop.WateredFromTick,
+                WateredUntilTick = plot.Crop.WateredUntilTick,
+                BonusPrice = plot.Crop.BonusPrice,
+                BonusPriceAge = plot.Crop.BonusPriceAge,
+                BonusQuantity = plot.Crop.BonusQuantity,
+                BonusQuantityAge = plot.Crop.BonusQuantityAge,
+            });
+        }
+
+        foreach (DevTileSave tile in body.Tiles)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new Tile { Kind = (TileKind)tile.Kind, Blocked = tile.Blocked });
+            _world.Add(entity, new GridPosition { X = tile.X, Y = tile.Y });
+        }
+
+        foreach (DevBuildingSave building in body.Buildings)
+        {
+            _content.Buildings.TryGetHandle(building.BuildingId, out int handle);
+            int entity = _world.Create();
+            _world.Add(entity, new Building { BuildingHandle = handle });
+            _world.Add(entity, new GridPosition { X = building.X, Y = building.Y });
+        }
+
+        foreach (DevAnimalSave animal in body.Animals)
+        {
+            _content.Animals.TryGetHandle(animal.AnimalId, out int handle);
+            int entity = _world.Create();
+            _world.Add(entity, new Animal
+            {
+                AnimalHandle = handle,
+                FeedCycles = animal.FeedCycles,
+                MatureTick = animal.MatureTick,
+                NextProduceTick = animal.NextProduceTick,
+            });
+            _world.Add(entity, new GridPosition { X = animal.X, Y = animal.Y });
+        }
+
+        foreach (DevBarnSave slot in body.Barn)
+        {
+            _content.Crops.TryGetHandle(slot.CropId, out int cropHandle);
+            int entity = _world.Create();
+            _world.Add(entity, new BarnSlot
+            {
+                CropHandle = cropHandle,
+                Units = slot.Units,
+                Quality = slot.Quality,
+                PriceBonus = slot.PriceBonus,
+            });
+            _barn[slot.CropId] = slot.Units;
+            _barnSlotIds[slot.CropId] = entity;
+        }
+
+        foreach (DevJobSave job in body.Jobs)
+        {
+            _content.FactoryRecipes.TryGetHandle(job.RecipeId, out int recipeHandle);
+            int entity = _world.Create();
+            _world.Add(entity, new GridPosition { X = job.X, Y = job.Y });
+            _world.Add(entity, new FactoryJob
+            {
+                RecipeHandle = recipeHandle,
+                StartTick = job.StartTick,
+                EndTick = job.EndTick,
+                Done = job.Done,
+                Quality = job.Quality,
+            });
+            _jobs.Add(new EntityId(entity));
+        }
+
+        foreach (DevWorkerSave worker in body.Workers)
+        {
+            EntityId plot = EntityId.None;
+            if (worker.PlotX.HasValue && worker.PlotY.HasValue)
+            {
+                plot = new EntityId(_plotIdByCell[(worker.PlotX.Value, worker.PlotY.Value)]);
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, new Worker
+            {
+                WorkerHandle = worker.WorkerHandle,
+                Power = worker.Power,
+                Brain = worker.Brain,
+                Satisfaction = worker.Satisfaction,
+                Stamina = worker.Stamina,
+                StaminaMax = worker.StaminaMax,
+                Activity = (WorkerActivity)worker.Activity,
+                Plot = plot,
+                Task = (WorkKind)worker.Task,
+                WorkDone = worker.WorkDone,
+                WorkRequired = worker.WorkRequired,
+                StaminaCounter = worker.StaminaCounter,
+                GridX = worker.GridX,
+                GridY = worker.GridY,
+                LastLunchDay = worker.LastLunchDay,
+                LunchHandle = worker.LunchHandle,
+                EquipmentHandle = worker.EquipmentHandle,
+                WorkBonusBp = worker.WorkBonusBp,
+            });
+
+            var agent = new WorkerAgent
+            {
+                Entity = new EntityId(entity),
+                Path = ToPath(worker.Path),
+                PathIndex = worker.PathIndex,
+                TicksInPhase = worker.TicksInPhase,
+                Phase = worker.Phase,
+                NextMoveTick = (int)worker.NextMoveTick,
+                LunchDay = worker.LunchDay,
+                LastCell = new GridPoint(worker.LastCellX, worker.LastCellY),
+            };
+            _workers.Add(agent);
+        }
+
+        foreach (DevVisitorSave visitor in body.Visitors)
+        {
+            int goodsHandle = -1;
+            if (!string.IsNullOrEmpty(visitor.GoodsCropId))
+            {
+                _content.Crops.TryGetHandle(visitor.GoodsCropId, out goodsHandle);
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, new Visitor
+            {
+                VisitorIndex = visitor.VisitorIndex,
+                ArrivedTick = visitor.ArrivedTick,
+                LeaveTick = visitor.LeaveTick,
+                SpentGold = visitor.SpentGold,
+                GoodsCropHandle = goodsHandle,
+                GoodsUnits = visitor.GoodsUnits,
+                GridX = visitor.GridX,
+                GridY = visitor.GridY,
+                QueueIndex = visitor.QueueIndex,
+                Satisfaction = visitor.Satisfaction,
+            });
+            _world.Add(entity, new GridPosition { X = visitor.GridX, Y = visitor.GridY });
+
+            _visitors.Add(new VisitorAgent
+            {
+                Entity = new EntityId(entity),
+                Path = ToPath(visitor.Path),
+                PathIndex = visitor.PathIndex,
+                NextMoveTick = (int)visitor.NextMoveTick,
+                LeaveTick = visitor.LeaveTick,
+                Index = visitor.VisitorIndex,
+            });
+        }
+
+        if (body.Weather is not null)
+        {
+            _content.Weathers.TryGetHandle(body.Weather.WeatherId, out _weatherHandle);
+            int disasterHandle = -1;
+            if (!string.IsNullOrEmpty(body.Weather.DisasterWeatherId))
+            {
+                _content.Weathers.TryGetHandle(body.Weather.DisasterWeatherId, out disasterHandle);
+            }
+
+            _world.Set(_weatherId, new WeatherState
+            {
+                LastWeekIndex = body.Weather.LastWeekIndex,
+                WeatherHandle = _weatherHandle,
+                DisasterHandle = disasterHandle,
+                LastDisasterWeek = body.Weather.LastDisasterWeek,
+                LastDisasterKills = body.Weather.LastDisasterKills,
+            });
+        }
+
+        _world.Set(_walletId, new Wallet { Gold = _gold });
+        _world.Set(_clockId, new SimClock { Tick = _tick, EventSeq = _seq });
+
+        // 新实例构造时产生的首帧事件不属于存档，读档后从干净队列开始。
+        _events.Clear();
+        return SaveError.None;
+    }
+
+    private SaveError ValidateSaveBody(DevSaveBody body, out string message)
+    {
+        message = string.Empty;
+        for (int i = 0; i < body.Plots.Count; i++)
+        {
+            DevPlotSave plot = body.Plots[i];
+            if (!_plotIdByCell.ContainsKey((plot.X, plot.Y)))
+            {
+                message = "存档地块 (" + plot.X + "," + plot.Y + ") 不在当前地图里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (plot.Crop is not null && !_content.Crops.TryGetHandle(plot.Crop.CropId, out _))
+            {
+                message = "存档作物 " + plot.Crop.CropId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < body.Tiles.Count; i++)
+        {
+            if (body.Tiles[i].Kind is < 0 or > 3)
+            {
+                message = "存档地块类型 " + body.Tiles[i].Kind + " 不合法。";
+                return SaveError.Malformed;
+            }
+        }
+
+        for (int i = 0; i < body.Buildings.Count; i++)
+        {
+            if (!_content.Buildings.TryGetHandle(body.Buildings[i].BuildingId, out _))
+            {
+                message = "存档建筑 " + body.Buildings[i].BuildingId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < body.Animals.Count; i++)
+        {
+            if (!_content.Animals.TryGetHandle(body.Animals[i].AnimalId, out _))
+            {
+                message = "存档动物 " + body.Animals[i].AnimalId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < body.Barn.Count; i++)
+        {
+            if (!_content.Crops.TryGetHandle(body.Barn[i].CropId, out _))
+            {
+                message = "存档库存 " + body.Barn[i].CropId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < body.Jobs.Count; i++)
+        {
+            if (!_content.FactoryRecipes.TryGetHandle(body.Jobs[i].RecipeId, out _))
+            {
+                message = "存档配方 " + body.Jobs[i].RecipeId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < body.Workers.Count; i++)
+        {
+            DevWorkerSave worker = body.Workers[i];
+            if (worker.PlotX.HasValue != worker.PlotY.HasValue)
+            {
+                message = "存档工人作业地块坐标不完整。";
+                return SaveError.Malformed;
+            }
+
+            if (worker.PlotX.HasValue && !_plotIdByCell.ContainsKey((worker.PlotX.Value, worker.PlotY!.Value)))
+            {
+                message = "存档工人作业地块不在当前地图里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        if (body.Weather is not null
+            && !_content.Weathers.TryGetHandle(body.Weather.WeatherId, out _))
+        {
+            message = "存档天气 " + body.Weather.WeatherId + " 不在当前内容表里。";
+            return SaveError.IncompatibleContent;
+        }
+
+        for (int i = 0; i < body.Visitors.Count; i++)
+        {
+            string goods = body.Visitors[i].GoodsCropId;
+            if (!string.IsNullOrEmpty(goods) && !_content.Crops.TryGetHandle(goods, out _))
+            {
+                message = "存档游客商品 " + goods + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        return SaveError.None;
+    }
+
+    private void DestroyAll<T>() where T : struct, IComponent
+    {
+        IReadOnlyList<EntityId> entities = _world.EntitiesWith<T>();
+        for (int i = 0; i < entities.Count; i++)
+        {
+            _world.Destroy(entities[i].Value);
+        }
+    }
+
+    private static GridPoint[] ToPath(List<DevCellSave> cells)
+    {
+        var path = new GridPoint[cells.Count];
+        for (int i = 0; i < cells.Count; i++)
+        {
+            path[i] = new GridPoint(cells[i].X, cells[i].Y);
+        }
+
+        return path;
+    }
+
+    private string CropIdOf(int handle) =>
+        _content.Crops.Contains(handle) ? _content.Crops[handle].Id : "unknown";
+
+    private string WeatherIdOf(int handle) =>
+        _content.Weathers.Contains(handle) ? _content.Weathers[handle].Id : string.Empty;
 
     public Snapshot CaptureSnapshot() => new(_tick, 0, _world.EntityCount, string.Empty);
 
@@ -359,6 +992,7 @@ public sealed class DevSimulation : ISimulation
             _world.Add(id, new Soil { Fallowed = false, FertilityBp = 10000, TilledTick = 0 });
             _world.Add(id, new GridPosition { X = slot.X, Y = slot.Y });
             _plotIds.Add(id);
+            _plotIdByCell[(slot.X, slot.Y)] = id;
         }
 
         foreach (GridPoint road in _content.Map.InitialRoads)
