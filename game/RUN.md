@@ -61,7 +61,21 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 3. 校验地块数 / 地块节点数 / 作物精灵数 / 工人数 / 成熟地块数。
 4. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
-### 4.1 截图模式（需显示环境，CI 用）
+### 4.1 字体与竖屏布局自检（headless）
+
+```bash
+python3 -I tools/godot.py --headless --path game -- --fontcheck
+```
+
+`--fontcheck` 会：
+
+1. 加载 `assets/ui/FunfunTheme.tres` 的默认字体
+   （`assets/fonts/FusionPixel-12px-zh_hans.woff2`）。
+2. 对 HUD/提示实际用到的中文逐字调用 `Font.HasChar`，缺字直接列出并以非 0 退出。
+3. 断言默认字号 ≥ 28、顶/底栏在屏幕内、相机按地图尺寸铺满可视区。
+4. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
+
+### 4.2 截图模式（需显示环境，CI 用）
 
 ```bash
 # 主界面
@@ -91,18 +105,40 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/mature.png" --de
 - 正式模拟层交付后，只需替换 `SimulationBootstrap.TryCreate` 里的工厂创建，
   表现层其它代码不需要改。
 
-## 6. Android 导出（配置已就绪，本机不导出）
+## 6. Android 导出（CI 出 Debug 演示包）
 
 `game/export_presets.cfg` 已配置：
 
 - 包名 `com.nonvioce.funfun`
 - minSdk 24 / targetSdk 35
 - arm64-v8a
-- 导出路径 `build/android/funfun.apk`
+- 导出路径 `build/android/funfun-demo-debug.apk`
 - 竖屏由 `project.godot` 的 `display/window/handheld/orientation=1` 保证
+- `rendering/textures/vram_compression/import_etc2_astc=true`（Android 导出硬要求）
 - `runnable=false`：只影响编辑器「运行」按钮，不影响
-  `godot --export-release "Android" ...`；这样在本机没有 SDK 时
+  `godot --export-debug "Android" ...`；这样在本机没有 SDK 时
   `--import` 不会触发 Android 运行校验。
+
+### 6.1 为什么当前是 Debug 演示包
+
+正式模拟层 `Funfun.Sim` 尚未交付。Release 包会在启动时打印
+「正式模拟层 Funfun.Sim 尚未交付」并退出；Debug 包引用 `game/dev` 假模拟器，
+安装后能真正打开看画面。因此 CI 的 `android` job 目前：
+
+1. `dotnet build game/Funfun.Game.csproj -c Debug`
+2. `godot --headless --path game --export-debug "Android" .../funfun-demo-debug.apk`
+3. 用 `aapt2 dump badging` 断言包名/版本，用 `aapt2 dump xmltree` 断言
+   `screenOrientation=0x1`（竖屏），并检查 APK 内含
+   `Funfun.Game.dll` 与 `Funfun.Game.DevSim.dll`
+4. 上传 artifact `funfun-demo-apk`
+
+**演示包数据来自假模拟器，不代表正式玩法数值。**
+
+### 6.2 Release 导出
+
+Release 导出步骤已作为注释保留在 `.github/workflows/ci.yml` 的 `android` job 末尾。
+等模拟层交付、`SimulationBootstrap` 换成正式工厂后再启用，产物命名
+`funfun-release.apk`。不要为了 CI 变绿提前打开。
 
 本机没有 Android SDK / 导出模板，无法本地产出 APK；APK 留给 CI 构建。
 
