@@ -9,7 +9,7 @@ config_version=5
 config/name="Funfun 表现层"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
-boot_splash/bg_color=Color(0.113725, 0.0862745, 0.0784314, 1)
+boot_splash/bg_color=Color(0.290196, 0.45098, 0.258824, 1)
 
 [display]
 
@@ -25,6 +25,10 @@ window/handheld/orientation=1
 
 project/assembly_name="Funfun.Game"
 
+[gui]
+
+theme/custom="res://assets/ui/FunfunTheme.tres"
+
 [importer_defaults]
 
 texture={
@@ -37,6 +41,9 @@ texture={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+; Android 导出硬要求：没有 ETC2/ASTC 时 Godot 会直接拒绝出包。
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.113725, 0.0862745, 0.0784314, 1)
+; 地图外的底色用草地绿，不用纯黑，避免相机留白处出现黑边。
+environment/defaults/default_clear_color=Color(0.290196, 0.45098, 0.258824, 1)

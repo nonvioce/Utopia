@@ -19,57 +19,70 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 28
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 28
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 32
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 56
 script = ExtResource("2_safe")
 
 [node name="VBox" type="VBoxContainer" parent="SafeMargin"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
 [node name="TopBar" type="PanelContainer" parent="SafeMargin/VBox"]
 layout_mode = 2
 
-[node name="TopRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar"]
+[node name="TopVBox" type="VBoxContainer" parent="SafeMargin/VBox/TopBar"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 10
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopRow"]
+[node name="TopRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
 layout_mode = 2
 text = "FUNFUN"
 
-[node name="GoldLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopRow"]
-layout_mode = 2
-text = "金币 0"
-
-[node name="DateLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopRow"]
-layout_mode = 2
-text = "Y1 M1 W1 00:00"
-
-[node name="WeatherLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopRow"]
-layout_mode = 2
-text = "天气 --"
-
-[node name="TopSpacer" type="Control" parent="SafeMargin/VBox/TopBar/TopRow"]
+[node name="TopSpacer" type="Control" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="SpeedButton" type="Button" parent="SafeMargin/VBox/TopBar/TopRow"]
-custom_minimum_size = Vector2(160, 0)
+[node name="SpeedButton" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
+custom_minimum_size = Vector2(160, 96)
 layout_mode = 2
 text = "速度 1×"
 
-[node name="PauseButton" type="Button" parent="SafeMargin/VBox/TopBar/TopRow"]
-custom_minimum_size = Vector2(140, 0)
+[node name="PauseButton" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
+custom_minimum_size = Vector2(140, 96)
 layout_mode = 2
 text = "暂停"
+
+[node name="StatsRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="GoldLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="DateLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
+layout_mode = 2
+text = "Y1 M1 W1 00:00"
+
+[node name="WeatherLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
+layout_mode = 2
+text = "天气 --"
+
+[node name="StatsSpacer" type="Control" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="NoticeLabel" type="Label" parent="SafeMargin/VBox"]
 layout_mode = 2
 text = ""
 horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="Grow" type="Control" parent="SafeMargin/VBox"]
 layout_mode = 2
@@ -103,30 +116,30 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="CropOption" type="OptionButton" parent="SafeMargin/VBox/ActionBar/ActionRow"]
-custom_minimum_size = Vector2(210, 88)
+custom_minimum_size = Vector2(210, 96)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="PlantButton" type="Button" parent="SafeMargin/VBox/ActionBar/ActionRow"]
-custom_minimum_size = Vector2(150, 88)
+custom_minimum_size = Vector2(110, 96)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "播种"
 
 [node name="WaterButton" type="Button" parent="SafeMargin/VBox/ActionBar/ActionRow"]
-custom_minimum_size = Vector2(150, 88)
+custom_minimum_size = Vector2(110, 96)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "浇水"
 
 [node name="HarvestButton" type="Button" parent="SafeMargin/VBox/ActionBar/ActionRow"]
-custom_minimum_size = Vector2(150, 88)
+custom_minimum_size = Vector2(110, 96)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "收获"
 
 [node name="SellButton" type="Button" parent="SafeMargin/VBox/ActionBar/ActionRow"]
-custom_minimum_size = Vector2(150, 88)
+custom_minimum_size = Vector2(110, 96)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "卖 1"

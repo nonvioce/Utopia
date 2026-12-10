@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/Camera/CameraRig.cs" id="9_camera"]
 [ext_resource type="Script" path="res://scripts/Input/WorldPicker.cs" id="10_picker"]
 [ext_resource type="PackedScene" path="res://scenes/ui/Hud.tscn" id="11_hud"]
+[ext_resource type="Theme" path="res://assets/ui/FunfunTheme.tres" id="12_theme"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -51,3 +52,4 @@ script = ExtResource("10_picker")
 layer = 10
 
 [node name="Hud" parent="UI" instance=ExtResource("11_hud")]
+theme = ExtResource("12_theme")

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Funfun.Sim;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
+using Funfun.Game.Assets;
 using Funfun.Game.Camera;
 using Funfun.Game.Input;
 using Funfun.Game.Sim;
@@ -18,6 +20,7 @@ public partial class Main : Node
 {
     private const string ShotArgumentPrefix = "--shot=";
     private const string DemoArgumentPrefix = "--demo=";
+    private const string FontCheckArgument = "--fontcheck";
 
     private SimHost _simHost = null!;
     private WorldRoot _world = null!;
@@ -28,6 +31,7 @@ public partial class Main : Node
     private string _shotPath = string.Empty;
     private int _shotFramesLeft = -1;
     private string _demoMode = string.Empty;
+    private bool _fontCheckRequested;
 
     public override void _Ready()
     {
@@ -61,15 +65,37 @@ public partial class Main : Node
             return;
         }
 
+        // 截图 / 字体自检都必须喂固定画面，关掉真实时钟。
+        _simHost.Realtime = _shotPath.Length == 0 && !_fontCheckRequested;
+
+        // 等一帧让 Container 算完布局，再按 HUD 真实高度适配相机。
+        RunAfterLayout(sim);
+    }
+
+    /// <summary>布局完成后的收尾：相机适配、截图演示状态、字体自检。</summary>
+    private async void RunAfterLayout(ISimulation sim)
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        FitCamera();
+
         if (_shotPath.Length > 0)
         {
-            // 截图必须喂固定画面：关掉真实时钟，应用演示状态后等 30 帧再存图。
-            _simHost.Realtime = false;
             ApplyDemoMode(sim);
-            return;
         }
 
-        _simHost.Realtime = true;
+        if (_fontCheckRequested)
+        {
+            RunFontCheckAndQuit(sim);
+        }
+    }
+
+    private void FitCamera()
+    {
+        (float top, float bottom) = _hud.GetSafeBand();
+        // 上下各留 8px 呼吸空间，地图边缘不贴面板。
+        _cameraRig.Fit(_world.WorldRect, GetViewport().GetVisibleRect().Size, top + 8f, bottom + 8f);
     }
 
     public override void _Process(double delta)
@@ -229,6 +255,7 @@ public partial class Main : Node
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
     /// <item><c>--demo=select|mature</c>：截图前选中一块地 / 快进到成熟并相机聚焦。</item>
+    /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
     /// </summary>
@@ -251,6 +278,10 @@ public partial class Main : Node
             else if (value.StartsWith(DemoArgumentPrefix, StringComparison.Ordinal))
             {
                 _demoMode = value.Substring(DemoArgumentPrefix.Length);
+            }
+            else if (value == FontCheckArgument)
+            {
+                _fontCheckRequested = true;
             }
         }
     }
@@ -312,6 +343,126 @@ public partial class Main : Node
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 中文字形 + 竖屏布局自检。任何一项失败都以非 0 退出码结束，让 CI 直接红。
+    /// 只检查本项目 HUD/提示实际用到的字符，不做泛化的字体覆盖报告。
+    /// </summary>
+    private void RunFontCheckAndQuit(ISimulation sim)
+    {
+        bool ok = true;
+        var report = new StringBuilder();
+        report.AppendLine("== fontcheck ==");
+
+        Theme? theme = ResourceCatalog.Instance.UiTheme;
+        Font? font = theme?.DefaultFont ?? ResourceCatalog.Instance.Font;
+        int fontSize = theme?.DefaultFontSize ?? 0;
+        report.AppendLine("font=" + (font?.ResourcePath ?? "<null>"));
+        report.AppendLine("font_size=" + fontSize);
+        if (font is null or not FontFile)
+        {
+            report.AppendLine("font_error=主题字体不是 FontFile");
+            ok = false;
+        }
+
+        var checkedChars = new HashSet<char>();
+        var missing = new List<string>();
+        if (font is not null)
+        {
+            if (fontSize < 28)
+            {
+                report.AppendLine("font_error=默认字号小于 28，竖屏可读性不达标");
+                ok = false;
+            }
+
+            foreach (char c in BuildFontCheckSample(sim))
+            {
+                if (char.IsWhiteSpace(c) || !checkedChars.Add(c))
+                {
+                    continue;
+                }
+
+                if (!font.HasChar(c))
+                {
+                    missing.Add("U+" + ((int)c).ToString("X4") + "'" + c + "'");
+                }
+            }
+        }
+
+        report.AppendLine("glyphs_checked=" + checkedChars.Count + " missing=" + missing.Count);
+        if (missing.Count > 0)
+        {
+            report.AppendLine("missing_chars=" + string.Join(" ", missing));
+            ok = false;
+        }
+
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        (float bandTop, float bandBottom) = _hud.GetSafeBand();
+        Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
+        Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
+        float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
+        float actionBarBottom = actionBar.GlobalPosition.Y + actionBar.Size.Y;
+        bool barsInside = topBar.GlobalPosition.Y >= -0.5f
+            && topBarBottom <= viewport.Y + 0.5f
+            && actionBar.GlobalPosition.Y >= -0.5f
+            && actionBarBottom <= viewport.Y + 0.5f
+            && actionBarBottom > actionBar.GlobalPosition.Y;
+        bool bandOk = bandTop >= 0f && bandBottom >= 0f && bandTop + bandBottom < viewport.Y;
+        if (!barsInside || !bandOk)
+        {
+            ok = false;
+        }
+
+        float zoom = _cameraRig.CurrentZoom;
+        float coveredWidth = _world.WorldRect.Size.X * zoom;
+        float coveredHeight = _world.WorldRect.Size.Y * zoom;
+        // FitCamera 在 HUD 上下各留 8px 呼吸空间，验收用同一口径。
+        float availableHeight = viewport.Y - (bandTop + 8f) - (bandBottom + 8f);
+        bool cameraOk = zoom > 0f
+            && (coveredWidth >= viewport.X - 1f || coveredHeight >= availableHeight - 1f);
+        if (!cameraOk)
+        {
+            ok = false;
+        }
+
+        report.AppendLine(
+            "viewport=" + viewport.X.ToString("0") + "x" + viewport.Y.ToString("0")
+            + " topBarBottom=" + topBarBottom.ToString("0.0")
+            + " actionBarBottom=" + actionBarBottom.ToString("0.0")
+            + " bandTop=" + bandTop.ToString("0.0")
+            + " bandBottom=" + bandBottom.ToString("0.0"));
+        report.AppendLine(
+            "cameraZoom=" + zoom.ToString("0.###")
+            + " covered=" + coveredWidth.ToString("0.0") + "x" + coveredHeight.ToString("0.0"));
+        report.AppendLine("bars_inside=" + barsInside + " band_ok=" + bandOk + " camera_ok=" + cameraOk);
+        report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
+
+        GD.Print(report.ToString());
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private static string BuildFontCheckSample(ISimulation sim)
+    {
+        var sample = new StringBuilder();
+        sample.Append("金币天气速度继续暂停地块空地可播种撂荒选择作物后点播种阶段已成熟水分预计单位约金浇水收获卖");
+        sample.Append("没有这个内容目标不存在参数不对不够还差这不是可耕种的地块这块地在撂荒已经有作物了工人正在这块地上作业");
+        sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
+        sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
+        sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("·×「」（）,./:;!?()");
+
+        for (int i = 0; i < sim.Content.Crops.Count; i++)
+        {
+            sample.Append(sim.Content.Crops[i].Name);
+        }
+
+        for (int i = 0; i < sim.Content.Weathers.Count; i++)
+        {
+            sample.Append(sim.Content.Weathers[i].Name);
+        }
+
+        return sample.ToString();
     }
 
     private void CaptureScreenshotAndQuit()

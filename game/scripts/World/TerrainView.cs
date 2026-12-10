@@ -10,6 +10,9 @@ namespace Funfun.Game.World;
 /// <summary>静态地形：草地铺底，再叠道路/水面/耕地；只在绑定时重绘。</summary>
 public partial class TerrainView : Node2D
 {
+    /// <summary>地图外多铺几格草，相机缩到最小或竖屏留白时也不会看到纯黑背景。</summary>
+    private const int BackdropMarginCells = 6;
+
     private readonly Dictionary<(int X, int Y), TileKind> _tiles = new();
     private MapDef? _map;
     private float _cellSize = 48f;
@@ -38,9 +41,12 @@ public partial class TerrainView : Node2D
 
         ResourceCatalog assets = ResourceCatalog.Instance;
         var region = new Rect2(0, 0, 16, 16);
-        for (int y = 0; y < _map.Height; y++)
+        int first = -BackdropMarginCells;
+        int lastX = _map.Width + BackdropMarginCells;
+        int lastY = _map.Height + BackdropMarginCells;
+        for (int y = first; y < lastY; y++)
         {
-            for (int x = 0; x < _map.Width; x++)
+            for (int x = first; x < lastX; x++)
             {
                 var cell = new Rect2(x * _cellSize, y * _cellSize, _cellSize, _cellSize);
                 DrawTextureRectRegion(assets.Grass, cell, region, Colors.White);

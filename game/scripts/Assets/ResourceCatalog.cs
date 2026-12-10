@@ -30,7 +30,8 @@ public sealed class ResourceCatalog
         Icons = Load("res://assets/ui/icons.png");
         OtherIcons = Load("res://assets/ui/other_icons.png");
         ResourceIcons = Load("res://assets/ui/resources_icons.png");
-        Font = GD.Load<Font>("res://assets/ui/font.ttf");
+        Font = GD.Load<Font>("res://assets/fonts/FusionPixel-12px-zh_hans.woff2");
+        UiTheme = GD.Load<Theme>("res://assets/ui/FunfunTheme.tres");
     }
 
     public Texture2D Grass { get; }
@@ -66,6 +67,9 @@ public sealed class ResourceCatalog
     public Texture2D ResourceIcons { get; }
 
     public Font Font { get; }
+
+    /// <summary>全局 UI 主题：默认字体固定为随仓库分发的 FusionPixel 中文像素字体。</summary>
+    public Theme UiTheme { get; }
 
     public AtlasTexture Region(Texture2D atlas, int column, int row, int size = 16)
     {

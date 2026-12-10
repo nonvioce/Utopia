@@ -20,6 +20,16 @@
 - 来源：https://kenmi-art.itch.io/cute-fantasy-rpg
 - 许可：同上（随 Cute Fantasy 系列发布）。
 
+## Fusion Pixel Font（中文字体）
+
+- 作者：TakWolf
+- 项目：https://github.com/TakWolf/fusion-pixel-font
+- 文件：`fonts/FusionPixel-12px-zh_hans.woff2`、`fonts/FusionPixel-OFL.txt`
+- 许可：SIL Open Font License 1.1。许可允许随软件打包、嵌入、再分发；
+  完整版权声明与许可文本已随字体保存在 `fonts/FusionPixel-OFL.txt`。
+- 用途：HUD 全局默认字体（`assets/ui/FunfunTheme.tres`），替代只有 ASCII 的
+  旧像素字体，保证中文文案不出现「囗」方块。
+
 ## 本目录使用的文件
 
 | 文件 | 原始路径 |
@@ -42,5 +52,7 @@
 | `ui/premade.png` | `Cute_Fantasy_UI/UI/UI_Premade.png` |
 | `ui/panel.png` | `UI_Premade.png` 裁切（112,112–224,128） |
 | `ui/font.ttf` | `Cute_Fantasy_UI/Fonts/CuteFantasy-5x9.ttf` |
+| `fonts/FusionPixel-12px-zh_hans.woff2` | 归档项目 `Funfun/assets/fonts/`（Fusion Pixel 12px zh_hans） |
+| `fonts/FusionPixel-OFL.txt` | 同上（SIL OFL 1.1 许可文本） |
 
 > 仅用于本项目；请勿把本目录素材单独再分发。

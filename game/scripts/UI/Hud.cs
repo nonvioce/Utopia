@@ -47,16 +47,16 @@ public partial class Hud : Control
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
-        _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopRow/GoldLabel");
-        _dateLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopRow/DateLabel");
-        _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopRow/WeatherLabel");
+        _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldLabel");
+        _dateLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateLabel");
+        _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherLabel");
         _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
         _infoPanel = GetNode<PanelContainer>("SafeMargin/VBox/InfoPanel");
         _infoTitle = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/TitleLabel");
         _infoState = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/StateLabel");
         _infoValue = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/ValueLabel");
-        _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopRow/SpeedButton");
-        _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopRow/PauseButton");
+        _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
+        _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _cropOption = GetNode<OptionButton>("SafeMargin/VBox/ActionBar/ActionRow/CropOption");
         _plantButton = GetNode<Button>("SafeMargin/VBox/ActionBar/ActionRow/PlantButton");
         _waterButton = GetNode<Button>("SafeMargin/VBox/ActionBar/ActionRow/WaterButton");
@@ -293,20 +293,16 @@ public partial class Hud : Control
 
     private void ApplyTheme()
     {
-        var systemFont = new SystemFont
+        // 字体统一走 FunfunTheme.tres（FusionPixel 中文像素字体）。这里只在场景没挂
+        // 主题时兜底，绝不回退到 SystemFont —— 系统字体缺中文时截图会变成「囗」。
+        if (Theme is null)
         {
-            FontNames = new[]
-            {
-                "Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Micro Hei",
-                "Droid Sans Fallback", "DejaVu Sans", "sans-serif",
-            },
-            AllowSystemFallback = true,
-        };
-        Theme = new Theme { DefaultFont = systemFont, DefaultFontSize = 26 };
+            Theme = ResourceCatalog.Instance.UiTheme
+                ?? new Theme { DefaultFont = ResourceCatalog.Instance.Font, DefaultFontSize = 32 };
+        }
 
-        Label title = GetNode<Label>("SafeMargin/VBox/TopBar/TopRow/TitleLabel");
-        title.AddThemeFontOverride("font", ResourceCatalog.Instance.Font);
-        title.AddThemeFontSizeOverride("font_size", 38);
+        Label title = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/TopRow/TitleLabel");
+        title.AddThemeFontSizeOverride("font_size", 44);
         title.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.62f));
 
         Color text = new(0.97f, 0.91f, 0.79f);
@@ -316,7 +312,7 @@ public partial class Hud : Control
         }
 
         _noticeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
-        _noticeLabel.AddThemeFontSizeOverride("font_size", 34);
+        _noticeLabel.AddThemeFontSizeOverride("font_size", 38);
 
         foreach (PanelContainer panel in new[]
         {
@@ -333,7 +329,21 @@ public partial class Hud : Control
             ApplyButtonStyle(button);
         }
 
-        _cropOption.AddThemeFontSizeOverride("font_size", 26);
+        _cropOption.AddThemeFontSizeOverride("font_size", 30);
+    }
+
+    /// <summary>
+    /// 顶栏底边 / 底栏上边到屏幕边缘的留白（设计分辨率下的像素）。
+    /// 相机据此计算可视区，保证农场不会被 HUD 盖住。
+    /// </summary>
+    public (float Top, float Bottom) GetSafeBand()
+    {
+        float viewportHeight = GetViewportRect().Size.Y;
+        Control topBar = GetNode<Control>("SafeMargin/VBox/TopBar");
+        Control actionBar = GetNode<Control>("SafeMargin/VBox/ActionBar");
+        float top = Mathf.Max(0f, topBar.GlobalPosition.Y + topBar.Size.Y);
+        float bottom = Mathf.Max(0f, viewportHeight - actionBar.GlobalPosition.Y);
+        return (top, bottom);
     }
 
     private static StyleBoxTexture MakePanelStyle()
@@ -354,8 +364,7 @@ public partial class Hud : Control
 
     private static void ApplyButtonStyle(Button button)
     {
-        button.CustomMinimumSize = new Vector2(120, 88);
-        button.AddThemeFontSizeOverride("font_size", 26);
+        button.AddThemeFontSizeOverride("font_size", 30);
         button.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
         button.AddThemeColorOverride("font_disabled_color", new Color(0.36f, 0.28f, 0.22f, 0.55f));
         button.AddThemeStyleboxOverride("normal", MakeButtonBox(new Color(0.93f, 0.78f, 0.55f)));
