@@ -7,21 +7,23 @@ UI (CanvasLayer, layer=10)
 └─ Hud (Control, 全屏)
    └─ SafeMargin (MarginContainer) ← 安全区适配
       ├─ TopBar (PanelContainer)
-      │  ├─ GoldLabel
+      │  ├─ GoldLabel（金币变化时额外飘 +/- 数字）
       │  ├─ DateLabel
-      │  ├─ WeatherLabel
-      │  └─ SpeedBox (1× / 2× / 4×) + PauseButton
-      ├─ NoticeLabel (顶部飘字，自动淡出)
+      │  ├─ WeatherIcon + WeatherLabel
+      │  ├─ SeasonLabel
+      │  └─ SpeedButton + PauseButton
+      ├─ NoticeLabel (通知队列，逐条显示，互不覆盖)
       ├─ InfoPanel (选中地块时显示)
       │  ├─ TitleLabel（地块坐标 / 作物名）
       │  ├─ StateLabel（阶段/成熟/水分）
       │  └─ ValueLabel（预估售价/产量，取 Rules）
       └─ ActionBar (PanelContainer, 底部)
-         ├─ CropPicker（作物选择）
-         ├─ PlantButton
-         ├─ WaterButton
-         ├─ HarvestButton
-         └─ SellButton
+         ├─ TabsRow（操作 / 仓库 / 种子）
+         ├─ ActionRow
+         │  ├─ CurrentSeedButton（打开种子面板）
+         │  ├─ PlantButton / WaterButton / HarvestButton / SellButton
+         ├─ WarehousePanel（4 列网格：作物图标 + 数量，数量取 Rules.Inventory）
+         └─ SeedPanel（Cute Icons 图标按钮，点击切换当前种子）
 ```
 
 ## 2. 设计分辨率与拉伸
@@ -53,9 +55,10 @@ window/handheld/orientation=1   # portrait
 
 | 元素 | 数据来源 | 刷新 |
 |---|---|---|
-| 金币 | `Rules.Economy.Gold`（或 `Wallet`） | `GoldChanged` |
-| 日期 | `sim.Date`（年/月/周/时:分，显示 +1） | `Ticked` 低频 |
-| 天气 | `WeatherState.WeatherHandle` → `Content.Weathers` | `WeatherChanged` |
+| 金币 | `Wallet` / `Rules.Economy.Gold` | `GoldChanged`；HUD 自己记录上一值算飘字 |
+| 日期 | `sim.Date`（年/月/周/时:分，显示 +1） | `DateChanged` |
+| 季节 | `sim.Date.SeasonIndex` → `Content.Calendar.Seasons` | `DateChanged` |
+| 天气 | `WeatherState.WeatherHandle` → `Content.Weathers` | `WeatherChanged`；图标几何绘制 |
 | 速度 | `sim.Speed` | `SpeedChanged` |
 | 暂停 | `sim.IsPaused` | `PausedChanged` |
 
@@ -77,6 +80,13 @@ window/handheld/orientation=1   # portrait
 - 按钮 `Disabled` 状态每 10 tick 或选中变化时重算，不每帧 Validate。
 - 按钮只发 `ActionRequested`，由 `Main` 转成 `SimHost` 调用；UI 不直接 `Execute`。
 - 卖货数量：本批固定卖 1 单位（后续做数量选择）。
+
+### 6.1 底部三块面板
+
+- 「操作 / 仓库 / 种子」三个 Tab 互斥，只切换可见性，**不调用相机 Fit**，避免开面板时镜头抖动。
+- 仓库面板：4 列网格，每格作物图标 + 名称 + `Rules.Inventory.CountUnits` 数量；打开时和每 20 tick 刷新。
+- 种子面板：只列 `Plantable` 作物，图标来自 `ui/farming_icons.png`；点击后写回当前种子并切回操作面板。
+- 面板高度与操作条接近，展开时不遮挡主要耕地。
 
 ## 7. 主题与素材
 

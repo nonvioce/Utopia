@@ -120,7 +120,7 @@ jobs:
           log="$GITHUB_WORKSPACE/screenshots.log"
 
           # 每张图都走真实的 Main 启动：--shot= 等 30 帧后 SavePng + Quit。
-          # --demo=select / mature 只驱动表现层（选中地块、快进到成熟、相机聚焦），
+          # --demo= 只驱动表现层（选中地块、打开面板、推进到夜晚/雨天），
           # 不重算任何规则数值。
           capture() {
             name="$1"
@@ -156,17 +156,19 @@ jobs:
 
           capture main
           capture selected --demo=select
-          capture mature --demo=mature
+          capture warehouse --demo=warehouse
+          capture seeds --demo=seeds
+          capture nightrain --demo=nightrain
           tail -n 120 "$log"
 
-      # 假绿门禁：三张图如果 md5 完全相同，说明 --demo= 没生效或截图全是同一帧，
+      # 假绿门禁：五张图两两 md5 相同，说明 --demo= 没生效或截图全是同一帧，
       # 证据作废，必须让 job 红。
       - name: Assert screenshots are pairwise distinct
         run: |
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature; do
+          for name in main selected warehouse seeds nightrain; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -180,7 +182,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 3 screenshots are pairwise distinct"
+          echo "all 5 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

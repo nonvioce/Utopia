@@ -64,8 +64,28 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 
 1. 通过 `SimulationBootstrap` 创建模拟（Debug 用 dev 假模拟器）。
 2. 固定步推进 600 tick（不等待真实时间）。
-3. 校验地块数 / 地块节点数 / 作物精灵数 / 工人数 / 成熟地块数。
+3. 校验地块数 / 地块节点数 / 作物精灵数 / 建筑数 / 动物数 / 工人数 / 游客数 /
+   成熟地块数 / 仓库摞数；再打开仓库、种子面板并压入 3 条通知，校验面板切换与队列不丢。
 4. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
+
+最近一次本机输出：
+
+```text
+== smoke test ==
+tick=600
+plots=64
+plotNodes=64
+cropSprites=10
+buildings=8
+animals=5
+workers=3
+visitors=2
+maturePlots=9
+barnSlots=7
+noticesAdded=3 queue=9
+warehousePanel=True seedPanel=True actionPanel=True
+result=PASS
+```
 
 ### 4.1 字体与竖屏布局自检（headless）
 
@@ -90,13 +110,20 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/main.png"
 # 选中一块地
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/selected.png" --demo=select
 
-# 成熟作物特写
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/mature.png" --demo=mature
+# 仓库面板
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/warehouse.png" --demo=warehouse
+
+# 种子选择面板
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/seeds.png" --demo=seeds
+
+# 夜晚 + 雨天（推进到 20:00，dev 日历此时为雨天）
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/nightrain.png" --demo=nightrain
 ```
 
 `--shot=` 等 30 帧后保存 viewport PNG 并以退出码 0 结束；`--demo=` 只驱动表现层
-（选中地块、快进 dev 模拟器、相机聚焦），不重算规则。截图模式必须用 Debug 构建
-（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，真实截图由 CI 的 `screenshots` job 产出。
+（选中地块、打开面板、推进 tick 到夜晚/雨天），不重算规则。截图模式必须用 Debug 构建
+（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，`--headless --shot` 走 dummy renderer
+拿不到纹理，真实截图由 CI 的 `screenshots` job 产出。
 
 ## 5. Debug / Release 行为差异
 
