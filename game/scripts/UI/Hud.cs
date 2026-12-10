@@ -693,11 +693,12 @@ public partial class Hud : Control
     {
         button.AddThemeFontSizeOverride("font_size", 30);
         button.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
-        button.AddThemeColorOverride("font_disabled_color", new Color(0.36f, 0.28f, 0.22f, 0.55f));
+        // 禁用态也要能读清：底色别压太暗，文字保持接近实色而不是半透明灰。
+        button.AddThemeColorOverride("font_disabled_color", new Color(0.24f, 0.17f, 0.11f, 0.92f));
         button.AddThemeStyleboxOverride("normal", MakeButtonBox(new Color(0.93f, 0.78f, 0.55f)));
         button.AddThemeStyleboxOverride("hover", MakeButtonBox(new Color(1f, 0.86f, 0.62f)));
         button.AddThemeStyleboxOverride("pressed", MakeButtonBox(new Color(0.82f, 0.66f, 0.44f)));
-        button.AddThemeStyleboxOverride("disabled", MakeButtonBox(new Color(0.72f, 0.64f, 0.56f, 0.65f)));
+        button.AddThemeStyleboxOverride("disabled", MakeButtonBox(new Color(0.78f, 0.70f, 0.61f)));
     }
 
     private static StyleBoxFlat MakeButtonBox(Color color)

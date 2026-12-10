@@ -141,7 +141,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="ActionTab" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabsRow"]
-custom_minimum_size = Vector2(120, 72)
+custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
@@ -149,58 +149,58 @@ button_pressed = true
 text = "操作"
 
 [node name="WarehouseTab" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabsRow"]
-custom_minimum_size = Vector2(120, 72)
+custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
 text = "仓库"
 
 [node name="SeedTab" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabsRow"]
-custom_minimum_size = Vector2(120, 72)
+custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
 text = "种子"
 
 [node name="PanelBody" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
-custom_minimum_size = Vector2(0, 300)
+custom_minimum_size = Vector2(0, 258)
 layout_mode = 2
 
 [node name="ActionRow" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 80.0
-offset_bottom = 220.0
+offset_top = 62.0
+offset_bottom = 180.0
 grow_horizontal = 2
 theme_override_constants/separation = 12
 
 [node name="CurrentSeedButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
-custom_minimum_size = Vector2(210, 140)
+custom_minimum_size = Vector2(210, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "种子"
 
 [node name="PlantButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
-custom_minimum_size = Vector2(100, 140)
+custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "播种"
 
 [node name="WaterButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
-custom_minimum_size = Vector2(100, 140)
+custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "浇水"
 
 [node name="HarvestButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
-custom_minimum_size = Vector2(100, 140)
+custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "收获"
 
 [node name="SellButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
-custom_minimum_size = Vector2(100, 140)
+custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "卖 1"
