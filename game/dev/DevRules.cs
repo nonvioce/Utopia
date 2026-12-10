@@ -1,0 +1,510 @@
+using Funfun.Sim;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.Rules;
+using Funfun.Sim.Spatial;
+using Funfun.Sim.State;
+using Funfun.Sim.Time;
+
+namespace Funfun.Game.DevSim;
+
+/// <summary>
+/// dev-only 的规则查询：只实现表现层与假模拟器自身用得到的部分，
+/// 其余返回 0 / false / 空。明确是假数据，不冒充真实规则。
+/// </summary>
+public sealed class DevRules :
+    IRules,
+    IPriceRules,
+    ICropRules,
+    IGrowthRules,
+    IFieldRules,
+    IWorkerRules,
+    IUnlockRules,
+    ISkillRules,
+    IInventoryRules,
+    IEconomyRules,
+    IRankingRules,
+    ITourRules,
+    IContestRules,
+    IProductionRules,
+    IMapRules
+{
+    private readonly DevSimulation _owner;
+
+    public DevRules(DevSimulation owner)
+    {
+        _owner = owner;
+    }
+
+    private DevContent Content => _owner.ContentTyped;
+
+    private long Tick => _owner.Tick;
+
+    private GameDate Date => _owner.Date;
+
+    public IWorldView World => _owner.WorldTyped;
+
+    IContent IRules.Content => Content;
+
+    ICalendar IRules.Calendar => _owner.Calendar;
+
+    long IRules.Tick => Tick;
+
+    GameDate IRules.Date => Date;
+
+    public IPriceRules Price => this;
+
+    public ICropRules Crops => this;
+
+    public IGrowthRules Growth => this;
+
+    public IFieldRules Field => this;
+
+    public IWorkerRules Workers => this;
+
+    public IUnlockRules Unlocks => this;
+
+    public ISkillRules Skills => this;
+
+    public IInventoryRules Inventory => this;
+
+    public IEconomyRules Economy => this;
+
+    public IRankingRules Rankings => this;
+
+    public ITourRules Tours => this;
+
+    public IContestRules Contests => this;
+
+    public IProductionRules Production => this;
+
+    public IMapRules Map => this;
+
+    // —— IPriceRules ——
+
+    public long BasePrice(int cropHandle) => Content.Crops[cropHandle].SellPrice;
+
+    public long ContestBonus(int cropHandle) => 0;
+
+    public int SaleBonusBp(int cropHandle) => 0;
+
+    public long UnitPrice(in BarnSlot stack) => BasePrice(stack.CropHandle);
+
+    public long RetailUnitPrice(in BarnSlot stack) => UnitPrice(stack);
+
+    public long SaleValue(in BarnSlot stack, int units) => UnitPrice(stack) * units;
+
+    public long DeliveryPay(int customerHandle, int cropHandle, long goodsGold) => goodsGold;
+
+    public long SellValue(int cropHandle, int units, int quality = -1)
+    {
+        int available = CountUnits(cropHandle);
+        int sold = Math.Min(Math.Max(units, 0), available);
+        return BasePrice(cropHandle) * sold;
+    }
+
+    public long DeliveryPayout(int customerHandle, int cropHandle, int units) => SellValue(cropHandle, units);
+
+    // —— ICropRules ——
+
+    public bool IsPlantable(int cropHandle, int seasonIndex)
+    {
+        CropDef def = Content.Crops[cropHandle];
+        return def.Plantable && SeasonAllows(def, seasonIndex);
+    }
+
+    public bool CanPlant(EntityId plot, int cropHandle)
+    {
+        if (!World.TryGet(plot, out Soil _) || World.Has<Crop>(plot) || !Content.Crops.Contains(cropHandle))
+        {
+            return false;
+        }
+
+        CropDef def = Content.Crops[cropHandle];
+        return def.Plantable && SeasonAllows(def, Date.SeasonIndex);
+    }
+
+    public int ConnectCount(EntityId plot, int cropHandle) => 1;
+
+    public int HarvestUnits(EntityId plot, int cropHandle) => Content.Crops[cropHandle].YieldUnits;
+
+    public int HarvestQuality(EntityId plot, int cropHandle) => 0;
+
+    public int HarvestPriceBonus(EntityId plot, int cropHandle) => 0;
+
+    public int StageCount(int cropHandle) => Content.Crops[cropHandle].StageCount;
+
+    public int StageWorkload(int cropHandle, int stage) => 40;
+
+    public int MinStageWorkload(int cropHandle, int stage) => 0;
+
+    public int HarvestWorkload(int cropHandle, int power) => Content.Crops[cropHandle].HarvestWorkload;
+
+    public long SowRequirement(int cropHandle) => RuleUnits.ProgressPerTick;
+
+    // —— IGrowthRules ——
+
+    public bool IsGrowthOwnedByWorkers() => false;
+
+    public long StageRequirement(int cropHandle, int stage) => RuleUnits.ProgressPerTick;
+
+    public long NaturalRate(EntityId plot) => RuleUnits.ProgressPerTick / 150;
+
+    public long WorkRate(EntityId worker, EntityId plot, WorkKind task) => NaturalRate(plot);
+
+    public long TicksToMature(EntityId plot)
+    {
+        if (!World.TryGet(plot, out Crop crop))
+        {
+            return 0;
+        }
+
+        if (crop.Mature)
+        {
+            return 0;
+        }
+
+        CropDef def = Content.Crops[crop.CropHandle];
+        long remaining = (long)(def.StageCount - 1 - crop.Stage) * RuleUnits.ProgressPerTick
+            + (RuleUnits.ProgressPerTick - crop.StageProgress);
+        long rate = NaturalRate(plot);
+        return rate <= 0 ? -1 : (remaining + rate - 1) / rate;
+    }
+
+    public int EffectiveWater(EntityId plot) => World.TryGet(plot, out Crop crop) ? crop.Water : 0;
+
+    public int WaterDelta() => 0;
+
+    public int HealthState(EntityId plot, int cropHandle) => 0;
+
+    public long WaterWindowTicks() => Content.Constants.WaterWindowTicks;
+
+    // —— IFieldRules ——
+
+    public bool IsReservedCell(int x, int y) => false;
+
+    public bool IsOccupiedCell(int x, int y) => false;
+
+    public bool IsWalkable(int x, int y) => IsInBounds(x, y);
+
+    public int GroundPowerAt(int x, int y) => 100;
+
+    public int SeasonBonusPercentAt(int x, int y, int seasonIndex) => 0;
+
+    public int CombinationQuantityPercentAt(int x, int y) => 0;
+
+    public int PricePercentAt(int x, int y) => 0;
+
+    public int TastePercentAt(int x, int y, int tasteIndex) => 0;
+
+    public int WaterBonusAt(int x, int y) => 0;
+
+    public bool AllSeasonAt(int x, int y) => false;
+
+    public int BuildingCount() => 0;
+
+    public int SiteCount() => 0;
+
+    public bool HasBuilding(int buildingHandle) => false;
+
+    public int ActiveCombinationCount() => 0;
+
+    public int ActiveSaleBonusBp() => 0;
+
+    public int MoveBonus() => 0;
+
+    public int HarvestBonusBp() => 0;
+
+    public int PopularOf(EntityId building) => 0;
+
+    public int AppealOf(EntityId building) => 0;
+
+    public bool HasEffectNear(BuildingEffect effect, int x, int y) => false;
+
+    // —— IWorkerRules ——
+
+    public int HousingCapacity() => 2;
+
+    public int HousingUsed() => 1;
+
+    public bool HasHousingCapacity() => true;
+
+    public int WorkerCount() => 1;
+
+    public long TotalWages() => 0;
+
+    public long TotalUpkeep() => 0;
+
+    public int PullPower(int power) => power;
+
+    // —— IUnlockRules ——
+
+    public bool IsCropAllowed(int cropHandle) => Content.Crops.Contains(cropHandle);
+
+    public bool IsBuildingAllowed(int buildingHandle) => Content.Buildings.Contains(buildingHandle);
+
+    public bool IsRecipeAllowed(int recipeHandle) => Content.FactoryRecipes.Contains(recipeHandle);
+
+    public bool IsCombinationAllowed(int recipeHandle) => Content.CombinationRecipes.Contains(recipeHandle);
+
+    public bool IsLicenseUnlocked(int licenseHandle) => true;
+
+    public bool IsResearchUnlocked(int researchHandle) => true;
+
+    public bool IsResearchPrerequisiteMet(int researchHandle) => true;
+
+    public bool IsPlaceOpened(int placeHandle) => false;
+
+    public bool ArePlaceConditionsMet(int placeHandle) => false;
+
+    public int UnlockedLicenseCount() => 0;
+
+    public int UnlockedResearchCount() => 0;
+
+    public int OpenedPlaceCount() => 0;
+
+    // —— ISkillRules ——
+
+    public SkillModifiers Modifiers => SkillModifiers.None;
+
+    public bool IsGranted(int skillHandle) => false;
+
+    public IReadOnlyList<int> Granted => Array.Empty<int>();
+
+    public int ShopSlotCount => 0;
+
+    public int ShopSkillAt(int slot) => -1;
+
+    public long ShopPriceAt(int slot) => 0;
+
+    public bool IsShopSlotSold(int slot) => false;
+
+    public long ShopRefreshCost => 0;
+
+    public long TicksUntilShopRefresh() => 0;
+
+    // —— IInventoryRules ——
+
+    public int CountUnits(int cropHandle)
+    {
+        if (!Content.Crops.Contains(cropHandle))
+        {
+            return 0;
+        }
+
+        return _owner.Barn.TryGetValue(Content.Crops[cropHandle].Id, out int units) ? units : 0;
+    }
+
+    public int CountUnits(int cropHandle, int quality) => quality == 0 ? CountUnits(cropHandle) : 0;
+
+    public int CountItems(int itemHandle) => 0;
+
+    public long BarnValue()
+    {
+        long total = 0;
+        foreach (KeyValuePair<string, int> pair in _owner.Barn)
+        {
+            if (Content.Crops.TryGet(pair.Key, out CropDef def, out _))
+            {
+                total += def.SellPrice * pair.Value;
+            }
+        }
+
+        return total;
+    }
+
+    public int BarnSlotCount()
+    {
+        int count = 0;
+        foreach (int units in _owner.Barn.Values)
+        {
+            if (units > 0)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // —— IEconomyRules ——
+
+    public long Gold => _owner.Gold;
+
+    public long InvestmentCost(int investmentHandle) => 0;
+
+    public long InvestmentDividend(int investmentHandle, int monthIndex) => 0;
+
+    public long MonthlyInvestmentIncome() => 0;
+
+    public long MonthlyTourismIncome() => 0;
+
+    public int MonthlyVisitors() => 0;
+
+    public int DailyVisitors() => 0;
+
+    public int VisitorSatisfaction() => 0;
+
+    public int AverageVisitorSatisfaction() => 0;
+
+    public int RequestProgressPercent(int requestHandle) => 0;
+
+    public int RequestRemaining(int requestHandle, int cropHandle) => 0;
+
+    public bool IsRequestCompleted(int requestHandle) => false;
+
+    public int RequestRemainingMonths(int requestHandle) => 0;
+
+    // —— IRankingRules ——
+
+    public long FarmScore() => 0;
+
+    public int FarmRank() => 0;
+
+    public int TotalRanked() => 0;
+
+    public long BestFarmScore() => 0;
+
+    public int CropRankingRank(int rankingHandle) => 0;
+
+    public int CropRankingBest(int rankingHandle) => 0;
+
+    public long FarmRankingValue(int rankingHandle) => -1;
+
+    public int FarmRankingRank(int rankingHandle) => 0;
+
+    public int FarmRankingBest(int rankingHandle) => 0;
+
+    // —— ITourRules ——
+
+    public int TourScore(int tourHandle) => 0;
+
+    public int TourAppeal() => 0;
+
+    public bool IsTourDiscovered(int tourHandle) => false;
+
+    public bool IsTourOnCooldown(int tourHandle) => false;
+
+    public int FoundCount() => 0;
+
+    public int FinishedCount() => 0;
+
+    public int AverageCharacterSatisfaction() => 0;
+
+    // —— IContestRules ——
+
+    public bool IsOpen(int contestHandle) => false;
+
+    public bool IsEntered(int contestHandle) => false;
+
+    public bool IsJudged(int contestHandle) => false;
+
+    public int RivalScore(int contestHandle, int monthIndex, int rivalIndex) => 0;
+
+    public int RankOf(int contestHandle, int monthIndex, int playerScore) => 0;
+
+    public int CropPopularBonus(int cropHandle) => 0;
+
+    // —— IProductionRules ——
+
+    public int AnimalCount(int animalHandle) => 0;
+
+    public int HungryAnimalCount(int animalHandle) => 0;
+
+    public long FeedUnitsNeeded(int animalHandle) => 0;
+
+    public bool IsNodeReady(int nodeHandle) => false;
+
+    public int NodeRemaining(int nodeHandle) => 0;
+
+    public long NodeTicksUntilRegrow(int nodeHandle) => -1;
+
+    public int VehicleCapacity(EntityId vehicle) => 0;
+
+    public long VehicleUpgradeCost(EntityId vehicle) => -1;
+
+    // —— IMapRules ——
+
+    public bool IsInBounds(int x, int y) => x >= 0 && y >= 0 && x < Content.Map.Width && y < Content.Map.Height;
+
+    public bool IsRoad(int x, int y)
+    {
+        IReadOnlyList<EntityId> tiles = World.EntitiesWith<Tile, GridPosition>();
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            GridPosition at = World.Get<GridPosition>(tiles[i]);
+            Tile tile = World.Get<Tile>(tiles[i]);
+            if (at.X == x && at.Y == y)
+            {
+                return tile.Kind == TileKind.Road;
+            }
+        }
+
+        return false;
+    }
+
+    public int RoadMask(int x, int y) => 0;
+
+    public int RoadCount()
+    {
+        int count = 0;
+        IReadOnlyList<EntityId> tiles = World.EntitiesWith<Tile>();
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            if (World.Get<Tile>(tiles[i]).Kind == TileKind.Road)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public bool IsPlotSlot(int x, int y) => PlotSlotIndex(x, y) >= 0;
+
+    public int PlotSlotIndex(int x, int y)
+    {
+        IReadOnlyList<PlotSlotDef> slots = Content.Map.Plots;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (slots[i].X == x && slots[i].Y == y)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    public GridPoint PlotSlotCell(int slotIndex) =>
+        slotIndex >= 0 && slotIndex < Content.Map.Plots.Count
+            ? new GridPoint(Content.Map.Plots[slotIndex].X, Content.Map.Plots[slotIndex].Y)
+            : new GridPoint(0, 0);
+
+    public GridPoint QueueCell(int queueIndex) =>
+        queueIndex >= 0 && queueIndex < Content.Map.VisitorQueue.Count
+            ? Content.Map.VisitorQueue[queueIndex]
+            : new GridPoint(0, 0);
+
+    public IReadOnlyList<GridPoint> FindPath(GridPoint from, GridPoint to) => Array.Empty<GridPoint>();
+
+    public int PathCost(IReadOnlyList<GridPoint> path) => path is { Count: > 1 } ? (path.Count - 1) * 10 : -1;
+
+    private static bool SeasonAllows(CropDef def, int seasonIndex)
+    {
+        if (def.Seasons.Count == 0)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < def.Seasons.Count; i++)
+        {
+            if (def.Seasons[i] == seasonIndex)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
