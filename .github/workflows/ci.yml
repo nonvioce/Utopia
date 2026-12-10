@@ -41,13 +41,16 @@ jobs:
         with:
           dotnet-version: 9.0.x
 
+      # 统一走解决方案：Godot 的 .NET 导出插件只认与 project.godot 同目录的
+      # Funfun.Game.sln，缺它就直接不 publish。CI 其他 job 也只用这一个入口，
+      # 避免「单个 csproj」和「导出用 sln」两套构建漂移。
       - name: Build Debug
-        run: dotnet build game/Funfun.Game.csproj -c Debug
+        run: dotnet build game/Funfun.Game.sln -c Debug
 
       # 契约侧目前 0 warning；用 -warnaserror 把「以后冒出来的 warning」
       # 直接变成失败，避免 Release 带警告悄悄过门。
       - name: Build Release (warnings are errors)
-        run: dotnet build game/Funfun.Game.csproj -c Release -warnaserror
+        run: dotnet build game/Funfun.Game.sln -c Release -warnaserror
 
       - name: Install Godot 4.7.2 mono
         uses: ./.github/actions/setup-godot
@@ -100,7 +103,7 @@ jobs:
             xvfb xauth mesa-vulkan-drivers libgl1 libgl1-mesa-dri
 
       - name: Build Debug (dev simulation for screenshots)
-        run: dotnet build game/Funfun.Game.csproj -c Debug
+        run: dotnet build game/Funfun.Game.sln -c Debug
 
       - name: Import project (generate .godot/)
         run: godot --headless --path game --import
@@ -306,21 +309,26 @@ jobs:
 
       # 演示包用 Debug 程序集：正式模拟层未交付，Debug 会带上 game/dev 假模拟器，
       # 安装后能真正打开看画面；Release 当前启动即退出。
-      - name: Build C# assemblies (Debug demo)
+      # ExportDebug 是 Godot 导出插件实际 publish 用的配置：先在这里编译，
+      # 提前暴露「ExportDebug 下没引用 DevSim」这类问题，不等 APK 断言才发现。
+      - name: Build C# assemblies (Debug demo + ExportDebug publish input)
         run: |
           set -euo pipefail
           log="$GITHUB_WORKSPACE/android.log"
-          echo "== dotnet build game/Funfun.Game.csproj -c Debug ==" | tee "$log"
-          dotnet build game/Funfun.Game.csproj -c Debug 2>&1 | tee -a "$log"
-          test -f game/.godot/mono/temp/bin/Debug/Funfun.Game.dll || {
-            echo "::error::Funfun.Game.dll not found in .godot/mono/temp/bin/Debug"
-            find game -maxdepth 8 -name '*.dll' | head -30 || true
-            exit 1
-          }
-          test -f game/.godot/mono/temp/bin/Debug/Funfun.Game.DevSim.dll || {
-            echo "::error::Funfun.Game.DevSim.dll not found; demo APK would have no simulation"
-            exit 1
-          }
+          echo "== dotnet build game/Funfun.Game.sln -c Debug ==" | tee "$log"
+          dotnet build game/Funfun.Game.sln -c Debug 2>&1 | tee -a "$log"
+          echo "== dotnet build game/Funfun.Game.sln -c ExportDebug ==" | tee -a "$log"
+          dotnet build game/Funfun.Game.sln -c ExportDebug 2>&1 | tee -a "$log"
+
+          for cfg in Debug ExportDebug; do
+            for dll in Funfun.Game.dll Funfun.Game.DevSim.dll Funfun.Sim.Abstractions.dll; do
+              test -f "game/.godot/mono/temp/bin/$cfg/$dll" || {
+                echo "::error::$dll missing from .godot/mono/temp/bin/$cfg (config=$cfg)"
+                find game/.godot/mono/temp/bin -maxdepth 2 -name '*.dll' | head -30 || true
+                exit 1
+              }
+            done
+          done
 
       - name: Import project (generate .godot/)
         run: |
@@ -423,11 +431,16 @@ jobs:
           rc=0
           timeout 900 godot --headless --path game --export-debug "Android" "$apk" \
             >>"$log" 2>&1 || rc=$?
-          tail -n 150 "$log"
-          if [ "$rc" -ne 0 ]; then
-            echo "::error::godot --export-debug failed (rc=$rc)"
-            exit "$rc"
+          if [ -s "$apk" ]; then apk_state=present; else apk_state=missing; fi
+          if [ "$rc" -ne 0 ] || [ "$apk_state" = missing ]; then
+            # 不吞 stderr：导出/publish 失败时把完整日志贴进 job 日志，
+            # 让「没找到 sln」「publish 失败」这类真因一眼可见。
+            echo "::error::godot --export-debug failed (rc=$rc, apk=$apk_state)"
+            echo "==== full godot export log (stdout+stderr) ===="
+            cat "$log"
+            exit 1
           fi
+          tail -n 150 "$log"
 
       - name: Assert debug demo APK
         shell: bash
@@ -457,9 +470,41 @@ jobs:
 
           check_apk_entry 'classes\.dex' 'classes.dex'
           check_apk_entry 'lib/arm64-v8a/libgodot_android\.so' 'arm64-v8a libgodot_android.so'
-          check_apk_entry '(^|[[:space:]])[^[:space:]]*Funfun\.Game\.dll$' 'Funfun.Game.dll'
-          # Debug 演示包必须带假模拟器，否则安装后启动即退出。
-          check_apk_entry '(^|[[:space:]])[^[:space:]]*Funfun\.Game\.DevSim\.dll$' 'Funfun.Game.DevSim.dll'
+
+          # C# 程序集由 dotnet publish 产出，Godot 放进 APK 的
+          # assets/.godot/mono/publish/<abi>/。先打印实际条目、再按真实路径断言，
+          # 不再按文件名模糊匹配（模糊匹配会把源码/垃圾文件也算命中）。
+          echo "---- .dll entries in APK ----"
+          grep -E '\.dll$' /tmp/funfun-apk-list.txt || true
+
+          publish_dlls="$(grep -oE 'assets/\.godot/mono/publish/[^[:space:]]+\.dll' /tmp/funfun-apk-list.txt | sort -u || true)"
+          if [ -z "$publish_dlls" ]; then
+            echo "::error::APK 里没有 assets/.godot/mono/publish/<abi>/*.dll —— C# 程序集没被导出"
+            echo "---- android.log 中 publish/solution/dotnet 相关行 ----"
+            grep -n -i -E 'publish|solution|dotnet|error' "$GITHUB_WORKSPACE/android.log" | tail -n 120 || true
+            exit 1
+          fi
+          echo "---- publish assemblies in APK ----"
+          printf '%s\n' "$publish_dlls"
+
+          publish_dirs="$(printf '%s\n' "$publish_dlls" | sed -E 's#^(.*/)[^/]+$#\1#' | sort -u)"
+          if [ "$(printf '%s\n' "$publish_dirs" | wc -l)" -ne 1 ]; then
+            echo "::error::publish 产物落在多个目录，Android 运行时只会加载其中一个"
+            printf '%s\n' "$publish_dirs"
+            exit 1
+          fi
+          echo "publish dir: $publish_dirs"
+
+          # 演示包必须带 DevSim（否则启动即退出），契约程序集也必须随包。
+          for dll in Funfun.Game.dll Funfun.Game.DevSim.dll Funfun.Sim.Abstractions.dll; do
+            escaped="$(printf '%s' "$dll" | sed 's/\./\\./g')"
+            if ! printf '%s\n' "$publish_dlls" | grep -q "/${escaped}$"; then
+              echo "::error::APK 的 publish 目录缺少 $dll"
+              printf '%s\n' "$publish_dlls"
+              exit 1
+            fi
+          done
+
           # 字体是「中文不显示成囗」的硬依赖：导入后的 .fontdata 必须进包；
           # 若导出器把源文件也带上，assets/fonts/ 同样算命中。两者都没有就红。
           check_apk_entry '(\.fontdata$|assets/fonts/)' '中文像素字体 (.fontdata 或 assets/fonts/)'
