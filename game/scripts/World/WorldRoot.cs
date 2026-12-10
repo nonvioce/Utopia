@@ -12,7 +12,7 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class WorldRoot : Node2D
 {
-    public const float CellSize = 48f;
+    public const float CellSize = WorldMetrics.CellSize;
 
     [Signal]
     public delegate void PlotSelectedEventHandler(int plotId);
@@ -74,7 +74,7 @@ public partial class WorldRoot : Node2D
         _animals.Bind(sim, CellSize, _actors);
         _workers.Bind(sim, CellSize, _actors);
         _visitors.Bind(sim, CellSize, _actors);
-        _decor.Bind(_map, CellSize);
+        _decor.Bind(sim, _map, CellSize);
 
         foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
         {

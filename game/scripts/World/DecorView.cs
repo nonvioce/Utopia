@@ -1,43 +1,136 @@
+using Funfun.Sim;
 using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
 using Funfun.Game.Assets;
 using Godot;
 
 namespace Funfun.Game.World;
 
-/// <summary>静态装饰：树、花、谷仓、房屋；纯视觉，不参与逻辑，不占实体 id。</summary>
+/// <summary>
+/// 静态装饰：边缘树木、花丛、畜栏围栏。纯视觉，不占实体 id、不参与逻辑。
+/// 树木/花按统一比例尺（源图 16px → 世界 48px）落位，底部对齐格子底边。
+/// 围栏范围由动物实际格坐标推出，保证动物始终被围在栏内。
+/// </summary>
 public partial class DecorView : Node2D
 {
     private readonly List<Sprite2D> _sprites = new();
+    private Rect2I _pen;
+    private bool _hasPen;
+    private float _cellSize = WorldMetrics.CellSize;
 
-    public void Bind(MapDef map, float cellSize)
+    public void Bind(ISimulation sim, MapDef map, float cellSize)
     {
         Clear();
+        _cellSize = cellSize;
 
-        Add(ResourceCatalog.Instance.TreeSprite, new Vector2(0.1f, 0.2f), cellSize, 1.5f);
-        Add(ResourceCatalog.Instance.TreeSprite, new Vector2(9.05f, 0.15f), cellSize, 1.5f);
-        Add(ResourceCatalog.Instance.TreeSprite, new Vector2(0.05f, 8.85f), cellSize, 1.5f);
-        Add(ResourceCatalog.Instance.TreeSprite, new Vector2(9.0f, 8.8f), cellSize, 1.5f);
-        Add(ResourceCatalog.Instance.FlowerSprite, new Vector2(0.1f, 3.1f), cellSize, 1.5f);
-        Add(ResourceCatalog.Instance.FlowerSprite, new Vector2(9.05f, 6.1f), cellSize, 1.5f);
+        // 地图四角/边缘的树带，给纯草地边缘一层过渡。
+        int[,] trees =
+        {
+            { 1, 1 }, { 2, 1 }, { 1, 3 }, { 6, 1 }, { 8, 1 },
+            { 1, 16 }, { 2, 17 }, { 6, 19 }, { 6, 22 }, { 7, 24 },
+            { 11, 28 }, { 13, 29 }, { 16, 29 }, { 19, 28 }, { 21, 29 },
+            { 26, 3 }, { 25, 7 }, { 26, 12 }, { 25, 16 }, { 26, 21 }, { 25, 25 },
+            { 24, 20 }, { 22, 23 }, { 21, 26 }, { 3, 4 }, { 20, 26 },
+        };
+        for (int i = 0; i < trees.GetLength(0); i++)
+        {
+            Add(ResourceCatalog.Instance.TreeSprite, trees[i, 0], trees[i, 1], WorldMetrics.Scale);
+        }
 
-        Sprite2D barn = Add(ResourceCatalog.Instance.Barn, new Vector2(7.7f, -0.35f), cellSize, 0.45f);
-        barn.ZIndex = -1;
-        Sprite2D house = Add(ResourceCatalog.Instance.House, new Vector2(-0.1f, 6.9f), cellSize, 0.5f);
-        house.ZIndex = -1;
+        int[,] flowers =
+        {
+            { 3, 2 }, { 6, 3 }, { 12, 2 }, { 4, 16 }, { 7, 21 },
+            { 12, 28 }, { 14, 29 }, { 17, 28 }, { 20, 29 }, { 5, 4 },
+            { 23, 6 }, { 26, 9 }, { 23, 16 }, { 24, 24 }, { 22, 28 },
+        };
+        for (int i = 0; i < flowers.GetLength(0); i++)
+        {
+            Add(ResourceCatalog.Instance.FlowerSprite, flowers[i, 0], flowers[i, 1], WorldMetrics.Scale);
+        }
+
+        BindPen(sim, map);
+        QueueRedraw();
     }
 
-    private Sprite2D Add(Texture2D texture, Vector2 cell, float cellSize, float scale)
+    private void BindPen(ISimulation sim, MapDef map)
     {
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        foreach (EntityId entity in sim.World.EntitiesWith<Animal, GridPosition>())
+        {
+            GridPosition at = sim.World.Get<GridPosition>(entity);
+            minX = Mathf.Min(minX, at.X);
+            minY = Mathf.Min(minY, at.Y);
+            maxX = Mathf.Max(maxX, at.X);
+            maxY = Mathf.Max(maxY, at.Y);
+        }
+
+        if (minX == int.MaxValue)
+        {
+            _hasPen = false;
+            return;
+        }
+
+        _hasPen = true;
+        _pen = new Rect2I(
+            Mathf.Max(1, minX - 1),
+            Mathf.Max(1, minY - 1),
+            Mathf.Min(map.Width - 2, maxX + 1) - Mathf.Max(1, minX - 1),
+            Mathf.Min(map.Height - 2, maxY + 1) - Mathf.Max(1, minY - 1));
+    }
+
+    public override void _Draw()
+    {
+        if (!_hasPen)
+        {
+            return;
+        }
+
+        float left = _pen.Position.X * _cellSize;
+        float top = _pen.Position.Y * _cellSize;
+        float right = (_pen.Position.X + _pen.Size.X + 1) * _cellSize;
+        float bottom = (_pen.Position.Y + _pen.Size.Y + 1) * _cellSize;
+
+        var post = new Color(0.34f, 0.22f, 0.14f);
+        var rail = new Color(0.76f, 0.58f, 0.36f);
+        const float railWidth = 5f;
+        float inset = 10f;
+
+        // 上下两道横栏 + 左右两道竖栏。
+        DrawLine(new Vector2(left, top + inset), new Vector2(right, top + inset), rail, railWidth);
+        DrawLine(new Vector2(left, bottom - inset), new Vector2(right, bottom - inset), rail, railWidth);
+        DrawLine(new Vector2(left + inset, top), new Vector2(left + inset, bottom), rail, railWidth);
+        DrawLine(new Vector2(right - inset, top), new Vector2(right - inset, bottom), rail, railWidth);
+
+        // 每格一根桩，围栏才有像素游戏的节奏。
+        for (float x = left; x <= right + 1f; x += _cellSize)
+        {
+            DrawRect(new Rect2(x - 4f, top - 2f, 8f, 24f), post);
+            DrawRect(new Rect2(x - 4f, bottom - 22f, 8f, 24f), post);
+        }
+
+        for (float y = top; y <= bottom + 1f; y += _cellSize)
+        {
+            DrawRect(new Rect2(left - 4f, y - 2f, 8f, 24f), post);
+            DrawRect(new Rect2(right - 4f, y - 2f, 8f, 24f), post);
+        }
+    }
+
+    private void Add(Texture2D texture, int cellX, int cellY, float scale)
+    {
+        float width = texture.GetWidth() * scale;
+        float height = texture.GetHeight() * scale;
         var sprite = new Sprite2D
         {
             Texture = texture,
             Centered = false,
-            Position = cell * cellSize,
+            Position = new Vector2(
+                cellX * _cellSize + (_cellSize - width) * 0.5f,
+                (cellY + 1) * _cellSize - height),
             Scale = new Vector2(scale, scale),
         };
         AddChild(sprite);
         _sprites.Add(sprite);
-        return sprite;
     }
 
     private void Clear()
