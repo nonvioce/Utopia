@@ -16,12 +16,18 @@ namespace Funfun.Game.App;
 /// <summary>唯一装配点：创建模拟、绑定各层、连接信号、处理 headless 自测。</summary>
 public partial class Main : Node
 {
+    private const string ShotArgumentPrefix = "--shot=";
+    private const string DemoArgumentPrefix = "--demo=";
+
     private SimHost _simHost = null!;
     private WorldRoot _world = null!;
     private CameraRig _cameraRig = null!;
     private WorldPicker _picker = null!;
     private Hud _hud = null!;
     private Camera2D _camera = null!;
+    private string _shotPath = string.Empty;
+    private int _shotFramesLeft = -1;
+    private string _demoMode = string.Empty;
 
     public override void _Ready()
     {
@@ -47,6 +53,7 @@ public partial class Main : Node
 
         ConnectSignals();
         RefreshInitialHud(sim);
+        ReadLaunchArguments();
 
         if (HasUserArg("--smoke"))
         {
@@ -54,7 +61,29 @@ public partial class Main : Node
             return;
         }
 
+        if (_shotPath.Length > 0)
+        {
+            // 截图必须喂固定画面：关掉真实时钟，应用演示状态后等 30 帧再存图。
+            _simHost.Realtime = false;
+            ApplyDemoMode(sim);
+            return;
+        }
+
         _simHost.Realtime = true;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_shotFramesLeft <= 0)
+        {
+            return;
+        }
+
+        _shotFramesLeft--;
+        if (_shotFramesLeft == 0)
+        {
+            CaptureScreenshotAndQuit();
+        }
     }
 
     private void ConnectSignals()
@@ -193,6 +222,125 @@ public partial class Main : Node
         {
             GD.PushError("写 smoke 报告失败：" + exception.Message);
         }
+    }
+
+    /// <summary>
+    /// 读取用户参数：
+    /// <list type="bullet">
+    /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
+    /// <item><c>--demo=select|mature</c>：截图前选中一块地 / 快进到成熟并相机聚焦。</item>
+    /// </list>
+    /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
+    /// </summary>
+    private void ReadLaunchArguments()
+    {
+        foreach (string value in OS.GetCmdlineUserArgs())
+        {
+            if (value.StartsWith(ShotArgumentPrefix, StringComparison.Ordinal))
+            {
+                string path = value.Substring(ShotArgumentPrefix.Length);
+                if (path.Length == 0)
+                {
+                    GD.PushWarning("[Funfun] --shot= 后没有路径，忽略截图参数");
+                    continue;
+                }
+
+                _shotPath = path;
+                _shotFramesLeft = 30;
+            }
+            else if (value.StartsWith(DemoArgumentPrefix, StringComparison.Ordinal))
+            {
+                _demoMode = value.Substring(DemoArgumentPrefix.Length);
+            }
+        }
+    }
+
+    /// <summary>截图专用演示状态：只做选中/快进/相机聚焦，不重算任何规则数值。</summary>
+    private void ApplyDemoMode(ISimulation sim)
+    {
+        switch (_demoMode)
+        {
+            case "":
+                return;
+
+            case "select":
+                if (TryFindCropPlot(sim, matureOnly: false, out int cropPlot, out _))
+                {
+                    _world.SelectPlot(cropPlot);
+                }
+
+                return;
+
+            case "mature":
+                // dev 假模拟器每阶段 150 tick；600 tick 保证预种作物进入成熟态。
+                _simHost.StepTicks(600);
+                if (TryFindCropPlot(sim, matureOnly: true, out int maturePlot, out Vector2 maturePosition))
+                {
+                    _world.SelectPlot(maturePlot);
+                    _cameraRig.FocusOn(maturePosition, 3.6f);
+                }
+
+                return;
+
+            default:
+                GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode + "（支持 select / mature）");
+                return;
+        }
+    }
+
+    private static bool TryFindCropPlot(
+        ISimulation sim,
+        bool matureOnly,
+        out int plotId,
+        out Vector2 worldPosition)
+    {
+        plotId = 0;
+        worldPosition = Vector2.Zero;
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (!sim.World.TryGet(entity, out Crop crop) || (matureOnly && !crop.Mature))
+            {
+                continue;
+            }
+
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            plotId = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + 0.5f) * WorldRoot.CellSize,
+                (grid.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void CaptureScreenshotAndQuit()
+    {
+        string? directory = Path.GetDirectoryName(_shotPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        Image? image = GetViewport().GetTexture().GetImage();
+        if (image is null || image.GetWidth() == 0 || image.GetHeight() == 0)
+        {
+            GD.PushError("[Funfun] 截图失败：viewport 没有可用图像");
+            GetTree().Quit(1);
+            return;
+        }
+
+        Error error = image.SavePng(_shotPath);
+        if (error != Error.Ok)
+        {
+            GD.PushError("[Funfun] 截图保存失败 " + _shotPath + "：" + error);
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print("[Funfun] 截图已保存：" + _shotPath + "（"
+            + image.GetWidth() + "×" + image.GetHeight() + "）");
+        GetTree().Quit(0);
     }
 
     private static bool HasUserArg(string arg)

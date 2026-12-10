@@ -61,6 +61,23 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 3. 校验地块数 / 地块节点数 / 作物精灵数 / 工人数 / 成熟地块数。
 4. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
+### 4.1 截图模式（需显示环境，CI 用）
+
+```bash
+# 主界面
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/main.png"
+
+# 选中一块地
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/selected.png" --demo=select
+
+# 成熟作物特写
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/mature.png" --demo=mature
+```
+
+`--shot=` 等 30 帧后保存 viewport PNG 并以退出码 0 结束；`--demo=` 只驱动表现层
+（选中地块、快进 dev 模拟器、相机聚焦），不重算规则。截图模式必须用 Debug 构建
+（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，真实截图由 CI 的 `screenshots` job 产出。
+
 ## 5. Debug / Release 行为差异
 
 - **Debug**：`SimulationBootstrap` 使用 `game/dev` 的 `DevSimulationFactory`，

@@ -57,6 +57,15 @@ public partial class CameraRig : Node2D
         ClampPosition();
     }
 
+    /// <summary>把相机直接对准某个世界坐标并设置缩放（截图 / 跳转用）。</summary>
+    public void FocusOn(Vector2 worldPosition, float zoom)
+    {
+        float clamped = Mathf.Clamp(zoom, MinZoom, MaxZoom);
+        _camera.Zoom = new Vector2(clamped, clamped);
+        _camera.Position = worldPosition;
+        ClampPosition();
+    }
+
     private void ClampPosition()
     {
         if (_world.Size.X <= 0 || _world.Size.Y <= 0)
