@@ -9,6 +9,7 @@ obj/
 .mono/
 .import/
 export/
+build/
 *.apk
 *.aab
 *.keystore
