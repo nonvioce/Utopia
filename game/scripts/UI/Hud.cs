@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Funfun.Sim;
 using Funfun.Sim.Content;
 using Funfun.Game.Assets;
 using Funfun.Game.Sim;
@@ -7,11 +9,18 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// HUD：金币/日期/天气/速度/暂停、地块信息条与操作按钮。
+/// HUD：顶部金币/日期/天气/季节，底部操作/仓库/种子三块可切换面板。
 /// 只显示与转发意图；数值取 Rules，可用性取 Validate。
 /// </summary>
 public partial class Hud : Control
 {
+    private enum BottomMode
+    {
+        Action,
+        Warehouse,
+        Seed,
+    }
+
     [Signal]
     public delegate void ActionRequestedEventHandler(string action);
 
@@ -22,34 +31,65 @@ public partial class Hud : Control
     public delegate void PauseRequestedEventHandler(bool paused);
 
     private readonly List<string> _cropIds = new();
+    private readonly Queue<string> _notices = new();
 
     private Label _goldLabel = null!;
     private Label _dateLabel = null!;
     private Label _weatherLabel = null!;
+    private Label _seasonLabel = null!;
     private Label _noticeLabel = null!;
     private Label _infoTitle = null!;
     private Label _infoState = null!;
     private Label _infoValue = null!;
+    private Label _warehouseTitle = null!;
+    private Label _seedTitle = null!;
+    private WeatherIcon _weatherIcon = null!;
     private Button _speedButton = null!;
     private Button _pauseButton = null!;
     private Button _plantButton = null!;
     private Button _waterButton = null!;
     private Button _harvestButton = null!;
     private Button _sellButton = null!;
-    private OptionButton _cropOption = null!;
+    private Button _currentSeedButton = null!;
+    private Button _actionTab = null!;
+    private Button _warehouseTab = null!;
+    private Button _seedTab = null!;
+    private Control _actionRow = null!;
+    private Control _warehousePanel = null!;
+    private Control _seedPanel = null!;
+    private GridContainer _warehouseGrid = null!;
+    private GridContainer _seedGrid = null!;
     private PanelContainer _infoPanel = null!;
     private SimHost _host = null!;
     private WorldRoot _world = null!;
+    private ButtonGroup _tabGroup = new();
+    private BottomMode _mode = BottomMode.Action;
     private int _selectedPlot;
     private int _speed = 1;
     private float _noticeTimer;
+    private string _noticeCurrent = string.Empty;
+    private int _noticeTotal;
+    private long _lastGold = long.MinValue;
+    private string _currentCropId = string.Empty;
+
+    public int NoticeQueueLength => _notices.Count;
+
+    public int NoticeTotal => _noticeTotal;
+
+    public string CurrentNotice => _noticeCurrent;
+
+    public bool WarehouseOpen => _warehousePanel.Visible;
+
+    public bool SeedPanelOpen => _seedPanel.Visible;
 
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
-        _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldLabel");
+        _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldBox/GoldLabel");
         _dateLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateLabel");
-        _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherLabel");
+        _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherLabel");
+        _weatherIcon = GetNode<WeatherIcon>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherIcon");
+        _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonLabel");
         _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
         _infoPanel = GetNode<PanelContainer>("SafeMargin/VBox/InfoPanel");
         _infoTitle = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/TitleLabel");
@@ -57,14 +97,36 @@ public partial class Hud : Control
         _infoValue = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/ValueLabel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
-        _cropOption = GetNode<OptionButton>("SafeMargin/VBox/ActionBar/ActionRow/CropOption");
-        _plantButton = GetNode<Button>("SafeMargin/VBox/ActionBar/ActionRow/PlantButton");
-        _waterButton = GetNode<Button>("SafeMargin/VBox/ActionBar/ActionRow/WaterButton");
-        _harvestButton = GetNode<Button>("SafeMargin/VBox/ActionBar/ActionRow/HarvestButton");
-        _sellButton = GetNode<Button>("SafeMargin/VBox/ActionBar/ActionRow/SellButton");
+        _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow");
+        _warehousePanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel");
+        _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel");
+        _warehouseGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel/WarehouseGrid");
+        _seedGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel/SeedGrid");
+        _warehouseTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/WarehousePanel/WarehouseTitle");
+        _seedTitle = GetNode<Label>("SafeMargin/VBox/ActionBar/BottomVBox/SeedPanel/SeedTitle");
+        _currentSeedButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/CurrentSeedButton");
+        _plantButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/PlantButton");
+        _waterButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/WaterButton");
+        _harvestButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/HarvestButton");
+        _sellButton = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/ActionRow/SellButton");
+        _actionTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ActionTab");
+        _warehouseTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab");
+        _seedTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/SeedTab");
 
         ApplyTheme();
         _infoPanel.Visible = false;
+        _warehousePanel.Visible = false;
+        _seedPanel.Visible = false;
+
+        _tabGroup.AllowUnpress = false;
+        _actionTab.ButtonGroup = _tabGroup;
+        _warehouseTab.ButtonGroup = _tabGroup;
+        _seedTab.ButtonGroup = _tabGroup;
+
+        _actionTab.Pressed += () => SetMode(BottomMode.Action);
+        _warehouseTab.Pressed += () => SetMode(BottomMode.Warehouse);
+        _seedTab.Pressed += () => SetMode(BottomMode.Seed);
+        _currentSeedButton.Pressed += () => SetMode(BottomMode.Seed);
 
         _plantButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "plant");
         _waterButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "water");
@@ -76,15 +138,15 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
-        if (_noticeTimer <= 0)
+        if (_noticeTimer <= 0f)
         {
             return;
         }
 
         _noticeTimer -= (float)delta;
-        if (_noticeTimer <= 0)
+        if (_noticeTimer <= 0f)
         {
-            _noticeLabel.Text = string.Empty;
+            ShowNextNotice();
         }
     }
 
@@ -94,45 +156,62 @@ public partial class Hud : Control
         _world = world;
 
         _cropIds.Clear();
-        _cropOption.Clear();
         IContentTable<CropDef> crops = host.Simulation.Content.Crops;
         for (int i = 0; i < crops.Count; i++)
         {
-            CropDef definition = crops[i];
-            if (!definition.Plantable)
+            if (crops[i].Plantable)
             {
-                continue;
+                _cropIds.Add(crops[i].Id);
             }
-
-            _cropIds.Add(definition.Id);
-            _cropOption.AddItem(definition.Name, _cropIds.Count - 1);
         }
 
-        if (_cropOption.ItemCount > 0)
+        if (_cropIds.Count > 0)
         {
-            _cropOption.Selected = 0;
+            _currentCropId = _cropIds[0];
         }
 
+        BuildSeedGrid();
+        UpdateSeedButton();
         SetSpeed(host.Simulation.Speed);
         SetPaused(host.Simulation.IsPaused);
-        SetGold(host.Simulation.Content.NewGame.Gold);
+        SetDate(
+            host.Simulation.Date.Year,
+            host.Simulation.Date.Month,
+            host.Simulation.Date.WeekOfMonth,
+            host.Simulation.Date.Hour,
+            host.Simulation.Date.Minute);
         UpdateButtons();
     }
 
-    public void SetGold(long gold) => _goldLabel.Text = "金币 " + gold;
+    public void SetGold(long gold)
+    {
+        if (_lastGold != long.MinValue && gold != _lastGold)
+        {
+            ShowGoldFloat(gold - _lastGold);
+        }
 
-    public void SetDate(int year, int month, int week, int hour, int minute) =>
+        _lastGold = gold;
+        _goldLabel.Text = "金币 " + gold;
+    }
+
+    public void SetDate(int year, int month, int week, int hour, int minute)
+    {
         _dateLabel.Text = $"Y{year + 1} M{month + 1} W{week + 1} {hour:00}:{minute:00}";
+        _seasonLabel.Text = SeasonName();
+    }
 
     public void SetWeather(int weatherHandle)
     {
         if (_host is null || weatherHandle < 0 || !_host.Simulation.Content.Weathers.Contains(weatherHandle))
         {
             _weatherLabel.Text = "天气 --";
+            _weatherIcon.SetWeather("unknown");
             return;
         }
 
-        _weatherLabel.Text = "天气 " + _host.Simulation.Content.Weathers[weatherHandle].Name;
+        WeatherDef definition = _host.Simulation.Content.Weathers[weatherHandle];
+        _weatherLabel.Text = "天气 " + definition.Name;
+        _weatherIcon.SetWeather(definition.Id);
     }
 
     public void SetSpeed(int speed)
@@ -180,8 +259,19 @@ public partial class Hud : Control
 
     public void ShowNotice(string text)
     {
-        _noticeLabel.Text = text;
-        _noticeTimer = 2.4f;
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        _noticeTotal++;
+        if (_noticeTimer > 0f)
+        {
+            _notices.Enqueue(text);
+            return;
+        }
+
+        ShowNoticeNow(text);
     }
 
     public void OnTicked(long tick)
@@ -196,10 +286,244 @@ public partial class Hud : Control
         {
             ShowPlot(_world.GetPlotInfo(_selectedPlot));
         }
+
+        if (_mode == BottomMode.Warehouse && tick % 20 == 0)
+        {
+            RefreshWarehouse();
+        }
     }
 
-    public string CurrentCropId =>
-        _cropIds.Count == 0 ? string.Empty : _cropIds[Mathf.Clamp(_cropOption.Selected, 0, _cropIds.Count - 1)];
+    public void OpenWarehouse() => SetMode(BottomMode.Warehouse);
+
+    public void OpenSeeds() => SetMode(BottomMode.Seed);
+
+    public void OpenActions() => SetMode(BottomMode.Action);
+
+    public string CurrentCropId => _currentCropId;
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey key || !key.Pressed || key.Echo)
+        {
+            return;
+        }
+
+        switch (key.Keycode)
+        {
+            case Key.Space:
+                OnPausePressed();
+                break;
+
+            case Key.Escape:
+                EmitSignal(SignalName.ActionRequested, "deselect");
+                break;
+
+            case Key.Key1:
+            case Key.Key2:
+            case Key.Key3:
+                SelectSpeedByKey(key.Keycode);
+                break;
+        }
+    }
+
+    /// <summary>底部三块面板切换：只改可见性，不触发相机 Fit。</summary>
+    private void SetMode(BottomMode mode)
+    {
+        _mode = mode;
+        _actionRow.Visible = mode == BottomMode.Action;
+        _warehousePanel.Visible = mode == BottomMode.Warehouse;
+        _seedPanel.Visible = mode == BottomMode.Seed;
+        _actionTab.ButtonPressed = mode == BottomMode.Action;
+        _warehouseTab.ButtonPressed = mode == BottomMode.Warehouse;
+        _seedTab.ButtonPressed = mode == BottomMode.Seed;
+
+        if (mode == BottomMode.Warehouse)
+        {
+            RefreshWarehouse();
+        }
+    }
+
+    private void RefreshWarehouse()
+    {
+        ClearChildren(_warehouseGrid);
+        if (_host is null)
+        {
+            return;
+        }
+
+        IContentTable<CropDef> crops = _host.Simulation.Content.Crops;
+        for (int i = 0; i < crops.Count; i++)
+        {
+            CropDef definition = crops[i];
+            int units = _host.Simulation.Rules.Inventory.CountUnits(i);
+            _warehouseGrid.AddChild(MakeItemCell(definition, units));
+        }
+    }
+
+    private Control MakeItemCell(CropDef definition, int units)
+    {
+        var cell = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(120, 150),
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
+
+        var icon = new TextureRect
+        {
+            Texture = ResourceCatalog.Instance.CropIcon(definition),
+            CustomMinimumSize = new Vector2(64, 64),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        };
+        cell.AddChild(icon);
+
+        var name = new Label
+        {
+            Text = definition.Name,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.Off,
+        };
+        name.AddThemeFontSizeOverride("font_size", 24);
+        cell.AddChild(name);
+
+        var count = new Label
+        {
+            Text = "×" + units,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        count.AddThemeFontSizeOverride("font_size", 26);
+        count.AddThemeColorOverride("font_color", units > 0
+            ? new Color(1f, 0.9f, 0.55f)
+            : new Color(0.72f, 0.68f, 0.62f));
+        cell.AddChild(count);
+        return cell;
+    }
+
+    private void BuildSeedGrid()
+    {
+        ClearChildren(_seedGrid);
+        if (_host is null)
+        {
+            return;
+        }
+
+        IContentTable<CropDef> crops = _host.Simulation.Content.Crops;
+        var group = new ButtonGroup { AllowUnpress = false };
+        for (int i = 0; i < crops.Count; i++)
+        {
+            CropDef definition = crops[i];
+            if (!definition.Plantable)
+            {
+                continue;
+            }
+
+            var button = new Button
+            {
+                Text = definition.Name,
+                Icon = ResourceCatalog.Instance.SeedIcon(definition.Id)
+                    ?? ResourceCatalog.Instance.CropIcon(definition),
+                ExpandIcon = true,
+                ToggleMode = true,
+                ButtonGroup = group,
+                ButtonPressed = definition.Id == _currentCropId,
+                CustomMinimumSize = new Vector2(180, 120),
+                IconAlignment = HorizontalAlignment.Center,
+            };
+            string cropId = definition.Id;
+            button.Pressed += () => SelectSeed(cropId);
+            _seedGrid.AddChild(button);
+        }
+    }
+
+    private void SelectSeed(string cropId)
+    {
+        _currentCropId = cropId;
+        UpdateSeedButton();
+        UpdateButtons();
+        SetMode(BottomMode.Action);
+    }
+
+    private void UpdateSeedButton()
+    {
+        if (_host is null || string.IsNullOrEmpty(_currentCropId))
+        {
+            _currentSeedButton.Text = "种子";
+            return;
+        }
+
+        if (_host.Simulation.Content.Crops.TryGet(_currentCropId, out CropDef? definition, out _)
+            && definition is not null)
+        {
+            _currentSeedButton.Text = "种子 " + definition.Name;
+            _currentSeedButton.Icon = ResourceCatalog.Instance.SeedIcon(definition.Id)
+                ?? ResourceCatalog.Instance.CropIcon(definition);
+        }
+    }
+
+    private void ShowNextNotice()
+    {
+        if (_notices.Count > 0)
+        {
+            ShowNoticeNow(_notices.Dequeue());
+            return;
+        }
+
+        _noticeCurrent = string.Empty;
+        _noticeLabel.Text = string.Empty;
+    }
+
+    private void ShowNoticeNow(string text)
+    {
+        _noticeCurrent = text;
+        _noticeLabel.Text = text;
+        _noticeTimer = 2.2f;
+    }
+
+    private void ShowGoldFloat(long delta)
+    {
+        if (delta == 0)
+        {
+            return;
+        }
+
+        var label = new Label
+        {
+            Text = (delta > 0 ? "+" : string.Empty) + delta,
+            ZIndex = 100,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontSizeOverride("font_size", 40);
+        label.AddThemeColorOverride("font_color", delta > 0
+            ? new Color(0.55f, 1f, 0.55f)
+            : new Color(1f, 0.45f, 0.4f));
+        AddChild(label);
+
+        Vector2 start = _goldLabel.GlobalPosition - GlobalPosition + new Vector2(0f, -18f);
+        label.Position = start;
+        Tween tween = CreateTween();
+        tween.SetParallel(true);
+        tween.TweenProperty(label, "position", start + new Vector2(0f, -76f), 1.1f);
+        tween.TweenProperty(label, "modulate:a", 0f, 1.1f);
+        tween.Chain().TweenCallback(Callable.From(label.QueueFree));
+    }
+
+    private string SeasonName()
+    {
+        if (_host is null)
+        {
+            return "季节 --";
+        }
+
+        int season = _host.Simulation.Date.SeasonIndex;
+        IReadOnlyList<SeasonDef> seasons = _host.Simulation.Content.Calendar.Seasons;
+        if (season < 0 || season >= seasons.Count)
+        {
+            return "季节 --";
+        }
+
+        string name = seasons[season].Name;
+        return name.EndsWith("季", System.StringComparison.Ordinal) ? name : name + "季";
+    }
 
     private void UpdateButtons()
     {
@@ -209,12 +533,11 @@ public partial class Hud : Control
         }
 
         bool hasPlot = _selectedPlot != 0;
-        string cropId = CurrentCropId;
+        string cropId = _currentCropId;
         _plantButton.Disabled = !hasPlot || string.IsNullOrEmpty(cropId) || !_host.CanPlant(_selectedPlot, cropId);
         _waterButton.Disabled = !hasPlot || !_host.CanWater(_selectedPlot);
         _harvestButton.Disabled = !hasPlot || !_host.CanHarvest(_selectedPlot);
         _sellButton.Disabled = string.IsNullOrEmpty(cropId) || !_host.CanSell(cropId, 1);
-        _cropOption.Disabled = !hasPlot;
     }
 
     private void OnSpeedPressed()
@@ -251,31 +574,6 @@ public partial class Hud : Control
         }
     }
 
-    public override void _UnhandledInput(InputEvent @event)
-    {
-        if (@event is not InputEventKey key || !key.Pressed || key.Echo)
-        {
-            return;
-        }
-
-        switch (key.Keycode)
-        {
-            case Key.Space:
-                OnPausePressed();
-                break;
-
-            case Key.Escape:
-                EmitSignal(SignalName.ActionRequested, "deselect");
-                break;
-
-            case Key.Key1:
-            case Key.Key2:
-            case Key.Key3:
-                SelectSpeedByKey(key.Keycode);
-                break;
-        }
-    }
-
     private void SelectSpeedByKey(Key code)
     {
         if (_host is null)
@@ -288,6 +586,15 @@ public partial class Hud : Control
         if (index >= 0 && index < options.Count)
         {
             EmitSignal(SignalName.SpeedRequested, options[index]);
+        }
+    }
+
+    private static void ClearChildren(Node parent)
+    {
+        foreach (Node child in parent.GetChildren())
+        {
+            parent.RemoveChild(child);
+            child.QueueFree();
         }
     }
 
@@ -306,7 +613,11 @@ public partial class Hud : Control
         title.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.62f));
 
         Color text = new(0.97f, 0.91f, 0.79f);
-        foreach (Label label in new[] { _goldLabel, _dateLabel, _weatherLabel, _infoTitle, _infoState, _infoValue })
+        foreach (Label label in new[]
+        {
+            _goldLabel, _dateLabel, _weatherLabel, _seasonLabel,
+            _infoTitle, _infoState, _infoValue, _warehouseTitle, _seedTitle,
+        })
         {
             label.AddThemeColorOverride("font_color", text);
         }
@@ -324,12 +635,18 @@ public partial class Hud : Control
             panel.AddThemeStyleboxOverride("panel", MakePanelStyle());
         }
 
-        foreach (Button button in new[] { _speedButton, _pauseButton, _plantButton, _waterButton, _harvestButton, _sellButton })
+        foreach (Button button in new[]
+        {
+            _speedButton, _pauseButton, _plantButton, _waterButton, _harvestButton,
+            _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab,
+        })
         {
             ApplyButtonStyle(button);
         }
 
-        _cropOption.AddThemeFontSizeOverride("font_size", 30);
+        _actionTab.AddThemeFontSizeOverride("font_size", 26);
+        _warehouseTab.AddThemeFontSizeOverride("font_size", 26);
+        _seedTab.AddThemeFontSizeOverride("font_size", 26);
     }
 
     /// <summary>
@@ -387,10 +704,10 @@ public partial class Hud : Control
             CornerRadiusTopRight = 10,
             CornerRadiusBottomLeft = 10,
             CornerRadiusBottomRight = 10,
-            ContentMarginLeft = 16,
-            ContentMarginTop = 10,
-            ContentMarginRight = 16,
-            ContentMarginBottom = 10,
+            ContentMarginLeft = 12,
+            ContentMarginTop = 8,
+            ContentMarginRight = 12,
+            ContentMarginBottom = 8,
         };
     }
 }
