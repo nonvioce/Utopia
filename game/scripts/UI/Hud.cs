@@ -33,6 +33,15 @@ public partial class Hud : Control
     [Signal]
     public delegate void SellRequestedEventHandler(string cropId, int units);
 
+    [Signal]
+    public delegate void SystemMenuRequestedEventHandler();
+
+    [Signal]
+    public delegate void SaveRequestedEventHandler();
+
+    [Signal]
+    public delegate void LoadRequestedEventHandler();
+
     private readonly List<string> _cropIds = new();
     private readonly Queue<string> _notices = new();
 
@@ -48,6 +57,7 @@ public partial class Hud : Control
     private WeatherIcon _weatherIcon = null!;
     private Button _speedButton = null!;
     private Button _pauseButton = null!;
+    private Button _menuButton = null!;
     private Button _plantButton = null!;
     private Button _waterButton = null!;
     private Button _harvestButton = null!;
@@ -61,6 +71,12 @@ public partial class Hud : Control
     private Control _seedPanel = null!;
     private GridContainer _seedGrid = null!;
     private PanelContainer _infoPanel = null!;
+    private Control _systemOverlay = null!;
+    private Label _systemTitle = null!;
+    private Label _systemInfo = null!;
+    private Button _saveButton = null!;
+    private Button _loadButton = null!;
+    private Button _closeButton = null!;
     private SimHost _host = null!;
     private WorldRoot _world = null!;
     private ButtonGroup _tabGroup = new();
@@ -83,6 +99,8 @@ public partial class Hud : Control
 
     public bool SeedPanelOpen => _seedPanel.Visible;
 
+    public bool SystemPanelOpen => _systemOverlay.Visible;
+
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
@@ -98,6 +116,13 @@ public partial class Hud : Control
         _infoValue = GetNode<Label>("SafeMargin/VBox/InfoPanel/InfoVBox/ValueLabel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
+        _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
+        _systemOverlay = GetNode<Control>("SystemOverlay");
+        _systemTitle = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemTitle");
+        _systemInfo = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemInfo");
+        _saveButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/SaveButton");
+        _loadButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/LoadButton");
+        _closeButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/CloseButton");
         _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
         _warehouse = GetNode<WarehousePanel>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
         _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel");
@@ -116,6 +141,7 @@ public partial class Hud : Control
         _infoPanel.Visible = false;
         _warehouse.Visible = false;
         _seedPanel.Visible = false;
+        _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
         _actionTab.ButtonGroup = _tabGroup;
@@ -134,6 +160,10 @@ public partial class Hud : Control
         _warehouse.SellRequested += (cropId, units) => EmitSignal(SignalName.SellRequested, cropId, units);
         _speedButton.Pressed += OnSpeedPressed;
         _pauseButton.Pressed += OnPausePressed;
+        _menuButton.Pressed += () => EmitSignal(SignalName.SystemMenuRequested);
+        _saveButton.Pressed += () => EmitSignal(SignalName.SaveRequested);
+        _loadButton.Pressed += () => EmitSignal(SignalName.LoadRequested);
+        _closeButton.Pressed += CloseSystemPanel;
     }
 
     public override void _Process(double delta)
@@ -171,6 +201,7 @@ public partial class Hud : Control
         }
 
         _warehouse.Bind(host);
+        _warehouse.Refresh();
         BuildSeedGrid();
         UpdateSeedButton();
         SetSpeed(host.Simulation.Speed);
@@ -300,6 +331,31 @@ public partial class Hud : Control
 
     public void OpenActions() => SetMode(BottomMode.Action);
 
+    /// <summary>打开系统面板并刷新槽位元数据；面板打开期间挡住底层点击。</summary>
+    public void OpenSystemPanel(string info)
+    {
+        SetSystemInfo(info);
+        _systemOverlay.Visible = true;
+    }
+
+    public void CloseSystemPanel() => _systemOverlay.Visible = false;
+
+    public void SetSystemInfo(string info) => _systemInfo.Text = info ?? string.Empty;
+
+    /// <summary>读档按钮可用性只取决于槽位文件状态，不参与任何游戏规则判断。</summary>
+    public void SetLoadEnabled(bool enabled) => _loadButton.Disabled = !enabled;
+
+    /// <summary>读档替换模拟实例前调用：清掉选中与飘字，避免把旧世界的差额飘到新世界上。</summary>
+    public void PrepareRebind()
+    {
+        _lastGold = long.MinValue;
+        _notices.Clear();
+        _noticeCurrent = string.Empty;
+        _noticeTimer = 0f;
+        _noticeLabel.Text = string.Empty;
+        ClearSelection();
+    }
+
     public string CurrentCropId => _currentCropId;
 
     public string SelectedWarehouseCropId => _warehouse.SelectedCropId;
@@ -308,6 +364,17 @@ public partial class Hud : Control
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo)
         {
+            return;
+        }
+
+        // 系统面板是模态层：Esc 只关面板，不会穿透去取消选中或暂停。
+        if (_systemOverlay.Visible)
+        {
+            if (key.Keycode == Key.Escape)
+            {
+                CloseSystemPanel();
+            }
+
             return;
         }
 
@@ -578,11 +645,14 @@ public partial class Hud : Control
         foreach (Label label in new[]
         {
             _goldLabel, _dateLabel, _weatherLabel, _seasonLabel,
-            _infoTitle, _infoState, _infoValue, _seedTitle,
+            _infoTitle, _infoState, _infoValue, _seedTitle, _systemTitle, _systemInfo,
         })
         {
             label.AddThemeColorOverride("font_color", text);
         }
+
+        _systemTitle.AddThemeFontSizeOverride("font_size", 36);
+        _systemInfo.AddThemeFontSizeOverride("font_size", 28);
 
         _noticeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
         _noticeLabel.AddThemeFontSizeOverride("font_size", 38);
@@ -599,10 +669,14 @@ public partial class Hud : Control
             panel.AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(24, 16, 24, 16));
         }
 
+        GetNode<PanelContainer>("SystemOverlay/SystemPanel")
+            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(44, 36, 44, 36));
+
         foreach (Button button in new[]
         {
-            _speedButton, _pauseButton, _plantButton, _waterButton, _harvestButton,
+            _speedButton, _pauseButton, _menuButton, _plantButton, _waterButton, _harvestButton,
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab,
+            _saveButton, _loadButton, _closeButton,
         })
         {
             UiStyles.ApplyButtonStyle(button);
