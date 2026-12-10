@@ -460,6 +460,9 @@ jobs:
           check_apk_entry '(^|[[:space:]])[^[:space:]]*Funfun\.Game\.dll$' 'Funfun.Game.dll'
           # Debug 演示包必须带假模拟器，否则安装后启动即退出。
           check_apk_entry '(^|[[:space:]])[^[:space:]]*Funfun\.Game\.DevSim\.dll$' 'Funfun.Game.DevSim.dll'
+          # 字体是「中文不显示成囗」的硬依赖：导入后的 .fontdata 必须进包；
+          # 若导出器把源文件也带上，assets/fonts/ 同样算命中。两者都没有就红。
+          check_apk_entry '(\.fontdata$|assets/fonts/)' '中文像素字体 (.fontdata 或 assets/fonts/)'
 
           aapt2="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt2 | sort -V | tail -n 1)"
           test -x "$aapt2" || { echo "::error::aapt2 not found"; exit 1; }

@@ -110,7 +110,9 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/mature.png" --de
 `game/export_presets.cfg` 已配置：
 
 - 包名 `com.nonvioce.funfun`
-- minSdk 24 / targetSdk 35
+- minSdk / targetSdk 使用导出模板默认值；`use_gradle_build=false` 时
+  Godot 不允许覆盖这两项（写了 `gradle_build/min_sdk` / `target_sdk`
+  会直接拒绝导出）
 - arm64-v8a
 - 导出路径 `build/android/funfun-demo-debug.apk`
 - 竖屏由 `project.godot` 的 `display/window/handheld/orientation=1` 保证
@@ -129,7 +131,8 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/mature.png" --de
 2. `godot --headless --path game --export-debug "Android" .../funfun-demo-debug.apk`
 3. 用 `aapt2 dump badging` 断言包名/版本，用 `aapt2 dump xmltree` 断言
    `screenOrientation=0x1`（竖屏），并检查 APK 内含
-   `Funfun.Game.dll` 与 `Funfun.Game.DevSim.dll`
+   `Funfun.Game.dll`、`Funfun.Game.DevSim.dll` 与中文字体
+   （`.fontdata` 或 `assets/fonts/`，缺任一项 job 直接红）
 4. 上传 artifact `funfun-demo-apk`
 
 **演示包数据来自假模拟器，不代表正式玩法数值。**
