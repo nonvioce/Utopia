@@ -16,6 +16,7 @@ artifacts/
 *.keystore
 
 # ---- 运行时 / 本地 ----
+/交付/
 saves/
 tests/**/TestResults/
 *.log
