@@ -23,6 +23,23 @@ public partial class BuildingLayerView : Node
 
     public int Count => _views.Count;
 
+    public int AnimatedCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (BuildingView view in _views.Values)
+            {
+                if (view.IsAnimated)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
     public override void _Ready()
     {
         _scene = GD.Load<PackedScene>("res://scenes/world/BuildingView.tscn");
@@ -56,7 +73,7 @@ public partial class BuildingLayerView : Node
             view.Position = new Vector2(
                 at.X * cellSize + definition.WidthCells * cellSize * 0.5f,
                 (at.Y + definition.HeightCells) * cellSize);
-            view.Configure(ResourceCatalog.Instance.BuildingTexture(definition.Id));
+            view.Configure(ResourceCatalog.Instance.BuildingTexture(definition.Id), definition.Id);
             _views[entity.Value] = view;
 
             if (jobByCell.TryGetValue((at.X, at.Y), out int jobId))

@@ -37,6 +37,14 @@ public partial class WorldRoot : Node2D
 
     public int TerrainTileCount => _terrain?.TileCount ?? 0;
 
+    public int BuildingAnimationCount => _buildings?.AnimatedCount ?? 0;
+
+    public int AnimatedAnimalCount => _animals?.AnimatedCount ?? 0;
+
+    public int ShadowActorCount => (_animals?.ShadowCount ?? 0)
+        + (_workers?.Count ?? 0)
+        + (_visitors?.Count ?? 0);
+
     public int ActiveCropCount => _crops?.ActiveCount ?? 0;
 
     public int BuildingCount => _buildings?.Count ?? 0;

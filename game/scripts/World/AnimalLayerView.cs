@@ -19,6 +19,10 @@ public partial class AnimalLayerView : Node
 
     public int Count => _views.Count;
 
+    public int AnimatedCount => _views.Count;
+
+    public int ShadowCount => _views.Count;
+
     public override void _Ready()
     {
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
@@ -41,15 +45,20 @@ public partial class AnimalLayerView : Node
 
             AnimalDef definition = sim.Content.Animals[animal.AnimalHandle];
             ResourceCatalog assets = ResourceCatalog.Instance;
+            bool cow = definition.Id == "cow";
             ActorView view = Acquire();
-            view.Configure(
+            view.ConfigureIdle(
                 assets.AnimalTexture(definition.Id),
                 assets.AnimalFrameSize(definition.Id),
                 baselinePx: assets.AnimalBaselinePx(definition.Id),
-                walkRow: 0,
-                frameCount: 1,
+                idleRow: 0,
+                idleFrameCount: 2,
                 scale: WorldMetrics.Scale,
-                animate: false);
+                minInterval: 1.1f,
+                maxInterval: 2.6f,
+                shadowRadiusX: cow ? 22f : 12f,
+                shadowRadiusY: cow ? 7f : 4f,
+                seed: entity.Value);
             view.SetTarget(CellCenter(at), instant: true);
             _views[entity.Value] = view;
         }

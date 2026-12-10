@@ -238,6 +238,9 @@ public partial class Main : Node
         int animals = _world.AnimalCount;
         int workers = _world.WorkerCount;
         int visitors = _world.VisitorCount;
+        int buildingAnimations = _world.BuildingAnimationCount;
+        int animalAnimations = _world.AnimatedAnimalCount;
+        int shadowActors = _world.ShadowActorCount;
         int mature = _world.MaturePlotCount();
         int barnSlots = sim.Rules.Inventory.BarnSlotCount();
         MapDef map = sim.Content.Map;
@@ -274,6 +277,9 @@ public partial class Main : Node
         bool nightTint = night.R <= 0.56f && night.G <= 0.63f && night.B >= 0.84f;
 
         bool mapOk = map.Width >= 18 && map.Height >= 26;
+        bool animationsOk = buildingAnimations >= 1
+            && animalAnimations == animals
+            && shadowActors == animals + workers + visitors;
         bool ok = plots == 64
             && plotNodes == 64
             && startDaytime
@@ -284,6 +290,7 @@ public partial class Main : Node
             && animals >= 5
             && workers == 3
             && visitors >= 2
+            && animationsOk
             && mature >= 2
             && barnSlots >= 6
             && mapOk
@@ -305,9 +312,11 @@ public partial class Main : Node
             + " expected=" + expectedTerrainTiles + " terrainOk=" + terrainOk + "\n"
             + "cropSprites=" + cropSprites + "\n"
             + "buildings=" + buildings + " wide(>=4 cells)=" + wideBuildings + "\n"
-            + "animals=" + animals + "\n"
+            + "animals=" + animals + " idleAnimated=" + animalAnimations + "\n"
             + "workers=" + workers + "\n"
             + "visitors=" + visitors + "\n"
+            + "animations: buildings=" + buildingAnimations
+            + " shadowActors=" + shadowActors + " animationsOk=" + animationsOk + "\n"
             + "maturePlots=" + mature + "\n"
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"

@@ -5,12 +5,14 @@ namespace Funfun.Game.World;
 
 /// <summary>
 /// 通用 actor 节点：脚底对齐节点原点，显示位置向逻辑目标平滑插值。
-/// 工人/游客用行走帧，动物用静止帧；节点本身不参与任何规则判断。
+/// 工人/游客用行走帧，动物用待机帧；节点本身不参与任何规则判断。
+/// 脚下椭圆阴影由节点自己绘制，不额外增加子节点。
 /// </summary>
 public partial class ActorView : Node2D
 {
     private const float WalkFps = 8f;
     private const float MoveSpeed = 340f;
+    private const int ShadowSegments = 24;
 
     private Sprite2D _sprite = null!;
     private Texture2D? _sheet;
@@ -20,12 +22,23 @@ public partial class ActorView : Node2D
     private int _frameCount = 6;
     private int _frame;
     private float _frameTimer;
-    private bool _animate;
+    private bool _walkAnimated;
+    private bool _idleAnimated;
+    private int _idleRow;
+    private int _idleFrameCount = 1;
+    private int _idleFrame;
+    private float _idleTimer;
+    private float _idleMinInterval = 1.2f;
+    private float _idleMaxInterval = 2.6f;
+    private readonly RandomNumberGenerator _rng = new();
+    private int _currentRow = -1;
     private float _scale = WorldMetrics.Scale;
+    private float _shadowRadiusX = 14f;
+    private float _shadowRadiusY = 5f;
     private Vector2 _target;
     private bool _hasTarget;
 
-    public bool IsMoving => Position.DistanceTo(_target) > 0.5f;
+    public bool IsMoving => _hasTarget && Position.DistanceTo(_target) > 0.5f;
 
     public override void _Ready()
     {
@@ -46,15 +59,61 @@ public partial class ActorView : Node2D
         float scale,
         bool animate)
     {
+        ConfigureBase(sheet, frameSize, baselinePx, scale);
+        _walkRow = walkRow;
+        _frameCount = Mathf.Max(1, frameCount);
+        _walkAnimated = animate;
+        _idleAnimated = false;
+        _idleFrameCount = 1;
+        _idleFrame = 0;
+        _frame = 0;
+        _frameTimer = 0f;
+        _shadowRadiusX = 14f;
+        _shadowRadiusY = 5f;
+        ApplyFrameAt(_walkRow, 0);
+        QueueRedraw();
+    }
+
+    /// <summary>
+    /// 配置待机动画：不动时按随机间隔在 idleRow 的前 idleFrameCount 帧之间切换，
+    /// 用在动物呼吸/吃草。随机数只存在节点内，不参与模拟层逻辑。
+    /// </summary>
+    public void ConfigureIdle(
+        Texture2D sheet,
+        Vector2I frameSize,
+        int baselinePx,
+        int idleRow,
+        int idleFrameCount,
+        float scale,
+        float minInterval,
+        float maxInterval,
+        float shadowRadiusX,
+        float shadowRadiusY,
+        int seed)
+    {
+        ConfigureBase(sheet, frameSize, baselinePx, scale);
+        _walkAnimated = false;
+        _idleAnimated = true;
+        _idleRow = idleRow;
+        _idleFrameCount = Mathf.Max(1, idleFrameCount);
+        _idleFrame = 0;
+        _idleMinInterval = Mathf.Max(0.1f, minInterval);
+        _idleMaxInterval = Mathf.Max(_idleMinInterval, maxInterval);
+        _rng.Seed = (ulong)seed + 1UL;
+        _idleTimer = NextIdleInterval();
+        _shadowRadiusX = shadowRadiusX;
+        _shadowRadiusY = shadowRadiusY;
+        ApplyFrameAt(_idleRow, 0);
+        QueueRedraw();
+    }
+
+    private void ConfigureBase(Texture2D sheet, Vector2I frameSize, int baselinePx, float scale)
+    {
         _sheet = sheet;
         _frameSize = frameSize;
         _baselinePx = baselinePx;
-        _walkRow = walkRow;
-        _frameCount = Mathf.Max(1, frameCount);
         _scale = scale;
-        _animate = animate;
-        _frame = 0;
-        ApplyFrame(0);
+        _currentRow = -1;
     }
 
     /// <summary>设置逻辑目标位置；instant=true 时直接落位，用于绑定首帧。</summary>
@@ -100,7 +159,36 @@ public partial class ActorView : Node2D
                 Position = _target;
             }
 
-            if (_animate && _frame != 0)
+            UpdateIdle((float)delta);
+            return;
+        }
+
+        float step = MoveSpeed * (float)delta;
+        Position = Position.MoveToward(_target, step);
+
+        if (!_walkAnimated)
+        {
+            return;
+        }
+
+        if (_currentRow != _walkRow)
+        {
+            ApplyFrame(_frame);
+        }
+
+        _frameTimer += (float)delta * WalkFps;
+        if (_frameTimer >= 1f)
+        {
+            _frameTimer -= 1f;
+            ApplyFrame((_frame + 1) % _frameCount);
+        }
+    }
+
+    private void UpdateIdle(float delta)
+    {
+        if (!_idleAnimated)
+        {
+            if (_walkAnimated && (_currentRow != _walkRow || _frame != 0))
             {
                 ApplyFrame(0);
             }
@@ -108,38 +196,58 @@ public partial class ActorView : Node2D
             return;
         }
 
-        float step = MoveSpeed * (float)delta;
-        Position = Position.MoveToward(_target, step);
-
-        if (_animate)
+        _idleTimer -= delta;
+        if (_idleTimer > 0f)
         {
-            _frameTimer += (float)delta * WalkFps;
-            if (_frameTimer >= 1f)
-            {
-                _frameTimer -= 1f;
-                ApplyFrame((_frame + 1) % _frameCount);
-            }
+            return;
         }
+
+        _idleFrame = (_idleFrame + 1) % _idleFrameCount;
+        ApplyFrameAt(_idleRow, _idleFrame);
+        _idleTimer = NextIdleInterval();
     }
 
+    private float NextIdleInterval() => _rng.RandfRange(_idleMinInterval, _idleMaxInterval);
+
     private void ApplyFrame(int frame)
+    {
+        _frame = frame;
+        ApplyFrameAt(_walkRow, frame);
+    }
+
+    private void ApplyFrameAt(int row, int frame)
     {
         if (_sheet is null)
         {
             return;
         }
 
-        _frame = frame;
+        _currentRow = row;
         _sprite.Texture = new AtlasTexture
         {
             Atlas = _sheet,
             Region = new Rect2(
                 frame * _frameSize.X,
-                _walkRow * _frameSize.Y,
+                row * _frameSize.Y,
                 _frameSize.X,
                 _frameSize.Y),
         };
         _sprite.Scale = new Vector2(_scale, _scale);
         _sprite.Position = new Vector2(-_frameSize.X * _scale * 0.5f, -_baselinePx * _scale);
+    }
+
+    public override void _Draw()
+    {
+        // 椭圆阴影落在节点原点（脚底）附近，由 Node2D 自身绘制，始终在 Sprite 下面。
+        var points = new Vector2[ShadowSegments];
+        for (int i = 0; i < ShadowSegments; i++)
+        {
+            float angle = Mathf.Tau * i / ShadowSegments;
+            points[i] = new Vector2(
+                Mathf.Cos(angle) * _shadowRadiusX,
+                -2f + Mathf.Sin(angle) * _shadowRadiusY);
+        }
+
+        DrawColoredPolygon(points, new Color(0f, 0f, 0f, 0.22f));
     }
 }

@@ -75,4 +75,13 @@
 | `fonts/FusionPixel-12px-zh_hans.woff2` | 归档项目 `Funfun/assets/fonts/`（Fusion Pixel 12px zh_hans） |
 | `fonts/FusionPixel-OFL.txt` | 同上（SIL OFL 1.1 许可文本） |
 
+## 第 8 批动画资源
+
+本批**没有新增素材文件**，动画全部复用上表图集：
+
+- 工人/游客行走与待机：`actors/farmer*.png`、`actors/visitor_*.png`
+- 动物待机呼吸/吃草：`animals/chicken.png`、`animals/cow.png`
+- 风车叶片旋转：`buildings/windmill.png` 的叶片区域（`69,14–123,68`）
+- 烟囱烟团：运行时用代码生成 16×16 软圆，不落盘、不新增外部素材
+
 > 仅用于本项目；请勿把本目录素材单独再分发。

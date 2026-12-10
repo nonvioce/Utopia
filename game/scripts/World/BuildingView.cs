@@ -1,13 +1,30 @@
+using Funfun.Game.Assets;
 using Godot;
 
 namespace Funfun.Game.World;
 
-/// <summary>单栋建筑：贴图底边对齐占地底边，头顶可选一条加工进度条。</summary>
+/// <summary>
+/// 单栋建筑：贴图底边对齐占地底边，头顶可选一条加工进度条。
+/// 风车塔身与叶片分开绘制，叶片绕枢轴恒速旋转；有烟囱的建筑定时冒烟。
+/// </summary>
 public partial class BuildingView : Node2D
 {
+    private const float BladeSpeed = 1.1f;
+    private const float SmokeMinInterval = 2f;
+    private const float SmokeMaxInterval = 3f;
+
     private Sprite2D _sprite = null!;
     private ProgressBar _progress = null!;
+    private Sprite2D? _tower;
+    private Sprite2D? _blades;
+    private readonly RandomNumberGenerator _rng = new();
     private float _width;
+    private float _height;
+    private float _smokeTimer;
+    private Vector2 _smokeOrigin;
+    private bool _smokeEnabled;
+
+    public bool IsAnimated => _blades is { Visible: true } || _smokeEnabled;
 
     public override void _Ready()
     {
@@ -21,17 +38,82 @@ public partial class BuildingView : Node2D
     }
 
     /// <summary>贴图已裁到内容区域、按统一比例尺缩放；节点原点就是建筑落地点。</summary>
-    public void Configure(Texture2D texture)
+    public void Configure(Texture2D texture, string buildingId)
     {
         float scale = WorldMetrics.Scale;
-        float width = texture.GetWidth() * scale;
-        float height = texture.GetHeight() * scale;
+        _width = texture.GetWidth() * scale;
+        _height = texture.GetHeight() * scale;
         _sprite.Texture = texture;
         _sprite.Scale = new Vector2(scale, scale);
-        _sprite.Position = new Vector2(-width * 0.5f, -height);
-        _width = width;
-        _progress.Position = new Vector2(-_width * 0.5f, -height - 28f);
+        _sprite.Position = new Vector2(-_width * 0.5f, -_height);
+        _progress.Position = new Vector2(-_width * 0.5f, -_height - 28f);
         _progress.Size = new Vector2(_width, 16f);
+
+        bool windmill = buildingId == "workshop";
+        _sprite.Visible = !windmill;
+        if (windmill)
+        {
+            ConfigureWindmill(scale);
+        }
+        else
+        {
+            SetWindmillVisible(false);
+        }
+
+        _smokeEnabled = windmill || buildingId == "house_a" || buildingId == "house_b";
+        if (_smokeEnabled)
+        {
+            _smokeOrigin = windmill
+                ? new Vector2(0f, -_height + 26f)
+                : new Vector2(0f, -_height + 12f);
+            // 进场景先冒一口，截图和首屏能直接看到烟；之后按 2–3 秒节奏。
+            _smokeTimer = 0.2f;
+        }
+
+        SetProcess(IsAnimated);
+    }
+
+    private void ConfigureWindmill(float scale)
+    {
+        if (_tower is null)
+        {
+            _tower = new Sprite2D { Centered = false, ZIndex = 1 };
+            AddChild(_tower);
+        }
+
+        if (_blades is null)
+        {
+            _blades = new Sprite2D { Centered = true, ZIndex = 2 };
+            AddChild(_blades);
+        }
+
+        ResourceCatalog assets = ResourceCatalog.Instance;
+        float towerWidth = 43f * scale;
+        float towerHeight = 111f * scale;
+        _tower.Texture = assets.WindmillTower;
+        _tower.Scale = new Vector2(scale, scale);
+        _tower.Position = new Vector2(-towerWidth * 0.5f, -towerHeight);
+        _tower.Visible = true;
+
+        // 叶片枢轴在 54×54 叶片图中心；相对塔身左上角偏移取自源图内容包围盒。
+        _blades.Texture = assets.WindmillBlades;
+        _blades.Scale = new Vector2(scale, scale);
+        _blades.Position = _tower.Position + new Vector2(22f * scale, 20f * scale);
+        _blades.Rotation = 0f;
+        _blades.Visible = true;
+    }
+
+    private void SetWindmillVisible(bool visible)
+    {
+        if (_tower is not null)
+        {
+            _tower.Visible = visible;
+        }
+
+        if (_blades is not null)
+        {
+            _blades.Visible = visible;
+        }
     }
 
     public void SetProduction(float fraction, bool visible)
@@ -41,6 +123,47 @@ public partial class BuildingView : Node2D
         {
             _progress.Value = Mathf.Clamp(fraction, 0f, 1f) * 100f;
         }
+    }
+
+    public override void _Process(double delta)
+    {
+        float step = (float)delta;
+        if (_blades is { Visible: true })
+        {
+            _blades.Rotation += BladeSpeed * step;
+        }
+
+        if (!_smokeEnabled)
+        {
+            return;
+        }
+
+        _smokeTimer -= step;
+        if (_smokeTimer <= 0f)
+        {
+            SpawnSmoke();
+            _smokeTimer = _rng.RandfRange(SmokeMinInterval, SmokeMaxInterval);
+        }
+    }
+
+    private void SpawnSmoke()
+    {
+        var puff = new Sprite2D
+        {
+            Texture = ResourceCatalog.Instance.SmokePuff,
+            Position = _smokeOrigin,
+            Scale = new Vector2(0.7f, 0.7f),
+            Modulate = new Color(0.86f, 0.86f, 0.92f, 0.55f),
+            ZIndex = 3,
+        };
+        AddChild(puff);
+
+        Tween tween = CreateTween();
+        tween.SetParallel(true);
+        tween.TweenProperty(puff, "position", _smokeOrigin + new Vector2(12f, -52f), 1.6f);
+        tween.TweenProperty(puff, "scale", new Vector2(2.4f, 2.4f), 1.6f);
+        tween.TweenProperty(puff, "modulate:a", 0f, 1.6f);
+        tween.Chain().TweenCallback(Callable.From(puff.QueueFree));
     }
 
     private static StyleBoxFlat MakeBar(Color color)
