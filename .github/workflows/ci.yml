@@ -161,16 +161,18 @@ jobs:
           capture sold --demo=sold
           capture seeds --demo=seeds
           capture nightrain --demo=nightrain
+          # 系统面板：保存后打开，验证菜单入口、槽位时间与按钮没有被裁切。
+          capture system --demo=system
           tail -n 120 "$log"
 
-      # 假绿门禁：六张图两两 md5 相同，说明 --demo= 没生效或截图全是同一帧，
+      # 假绿门禁：七张图两两 md5 相同，说明 --demo= 没生效或截图全是同一帧，
       # 证据作废，必须让 job 红。
       - name: Assert screenshots are pairwise distinct
         run: |
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds nightrain; do
+          for name in main selected warehouse sold seeds nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -184,7 +186,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 6 screenshots are pairwise distinct"
+          echo "all 7 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
