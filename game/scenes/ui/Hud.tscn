@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/UI/RequestPanel.cs" id="7_request"]
 [ext_resource type="Script" path="res://scripts/UI/SkillShopPanel.cs" id="8_skills"]
 [ext_resource type="Script" path="res://scripts/UI/BiblePanel.cs" id="9_bible"]
+[ext_resource type="Script" path="res://scripts/UI/ItemPanel.cs" id="10_items"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -383,6 +384,13 @@ size_flags_horizontal = 3
 toggle_mode = true
 text = "种子"
 
+[node name="ItemTab" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabsRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "道具"
+
 [node name="PanelBody" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
 custom_minimum_size = Vector2(0, 258)
 layout_mode = 2
@@ -459,6 +467,39 @@ layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
 columns = 4
+
+[node name="ItemPanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
+visible = false
+custom_minimum_size = Vector2(0, 258)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+theme_override_constants/separation = 6
+script = ExtResource("10_items")
+
+[node name="ItemHeader" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ItemTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "道具"
+
+[node name="ItemGold" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="ItemScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ItemRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
 [node name="SeedPanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 visible = false

@@ -19,6 +19,7 @@ public partial class Hud : Control
         Action,
         Warehouse,
         Seed,
+        Items,
     }
 
     [Signal]
@@ -190,6 +191,9 @@ public partial class Hud : Control
         _actionTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ActionTab");
         _warehouseTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab");
         _seedTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/SeedTab");
+        _itemTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ItemTab");
+        _itemPanel = GetNode<ItemPanel>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel");
 
         ApplyTheme();
         _infoPanel.Visible = false;
@@ -209,16 +213,21 @@ public partial class Hud : Control
         _biblePanel.CloseRequested += CloseBible;
         _warehouse.Visible = false;
         _seedPanel.Visible = false;
+        _itemPanel.Visible = false;
+        _itemPanel.ItemBuyRequested += itemId => EmitSignal(SignalName.ItemBuyRequested, itemId);
+        _itemPanel.ItemUseRequested += itemId => EmitSignal(SignalName.ItemUseRequested, itemId);
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
         _actionTab.ButtonGroup = _tabGroup;
         _warehouseTab.ButtonGroup = _tabGroup;
         _seedTab.ButtonGroup = _tabGroup;
+        _itemTab.ButtonGroup = _tabGroup;
 
         _actionTab.Pressed += () => SetMode(BottomMode.Action);
         _warehouseTab.Pressed += () => SetMode(BottomMode.Warehouse);
         _seedTab.Pressed += () => SetMode(BottomMode.Seed);
+        _itemTab.Pressed += () => SetMode(BottomMode.Items);
         _currentSeedButton.Pressed += () => SetMode(BottomMode.Seed);
 
         _plantButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "plant");
@@ -278,6 +287,8 @@ public partial class Hud : Control
         _biblePanel.Bind(host);
         _warehouse.Bind(host);
         _warehouse.Refresh();
+        BindItems(host);
+        RefreshItems();
         BuildSeedGrid();
         UpdateSeedButton();
         SetSpeed(host.Simulation.Speed);
@@ -303,6 +314,7 @@ public partial class Hud : Control
         _shopPanel.SetGold(gold);
         _requestPanel.SetGold(gold);
         _skillShopPanel.SetGold(gold);
+        _itemPanel.SetGold(gold);
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -335,6 +347,7 @@ public partial class Hud : Control
 
     public void ShowPlot(PlotInfo info)
     {
+        CloseItems();
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
@@ -347,6 +360,7 @@ public partial class Hud : Control
     /// <summary>建筑信息条：委托给 InfoPanel，Hud 只负责底栏地块按钮状态。</summary>
     public void ShowBuilding(BuildingInfo info)
     {
+        CloseItems();
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
@@ -359,6 +373,7 @@ public partial class Hud : Control
     /// <summary>动物信息条：委托给 InfoPanel，Hud 只负责底栏地块按钮状态。</summary>
     public void ShowAnimal(AnimalInfo info)
     {
+        CloseItems();
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
@@ -429,6 +444,11 @@ public partial class Hud : Control
         {
             RefreshWarehouse();
         }
+
+        if (_mode == BottomMode.Items && tick % 20 == 0)
+        {
+            RefreshItems();
+        }
     }
 
     public void OpenWarehouse() => SetMode(BottomMode.Warehouse);
@@ -440,6 +460,7 @@ public partial class Hud : Control
     /// <summary>打开动物商店；与信息面板互斥，先收起当前选中详情。</summary>
     public void OpenShop()
     {
+        CloseItems();
         _infoPanel.Clear();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
@@ -460,6 +481,7 @@ public partial class Hud : Control
     /// <summary>打开系统面板并刷新槽位元数据；面板打开期间挡住底层点击。</summary>
     public void OpenSystemPanel(string info)
     {
+        CloseItems();
         CloseShop();
         CloseRequests();
         CloseSkillShop();
@@ -483,6 +505,7 @@ public partial class Hud : Control
         _noticeCurrent = string.Empty;
         _noticeTimer = 0f;
         _noticeLabel.Text = string.Empty;
+        CloseItems();
         CloseShop();
         CloseRequests();
         CloseSkillShop();
@@ -565,13 +588,19 @@ public partial class Hud : Control
         _actionRow.Visible = mode == BottomMode.Action;
         _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;
+        _itemPanel.Visible = mode == BottomMode.Items;
         _actionTab.ButtonPressed = mode == BottomMode.Action;
         _warehouseTab.ButtonPressed = mode == BottomMode.Warehouse;
         _seedTab.ButtonPressed = mode == BottomMode.Seed;
+        _itemTab.ButtonPressed = mode == BottomMode.Items;
 
         if (mode == BottomMode.Warehouse)
         {
             _warehouse.Refresh();
+        }
+        else if (mode == BottomMode.Items)
+        {
+            _itemPanel.Refresh();
         }
     }
 
@@ -791,7 +820,7 @@ public partial class Hud : Control
         foreach (Button button in new[]
         {
             _speedButton, _pauseButton, _menuButton, _plantButton, _waterButton, _harvestButton,
-            _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab,
+            _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab, _itemTab,
             _shopButton, _requestButton, _skillShopButton, _bibleButton,
             _saveButton, _loadButton, _closeButton,
         })
@@ -802,12 +831,14 @@ public partial class Hud : Control
         _actionTab.AddThemeFontSizeOverride("font_size", 26);
         _warehouseTab.AddThemeFontSizeOverride("font_size", 26);
         _seedTab.AddThemeFontSizeOverride("font_size", 26);
+        _itemTab.AddThemeFontSizeOverride("font_size", 26);
         _infoPanel.ApplyStyles();
         _shopPanel.ApplyStyles();
         _requestPanel.ApplyStyles();
         _skillShopPanel.ApplyStyles();
         _biblePanel.ApplyStyles();
         _warehouse.ApplyStyles();
+        _itemPanel.ApplyStyles();
     }
 
     /// <summary>
