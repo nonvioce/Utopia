@@ -62,7 +62,7 @@ public sealed class DevContent : IContent
         FactoryRecipes = new DevContentTable<FactoryRecipeDef>(BuildFactoryRecipes(), r => r.Id);
         Workers = Empty<WorkerDef>();
         Equipment = Empty<EquipmentDef>();
-        Items = Empty<ItemDef>();
+        Items = new DevContentTable<ItemDef>(BuildItems(), i => i.Id);
         Lunches = Empty<LunchDef>();
         Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
         GatheringNodes = Empty<GatheringNodeDef>();
@@ -220,6 +220,53 @@ public sealed class DevContent : IContent
     public IReadOnlyList<ModSystemInfo> ModSystems => Array.Empty<ModSystemInfo>();
 
     private static DevContentTable<T> Empty<T>() => new(Array.Empty<T>(), _ => string.Empty);
+
+    /// <summary>6 条道具：四种 ItemKind 各至少 1 条；图标一律 0，本批不新增图片素材。</summary>
+    private static IEnumerable<ItemDef> BuildItems()
+    {
+        yield return Item(
+            "watering_can", "洒水壶", "补满全田水分", ItemKind.Water,
+            value: 0, price: 30, have: 2, haveMax: 10);
+        yield return Item(
+            "fertilizer", "肥料", "给全田作物追加生长进度", ItemKind.Work,
+            value: 20, price: 60, have: 1, haveMax: 9);
+        yield return Item(
+            "price_tag", "加价牌", "全田作物每单位加价 5 金", ItemKind.Price,
+            value: 5, price: 80, have: 0, haveMax: 5);
+        yield return Item(
+            "grow_spray", "增产喷剂", "全田作物额外增产 1 单位", ItemKind.Quantity,
+            value: 1, price: 120, have: 0, haveMax: 3);
+        yield return Item(
+            "compost", "堆肥", "大幅追加全田作物生长进度", ItemKind.Work,
+            value: 40, price: 100, have: 0, haveMax: 3);
+        yield return Item(
+            "sprinkler", "自动喷灌", "补满全田水分", ItemKind.Water,
+            value: 0, price: 150, have: 0, haveMax: 2);
+    }
+
+    private static ItemDef Item(
+        string id,
+        string name,
+        string description,
+        ItemKind kind,
+        int value,
+        long price,
+        int have,
+        int haveMax)
+    {
+        return new ItemDef
+        {
+            Id = id,
+            Name = name,
+            Description = description,
+            Kind = kind,
+            Value = value,
+            Price = price,
+            Have = have,
+            HaveMax = haveMax,
+            Icon = 0,
+        };
+    }
 
     private static IEnumerable<SkillDef> BuildSkills()
     {
