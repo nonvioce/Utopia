@@ -25,7 +25,18 @@ public partial class RequestPanel : PanelContainer
     public delegate void DeliverAllRequestedEventHandler(string requestId);
 
     [Signal]
+    public delegate void DeliverOneRequestedEventHandler(string requestId, string cropId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
+
+    private sealed class CropRow
+    {
+        public string CropId = string.Empty;
+        public int RequiredUnits;
+        public Label Progress = null!;
+        public Button HandIn = null!;
+    }
 
     private sealed class Row
     {
@@ -34,6 +45,7 @@ public partial class RequestPanel : PanelContainer
         public Label Info = null!;
         public Label Status = null!;
         public Button Action = null!;
+        public readonly List<CropRow> Crops = new();
     }
 
     private readonly List<Row> _rows = new();
@@ -49,6 +61,57 @@ public partial class RequestPanel : PanelContainer
     public bool IsOpen => _shown;
 
     public int RowCount => _rows.Count;
+
+    /// <summary>需求行总数（每条委托的每种需求作物各一行）。</summary>
+    public int CropRowCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                count += _rows[i].Crops.Count;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>断言入口：某需求行「交 1」按钮当前是否可用（只读控件状态，不重算规则）。</summary>
+    public bool HandInEnabled(string requestId, string cropId)
+    {
+        return TryFindCropRow(requestId, cropId, out CropRow? crop) && !crop!.HandIn.Disabled;
+    }
+
+    /// <summary>断言入口：某需求行左侧进度文案（如「胡萝卜 3/6」）。</summary>
+    public string HandInText(string requestId, string cropId)
+    {
+        return TryFindCropRow(requestId, cropId, out CropRow? crop) ? crop!.Progress.Text : string.Empty;
+    }
+
+    private bool TryFindCropRow(string requestId, string cropId, out CropRow? crop)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            Row row = _rows[i];
+            if (!string.Equals(row.RequestId, requestId, System.StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            for (int j = 0; j < row.Crops.Count; j++)
+            {
+                if (string.Equals(row.Crops[j].CropId, cropId, System.StringComparison.Ordinal))
+                {
+                    crop = row.Crops[j];
+                    return true;
+                }
+            }
+        }
+
+        crop = null;
+        return false;
+    }
 
     public override void _Ready()
     {
@@ -148,6 +211,19 @@ public partial class RequestPanel : PanelContainer
                     : remainingMonths > 0
                         ? "进度 " + progress + "% · 剩 " + remainingMonths + " 月"
                         : "进度 " + progress + "%";
+
+            // 每条需求作物一行：进度数字与可用性都从 Rules/Validate 取，不在表现层判库存。
+            for (int r = 0; r < row.Crops.Count; r++)
+            {
+                CropRow crop = row.Crops[r];
+                int cropHandle = CropHandleOf(content, crop.CropId);
+                int remaining = cropHandle >= 0
+                    ? _host.Simulation.Rules.Economy.RequestRemaining(row.RequestHandle, cropHandle)
+                    : crop.RequiredUnits;
+                int delivered = Math.Clamp(crop.RequiredUnits - remaining, 0, crop.RequiredUnits);
+                crop.Progress.Text = CropName(content, crop.CropId) + " " + delivered + "/" + crop.RequiredUnits;
+                crop.HandIn.Disabled = !_host.CanDeliverRequest(row.RequestId, crop.CropId, 1);
+            }
         }
     }
 
@@ -232,13 +308,21 @@ public partial class RequestPanel : PanelContainer
         }
     }
 
-    private HBoxContainer MakeRow(RequestDef definition, int handle)
+    private VBoxContainer MakeRow(RequestDef definition, int handle)
     {
+        // 外层改纵向：header（名称/状态/操作）在上，每个需求作物各占一行在下。
+        var box = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(0, 88),
+        };
+        box.AddThemeConstantOverride("separation", 4);
+
         var row = new HBoxContainer
         {
-            CustomMinimumSize = new Vector2(0, 104),
+            CustomMinimumSize = new Vector2(0, 88),
         };
         row.AddThemeConstantOverride("separation", 10);
+        box.AddChild(row);
 
         var info = new Label
         {
@@ -274,15 +358,58 @@ public partial class RequestPanel : PanelContainer
         action.Pressed += () => OnActionPressed(requestId);
         row.AddChild(action);
 
-        _rows.Add(new Row
+        var entry = new Row
         {
             RequestId = definition.Id,
             RequestHandle = handle,
             Info = info,
             Status = status,
             Action = action,
-        });
-        return row;
+        };
+
+        for (int i = 0; i < definition.Requirements.Count; i++)
+        {
+            RequestRequirementDef requirement = definition.Requirements[i];
+            var cropLine = new HBoxContainer
+            {
+                CustomMinimumSize = new Vector2(0, 56),
+            };
+            cropLine.AddThemeConstantOverride("separation", 10);
+
+            var progress = new Label
+            {
+                Text = requirement.Crop,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                VerticalAlignment = VerticalAlignment.Center,
+                ClipText = true,
+            };
+            progress.AddThemeFontSizeOverride("font_size", 22);
+            progress.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+            cropLine.AddChild(progress);
+
+            var handIn = new Button
+            {
+                Text = "交 1",
+                CustomMinimumSize = new Vector2(110, 56),
+            };
+            UiStyles.ApplyCompactButtonStyle(handIn);
+            string cropRequestId = definition.Id;
+            string cropId = requirement.Crop;
+            handIn.Pressed += () => EmitSignal(SignalName.DeliverOneRequested, cropRequestId, cropId);
+            cropLine.AddChild(handIn);
+
+            box.AddChild(cropLine);
+            entry.Crops.Add(new CropRow
+            {
+                CropId = cropId,
+                RequiredUnits = requirement.Units,
+                Progress = progress,
+                HandIn = handIn,
+            });
+        }
+
+        _rows.Add(entry);
+        return box;
     }
 
     /// <summary>按钮意图只按 Validate 结果选择命令；两个都不可用时什么也不做。</summary>

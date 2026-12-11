@@ -50,6 +50,9 @@ public partial class Hud : Control
     public delegate void DeliverRequestAllRequestedEventHandler(string requestId);
 
     [Signal]
+    public delegate void DeliverOneRequestedEventHandler(string requestId, string cropId);
+
+    [Signal]
     public delegate void BuyAnimalRequestedEventHandler(string animalId);
 
     [Signal]
@@ -204,6 +207,8 @@ public partial class Hud : Control
         _requestPanel.Visible = false;
         _requestPanel.AcceptRequested += requestId => EmitSignal(SignalName.AcceptRequestRequested, requestId);
         _requestPanel.DeliverAllRequested += requestId => EmitSignal(SignalName.DeliverRequestAllRequested, requestId);
+        _requestPanel.DeliverOneRequested += (requestId, cropId) =>
+            EmitSignal(SignalName.DeliverOneRequested, requestId, cropId);
         _requestPanel.CloseRequested += CloseRequests;
         _skillShopPanel.Visible = false;
         _skillShopPanel.BuyRequested += skillId => EmitSignal(SignalName.BuySkillRequested, skillId);
