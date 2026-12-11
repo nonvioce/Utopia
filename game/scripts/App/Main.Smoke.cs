@@ -15,6 +15,9 @@ using Funfun.Game.Sim;
 using Funfun.Game.UI;
 using Funfun.Game.World;
 using Godot;
+#if DEBUG
+using Funfun.Game.DevSim;
+#endif
 
 namespace Funfun.Game.App;
 
@@ -1420,6 +1423,204 @@ public partial class Main
             && itemSaveOk
             && itemRowsOk;
 
+        // —— 第 20 批：事件日志（真实命令；独立新档，避免消耗主实例库存）——
+        bool logOk = false;
+        int logInitialCount = 0;
+        int logAfterHarvest = 0;
+        int logAfterSell = 0;
+        int logCappedCount = 0;
+        int logMax = 0;
+        long logHarvestValue = -1;
+        long logSellValue = -1;
+        long logSellIncome = -1;
+        bool logSeqOk = false;
+        bool logDayOk = false;
+        bool logHarvestOk = false;
+        bool logSellOk = false;
+        bool logCapOk = false;
+        bool logSaveOk = false;
+        bool logHudOk = false;
+        int logHudRows = 0;
+        string logHudTop = string.Empty;
+        bool logHudActionOk = false;
+        int logHudNewestHandle = -1;
+        long logHudNewestSeq = -1;
+#if DEBUG
+        if (_factory is not null && _content is not null)
+        {
+            ISimulation logSim = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            logMax = DevSimulation.MaxLogEntries;
+
+            // 1) 开局预种日志：非空、Seq 严格递增、DayIndex 与日历一致。
+            List<EventLogEntry> initialLogs = SortedLogs(logSim);
+            logInitialCount = initialLogs.Count;
+            logSeqOk = initialLogs.Count > 0;
+            logDayOk = initialLogs.Count > 0;
+            for (int i = 0; i < initialLogs.Count; i++)
+            {
+                logSeqOk &= i == 0
+                    ? initialLogs[i].Seq > 0
+                    : initialLogs[i].Seq > initialLogs[i - 1].Seq;
+                logDayOk &= initialLogs[i].DayIndex == logSim.Calendar.DayIndex(logSim.Tick);
+            }
+
+            logSim.Content.EventLogs.TryGet("log_harvested", out _, out int logHandleHarvested);
+            logSim.Content.EventLogs.TryGet("log_sold", out _, out int logHandleSold);
+
+            // 2) 收一株成熟地 → 条数 +1；最新一条是 log_harvested，Value = units。
+            EntityId logPlot = EntityId.None;
+            foreach (EntityId entity in logSim.World.EntitiesWith<Crop>())
+            {
+                if (logSim.World.TryGet(entity, out Crop logCrop) && logCrop.Mature)
+                {
+                    logPlot = entity;
+                    break;
+                }
+            }
+
+            if (!logPlot.IsNone)
+            {
+                Crop logCrop = logSim.World.Get<Crop>(logPlot);
+                string logCropId = logSim.Content.Crops[logCrop.CropHandle].Id;
+                int harvestBefore = logSim.World.Count<EventLogEntry>();
+                CommandResult logHarvest = logSim.Execute(new HarvestPlot(logPlot));
+                logAfterHarvest = logSim.World.Count<EventLogEntry>();
+                if (TryLatestLog(logSim, out EventLogEntry harvestedLog))
+                {
+                    logHarvestValue = harvestedLog.Value;
+                    logHarvestOk = logHarvest.IsSuccess
+                        && logAfterHarvest == harvestBefore + 1
+                        && harvestedLog.LogHandle == logHandleHarvested
+                        && harvestedLog.Value == logHarvest.Amount;
+                }
+
+                // 3) 卖 1 单位 → 最新一条是 log_sold，Value = 实际收入。
+                long logGoldBefore = GoldOf(logSim);
+                int sellBefore = logSim.World.Count<EventLogEntry>();
+                CommandResult logSell = logSim.Execute(new SellCrop(logCropId, 1));
+                logAfterSell = logSim.World.Count<EventLogEntry>();
+                long logGoldAfter = GoldOf(logSim);
+                logSellIncome = logGoldAfter - logGoldBefore;
+                if (TryLatestLog(logSim, out EventLogEntry soldLog))
+                {
+                    logSellValue = soldLog.Value;
+                    logSellOk = logSell.IsSuccess
+                        && logAfterSell == sellBefore + 1
+                        && soldLog.LogHandle == logHandleSold
+                        && soldLog.Value == logSellIncome;
+                }
+            }
+
+            // 4) 连续触发（把空地块全部种满，每次成功都写一条日志）→
+            //    条数不超过上限，最旧 Seq 被淘汰，Seq 仍严格递增。
+            long oldestSeq = initialLogs.Count > 0 ? initialLogs[0].Seq : 0;
+            logSim.Execute(new GrantGold(1000000));
+            int logTriggers = 0;
+            foreach (EntityId plot in logSim.World.EntitiesWith<Soil>())
+            {
+                if (logSim.World.Has<Crop>(plot))
+                {
+                    continue;
+                }
+
+                if (logSim.Execute(new PlantCrop(plot, "carrot")).IsSuccess)
+                {
+                    logTriggers++;
+                }
+            }
+
+            List<EventLogEntry> cappedLogs = SortedLogs(logSim);
+            logCappedCount = cappedLogs.Count;
+            bool logIncreasing = cappedLogs.Count > 0;
+            bool oldestGone = true;
+            for (int i = 0; i < cappedLogs.Count; i++)
+            {
+                logIncreasing &= i == 0
+                    ? cappedLogs[i].Seq > oldestSeq
+                    : cappedLogs[i].Seq > cappedLogs[i - 1].Seq;
+                oldestGone &= cappedLogs[i].Seq != oldestSeq;
+            }
+
+            logCapOk = logTriggers >= DevSimulation.MaxLogEntries
+                && logCappedCount <= DevSimulation.MaxLogEntries
+                && cappedLogs.Count == DevSimulation.MaxLogEntries
+                && logIncreasing
+                && oldestGone;
+
+            // 5) 存档往返：条数、min/max Seq 与一条抽样完全一致。
+            string logSaveText = logSim.Save();
+            SimulationLoadResult logLoad = _factory.Load(
+                _content,
+                logSaveText,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (logLoad.IsSuccess && logLoad.Simulation is not null)
+            {
+                List<EventLogEntry> copyLogs = SortedLogs(logLoad.Simulation);
+                bool sampleOk = false;
+                if (cappedLogs.Count > 0 && copyLogs.Count == cappedLogs.Count)
+                {
+                    EventLogEntry sample = cappedLogs[cappedLogs.Count / 2];
+                    for (int i = 0; i < copyLogs.Count; i++)
+                    {
+                        if (copyLogs[i].Seq != sample.Seq)
+                        {
+                            continue;
+                        }
+
+                        sampleOk = copyLogs[i].LogHandle == sample.LogHandle
+                            && copyLogs[i].DayIndex == sample.DayIndex
+                            && copyLogs[i].Value == sample.Value;
+                        break;
+                    }
+                }
+
+                logSaveOk = sampleOk
+                    && copyLogs.Count == cappedLogs.Count
+                    && copyLogs.Count > 0
+                    && copyLogs[0].Seq == cappedLogs[0].Seq
+                    && copyLogs[^1].Seq == cappedLogs[^1].Seq;
+            }
+
+            // 6) Hud 语义：行数取 min(20, Count)，首行以「第 」开头且包含最新 Value；
+            //    关闭后 LogOpen=false；再开不累积旧行。
+            logHudActionOk = _simHost.TrySell("carrot", 1);
+            int hudLogCount = _simHost.Simulation.World.Count<EventLogEntry>();
+            int expectedHudRows = Math.Min(20, hudLogCount);
+            EventLogEntry newestLog = default;
+            bool hasNewest = TryLatestLog(_simHost.Simulation, out newestLog);
+            logHudNewestHandle = hasNewest ? newestLog.LogHandle : -1;
+            logHudNewestSeq = hasNewest ? newestLog.Seq : -1;
+            _hud.OpenLog();
+            bool logOpened = _hud.LogOpen;
+            logHudRows = _hud.LogRowCount;
+            logHudTop = _hud.LogTopText;
+            bool logTopOk = hasNewest
+                && logHudTop.StartsWith("第 ", StringComparison.Ordinal)
+                && logHudTop.Contains(newestLog.Value.ToString());
+            _hud.CloseLog();
+            bool logClosed = !_hud.LogOpen;
+            _hud.OpenLog();
+            bool logRebuilt = _hud.LogRowCount == expectedHudRows;
+            _hud.CloseLog();
+            logHudOk = logOpened
+                && logHudActionOk
+                && logHudRows == expectedHudRows
+                && logTopOk
+                && logClosed
+                && logRebuilt;
+        }
+#endif
+        logOk = logInitialCount > 0
+            && logSeqOk
+            && logDayOk
+            && logHarvestOk
+            && logSellOk
+            && logCapOk
+            && logSaveOk
+            && logHudOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -1494,7 +1695,8 @@ public partial class Main
             && bibleCommandOk
             && bibleFailuresOk
             && bibleSaveOk
-            && itemsOk;
+            && itemsOk
+            && logOk;
 
         string report =
             "== smoke test ==\n"
@@ -1610,11 +1812,58 @@ public partial class Main
             + " " + itemUseAtDetail + "\n"
             + "itemsSave: saveOk=" + itemSaveOk + " rowsOk=" + itemRowsOk
             + " rows=" + _hud.ItemRowCount + "/" + itemCount + " itemsOk=" + itemsOk + "\n"
+            + "log: initial=" + logInitialCount
+            + " seqOk=" + logSeqOk + " dayOk=" + logDayOk
+            + " harvest=" + logAfterHarvest + " value=" + logHarvestValue
+            + " sell=" + logAfterSell + " income=" + logSellIncome + " value=" + logSellValue
+            + " harvestOk=" + logHarvestOk + " sellOk=" + logSellOk + "\n"
+            + "logCap: count=" + logCappedCount + "/" + logMax
+            + " capOk=" + logCapOk + " saveOk=" + logSaveOk + "\n"
+            + "logHud: rows=" + logHudRows + " top=" + logHudTop
+            + " actionOk=" + logHudActionOk + " newest=" + logHudNewestHandle + "#" + logHudNewestSeq
+            + " hudOk=" + logHudOk + " logOk=" + logOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
         WriteSmokeReport(report);
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>按 Seq 升序收集日志实体；只读契约组件，不做任何规则判断。</summary>
+    private static List<EventLogEntry> SortedLogs(ISimulation simulation)
+    {
+        var logs = new List<EventLogEntry>();
+        foreach (EntityId entity in simulation.World.EntitiesWith<EventLogEntry>())
+        {
+            if (simulation.World.TryGet(entity, out EventLogEntry entry))
+            {
+                logs.Add(entry);
+            }
+        }
+
+        logs.Sort((a, b) => a.Seq.CompareTo(b.Seq));
+        return logs;
+    }
+
+    private static bool TryLatestLog(ISimulation simulation, out EventLogEntry latest)
+    {
+        latest = default;
+        bool found = false;
+        foreach (EntityId entity in simulation.World.EntitiesWith<EventLogEntry>())
+        {
+            if (!simulation.World.TryGet(entity, out EventLogEntry entry))
+            {
+                continue;
+            }
+
+            if (!found || entry.Seq > latest.Seq)
+            {
+                latest = entry;
+                found = true;
+            }
+        }
+
+        return found;
     }
 
     private static bool TryReadBible(ISimulation simulation, int handle, out BibleEntry entry)

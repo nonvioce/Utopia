@@ -41,6 +41,9 @@ items: count=6 kinds=15 contentOk=True defsOk=True kindsOk=True initialOk=True
 itemsBuy: before=1 goldDelta=-60 amount=2 events=1 units=2 buyOk=True unknownOk=True
 itemsCap: capOk=True required=5 poorOk=True
 itemsUse: noCropOk=True noCropStockOk=True waterOk=True workOk=True workStockOk=True outOfStockOk=True
-itemsAt: empty=True badTarget=True water=True isolated=True work=True workIsolated=True outOfStock=True hud=True A=10 B=17 empty=4 bad=644
+itemsAt: empty=True badTarget=True water=True isolated=True work=True workIsolated=True outOfStock=True hud=True A=10 B=17 empty=4 bad=654
 itemsSave: saveOk=True rowsOk=True rows=6/6 itemsOk=True
+log: initial=10 seqOk=True dayOk=True harvest=11 value=1 sell=12 income=12 value=12 harvestOk=True sellOk=True
+logCap: count=50/50 capOk=True saveOk=True
+logHud: rows=20 top=第 10 天 · 卖货收入 30 金 actionOk=True newest=7#51 hudOk=True logOk=True
 result=PASS
