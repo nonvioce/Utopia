@@ -168,6 +168,7 @@ public partial class Main : Node
         _simHost.RequestsChanged += _hud.RefreshRequests;
         _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
         _simHost.SkillShopRefreshed += (paid, cost, offers) => _hud.RefreshSkillShop();
+        _simHost.BibleDiscovered += OnBibleDiscovered;
 
         _picker.BindPickSource(_world.PickCell);
         _picker.EntityPicked += OnEntityPicked;
@@ -188,6 +189,7 @@ public partial class Main : Node
         _hud.DeliverRequestAllRequested += requestId => _simHost.TryDeliverRequestAll(requestId);
         _hud.BuyAnimalRequested += animalId => _simHost.TryBuyAnimal(animalId);
         _hud.SkillShopRequested += OnSkillShopRequested;
+        _hud.BibleRequested += () => _hud.OpenBible();
         _hud.BuySkillRequested += skillId => _simHost.TryBuySkill(skillId);
         _hud.RefreshSkillShopRequested += () => _simHost.TryRefreshSkillShop();
         _hud.SaveRequested += OnSaveRequested;
@@ -205,6 +207,22 @@ public partial class Main : Node
     private void OnRequestsRequested() => _hud.OpenRequests();
 
     private void OnSkillShopRequested() => _hud.OpenSkillShop();
+
+    /// <summary>
+    /// 图鉴发现：面板只读刷新；首次发现由 Main 入队一条飘字，名称按 handle 从内容表取。
+    /// </summary>
+    private void OnBibleDiscovered(int bibleHandle, bool firstTime, int count)
+    {
+        _hud.RefreshBible();
+        if (!firstTime)
+        {
+            return;
+        }
+
+        IContentTable<BibleDef> bibles = _simHost.Simulation.Content.Bibles;
+        string name = bibles.Contains(bibleHandle) ? bibles[bibleHandle].Name : "图鉴";
+        _hud.ShowNotice("新图鉴：" + name);
+    }
 
     /// <summary>
     /// 购买成功：补动物节点并刷新商店已养数；金币由 SimHost 的 GoldChanged 统一刷新，

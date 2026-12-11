@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -211,6 +211,38 @@ public partial class Main
 
                 return;
 
+            case "bibles":
+                // 收获一株成熟作物（真实 HarvestPlot）后打开图鉴：至少 1 条已发现，其余「？？？」。
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: true, out int biblePlot, out _))
+                {
+                    _simHost.TryHarvest(biblePlot);
+                }
+
+                _hud.OpenBible();
+                return;
+
+            case "bible-discovered":
+                // 先收一株保证 1/7，再开图鉴收另一种作物；等「收获」飘字过去，
+                // 让「新图鉴：X」成为画面主提示，同时面板显示 2/7。
+                _shotFramesLeft = -1;
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: true, out int firstBiblePlot, out _))
+                {
+                    _simHost.TryHarvest(firstBiblePlot);
+                }
+
+                _hud.OpenBible();
+                await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+                if (TryFindCropPlot(sim, matureOnly: true, out int discoveredPlot, out _))
+                {
+                    _simHost.TryHarvest(discoveredPlot);
+                }
+
+                await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
+                _shotFramesLeft = 30;
+                return;
+
             case "nightrain":
                 // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
                 StepToHour(sim, 20);
@@ -223,7 +255,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / nightrain / system）");
                 return;
         }
     }
@@ -476,8 +508,28 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
+        // 系统面板新增第 7 个按钮后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        string[] systemButtonNames =
+        {
+            "ShopButton", "RequestButton", "SkillShopButton", "BibleButton",
+            "SaveButton", "LoadButton", "CloseButton",
+        };
+        bool systemButtonsInside = true;
+        foreach (string buttonName in systemButtonNames)
+        {
+            Control button = _hud.GetNode<Control>(
+                "SystemOverlay/SystemPanel/SystemVBox/" + buttonName);
+            Rect2 buttonRect = button.GetGlobalRect();
+            systemButtonsInside &= buttonRect.Size.X > 0f
+                && buttonRect.Size.Y > 0f
+                && buttonRect.Position.X >= systemRect.Position.X - 0.5f
+                && buttonRect.Position.Y >= systemRect.Position.Y - 0.5f
+                && buttonRect.End.X <= systemRect.End.X + 0.5f
+                && buttonRect.End.Y <= systemRect.End.Y + 0.5f;
+        }
+
         _hud.CloseSystemPanel();
-        if (!menuInside || !systemInside)
+        if (!menuInside || !systemInside || !systemButtonsInside)
         {
             ok = false;
         }
@@ -529,6 +581,21 @@ public partial class Main
             ok = false;
         }
 
+        // 图鉴面板：与技能商店同一停靠位，行数必须与 Content.Bibles 一致。
+        _hud.OpenBible();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control biblePanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/BiblePanel");
+        Rect2 bibleRect = biblePanel.GetGlobalRect();
+        bool biblesFit = biblePanel.Visible
+            && bibleRect.Size.Y > 0f
+            && bibleRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.BibleRowCount == sim.Content.Bibles.Count;
+        _hud.CloseBible();
+        if (!biblesFit)
+        {
+            ok = false;
+        }
+
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
         float coveredHeight = _world.WorldRect.Size.Y * zoom;
@@ -559,6 +626,7 @@ public partial class Main
             + " title_inside=" + titleInside + " layers_ok=" + layersOk
             + " warehouse_fits=" + warehouseFits + " sell_buttons_inside=" + sellButtonsInside
             + " menu_inside=" + menuInside + " system_inside=" + systemInside
+            + " system_buttons_inside=" + systemButtonsInside
             + " shop_fits=" + shopFits
             + " shop_rect=" + shopRect.Position.X.ToString("0.0") + "," + shopRect.Position.Y.ToString("0.0")
             + " " + shopRect.Size.X.ToString("0.0") + "x" + shopRect.Size.Y.ToString("0.0")
@@ -575,6 +643,11 @@ public partial class Main
             + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")
             + " skill_bottom=" + skillRect.End.Y.ToString("0.0")
             + " skill_rows=" + _hud.SkillShopRowCount + "/" + skillSlotCount
+            + " bibles_fits=" + biblesFit
+            + " bible_rect=" + bibleRect.Position.X.ToString("0.0") + "," + bibleRect.Position.Y.ToString("0.0")
+            + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
+            + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
+            + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -596,6 +669,7 @@ public partial class Main
         sample.Append("商店购买已养价入");
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
+        sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
 
