@@ -37,6 +37,12 @@ public partial class Hud : Control
     public delegate void SystemMenuRequestedEventHandler();
 
     [Signal]
+    public delegate void ShopRequestedEventHandler();
+
+    [Signal]
+    public delegate void BuyAnimalRequestedEventHandler(string animalId);
+
+    [Signal]
     public delegate void SaveRequestedEventHandler();
 
     [Signal]
@@ -68,9 +74,11 @@ public partial class Hud : Control
     private Control _seedPanel = null!;
     private GridContainer _seedGrid = null!;
     private InfoPanel _infoPanel = null!;
+    private ShopPanel _shopPanel = null!;
     private Control _systemOverlay = null!;
     private Label _systemTitle = null!;
     private Label _systemInfo = null!;
+    private Button _shopButton = null!;
     private Button _saveButton = null!;
     private Button _loadButton = null!;
     private Button _closeButton = null!;
@@ -117,6 +125,10 @@ public partial class Hud : Control
 
     public string InfoActionText => _infoPanel.ActionText;
 
+    public bool ShopOpen => _shopPanel.Visible;
+
+    public int ShopRowCount => _shopPanel.RowCount;
+
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
@@ -127,12 +139,14 @@ public partial class Hud : Control
         _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonLabel");
         _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
         _infoPanel = GetNode<InfoPanel>("SafeMargin/VBox/InfoSlot/InfoPanel");
+        _shopPanel = GetNode<ShopPanel>("SafeMargin/VBox/InfoSlot/ShopPanel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
         _systemOverlay = GetNode<Control>("SystemOverlay");
         _systemTitle = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemTitle");
         _systemInfo = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemInfo");
+        _shopButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/ShopButton");
         _saveButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/SaveButton");
         _loadButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/LoadButton");
         _closeButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/CloseButton");
@@ -153,6 +167,9 @@ public partial class Hud : Control
         ApplyTheme();
         _infoPanel.Visible = false;
         _infoPanel.ActionRequested += action => EmitSignal(SignalName.ActionRequested, action);
+        _shopPanel.Visible = false;
+        _shopPanel.BuyRequested += animalId => EmitSignal(SignalName.BuyAnimalRequested, animalId);
+        _shopPanel.CloseRequested += CloseShop;
         _warehouse.Visible = false;
         _seedPanel.Visible = false;
         _systemOverlay.Visible = false;
@@ -175,6 +192,7 @@ public partial class Hud : Control
         _speedButton.Pressed += OnSpeedPressed;
         _pauseButton.Pressed += OnPausePressed;
         _menuButton.Pressed += () => EmitSignal(SignalName.SystemMenuRequested);
+        _shopButton.Pressed += OnShopMenuPressed;
         _saveButton.Pressed += () => EmitSignal(SignalName.SaveRequested);
         _loadButton.Pressed += () => EmitSignal(SignalName.LoadRequested);
         _closeButton.Pressed += CloseSystemPanel;
@@ -214,6 +232,7 @@ public partial class Hud : Control
         }
 
         _infoPanel.Bind(host, world);
+        _shopPanel.Bind(host);
         _warehouse.Bind(host);
         _warehouse.Refresh();
         BuildSeedGrid();
@@ -238,6 +257,7 @@ public partial class Hud : Control
 
         _lastGold = gold;
         _goldLabel.Text = "金币 " + gold;
+        _shopPanel.SetGold(gold);
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -270,6 +290,7 @@ public partial class Hud : Control
 
     public void ShowPlot(PlotInfo info)
     {
+        _shopPanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _infoPanel.ShowPlot(info);
         UpdateButtons();
@@ -278,6 +299,7 @@ public partial class Hud : Control
     /// <summary>建筑信息条：委托给 InfoPanel，Hud 只负责底栏地块按钮状态。</summary>
     public void ShowBuilding(BuildingInfo info)
     {
+        _shopPanel.ClosePanel();
         _selectedPlot = 0;
         _infoPanel.ShowBuilding(info);
         UpdateButtons();
@@ -286,6 +308,7 @@ public partial class Hud : Control
     /// <summary>动物信息条：委托给 InfoPanel，Hud 只负责底栏地块按钮状态。</summary>
     public void ShowAnimal(AnimalInfo info)
     {
+        _shopPanel.ClosePanel();
         _selectedPlot = 0;
         _infoPanel.ShowAnimal(info);
         UpdateButtons();
@@ -328,6 +351,11 @@ public partial class Hud : Control
         UpdateButtons();
         _infoPanel.OnTicked();
 
+        if (_shopPanel.Visible)
+        {
+            _shopPanel.Refresh();
+        }
+
         if (_mode == BottomMode.Warehouse && tick % 20 == 0)
         {
             RefreshWarehouse();
@@ -340,9 +368,28 @@ public partial class Hud : Control
 
     public void OpenActions() => SetMode(BottomMode.Action);
 
+    /// <summary>打开动物商店；与信息面板互斥，先收起当前选中详情。</summary>
+    public void OpenShop()
+    {
+        _infoPanel.Clear();
+        _shopPanel.OpenPanel();
+    }
+
+    public void CloseShop() => _shopPanel.ClosePanel();
+
+    public void RefreshShop() => _shopPanel.Refresh();
+
+    private void OnShopMenuPressed()
+    {
+        // 商店入口挂在系统面板里：先关掉模态层，再由 Main 打开底部商店。
+        CloseSystemPanel();
+        EmitSignal(SignalName.ShopRequested);
+    }
+
     /// <summary>打开系统面板并刷新槽位元数据；面板打开期间挡住底层点击。</summary>
     public void OpenSystemPanel(string info)
     {
+        CloseShop();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
     }
@@ -362,6 +409,7 @@ public partial class Hud : Control
         _noticeCurrent = string.Empty;
         _noticeTimer = 0f;
         _noticeLabel.Text = string.Empty;
+        CloseShop();
         ClearSelection();
     }
 
@@ -384,6 +432,12 @@ public partial class Hud : Control
                 CloseSystemPanel();
             }
 
+            return;
+        }
+
+        if (_shopPanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseShop();
             return;
         }
 
@@ -672,6 +726,7 @@ public partial class Hud : Control
         foreach (PanelContainer panel in new[]
         {
             _infoPanel,
+            _shopPanel,
             GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
         })
         {
@@ -685,7 +740,7 @@ public partial class Hud : Control
         {
             _speedButton, _pauseButton, _menuButton, _plantButton, _waterButton, _harvestButton,
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab,
-            _saveButton, _loadButton, _closeButton,
+            _shopButton, _saveButton, _loadButton, _closeButton,
         })
         {
             UiStyles.ApplyButtonStyle(button);
@@ -695,6 +750,7 @@ public partial class Hud : Control
         _warehouseTab.AddThemeFontSizeOverride("font_size", 26);
         _seedTab.AddThemeFontSizeOverride("font_size", 26);
         _infoPanel.ApplyStyles();
+        _shopPanel.ApplyStyles();
         _warehouse.ApplyStyles();
     }
 

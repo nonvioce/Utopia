@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
 [ext_resource type="Script" path="res://scripts/UI/WeatherIcon.cs" id="3_weather"]
 [ext_resource type="Script" path="res://scripts/UI/WarehousePanel.cs" id="4_warehouse"]
 [ext_resource type="Script" path="res://scripts/UI/InfoPanel.cs" id="5_info"]
+[ext_resource type="Script" path="res://scripts/UI/ShopPanel.cs" id="6_shop"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -160,6 +161,51 @@ visible = false
 custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 text = "开工"
+
+[node name="ShopPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -324.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("6_shop")
+
+[node name="ShopVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/ShopPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ShopTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "商店 · 动物"
+
+[node name="ShopGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="ShopCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+text = "关闭"
+
+[node name="ShopScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ShopRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
 
 [node name="ActionBar" type="PanelContainer" parent="SafeMargin/VBox"]
 layout_mode = 2
@@ -317,9 +363,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -330.0
-offset_top = -300.0
+offset_top = -370.0
 offset_right = 330.0
-offset_bottom = 300.0
+offset_bottom = 370.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -340,6 +386,11 @@ text = "槽位 1
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
+
+[node name="ShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+text = "商店"
 
 [node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
 custom_minimum_size = Vector2(0, 88)
