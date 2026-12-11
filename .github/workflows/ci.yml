@@ -163,6 +163,8 @@ jobs:
           # 道具商店：6 行内容与持有数；item-used 图验证买/用后的金币、持有数与飘字。
           capture items --demo=items
           capture item-used --demo=item-used
+          # 单地块使用：选中地块高亮、面板目标 #N、单地块使用飘字同时可见。
+          capture item-plot --demo=item-plot
           # 建筑面板：选中多格建筑并开工，画面里同时有选中框、进度条和「开工」按钮。
           capture building --demo=building
           # 动物面板：推进到鸡饥饿，画面里同时有「喂食」按钮与饥饿状态。
@@ -191,7 +193,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used building animal shop bought requests request-delivered skills skill-bought bibles bible-discovered nightrain system; do
+          for name in main selected warehouse sold seeds items item-used item-plot building animal shop bought requests request-delivered skills skill-bought bibles bible-discovered nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -205,7 +207,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 19 screenshots are pairwise distinct"
+          echo "all 20 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
