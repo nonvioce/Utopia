@@ -26,4 +26,8 @@ shop: cost=120 animals=5->6 events=1 buyOk=True saveOk=True
 shopFail: unknown=True(code 1) insufficientGold=True penFull=True(code 64)
 request: months=1 progress=0->100 carrot=12->6 corn=4->0 gold=997720->997870 goldDelta=150 reward=150 events=1/1 acceptOk=True deliverOk=True rewardOk=True
 requestFail: retry=True(code 200) unknown=True(code 1) notAccepted=True(code 202) saveOk=True
+skills: slots=3 filled=3 untilRefresh=420 bought=green_thumb price=150 gold=997870->997720 shelfOk=True buyOk=True
+skillsFail: already=True(code 340) unknown=True(code 1) notInShop=True(code 341) offShelf=golden_season
+skillsRefresh: cost=80 events=1 offers=3 count=0->1 refreshOk=True saveOk=True
+skillsAuto: from=1->2 events=1 paid=False cost=0 offers=3 autoOk=True
 result=PASS
