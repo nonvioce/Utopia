@@ -84,6 +84,21 @@ public partial class SimHost : Node
     public delegate void AnimalBoughtEventHandler(int animalValue, int animalHandle);
 
     [Signal]
+    public delegate void RequestsChangedEventHandler();
+
+    [Signal]
+    public delegate void RequestAcceptedEventHandler(int requestHandle, long deadlineTick);
+
+    [Signal]
+    public delegate void RequestDeliveredEventHandler(int requestHandle, int cropHandle, int units);
+
+    [Signal]
+    public delegate void RequestCompletedEventHandler(int requestHandle, long rewardGold);
+
+    [Signal]
+    public delegate void RequestExpiredEventHandler(int requestHandle);
+
+    [Signal]
     public delegate void NoticeEventHandler(string text);
 
     [Signal]
@@ -151,6 +166,16 @@ public partial class SimHost : Node
 
     public bool TryBuyAnimal(string animalId) =>
         Run(new BuyAnimal(animalId));
+
+    public bool TryAcceptRequest(string requestId) =>
+        Run(new AcceptRequest(requestId));
+
+    public bool TryDeliverRequestAll(string requestId) =>
+        Run(new DeliverRequestAll(requestId));
+
+    public bool CanAcceptRequest(string requestId) => Can(new AcceptRequest(requestId));
+
+    public bool CanDeliverRequestAll(string requestId) => Can(new DeliverRequestAll(requestId));
 
     public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
 
@@ -339,6 +364,39 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.Notice, "买入 " + AnimalName(bought.AnimalHandle));
                     break;
 
+                case Funfun.Sim.Events.RequestAppeared appeared:
+                    EmitSignal(SignalName.RequestsChanged);
+                    break;
+
+                case Funfun.Sim.Events.RequestAccepted accepted:
+                    EmitSignal(SignalName.RequestsChanged);
+                    EmitSignal(SignalName.RequestAccepted, accepted.RequestHandle, accepted.DeadlineTick);
+                    EmitSignal(SignalName.Notice, "接单 " + RequestName(accepted.RequestHandle));
+                    break;
+
+                case Funfun.Sim.Events.RequestDelivered delivered:
+                    EmitSignal(SignalName.RequestsChanged);
+                    EmitSignal(
+                        SignalName.RequestDelivered,
+                        delivered.RequestHandle,
+                        delivered.CropHandle,
+                        delivered.Units);
+                    break;
+
+                case Funfun.Sim.Events.RequestCompleted completed:
+                    EmitSignal(SignalName.RequestsChanged);
+                    EmitSignal(SignalName.RequestCompleted, completed.RequestHandle, completed.RewardGold);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "委托完成 " + RequestName(completed.RequestHandle) + " +" + completed.RewardGold + " 金");
+                    break;
+
+                case Funfun.Sim.Events.RequestExpired expired:
+                    EmitSignal(SignalName.RequestsChanged);
+                    EmitSignal(SignalName.RequestExpired, expired.RequestHandle);
+                    EmitSignal(SignalName.Notice, "委托过期 " + RequestName(expired.RequestHandle));
+                    break;
+
                 case Funfun.Sim.Events.DisasterStarted disaster:
                     EmitSignal(SignalName.Notice, "灾害清除了 " + disaster.KilledCrops + " 株作物");
                     break;
@@ -366,6 +424,13 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Animals.Contains(animalHandle)
             ? _sim.Content.Animals[animalHandle].Name
             : "动物";
+    }
+
+    private string RequestName(int requestHandle)
+    {
+        return _sim is not null && _sim.Content.Requests.Contains(requestHandle)
+            ? _sim.Content.Requests[requestHandle].Name
+            : "委托";
     }
 
     private string FeedName(int animalHandle)
