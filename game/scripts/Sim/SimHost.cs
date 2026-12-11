@@ -90,6 +90,9 @@ public partial class SimHost : Node
     public delegate void SkillShopRefreshedEventHandler(bool paid, long cost, int offers);
 
     [Signal]
+    public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
+
+    [Signal]
     public delegate void RequestsChangedEventHandler();
 
     [Signal]
@@ -378,6 +381,10 @@ public partial class SimHost : Node
                 case Funfun.Sim.Events.AnimalBought bought:
                     EmitSignal(SignalName.AnimalBought, bought.Animal.Value, bought.AnimalHandle);
                     EmitSignal(SignalName.Notice, "买入 " + AnimalName(bought.AnimalHandle));
+                    break;
+
+                case Funfun.Sim.Events.BibleDiscovered bible:
+                    EmitSignal(SignalName.BibleDiscovered, bible.BibleHandle, bible.FirstTime, bible.Count);
                     break;
 
                 case Funfun.Sim.Events.SkillGranted granted:
