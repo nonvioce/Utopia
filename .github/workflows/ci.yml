@@ -180,6 +180,8 @@ jobs:
           # 技能商店：3 个货架槽位；bought 图验证买下后「已售」、金币扣减与购买飘字。
           capture skills --demo=skills
           capture skill-bought --demo=skill-bought
+          # 技能详情浮层：点开货架卡片，能看到技能名、稀有度色、售价与逐条效果。
+          capture skill-detail --demo=skill-detail
           # 图鉴：收获后 1/7；第二次收获后 2/7，并出现「新图鉴：X」飘字。
           capture bibles --demo=bibles
           capture bible-discovered --demo=bible-discovered
@@ -201,7 +203,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot building animal shop bought requests request-delivered request-partial skills skill-bought bibles bible-discovered log log-filter log-unread nightrain system; do
+          for name in main selected warehouse sold seeds items item-used item-plot building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -215,7 +217,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 24 screenshots are pairwise distinct"
+          echo "all 25 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
