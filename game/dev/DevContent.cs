@@ -70,7 +70,7 @@ public sealed class DevContent : IContent
         Vehicles = Empty<VehicleDef>();
         Licenses = Empty<LicenseDef>();
         Research = Empty<ResearchDef>();
-        Requests = Empty<RequestDef>();
+        Requests = new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
         Customers = Empty<CustomerDef>();
         Rivals = Empty<RivalDef>();
         Contests = Empty<ContestDef>();
@@ -329,6 +329,39 @@ public sealed class DevContent : IContent
             ProduceTicks = produceTicks,
             Product = product,
             YieldUnits = yield,
+        };
+    }
+
+    private static IEnumerable<RequestDef> BuildRequests()
+    {
+        // 两条开局可接的委托，需求只用现有 4 种作物；数值只服务联调，不代表正式玩法口径。
+        yield return new RequestDef
+        {
+            Id = "carrot_order",
+            Name = "农场早餐",
+            Requirements = new[]
+            {
+                new RequestRequirementDef("carrot", 6),
+                new RequestRequirementDef("corn", 4),
+            },
+            Months = 1,
+            RewardGold = 150,
+            AvailableAtStart = true,
+            Comment = "早餐店要一批胡萝卜和玉米，接单后一个月内交齐。",
+        };
+        yield return new RequestDef
+        {
+            Id = "harvest_fair",
+            Name = "丰收集市",
+            Requirements = new[]
+            {
+                new RequestRequirementDef("pumpkin", 3),
+                new RequestRequirementDef("tomato", 6),
+            },
+            Months = 2,
+            RewardGold = 220,
+            AvailableAtStart = true,
+            Comment = "丰收集市需要南瓜和番茄装点摊位，期限两个月。",
         };
     }
 
