@@ -1044,6 +1044,64 @@ public partial class Main
             }
         }
 
+        // —— 第 22 批：技能详情浮层（只读 Content.Skills 与 Rules.Skills，不改世界）——
+        bool skillDetailOk = false;
+        bool skillDetailCloseOk = false;
+        bool skillDetailUnknownOk = false;
+        int skillDetailEffects = 0;
+        string skillDetailTitle = string.Empty;
+        string skillDetailRarity = string.Empty;
+        string skillDetailPrice = string.Empty;
+        string skillDetailFirstEffect = string.Empty;
+        {
+            ISimulation detailSim = _simHost.Simulation;
+            ISkillRules detailRules = detailSim.Rules.Skills;
+            SkillDef? detailDef = null;
+            long detailPrice = 0;
+            for (int slot = 0; slot < detailRules.ShopSlotCount; slot++)
+            {
+                int detailHandle = detailRules.ShopSkillAt(slot);
+                if (detailHandle >= 0 && detailSim.Content.Skills.Contains(detailHandle))
+                {
+                    detailDef = detailSim.Content.Skills[detailHandle];
+                    detailPrice = detailRules.ShopPriceAt(slot);
+                    break;
+                }
+            }
+
+            if (detailDef is not null)
+            {
+                string expectedRarity = detailDef.Rarity switch
+                {
+                    SkillRarity.Common => "普通",
+                    SkillRarity.Rare => "稀有",
+                    SkillRarity.Legendary => "传说",
+                    _ => string.Empty,
+                };
+                _hud.OpenSkillDetail(detailDef.Id);
+                skillDetailEffects = _hud.SkillDetailEffectRows;
+                skillDetailTitle = _hud.SkillDetailTitle;
+                skillDetailRarity = _hud.SkillDetailRarity;
+                skillDetailPrice = _hud.SkillDetailPrice;
+                skillDetailFirstEffect = _hud.SkillDetailEffectText(0);
+                skillDetailOk = _hud.SkillDetailOpen
+                    && skillDetailTitle == detailDef.Name
+                    && skillDetailRarity.Length > 0
+                    && skillDetailRarity == expectedRarity
+                    && skillDetailPrice.Contains(detailPrice.ToString())
+                    && skillDetailEffects == Math.Max(1, detailDef.Effects.Count)
+                    && (detailDef.Effects.Count == 0
+                        || (skillDetailFirstEffect.Length > 0
+                            && skillDetailFirstEffect != "（无附加效果）"));
+                _hud.CloseSkillDetail();
+                skillDetailCloseOk = !_hud.SkillDetailOpen;
+            }
+
+            // 找不到内容时直接返回：不崩、不弹空浮层。
+            _hud.OpenSkillDetail("no_such_skill_xxx");
+            skillDetailUnknownOk = !_hud.SkillDetailOpen;
+        }
+
         // —— 第 17 批：道具商店（买 → 全田用 → 持有数入档）——
         // 前面的读档断言已经把 _simHost 换成新实例；这里统一走当前活动实例，
         // 保证命令、事件与 HUD 面板看到的是同一个世界。
@@ -1809,6 +1867,9 @@ public partial class Main
             && skillRefreshOk
             && skillSaveOk
             && skillAutoOk
+            && skillDetailOk
+            && skillDetailCloseOk
+            && skillDetailUnknownOk
             && bibleContentOk
             && bibleNewGameEmpty
             && bibleRowCount == bibleContentCount
@@ -1900,6 +1961,10 @@ public partial class Main
             + " events=" + skillAutoEvents + " paid=" + skillAutoPaid
             + " cost=" + skillAutoCost + " offers=" + skillAutoOffers
             + " autoOk=" + skillAutoOk + "\n"
+            + "skillDetail: open=" + skillDetailOk + " close=" + skillDetailCloseOk
+            + " unknown=" + skillDetailUnknownOk + " effects=" + skillDetailEffects
+            + " title=" + skillDetailTitle + " rarity=" + skillDetailRarity
+            + " price=" + skillDetailPrice + " first=" + skillDetailFirstEffect + "\n"
             + "bibles: count=" + bibleContentCount + " crops=" + bibleCropEntries
             + " rows=" + bibleRowCount + "/" + bibleContentCount
             + " contentOk=" + bibleContentOk + " newGameEmpty=" + bibleNewGameEmpty + "\n"

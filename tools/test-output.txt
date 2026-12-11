@@ -31,6 +31,7 @@ skills: slots=3 filled=3 untilRefresh=770 bought=crop_tender price=120 gold=9978
 skillsFail: already=True(code 340) unknown=True(code 1) notInShop=True(code 341) offShelf=golden_season
 skillsRefresh: cost=80 events=1 offers=3 count=1->2 refreshOk=True saveOk=True
 skillsAuto: from=2->3 events=1 paid=False cost=0 offers=3 autoOk=True
+skillDetail: open=True close=True unknown=True effects=1 title=绿拇指 rarity=普通 price=150 金 first=生长速度 +15%
 bibles: count=7 crops=4 rows=7/7 contentOk=True newGameEmpty=True
 bibleHarvest: plant=True stage=3 progress=0 mature=True error=0 events=1 first=True count=1 harvestOk=True
 bibleRepeat: plant=True error=0 events=1 first=False count=2 repeatOk=True
