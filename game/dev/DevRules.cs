@@ -265,23 +265,28 @@ public sealed class DevRules :
 
     // —— ISkillRules ——
 
+    // 本批只做「买技能 / 刷货架」闭环；技能数值加成尚未接入种植、收获与售价公式。
     public SkillModifiers Modifiers => SkillModifiers.None;
 
-    public bool IsGranted(int skillHandle) => false;
+    public bool IsGranted(int skillHandle) => _owner.IsSkillGranted(skillHandle);
 
-    public IReadOnlyList<int> Granted => Array.Empty<int>();
+    public IReadOnlyList<int> Granted => _owner.GrantedSkillHandles;
 
-    public int ShopSlotCount => 0;
+    public int ShopSlotCount => Content.SkillShop.SlotCount;
 
-    public int ShopSkillAt(int slot) => -1;
+    public int ShopSkillAt(int slot) => _owner.SkillOfferAt(slot).SkillHandle;
 
-    public long ShopPriceAt(int slot) => 0;
+    public long ShopPriceAt(int slot) => _owner.SkillOfferAt(slot).Price;
 
-    public bool IsShopSlotSold(int slot) => false;
+    public bool IsShopSlotSold(int slot) => _owner.SkillOfferAt(slot).Sold;
 
-    public long ShopRefreshCost => 0;
+    public long ShopRefreshCost => Content.SkillShop.RefreshCost;
 
-    public long TicksUntilShopRefresh() => 0;
+    public long TicksUntilShopRefresh()
+    {
+        long until = _owner.ShopStateTyped.NextRefreshTick - Tick;
+        return until > 0 ? until : 0;
+    }
 
     // —— IInventoryRules ——
 

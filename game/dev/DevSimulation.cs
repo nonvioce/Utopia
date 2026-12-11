@@ -69,6 +69,9 @@ public sealed class DevSimulation : ISimulation
     private readonly List<WorkerAgent> _workers = new();
     private readonly List<VisitorAgent> _visitors = new();
     private readonly List<RequestRuntime> _requests = new();
+    private readonly List<int> _skillOfferIds = new();
+    private readonly List<int> _grantOrder = new();
+    private readonly Dictionary<int, long> _grantedTicks = new();
     private readonly DevContent _content;
     private readonly DevCalendar _calendar;
     private readonly DevRules _rules;
@@ -84,6 +87,7 @@ public sealed class DevSimulation : ISimulation
     private int _clockId;
     private int _weatherId;
     private int _weatherHandle = -1;
+    private int _skillShopId;
     private int _nextVisitorIndex = 1;
     private long _nextVisitorSpawnTick = 240;
 
@@ -154,6 +158,24 @@ public sealed class DevSimulation : ISimulation
             ? delivered
             : 0;
     }
+
+    internal SkillShopState ShopStateTyped =>
+        _world.TryGet(new EntityId(_skillShopId), out SkillShopState state) ? state : default;
+
+    internal SkillOffer SkillOfferAt(int slot)
+    {
+        if (slot < 0 || slot >= _skillOfferIds.Count
+            || !_world.TryGet(new EntityId(_skillOfferIds[slot]), out SkillOffer offer))
+        {
+            return new SkillOffer { SkillHandle = -1 };
+        }
+
+        return offer;
+    }
+
+    internal bool IsSkillGranted(int skillHandle) => _grantedTicks.ContainsKey(skillHandle);
+
+    internal IReadOnlyList<int> GrantedSkillHandles => _grantOrder;
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
@@ -283,6 +305,12 @@ public sealed class DevSimulation : ISimulation
                 Emit(new SpeedChanged(_tick, ++_seq, _speed));
                 return check;
 
+            case BuySkill buy:
+                return BuySkillFromShop(buy);
+
+            case RefreshSkillShop:
+                return RefreshSkillShopNow(paid: true);
+
             case GrantGold grant:
                 SetGold(_gold + grant.Amount);
                 return check;
@@ -410,6 +438,16 @@ public sealed class DevSimulation : ISimulation
                 return _content.Time.SpeedMultipliers.Contains(setSpeed.Speed)
                     ? CommandResult.Ok()
                     : CommandResult.Fail(CommandError.InvalidSpeed);
+
+            case BuySkill buy:
+                return ValidateBuySkill(buy);
+
+            case RefreshSkillShop:
+                return _gold < _content.SkillShop.RefreshCost
+                    ? CommandResult.Fail(
+                        CommandError.InsufficientGold,
+                        _content.SkillShop.RefreshCost - _gold)
+                    : CommandResult.Ok(-_content.SkillShop.RefreshCost);
 
             case GrantGold grant:
                 return grant.Amount == 0
@@ -647,6 +685,259 @@ public sealed class DevSimulation : ISimulation
         }
 
         return true;
+    }
+
+    // —— 技能商店 ——
+
+    /// <summary>新档首次上架：RefreshCount = 0，NextRefreshTick 从 0 起算一个刷新周期。</summary>
+    private void InitializeSkillShop()
+    {
+        _skillShopId = _world.Create();
+        _grantOrder.Clear();
+        _grantedTicks.Clear();
+        long period = Math.Max(1, _content.SkillShop.RefreshTicks);
+        _world.Add(_skillShopId, new SkillShopState
+        {
+            RefreshCount = 0,
+            NextRefreshTick = period,
+        });
+        RerollSkillShop(0);
+    }
+
+    private void SetSkillShopState(long refreshCount, long nextRefreshTick)
+    {
+        _world.Set(_skillShopId, new SkillShopState
+        {
+            RefreshCount = refreshCount,
+            NextRefreshTick = nextRefreshTick,
+        });
+    }
+
+    private void ClearSkillOffers()
+    {
+        for (int i = 0; i < _skillOfferIds.Count; i++)
+        {
+            _world.Destroy(_skillOfferIds[i]);
+        }
+
+        _skillOfferIds.Clear();
+    }
+
+    /// <summary>按刷新序号确定性重掷货架；返回实际上架的技能数（空槽不计）。</summary>
+    private int RerollSkillShop(long refreshCount)
+    {
+        ClearSkillOffers();
+        int[] handles = DrawSkillOffers(refreshCount);
+        int offers = 0;
+        for (int slot = 0; slot < handles.Length; slot++)
+        {
+            int handle = handles[slot];
+            var offer = new SkillOffer
+            {
+                Slot = slot,
+                SkillHandle = handle,
+                Price = handle >= 0 ? _content.Skills[handle].Price : 0,
+                Sold = false,
+            };
+            if (handle >= 0)
+            {
+                offers++;
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, offer);
+            _skillOfferIds.Add(entity);
+        }
+
+        return offers;
+    }
+
+    /// <summary>
+    /// 以 RefreshCount 为种子、按「基础权重 × 稀有度权重」不放回抽槽位数。
+    /// 排除已拥有与 Weight ≤ 0 的技能；候选不足时剩余槽位为 -1。
+    /// </summary>
+    private int[] DrawSkillOffers(long refreshCount)
+    {
+        int slotCount = Math.Max(1, _content.SkillShop.SlotCount);
+        var picks = new int[slotCount];
+        for (int i = 0; i < picks.Length; i++)
+        {
+            picks[i] = -1;
+        }
+
+        IReadOnlyList<int> rarityBp = _content.SkillShop.RarityWeightBp;
+        var candidates = new List<(int Handle, long Weight)>();
+        for (int handle = 0; handle < _content.Skills.Count; handle++)
+        {
+            SkillDef def = _content.Skills[handle];
+            if (def.Weight <= 0 || _grantedTicks.ContainsKey(handle))
+            {
+                continue;
+            }
+
+            int rarity = (int)def.Rarity;
+            if (rarityBp is null || rarity < 0 || rarity >= rarityBp.Count)
+            {
+                continue;
+            }
+
+            long weight = (long)def.Weight * rarityBp[rarity];
+            if (weight <= 0)
+            {
+                continue;
+            }
+
+            candidates.Add((handle, weight));
+        }
+
+        // SplitMix64：同一 RefreshCount 必得同一组货架，不依赖 System.Random 的实现细节。
+        ulong rng = unchecked(((ulong)refreshCount * 0x9E3779B97F4A7C15UL) + 0xD1B54A32D192ED03UL);
+        for (int slot = 0; slot < slotCount && candidates.Count > 0; slot++)
+        {
+            long total = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                total += candidates[i].Weight;
+            }
+
+            long pick = (long)(NextRandom(ref rng) % (ulong)total);
+            int chosen = 0;
+            long accumulated = 0;
+            for (; chosen < candidates.Count; chosen++)
+            {
+                accumulated += candidates[chosen].Weight;
+                if (pick < accumulated)
+                {
+                    break;
+                }
+            }
+
+            if (chosen >= candidates.Count)
+            {
+                chosen = candidates.Count - 1;
+            }
+
+            picks[slot] = candidates[chosen].Handle;
+            candidates.RemoveAt(chosen);
+        }
+
+        return picks;
+    }
+
+    private static ulong NextRandom(ref ulong state)
+    {
+        state += 0x9E3779B97F4A7C15UL;
+        ulong z = state;
+        z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
+        z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
+        return z ^ (z >> 31);
+    }
+
+    private int FindShopSlot(int skillHandle)
+    {
+        for (int slot = 0; slot < _skillOfferIds.Count; slot++)
+        {
+            SkillOffer offer = SkillOfferAt(slot);
+            if (!offer.Sold && offer.SkillHandle == skillHandle)
+            {
+                return slot;
+            }
+        }
+
+        return -1;
+    }
+
+    private CommandResult ValidateBuySkill(BuySkill buy)
+    {
+        if (!_content.Skills.TryGet(buy.SkillId, out SkillDef _, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (_grantedTicks.ContainsKey(handle))
+        {
+            return CommandResult.Fail(CommandError.SkillAlreadyGranted);
+        }
+
+        int slot = FindShopSlot(handle);
+        if (slot < 0)
+        {
+            return CommandResult.Fail(CommandError.SkillNotInShop);
+        }
+
+        long price = SkillOfferAt(slot).Price;
+        if (_gold < price)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, price - _gold);
+        }
+
+        return CommandResult.Ok(-price, new EntityId(_skillOfferIds[slot]), slot);
+    }
+
+    private CommandResult BuySkillFromShop(BuySkill buy)
+    {
+        _content.Skills.TryGet(buy.SkillId, out SkillDef _, out int handle);
+        int slot = FindShopSlot(handle);
+        SkillOffer offer = SkillOfferAt(slot);
+        offer.Sold = true;
+        _world.Set(_skillOfferIds[slot], offer);
+
+        _grantedTicks[handle] = _tick;
+        _grantOrder.Add(handle);
+        int grant = _world.Create();
+        _world.Add(grant, new SkillGrant { SkillHandle = handle, AcquiredTick = _tick });
+
+        SetGold(_gold - offer.Price);
+        Emit(new SkillGranted(_tick, ++_seq, handle, true, offer.Price));
+        return CommandResult.Ok(-offer.Price, new EntityId(_skillOfferIds[slot]), slot);
+    }
+
+    /// <summary>付费立即重掷：扣刷新费、RefreshCount++、货架清零已售、下次刷新顺延一个周期。</summary>
+    private CommandResult RefreshSkillShopNow(bool paid)
+    {
+        long cost = paid ? _content.SkillShop.RefreshCost : 0;
+        if (paid && _gold < cost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, cost - _gold);
+        }
+
+        SkillShopState state = ShopStateTyped;
+        long count = state.RefreshCount + 1;
+        long period = Math.Max(1, _content.SkillShop.RefreshTicks);
+        SetSkillShopState(count, _tick + period);
+        int offers = RerollSkillShop(count);
+
+        if (cost > 0)
+        {
+            SetGold(_gold - cost);
+        }
+
+        Emit(new SkillShopRefreshed(_tick, ++_seq, paid, cost, offers));
+        return CommandResult.Ok(-cost, default, offers);
+    }
+
+    /// <summary>自动刷新：跨过 NextRefreshTick 时重掷一次，不扣费。</summary>
+    private void AdvanceSkillShop()
+    {
+        if (!_world.TryGet(new EntityId(_skillShopId), out SkillShopState state)
+            || _tick < state.NextRefreshTick)
+        {
+            return;
+        }
+
+        long period = Math.Max(1, _content.SkillShop.RefreshTicks);
+        long next = state.NextRefreshTick + period;
+        if (next <= _tick)
+        {
+            next = _tick + period;
+        }
+
+        state.RefreshCount++;
+        state.NextRefreshTick = next;
+        _world.Set(_skillShopId, state);
+
+        int offers = RerollSkillShop(state.RefreshCount);
+        Emit(new SkillShopRefreshed(_tick, ++_seq, false, 0, offers));
     }
 
     public IReadOnlyList<ISimEvent> DrainEvents()
@@ -942,6 +1233,40 @@ public sealed class DevSimulation : ISimulation
             body.Requests.Add(saved);
         }
 
+        SkillShopState shop = ShopStateTyped;
+        body.SkillShop = new DevSkillShopSave
+        {
+            NextRefreshTick = shop.NextRefreshTick,
+            RefreshCount = shop.RefreshCount,
+        };
+
+        for (int i = 0; i < _grantOrder.Count; i++)
+        {
+            int handle = _grantOrder[i];
+            if (_content.Skills.Contains(handle))
+            {
+                body.Skills.Add(new DevSkillSave
+                {
+                    Id = _content.Skills[handle].Id,
+                    AcquiredTick = _grantedTicks.TryGetValue(handle, out long acquired) ? acquired : 0,
+                });
+            }
+        }
+
+        for (int slot = 0; slot < _skillOfferIds.Count; slot++)
+        {
+            SkillOffer offer = SkillOfferAt(slot);
+            body.SkillOffers.Add(new DevSkillOfferSave
+            {
+                Slot = offer.Slot,
+                SkillId = offer.SkillHandle >= 0 && _content.Skills.Contains(offer.SkillHandle)
+                    ? _content.Skills[offer.SkillHandle].Id
+                    : string.Empty,
+                Price = offer.Price,
+                Sold = offer.Sold,
+            });
+        }
+
         return body;
     }
 
@@ -975,12 +1300,17 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<FactoryJob>();
         DestroyAll<Worker>();
         DestroyAll<Visitor>();
+        DestroyAll<SkillGrant>();
+        DestroyAll<SkillOffer>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
         _jobs.Clear();
         _workers.Clear();
         _visitors.Clear();
+        _skillOfferIds.Clear();
+        _grantOrder.Clear();
+        _grantedTicks.Clear();
 
         InitializeRequests();
         foreach (DevRequestSave save in body.Requests)
@@ -1003,6 +1333,68 @@ public sealed class DevSimulation : ISimulation
                     runtime.Delivered[cropHandle] = requirement.Delivered;
                 }
             }
+        }
+
+        // 技能：先恢复商店状态与已拥有技能，再按槽位重建货架。
+        long skillRefreshCount = body.SkillShop is not null ? body.SkillShop.RefreshCount : 0;
+        long skillNextRefresh = body.SkillShop is not null
+            ? body.SkillShop.NextRefreshTick
+            : Math.Max(1, _content.SkillShop.RefreshTicks);
+        SetSkillShopState(skillRefreshCount, skillNextRefresh);
+        foreach (DevSkillSave save in body.Skills)
+        {
+            if (!_content.Skills.TryGetHandle(save.Id, out int handle)
+                || _grantedTicks.ContainsKey(handle))
+            {
+                continue;
+            }
+
+            _grantedTicks[handle] = save.AcquiredTick;
+            _grantOrder.Add(handle);
+            int grant = _world.Create();
+            _world.Add(grant, new SkillGrant
+            {
+                SkillHandle = handle,
+                AcquiredTick = save.AcquiredTick,
+            });
+        }
+
+        int skillSlots = Math.Max(1, _content.SkillShop.SlotCount);
+        var savedOffers = new DevSkillOfferSave[skillSlots];
+        foreach (DevSkillOfferSave save in body.SkillOffers)
+        {
+            if (save.Slot >= 0 && save.Slot < skillSlots)
+            {
+                savedOffers[save.Slot] = save;
+            }
+        }
+
+        for (int slot = 0; slot < skillSlots; slot++)
+        {
+            DevSkillOfferSave saved = savedOffers[slot];
+            int handle = -1;
+            long price = 0;
+            bool sold = false;
+            if (saved is not null)
+            {
+                if (!string.IsNullOrEmpty(saved.SkillId))
+                {
+                    _content.Skills.TryGetHandle(saved.SkillId, out handle);
+                }
+
+                price = saved.Price;
+                sold = saved.Sold;
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, new SkillOffer
+            {
+                Slot = slot,
+                SkillHandle = handle,
+                Price = price,
+                Sold = sold,
+            });
+            _skillOfferIds.Add(entity);
         }
 
         // 地块实体保持稳定 id：先全部回到空地，再按存档覆盖。
@@ -1347,6 +1739,42 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        for (int i = 0; i < body.Skills.Count; i++)
+        {
+            DevSkillSave skill = body.Skills[i];
+            if (!_content.Skills.TryGetHandle(skill.Id, out _))
+            {
+                message = "存档技能 " + skill.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        if (body.SkillShop is not null
+            && (body.SkillShop.RefreshCount < 0 || body.SkillShop.NextRefreshTick < 0))
+        {
+            message = "存档技能商店状态不合法。";
+            return SaveError.Malformed;
+        }
+
+        int slotCount = Math.Max(1, _content.SkillShop.SlotCount);
+        var seenSlots = new HashSet<int>();
+        for (int i = 0; i < body.SkillOffers.Count; i++)
+        {
+            DevSkillOfferSave offer = body.SkillOffers[i];
+            if (offer.Slot < 0 || offer.Slot >= slotCount || !seenSlots.Add(offer.Slot))
+            {
+                message = "存档技能货架槽位不合法。";
+                return SaveError.Malformed;
+            }
+
+            if (!string.IsNullOrEmpty(offer.SkillId)
+                && !_content.Skills.TryGetHandle(offer.SkillId, out _))
+            {
+                message = "存档技能货架 " + offer.SkillId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
         return SaveError.None;
     }
 
@@ -1418,6 +1846,7 @@ public sealed class DevSimulation : ISimulation
         BuildWorkers();
         BuildVisitors();
         BuildWeather();
+        InitializeSkillShop();
 
         // 开局预种 8 株，保证第一帧就有作物可见。
         for (int i = 0; i < 8; i++)
@@ -1724,6 +2153,7 @@ public sealed class DevSimulation : ISimulation
         ProduceAnimals();
         AdvanceFactory();
         ExpireRequests();
+        AdvanceSkillShop();
 
         if (_tick % Calendar.TicksPerMonth == 0)
         {
