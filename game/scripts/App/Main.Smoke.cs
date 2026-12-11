@@ -377,6 +377,115 @@ public partial class Main
             shopFullOk = !full.IsSuccess && full.Error == CommandError.NoFreeCell;
         }
 
+        // 委托闭环：真实 AcceptRequest / DeliverRequestAll 命令走 Validate → Execute → 事件；
+        // 断言库存差额、金币奖励、进度、重复接单、未接交付与存档往返，失败分支逐项验证。
+        bool requestAcceptOk = false;
+        bool requestDeliverOk = false;
+        bool requestRewardOk = false;
+        bool requestRetryOk = false;
+        bool requestUnknownOk = false;
+        bool requestNotAcceptedOk = false;
+        bool requestSaveOk = false;
+        int requestAcceptedEvents = 0;
+        int requestCompletedEvents = 0;
+        int requestMonths = 0;
+        int requestProgressBefore = -1;
+        int requestProgressAfter = -1;
+        int requestCarrotBefore = 0;
+        int requestCarrotAfter = 0;
+        int requestCornBefore = 0;
+        int requestCornAfter = 0;
+        int requestAcceptRetryCode = 0;
+        int requestUnknownCode = 0;
+        int requestNotAcceptedCode = 0;
+        long requestGoldBefore = 0;
+        long requestGoldAfter = 0;
+        long requestGoldDelta = 0;
+        long requestReward = 0;
+        if (active.Content.Requests.TryGet("carrot_order", out RequestDef? carrotRequest, out int carrotRequestHandle)
+            && carrotRequest is not null
+            && active.Content.Crops.TryGetHandle("carrot", out int carrotHandle)
+            && active.Content.Crops.TryGetHandle("corn", out int cornHandle))
+        {
+            requestGoldBefore = GoldOf(active);
+            requestCarrotBefore = active.Rules.Inventory.CountUnits(carrotHandle);
+            requestCornBefore = active.Rules.Inventory.CountUnits(cornHandle);
+            requestProgressBefore = active.Rules.Economy.RequestProgressPercent(carrotRequestHandle);
+            bool requestCompletedBefore = active.Rules.Economy.IsRequestCompleted(carrotRequestHandle);
+
+            SimHost.RequestAcceptedEventHandler onAccepted = (requestHandle, deadlineTick) =>
+            {
+                if (requestHandle == carrotRequestHandle)
+                {
+                    requestAcceptedEvents++;
+                }
+            };
+            _simHost.RequestAccepted += onAccepted;
+            CommandResult acceptResult = active.Execute(new AcceptRequest("carrot_order"));
+            _simHost.StepTicks(0);
+            _simHost.RequestAccepted -= onAccepted;
+            requestMonths = active.Rules.Economy.RequestRemainingMonths(carrotRequestHandle);
+
+            CommandResult retry = active.Validate(new AcceptRequest("carrot_order"));
+            requestAcceptRetryCode = (int)retry.Error;
+            requestRetryOk = !retry.IsSuccess && retry.Error == CommandError.RequestNotAvailable;
+            requestAcceptOk = acceptResult.IsSuccess
+                && requestAcceptedEvents == 1
+                && requestProgressBefore == 0
+                && !requestCompletedBefore
+                && requestMonths >= 1
+                && requestRetryOk;
+
+            SimHost.RequestCompletedEventHandler onCompleted = (requestHandle, rewardGold) =>
+            {
+                if (requestHandle == carrotRequestHandle)
+                {
+                    requestCompletedEvents++;
+                    requestReward = rewardGold;
+                }
+            };
+            _simHost.RequestCompleted += onCompleted;
+            CommandResult deliverResult = active.Execute(new DeliverRequestAll("carrot_order"));
+            _simHost.StepTicks(0);
+            _simHost.RequestCompleted -= onCompleted;
+            requestGoldDelta = deliverResult.GoldDelta;
+            requestGoldAfter = GoldOf(active);
+            requestCarrotAfter = active.Rules.Inventory.CountUnits(carrotHandle);
+            requestCornAfter = active.Rules.Inventory.CountUnits(cornHandle);
+            requestProgressAfter = active.Rules.Economy.RequestProgressPercent(carrotRequestHandle);
+            bool completedAfter = active.Rules.Economy.IsRequestCompleted(carrotRequestHandle);
+
+            requestDeliverOk = deliverResult.IsSuccess
+                && requestCompletedEvents == 1
+                && requestCarrotBefore - requestCarrotAfter == 6
+                && requestCornBefore - requestCornAfter == 4
+                && completedAfter
+                && requestProgressAfter == 100;
+            requestRewardOk = requestGoldDelta == carrotRequest.RewardGold
+                && requestReward == carrotRequest.RewardGold
+                && requestGoldAfter - requestGoldBefore == carrotRequest.RewardGold;
+            requestUnknownCode = (int)active.Validate(new AcceptRequest("no_such_request")).Error;
+            requestUnknownOk = requestUnknownCode == (int)CommandError.UnknownContent;
+            requestNotAcceptedCode = (int)active.Validate(new DeliverRequestAll("harvest_fair")).Error;
+            requestNotAcceptedOk = requestNotAcceptedCode == (int)CommandError.RequestNotAccepted;
+
+            if (_factory is not null && _content is not null)
+            {
+                long goldBeforeSave = GoldOf(active);
+                SimulationLoadResult loadedRequest = _factory.Load(
+                    _content,
+                    active.Save(),
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                if (loadedRequest.IsSuccess && loadedRequest.Simulation is not null)
+                {
+                    ISimulation copy = loadedRequest.Simulation;
+                    requestSaveOk = copy.Rules.Economy.IsRequestCompleted(carrotRequestHandle)
+                        && copy.Validate(new AcceptRequest("harvest_fair")).IsSuccess
+                        && GoldOf(copy) == goldBeforeSave;
+                }
+            }
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -420,7 +529,14 @@ public partial class Main
             && shopSaveOk
             && shopUnknownOk
             && shopGoldOk
-            && shopFullOk;
+            && shopFullOk
+            && requestAcceptOk
+            && requestDeliverOk
+            && requestRewardOk
+            && requestRetryOk
+            && requestUnknownOk
+            && requestNotAcceptedOk
+            && requestSaveOk;
 
         string report =
             "== smoke test ==\n"
@@ -465,6 +581,19 @@ public partial class Main
             + "shopFail: unknown=" + shopUnknownOk + "(code " + shopUnknownCode + ")"
             + " insufficientGold=" + shopGoldOk
             + " penFull=" + shopFullOk + "(code " + shopFullCode + ")\n"
+            + "request: months=" + requestMonths
+            + " progress=" + requestProgressBefore + "->" + requestProgressAfter
+            + " carrot=" + requestCarrotBefore + "->" + requestCarrotAfter
+            + " corn=" + requestCornBefore + "->" + requestCornAfter
+            + " gold=" + requestGoldBefore + "->" + requestGoldAfter
+            + " goldDelta=" + requestGoldDelta + " reward=" + requestReward
+            + " events=" + requestAcceptedEvents + "/" + requestCompletedEvents
+            + " acceptOk=" + requestAcceptOk + " deliverOk=" + requestDeliverOk
+            + " rewardOk=" + requestRewardOk + "\n"
+            + "requestFail: retry=" + requestRetryOk + "(code " + requestAcceptRetryCode + ")"
+            + " unknown=" + requestUnknownOk + "(code " + requestUnknownCode + ")"
+            + " notAccepted=" + requestNotAcceptedOk + "(code " + requestNotAcceptedCode + ")"
+            + " saveOk=" + requestSaveOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

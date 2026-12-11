@@ -24,4 +24,6 @@ saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
 saveDetail: tick=1020/1020 gold=760/760 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=2/2 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
 shop: cost=120 animals=5->6 events=1 buyOk=True saveOk=True
 shopFail: unknown=True(code 1) insufficientGold=True penFull=True(code 64)
+request: months=1 progress=0->100 carrot=12->6 corn=4->0 gold=997720->997870 goldDelta=150 reward=150 events=1/1 acceptOk=True deliverOk=True rewardOk=True
+requestFail: retry=True(code 200) unknown=True(code 1) notAccepted=True(code 202) saveOk=True
 result=PASS
