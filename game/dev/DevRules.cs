@@ -302,7 +302,8 @@ public sealed class DevRules :
 
     public int CountUnits(int cropHandle, int quality) => quality == 0 ? CountUnits(cropHandle) : 0;
 
-    public int CountItems(int itemHandle) => 0;
+    public int CountItems(int itemHandle) =>
+        Content.Items.Contains(itemHandle) ? _owner.ItemUnitsOf(itemHandle) : 0;
 
     public long BarnValue()
     {

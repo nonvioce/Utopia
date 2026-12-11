@@ -35,6 +35,9 @@ public sealed class DevSaveBody
 
     public List<DevBarnSave> Barn { get; set; } = new();
 
+    /// <summary>道具持有数；只写 Units &gt; 0 的条目。</summary>
+    public List<DevItemSave> Items { get; set; } = new();
+
     public List<DevWorkerSave> Workers { get; set; } = new();
 
     public List<DevVisitorSave> Visitors { get; set; } = new();
@@ -201,6 +204,13 @@ public sealed class DevAnimalSave
     public long MatureTick { get; set; }
 
     public long NextProduceTick { get; set; }
+}
+
+public sealed class DevItemSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public int Units { get; set; }
 }
 
 public sealed class DevBarnSave

@@ -65,6 +65,9 @@ public sealed class DevSimulation : ISimulation
     private readonly Dictionary<(int X, int Y), int> _plotIdByCell = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
+    // 道具持有数按内容表句柄存；实体 id 同步维护，0 持有即销毁 ItemStack 实体。
+    private readonly Dictionary<int, int> _itemUnits = new();
+    private readonly Dictionary<int, int> _itemStackIds = new();
     private readonly List<EntityId> _jobs = new();
     private readonly List<WorkerAgent> _workers = new();
     private readonly List<VisitorAgent> _visitors = new();
@@ -295,6 +298,15 @@ public sealed class DevSimulation : ISimulation
             case BuyAnimal buy:
                 return Buy(buy);
 
+            case BuyItem buyItem:
+                return BuyOneItem(buyItem);
+
+            case UseItem useItem:
+                return UseOneItem(useItem);
+
+            case GrantItem grantItem:
+                return GrantOneItem(grantItem);
+
             case AcceptRequest accept:
                 return Accept(accept);
 
@@ -427,6 +439,15 @@ public sealed class DevSimulation : ISimulation
 
             case BuyAnimal buy:
                 return ValidateBuyAnimal(buy);
+
+            case BuyItem buyItem:
+                return ValidateBuyItem(buyItem);
+
+            case UseItem useItem:
+                return ValidateUseItem(useItem);
+
+            case GrantItem grantItem:
+                return ValidateGrantItem(grantItem);
 
             case AcceptRequest accept:
                 return ValidateAcceptRequest(accept);
@@ -567,6 +588,66 @@ public sealed class DevSimulation : ISimulation
         }
 
         return CommandResult.Ok(-animal.BuyCost);
+    }
+
+    private CommandResult ValidateBuyItem(BuyItem buy)
+    {
+        if (!_content.Items.TryGet(buy.ItemId, out ItemDef item, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        int units = ItemUnitsOf(handle);
+        if (item.HaveMax > 0 && units >= item.HaveMax)
+        {
+            return CommandResult.Fail(CommandError.ItemCapReached, required: item.HaveMax);
+        }
+
+        if (_gold < item.Price)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, item.Price - _gold);
+        }
+
+        return CommandResult.Ok(-item.Price, amount: units + 1);
+    }
+
+    private CommandResult ValidateUseItem(UseItem use)
+    {
+        if (!_content.Items.TryGet(use.ItemId, out ItemDef item, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (ItemUnitsOf(handle) <= 0)
+        {
+            return CommandResult.Fail(CommandError.ItemOutOfStock);
+        }
+
+        int affected = CountCropPlots();
+        return affected > 0
+            ? CommandResult.Ok(amount: affected)
+            : CommandResult.Fail(CommandError.NoCropInField);
+    }
+
+    private CommandResult ValidateGrantItem(GrantItem grant)
+    {
+        if (!_content.Items.TryGet(grant.ItemId, out ItemDef item, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (grant.Units <= 0)
+        {
+            return CommandResult.Fail(CommandError.InvalidArgument);
+        }
+
+        int units = ItemUnitsOf(handle);
+        if (item.HaveMax > 0 && units + grant.Units > item.HaveMax)
+        {
+            return CommandResult.Fail(CommandError.ItemCapReached, required: item.HaveMax);
+        }
+
+        return CommandResult.Ok(amount: units + grant.Units);
     }
 
     private CommandResult ValidateAcceptRequest(AcceptRequest accept)
@@ -1103,6 +1184,21 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        // 道具只写持有数 > 0 的条目；句柄按内容表顺序稳定，读档按 id 重建。
+        for (int handle = 0; handle < _content.Items.Count; handle++)
+        {
+            if (!_itemUnits.TryGetValue(handle, out int units) || units <= 0)
+            {
+                continue;
+            }
+
+            body.Items.Add(new DevItemSave
+            {
+                Id = _content.Items[handle].Id,
+                Units = units,
+            });
+        }
+
         foreach (EntityId entity in _world.EntitiesWith<Worker>())
         {
             Worker worker = _world.Get<Worker>(entity);
@@ -1328,6 +1424,7 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<Building>();
         DestroyAll<Animal>();
         DestroyAll<BarnSlot>();
+        DestroyAll<ItemStack>();
         DestroyAll<FactoryJob>();
         DestroyAll<Worker>();
         DestroyAll<Visitor>();
@@ -1337,6 +1434,8 @@ public sealed class DevSimulation : ISimulation
 
         _barn.Clear();
         _barnSlotIds.Clear();
+        _itemUnits.Clear();
+        _itemStackIds.Clear();
         _jobs.Clear();
         _workers.Clear();
         _visitors.Clear();
@@ -1542,6 +1641,17 @@ public sealed class DevSimulation : ISimulation
             _barnSlotIds[slot.CropId] = entity;
         }
 
+        // 旧档缺 Items 字段时按空列表处理；新档按 id 重建 ItemStack 实体。
+        foreach (DevItemSave item in body.Items ?? new List<DevItemSave>())
+        {
+            if (!_content.Items.TryGetHandle(item.Id, out int itemHandle))
+            {
+                continue;
+            }
+
+            SetItemUnits(itemHandle, item.Units);
+        }
+
         foreach (DevJobSave job in body.Jobs)
         {
             _content.FactoryRecipes.TryGetHandle(job.RecipeId, out int recipeHandle);
@@ -1717,6 +1827,22 @@ public sealed class DevSimulation : ISimulation
             {
                 message = "存档库存 " + body.Barn[i].CropId + " 不在当前内容表里。";
                 return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < (body.Items?.Count ?? 0); i++)
+        {
+            DevItemSave item = body.Items![i];
+            if (!_content.Items.TryGetHandle(item.Id, out _))
+            {
+                message = "存档道具 " + item.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (item.Units <= 0)
+            {
+                message = "存档道具 " + item.Id + " 的持有数不合法。";
+                return SaveError.Malformed;
             }
         }
 
@@ -2084,6 +2210,23 @@ public sealed class DevSimulation : ISimulation
             });
             _barn[id] = units;
             _barnSlotIds[id] = entity;
+        }
+
+        // 道具库存：每条 ItemDef 按 Have 建 ItemStack 实体；Have == 0 的条目不建空摞。
+        _itemUnits.Clear();
+        _itemStackIds.Clear();
+        for (int handle = 0; handle < _content.Items.Count; handle++)
+        {
+            ItemDef item = _content.Items[handle];
+            if (item.Have <= 0)
+            {
+                continue;
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, new ItemStack { ItemHandle = handle, Units = item.Have });
+            _itemUnits[handle] = item.Have;
+            _itemStackIds[handle] = entity;
         }
     }
 
@@ -2618,6 +2761,148 @@ public sealed class DevSimulation : ISimulation
         Emit(new AnimalBought(_tick, ++_seq, new EntityId(entity), handle));
         return CommandResult.Ok(-animal.BuyCost, new EntityId(entity));
     }
+
+    /// <summary>某道具的当前持有数；0 表示没有库存。</summary>
+    public int ItemUnitsOf(int itemHandle) =>
+        _itemUnits.TryGetValue(itemHandle, out int units) ? units : 0;
+
+    /// <summary>
+    /// 买一件道具：扣价、持有数 +1，并发出 <see cref="ItemBought"/>。
+    /// 上限与金币在 <see cref="ValidateBuyItem"/> 里判定，这里不重复算规则。
+    /// </summary>
+    private CommandResult BuyOneItem(BuyItem buy)
+    {
+        _content.Items.TryGet(buy.ItemId, out ItemDef item, out int handle);
+        int units = ItemUnitsOf(handle) + 1;
+        SetGold(_gold - item.Price);
+        SetItemUnits(handle, units);
+        Emit(new ItemBought(_tick, ++_seq, handle, units));
+        return CommandResult.Ok(-item.Price, amount: units);
+    }
+
+    /// <summary>
+    /// 全田使用一件道具：先扣持有数（到 0 销毁 ItemStack 实体），再按 Kind 作用到
+    /// 每个带作物的地块；事件只发一条，<see cref="ItemUsed.Plot"/> = None。
+    /// </summary>
+    private CommandResult UseOneItem(UseItem use)
+    {
+        _content.Items.TryGet(use.ItemId, out ItemDef item, out int handle);
+        int units = ItemUnitsOf(handle);
+        SetItemUnits(handle, units - 1);
+
+        IReadOnlyList<EntityId> plots = _world.EntitiesWith<Crop>();
+        int affected = 0;
+        for (int i = 0; i < plots.Count; i++)
+        {
+            EntityId plot = plots[i];
+            if (!_world.TryGet(plot, out Crop crop))
+            {
+                continue;
+            }
+
+            ApplyItemToCrop(plot, crop, item);
+            affected++;
+        }
+
+        Emit(new ItemUsed(_tick, ++_seq, handle, EntityId.None, affected));
+        return CommandResult.Ok(amount: affected);
+    }
+
+    /// <summary>把道具效果写到一株作物上；不重算价格/产量，只改契约定义的叠加字段。</summary>
+    private void ApplyItemToCrop(EntityId plot, Crop crop, ItemDef item)
+    {
+        switch (item.Kind)
+        {
+            case ItemKind.Water:
+                crop.Water = _content.Constants.WaterMax;
+                crop.WateredFromTick = _tick;
+                crop.WateredUntilTick = _tick + _content.Constants.WaterWindowTicks;
+                crop.DryTicks = 0;
+                break;
+
+            case ItemKind.Work:
+                crop.StageProgress += item.Value;
+                AdvanceCropByWork(plot, ref crop);
+                break;
+
+            case ItemKind.Price:
+                crop.BonusPrice += item.Value;
+                break;
+
+            case ItemKind.Quantity:
+                crop.BonusQuantity += item.Value;
+                break;
+        }
+
+        _world.Set(plot, crop);
+    }
+
+    /// <summary>
+    /// 工量道具推进阶段：阈值沿用 <see cref="RuleUnits.ProgressPerTick"/> 与现有
+    /// <see cref="GrowCrops"/> 一致；成熟作物只累加进度，不再升阶。
+    /// </summary>
+    private void AdvanceCropByWork(EntityId plot, ref Crop crop)
+    {
+        if (crop.Mature)
+        {
+            return;
+        }
+
+        int stageCount = _content.Crops[crop.CropHandle].StageCount;
+        while (crop.StageProgress >= RuleUnits.ProgressPerTick)
+        {
+            crop.StageProgress = 0;
+            if (crop.Stage + 1 >= stageCount)
+            {
+                crop.Stage = stageCount - 1;
+                crop.Mature = true;
+                Emit(new CropMatured(_tick, ++_seq, plot, crop.CropHandle));
+                return;
+            }
+
+            crop.Stage++;
+            Emit(new CropStageAdvanced(_tick, ++_seq, plot, crop.CropHandle, crop.Stage));
+        }
+    }
+
+    /// <summary>调试发放道具；不产生购买事件，成功时 Amount = 发放后持有数。</summary>
+    private CommandResult GrantOneItem(GrantItem grant)
+    {
+        _content.Items.TryGet(grant.ItemId, out ItemDef _, out int handle);
+        int units = ItemUnitsOf(handle) + grant.Units;
+        SetItemUnits(handle, units);
+        return CommandResult.Ok(amount: units);
+    }
+
+    /// <summary>持有数落地到字典与 ItemStack 实体：0 持有销毁实体，避免空摞残留。</summary>
+    private void SetItemUnits(int handle, int units)
+    {
+        bool hasEntity = _itemStackIds.TryGetValue(handle, out int entity);
+        if (units <= 0)
+        {
+            if (hasEntity)
+            {
+                _world.Destroy(entity);
+                _itemStackIds.Remove(handle);
+            }
+
+            _itemUnits.Remove(handle);
+            return;
+        }
+
+        _itemUnits[handle] = units;
+        if (hasEntity)
+        {
+            _world.Set(entity, new ItemStack { ItemHandle = handle, Units = units });
+            return;
+        }
+
+        entity = _world.Create();
+        _world.Add(entity, new ItemStack { ItemHandle = handle, Units = units });
+        _itemStackIds[handle] = entity;
+    }
+
+    private int CountCropPlots() => _world.Count<Crop>();
 
     /// <summary>在畜栏范围里按「先 y 后 x」找第一块没被动物或建筑占用的格子。</summary>
     private bool TryFindPenCell(out GridPoint cell)
