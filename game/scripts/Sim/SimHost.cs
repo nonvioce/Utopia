@@ -93,6 +93,12 @@ public partial class SimHost : Node
     public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
 
     [Signal]
+    public delegate void ItemBoughtEventHandler(int itemHandle, int units);
+
+    [Signal]
+    public delegate void ItemUsedEventHandler(int itemHandle, int affectedPlots);
+
+    [Signal]
     public delegate void RequestsChangedEventHandler();
 
     [Signal]
@@ -176,6 +182,12 @@ public partial class SimHost : Node
     public bool TryBuyAnimal(string animalId) =>
         Run(new BuyAnimal(animalId));
 
+    public bool TryBuyItem(string itemId) =>
+        Run(new BuyItem(itemId));
+
+    public bool TryUseItem(string itemId) =>
+        Run(new UseItem(itemId));
+
     public bool TryBuySkill(string skillId) =>
         Run(new BuySkill(skillId));
 
@@ -197,6 +209,10 @@ public partial class SimHost : Node
     public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
 
     public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
+
+    public bool CanBuyItem(string itemId) => Can(new BuyItem(itemId));
+
+    public bool CanUseItem(string itemId) => Can(new UseItem(itemId));
 
     public bool CanBuySkill(string skillId) => Can(new BuySkill(skillId));
 
@@ -385,6 +401,14 @@ public partial class SimHost : Node
 
                 case Funfun.Sim.Events.BibleDiscovered bible:
                     EmitSignal(SignalName.BibleDiscovered, bible.BibleHandle, bible.FirstTime, bible.Count);
+                    break;
+
+                case Funfun.Sim.Events.ItemBought bought:
+                    EmitSignal(SignalName.ItemBought, bought.ItemHandle, bought.Units);
+                    break;
+
+                case Funfun.Sim.Events.ItemUsed used:
+                    EmitSignal(SignalName.ItemUsed, used.ItemHandle, used.AffectedPlots);
                     break;
 
                 case Funfun.Sim.Events.SkillGranted granted:

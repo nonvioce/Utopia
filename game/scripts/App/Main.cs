@@ -169,6 +169,8 @@ public partial class Main : Node
         _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
         _simHost.SkillShopRefreshed += (paid, cost, offers) => _hud.RefreshSkillShop();
         _simHost.BibleDiscovered += OnBibleDiscovered;
+        _simHost.ItemBought += OnItemBought;
+        _simHost.ItemUsed += OnItemUsed;
 
         _picker.BindPickSource(_world.PickCell);
         _picker.EntityPicked += OnEntityPicked;
@@ -192,6 +194,8 @@ public partial class Main : Node
         _hud.BibleRequested += () => _hud.OpenBible();
         _hud.BuySkillRequested += skillId => _simHost.TryBuySkill(skillId);
         _hud.RefreshSkillShopRequested += () => _simHost.TryRefreshSkillShop();
+        _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
+        _hud.ItemUseRequested += itemId => _simHost.TryUseItem(itemId);
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
     }
@@ -222,6 +226,26 @@ public partial class Main : Node
         IContentTable<BibleDef> bibles = _simHost.Simulation.Content.Bibles;
         string name = bibles.Contains(bibleHandle) ? bibles[bibleHandle].Name : "图鉴";
         _hud.ShowNotice("新图鉴：" + name);
+    }
+
+    /// <summary>买道具成功：刷新面板与金币（GoldChanged），飘字文案由 Main 按内容名拼。</summary>
+    private void OnItemBought(int itemHandle, int units)
+    {
+        _hud.RefreshItems();
+        _hud.ShowNotice("已买 " + ItemName(itemHandle) + " ×1");
+    }
+
+    /// <summary>全田用道具成功：刷新持有数与按钮可用性，飘字报告实际影响地块数。</summary>
+    private void OnItemUsed(int itemHandle, int affectedPlots)
+    {
+        _hud.RefreshItems();
+        _hud.ShowNotice("使用 " + ItemName(itemHandle) + "（" + affectedPlots + " 块地）");
+    }
+
+    private string ItemName(int itemHandle)
+    {
+        IContentTable<ItemDef> items = _simHost.Simulation.Content.Items;
+        return items.Contains(itemHandle) ? items[itemHandle].Name : "道具";
     }
 
     /// <summary>
