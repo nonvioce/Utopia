@@ -54,7 +54,7 @@ public sealed class DevContent : IContent
     public DevContent()
     {
         Crops = new DevContentTable<CropDef>(BuildCrops(), c => c.Id);
-        Skills = Empty<SkillDef>();
+        Skills = new DevContentTable<SkillDef>(BuildSkills(), s => s.Id);
         Weathers = new DevContentTable<WeatherDef>(BuildWeathers(), w => w.Id);
         Buildings = new DevContentTable<BuildingDef>(BuildBuildings(), b => b.Id);
         Combinations = Empty<CombinationDef>();
@@ -104,7 +104,13 @@ public sealed class DevContent : IContent
         Map = BuildMap();
         NewGame = new NewGameDef { Gold = 500 };
         Tourism = new TourismDef();
-        SkillShop = new SkillShopDef();
+        // 3 个槽位、1440 tick（dev 默认时间参数下一个月）自动刷新、手动刷新 80 金。
+        SkillShop = new SkillShopDef
+        {
+            SlotCount = 3,
+            RefreshTicks = 1440,
+            RefreshCost = 80,
+        };
     }
 
     public int SchemaVersion => 1;
@@ -214,6 +220,81 @@ public sealed class DevContent : IContent
     public IReadOnlyList<ModSystemInfo> ModSystems => Array.Empty<ModSystemInfo>();
 
     private static DevContentTable<T> Empty<T>() => new(Array.Empty<T>(), _ => string.Empty);
+
+    private static IEnumerable<SkillDef> BuildSkills()
+    {
+        // 6 条技能：3 普通、2 稀有、1 传说；效果只用契约现有的 SkillEffectType，数值只服务联调。
+        yield return Skill(
+            "crop_tender",
+            "勤快之手",
+            "浇水窗口延长 20%，更适合忙碌的早晨。",
+            price: 120,
+            weight: 10000,
+            rarity: SkillRarity.Common,
+            new SkillEffectDef(SkillEffectType.WaterWindowBp, 2000));
+        yield return Skill(
+            "good_harvest",
+            "好收成",
+            "每次收获的产量提高 15%。",
+            price: 180,
+            weight: 10000,
+            rarity: SkillRarity.Common,
+            new SkillEffectDef(SkillEffectType.YieldBp, 1500));
+        yield return Skill(
+            "green_thumb",
+            "绿拇指",
+            "作物生长速度提高 15%。",
+            price: 150,
+            weight: 10000,
+            rarity: SkillRarity.Common,
+            new SkillEffectDef(SkillEffectType.GrowBp, 1500));
+        yield return Skill(
+            "market_sense",
+            "市场嗅觉",
+            "卖出作物时售价提高 25%。",
+            price: 360,
+            weight: 4000,
+            rarity: SkillRarity.Rare,
+            new SkillEffectDef(SkillEffectType.SellBp, 2500));
+        yield return Skill(
+            "seed_saver",
+            "省种能手",
+            "每次收获额外多收 2 单位。",
+            price: 420,
+            weight: 4000,
+            rarity: SkillRarity.Rare,
+            new SkillEffectDef(SkillEffectType.YieldFlat, 2));
+        yield return Skill(
+            "golden_season",
+            "黄金季节",
+            "生长速度与售价各提高 30%，传说中的丰收祝福。",
+            price: 900,
+            weight: 1000,
+            rarity: SkillRarity.Legendary,
+            new SkillEffectDef(SkillEffectType.GrowBp, 3000),
+            new SkillEffectDef(SkillEffectType.SellBp, 3000));
+    }
+
+    private static SkillDef Skill(
+        string id,
+        string name,
+        string description,
+        long price,
+        int weight,
+        SkillRarity rarity,
+        params SkillEffectDef[] effects)
+    {
+        return new SkillDef
+        {
+            Id = id,
+            Name = name,
+            Description = description,
+            Price = price,
+            Weight = weight,
+            Rarity = rarity,
+            Effects = effects,
+        };
+    }
 
     private static IEnumerable<CropDef> BuildCrops()
     {

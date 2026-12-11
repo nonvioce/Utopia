@@ -42,6 +42,37 @@ public sealed class DevSaveBody
     public List<DevJobSave> Jobs { get; set; } = new();
 
     public List<DevRequestSave> Requests { get; set; } = new();
+
+    public List<DevSkillSave> Skills { get; set; } = new();
+
+    public DevSkillShopSave SkillShop { get; set; }
+
+    public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
+}
+
+public sealed class DevSkillSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public long AcquiredTick { get; set; }
+}
+
+public sealed class DevSkillShopSave
+{
+    public long NextRefreshTick { get; set; }
+
+    public long RefreshCount { get; set; }
+}
+
+public sealed class DevSkillOfferSave
+{
+    public int Slot { get; set; }
+
+    public string SkillId { get; set; } = string.Empty;
+
+    public long Price { get; set; }
+
+    public bool Sold { get; set; }
 }
 
 public sealed class DevRequestSave
