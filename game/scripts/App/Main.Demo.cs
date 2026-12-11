@@ -213,6 +213,17 @@ public partial class Main
                 _shotFramesLeft = 30;
                 return;
 
+            case "request-partial":
+                // 接单后只交 3 根胡萝卜：截图同时能看到 3/6、交 1 按钮、进度与交付飘字。
+                AdvanceToDaytime(sim);
+                _hud.OpenRequests();
+                _simHost.TryAcceptRequest("carrot_order");
+                _shotFramesLeft = -1;
+                await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
+                _simHost.TryDeliverRequest("carrot_order", "carrot", 3);
+                _shotFramesLeft = 30;
+                return;
+
             case "skills":
                 // 技能商店：三个槽位有货，技能名/稀有度/说明/售价与刷新费都来自内容与 Rules。
                 AdvanceToDaytime(sim);
@@ -587,15 +598,89 @@ public partial class Main
             ok = false;
         }
 
-        // 委托面板：与商店同一停靠位，行数必须与 Content.Requests 一致。
+        // 委托面板：与商店同一停靠位；委托行与需求行数必须与内容表一致，
+        // 每个需求行的进度与「交 1」按钮必须在行内、不压 header、按钮互不重叠。
         _hud.OpenRequests();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
         Control requestPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/RequestPanel");
         Rect2 requestRect = requestPanel.GetGlobalRect();
+        Control requestRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/RequestScroll/RequestRows");
+        int expectedRequestCropRows = 0;
+        for (int i = 0; i < sim.Content.Requests.Count; i++)
+        {
+            expectedRequestCropRows += sim.Content.Requests[i].Requirements.Count;
+        }
+
+        bool requestCropRowsInside = true;
+        bool requestCropButtonsSeparated = true;
+        int requestCropRowsSeen = 0;
+        string requestCropDetail = string.Empty;
+        var requestHandInRects = new List<Rect2>();
+        foreach (Node requestNode in requestRows.GetChildren())
+        {
+            if (requestNode is not VBoxContainer box || box.GetChildCount() < 2)
+            {
+                continue;
+            }
+
+            Rect2 headerRect = ((Control)box.GetChild(0)).GetGlobalRect();
+            for (int i = 1; i < box.GetChildCount(); i++)
+            {
+                if (box.GetChild(i) is not HBoxContainer cropLine || cropLine.GetChildCount() != 2)
+                {
+                    requestCropRowsInside = false;
+                    continue;
+                }
+
+                requestCropRowsSeen++;
+                Rect2 lineRect = cropLine.GetGlobalRect();
+                var progress = (Control)cropLine.GetChild(0);
+                var handIn = (Control)cropLine.GetChild(1);
+                Rect2 progressRect = progress.GetGlobalRect();
+                Rect2 handInRect = handIn.GetGlobalRect();
+                bool inside = lineRect.Size.X > 0f
+                    && lineRect.Position.X >= requestRect.Position.X - 0.5f
+                    && lineRect.End.X <= requestRect.End.X + 0.5f
+                    && progressRect.Size.X > 0f && progressRect.Size.Y > 0f
+                    && handInRect.Size.X > 0f && handInRect.Size.Y > 0f
+                    && progressRect.Position.X >= lineRect.Position.X - 0.5f
+                    && progressRect.Position.Y >= lineRect.Position.Y - 0.5f
+                    && progressRect.End.X <= lineRect.End.X + 0.5f
+                    && progressRect.End.Y <= lineRect.End.Y + 0.5f
+                    && handInRect.Position.X >= lineRect.Position.X - 0.5f
+                    && handInRect.Position.Y >= lineRect.Position.Y - 0.5f
+                    && handInRect.End.X <= lineRect.End.X + 0.5f
+                    && handInRect.End.Y <= lineRect.End.Y + 0.5f
+                    && !lineRect.Intersects(headerRect);
+                if (!inside && requestCropDetail.Length == 0)
+                {
+                    requestCropDetail = "handIn@"
+                        + handInRect.Position.X.ToString("0.0") + ","
+                        + handInRect.Position.Y.ToString("0.0")
+                        + " line=" + lineRect.Size.X.ToString("0.0")
+                        + "x" + lineRect.Size.Y.ToString("0.0");
+                }
+
+                requestCropRowsInside &= inside;
+                for (int r = 0; r < requestHandInRects.Count; r++)
+                {
+                    requestCropButtonsSeparated &= !requestHandInRects[r].Intersects(handInRect);
+                }
+
+                requestHandInRects.Add(handInRect);
+            }
+        }
+
+        bool requestCropRowsOk = requestCropRowsInside
+            && requestCropButtonsSeparated
+            && requestCropRowsSeen == expectedRequestCropRows
+            && _hud.RequestCropRowCount == expectedRequestCropRows;
         bool requestsFit = requestPanel.Visible
             && requestRect.Size.Y > 0f
             && requestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
-            && _hud.RequestRowCount == sim.Content.Requests.Count;
+            && _hud.RequestRowCount == sim.Content.Requests.Count
+            && requestCropRowsOk;
         _hud.CloseRequests();
         if (!requestsFit)
         {
@@ -801,6 +886,9 @@ public partial class Main
             + " " + requestRect.Size.X.ToString("0.0") + "x" + requestRect.Size.Y.ToString("0.0")
             + " request_bottom=" + requestRect.End.Y.ToString("0.0")
             + " request_rows=" + _hud.RequestRowCount + "/" + sim.Content.Requests.Count
+            + " request_crop_rows=" + requestCropRowsSeen + "/" + expectedRequestCropRows
+            + " request_crop_rows_ok=" + requestCropRowsOk
+            + " request_crop_detail=" + requestCropDetail
             + " skills_fits=" + skillsFit
             + " skill_rect=" + skillRect.Position.X.ToString("0.0") + "," + skillRect.Position.Y.ToString("0.0")
             + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")
@@ -851,6 +939,7 @@ public partial class Main
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()");
 
         for (int i = 0; i < sim.Content.Crops.Count; i++)
