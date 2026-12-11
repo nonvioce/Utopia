@@ -196,6 +196,7 @@ public partial class Main : Node
         _hud.RefreshSkillShopRequested += () => _simHost.TryRefreshSkillShop();
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
         _hud.ItemUseRequested += itemId => _simHost.TryUseItem(itemId);
+        _hud.ItemUseAtRequested += OnItemUseAtRequested;
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
     }
@@ -235,11 +236,43 @@ public partial class Main : Node
         _hud.ShowNotice("已买 " + ItemName(itemHandle) + " ×1");
     }
 
-    /// <summary>全田用道具成功：刷新持有数与按钮可用性，飘字报告实际影响地块数。</summary>
-    private void OnItemUsed(int itemHandle, int affectedPlots)
+    /// <summary>
+    /// 单地块点击前的校验：失败按契约错误码给本批专用文案；成功后由 ItemUsed 事件出飘字，
+    /// 避免走通用 CommandRejected 文案。
+    /// </summary>
+    private void OnItemUseAtRequested(string itemId, int plotValue)
+    {
+        CommandResult check = _simHost.ValidateUseItemAt(itemId, plotValue);
+        if (!check.IsSuccess)
+        {
+            _hud.ShowNotice(ItemUseAtFailureText(check.Error));
+            return;
+        }
+
+        _simHost.TryUseItemAt(itemId, plotValue);
+    }
+
+    private static string ItemUseAtFailureText(CommandError error)
+    {
+        return error switch
+        {
+            CommandError.NotAPlot => "目标不是地块",
+            CommandError.NoCropInField => "这块地没有作物",
+            CommandError.ItemOutOfStock => "道具用完了",
+            CommandError.UnknownContent => "内容缺失",
+            _ => CommandErrorText.Describe(CommandResult.Fail(error)),
+        };
+    }
+
+    /// <summary>
+    /// 用道具成功：Plot 为 None 时沿用全田文案；否则按目标地块报告单地块使用。
+    /// </summary>
+    private void OnItemUsed(int itemHandle, int plotValue, int affectedPlots)
     {
         _hud.RefreshItems();
-        _hud.ShowNotice("使用 " + ItemName(itemHandle) + "（" + affectedPlots + " 块地）");
+        _hud.ShowNotice(plotValue == EntityId.None.Value
+            ? "使用 " + ItemName(itemHandle) + "（" + affectedPlots + " 块地）"
+            : "在 #" + plotValue + " 用了 " + ItemName(itemHandle));
     }
 
     private string ItemName(int itemHandle)
