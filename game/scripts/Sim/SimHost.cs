@@ -96,7 +96,7 @@ public partial class SimHost : Node
     public delegate void ItemBoughtEventHandler(int itemHandle, int units);
 
     [Signal]
-    public delegate void ItemUsedEventHandler(int itemHandle, int affectedPlots);
+    public delegate void ItemUsedEventHandler(int itemHandle, int plotValue, int affectedPlots);
 
     [Signal]
     public delegate void RequestsChangedEventHandler();
@@ -188,6 +188,15 @@ public partial class SimHost : Node
     public bool TryUseItem(string itemId) =>
         Run(new UseItem(itemId));
 
+    public bool TryUseItemAt(string itemId, int plotValue) =>
+        Run(new UseItemAt(itemId, new EntityId(plotValue)));
+
+    /// <summary>只校验不执行：给 Main 翻译单地块使用的失败文案，避免先发通用拒绝提示。</summary>
+    public CommandResult ValidateUseItemAt(string itemId, int plotValue) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new UseItemAt(itemId, new EntityId(plotValue)));
+
     public bool TryBuySkill(string skillId) =>
         Run(new BuySkill(skillId));
 
@@ -213,6 +222,9 @@ public partial class SimHost : Node
     public bool CanBuyItem(string itemId) => Can(new BuyItem(itemId));
 
     public bool CanUseItem(string itemId) => Can(new UseItem(itemId));
+
+    public bool CanUseItemAt(string itemId, int plotValue) =>
+        Can(new UseItemAt(itemId, new EntityId(plotValue)));
 
     public bool CanBuySkill(string skillId) => Can(new BuySkill(skillId));
 
@@ -408,7 +420,7 @@ public partial class SimHost : Node
                     break;
 
                 case Funfun.Sim.Events.ItemUsed used:
-                    EmitSignal(SignalName.ItemUsed, used.ItemHandle, used.AffectedPlots);
+                    EmitSignal(SignalName.ItemUsed, used.ItemHandle, used.Plot.Value, used.AffectedPlots);
                     break;
 
                 case Funfun.Sim.Events.SkillGranted granted:
