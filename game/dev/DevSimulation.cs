@@ -304,6 +304,9 @@ public sealed class DevSimulation : ISimulation
             case UseItem useItem:
                 return UseOneItem(useItem);
 
+            case UseItemAt useItemAt:
+                return UseOneItemAt(useItemAt);
+
             case GrantItem grantItem:
                 return GrantOneItem(grantItem);
 
@@ -445,6 +448,9 @@ public sealed class DevSimulation : ISimulation
 
             case UseItem useItem:
                 return ValidateUseItem(useItem);
+
+            case UseItemAt useItemAt:
+                return ValidateUseItemAt(useItemAt);
 
             case GrantItem grantItem:
                 return ValidateGrantItem(grantItem);
@@ -627,6 +633,35 @@ public sealed class DevSimulation : ISimulation
         return affected > 0
             ? CommandResult.Ok(amount: affected)
             : CommandResult.Fail(CommandError.NoCropInField);
+    }
+
+    /// <summary>
+    /// 单地块使用校验：内容 → 持有 → 是不是地块 → 地块有没有作物。
+    /// 无作物与全田版一致，不消耗道具；成功时 <c>Amount = 1</c>。
+    /// </summary>
+    private CommandResult ValidateUseItemAt(UseItemAt use)
+    {
+        if (!_content.Items.TryGet(use.ItemId, out ItemDef _, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (ItemUnitsOf(handle) <= 0)
+        {
+            return CommandResult.Fail(CommandError.ItemOutOfStock);
+        }
+
+        if (!_world.TryGet(use.Plot, out Soil _))
+        {
+            return CommandResult.Fail(CommandError.NotAPlot, entity: use.Plot);
+        }
+
+        if (!_world.Has<Crop>(use.Plot))
+        {
+            return CommandResult.Fail(CommandError.NoCropInField, entity: use.Plot);
+        }
+
+        return CommandResult.Ok(amount: 1);
     }
 
     private CommandResult ValidateGrantItem(GrantItem grant)
@@ -2806,6 +2841,25 @@ public sealed class DevSimulation : ISimulation
 
         Emit(new ItemUsed(_tick, ++_seq, handle, EntityId.None, affected));
         return CommandResult.Ok(amount: affected);
+    }
+
+    /// <summary>
+    /// 单地块使用一件道具：扣 1（到 0 销毁 ItemStack 实体），只对目标地块的作物应用
+    /// 与全田版同源的 <see cref="ApplyItemToCrop"/>；事件带目标地块，<c>Amount = 1</c>。
+    /// 校验已保证目标有作物，这里不重复判定规则。
+    /// </summary>
+    private CommandResult UseOneItemAt(UseItemAt use)
+    {
+        _content.Items.TryGet(use.ItemId, out ItemDef item, out int handle);
+        SetItemUnits(handle, ItemUnitsOf(handle) - 1);
+
+        if (_world.TryGet(use.Plot, out Crop crop))
+        {
+            ApplyItemToCrop(use.Plot, crop, item);
+        }
+
+        Emit(new ItemUsed(_tick, ++_seq, handle, use.Plot, 1));
+        return CommandResult.Ok(amount: 1);
     }
 
     /// <summary>把道具效果写到一株作物上；不重算价格/产量，只改契约定义的叠加字段。</summary>
