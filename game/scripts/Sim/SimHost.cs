@@ -84,6 +84,12 @@ public partial class SimHost : Node
     public delegate void AnimalBoughtEventHandler(int animalValue, int animalHandle);
 
     [Signal]
+    public delegate void SkillGrantedEventHandler(int skillHandle, bool paid, long price);
+
+    [Signal]
+    public delegate void SkillShopRefreshedEventHandler(bool paid, long cost, int offers);
+
+    [Signal]
     public delegate void RequestsChangedEventHandler();
 
     [Signal]
@@ -167,6 +173,12 @@ public partial class SimHost : Node
     public bool TryBuyAnimal(string animalId) =>
         Run(new BuyAnimal(animalId));
 
+    public bool TryBuySkill(string skillId) =>
+        Run(new BuySkill(skillId));
+
+    public bool TryRefreshSkillShop() =>
+        Run(new RefreshSkillShop());
+
     public bool TryAcceptRequest(string requestId) =>
         Run(new AcceptRequest(requestId));
 
@@ -182,6 +194,10 @@ public partial class SimHost : Node
     public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
 
     public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
+
+    public bool CanBuySkill(string skillId) => Can(new BuySkill(skillId));
+
+    public bool CanRefreshSkillShop() => Can(new RefreshSkillShop());
 
     public bool CanPlant(int plotValue, string cropId) => Can(new PlantCrop(new EntityId(plotValue), cropId));
 
@@ -364,6 +380,24 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.Notice, "买入 " + AnimalName(bought.AnimalHandle));
                     break;
 
+                case Funfun.Sim.Events.SkillGranted granted:
+                    EmitSignal(SignalName.SkillGranted, granted.SkillHandle, granted.Paid, granted.Price);
+                    EmitSignal(
+                        SignalName.Notice,
+                        granted.Paid
+                            ? "买到技能 " + SkillName(granted.SkillHandle) + " · " + granted.Price + " 金"
+                            : "获得技能 " + SkillName(granted.SkillHandle));
+                    break;
+
+                case Funfun.Sim.Events.SkillShopRefreshed refreshed:
+                    EmitSignal(SignalName.SkillShopRefreshed, refreshed.Paid, refreshed.Cost, refreshed.Offers);
+                    EmitSignal(
+                        SignalName.Notice,
+                        refreshed.Paid
+                            ? "货架刷新 · -" + refreshed.Cost + " 金"
+                            : "货架自动刷新");
+                    break;
+
                 case Funfun.Sim.Events.RequestAppeared appeared:
                     EmitSignal(SignalName.RequestsChanged);
                     break;
@@ -424,6 +458,13 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Animals.Contains(animalHandle)
             ? _sim.Content.Animals[animalHandle].Name
             : "动物";
+    }
+
+    private string SkillName(int skillHandle)
+    {
+        return _sim is not null && _sim.Content.Skills.Contains(skillHandle)
+            ? _sim.Content.Skills[skillHandle].Name
+            : "技能";
     }
 
     private string RequestName(int requestHandle)

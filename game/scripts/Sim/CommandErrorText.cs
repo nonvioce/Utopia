@@ -42,6 +42,8 @@ public static class CommandErrorText
                 ? $"饲料不够，还差 {result.Required}"
                 : "饲料不够",
             CommandError.InvalidSpeed => "这个速度档不可用",
+            CommandError.SkillAlreadyGranted => "已经拥有这个技能",
+            CommandError.SkillNotInShop => "技能不在当前货架上",
             _ => $"操作失败（错误码 {(int)result.Error}）",
         };
     }

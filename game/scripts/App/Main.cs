@@ -166,6 +166,8 @@ public partial class Main : Node
         _simHost.FactoryJobCompleted += (cropHandle, units) => _world.RefreshJobs();
         _simHost.AnimalBought += OnAnimalBought;
         _simHost.RequestsChanged += _hud.RefreshRequests;
+        _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
+        _simHost.SkillShopRefreshed += (paid, cost, offers) => _hud.RefreshSkillShop();
 
         _picker.BindPickSource(_world.PickCell);
         _picker.EntityPicked += OnEntityPicked;
@@ -185,6 +187,9 @@ public partial class Main : Node
         _hud.AcceptRequestRequested += requestId => _simHost.TryAcceptRequest(requestId);
         _hud.DeliverRequestAllRequested += requestId => _simHost.TryDeliverRequestAll(requestId);
         _hud.BuyAnimalRequested += animalId => _simHost.TryBuyAnimal(animalId);
+        _hud.SkillShopRequested += OnSkillShopRequested;
+        _hud.BuySkillRequested += skillId => _simHost.TryBuySkill(skillId);
+        _hud.RefreshSkillShopRequested += () => _simHost.TryRefreshSkillShop();
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
     }
@@ -198,6 +203,8 @@ public partial class Main : Node
     private void OnShopRequested() => _hud.OpenShop();
 
     private void OnRequestsRequested() => _hud.OpenRequests();
+
+    private void OnSkillShopRequested() => _hud.OpenSkillShop();
 
     /// <summary>
     /// 购买成功：补动物节点并刷新商店已养数；金币由 SimHost 的 GoldChanged 统一刷新，
