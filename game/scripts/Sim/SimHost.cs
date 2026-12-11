@@ -209,9 +209,15 @@ public partial class SimHost : Node
     public bool TryDeliverRequestAll(string requestId) =>
         Run(new DeliverRequestAll(requestId));
 
+    public bool TryDeliverRequest(string requestId, string cropId, int units) =>
+        Run(new DeliverRequest(requestId, cropId, units));
+
     public bool CanAcceptRequest(string requestId) => Can(new AcceptRequest(requestId));
 
     public bool CanDeliverRequestAll(string requestId) => Can(new DeliverRequestAll(requestId));
+
+    public bool CanDeliverRequest(string requestId, string cropId, int units) =>
+        Can(new DeliverRequest(requestId, cropId, units));
 
     public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
 

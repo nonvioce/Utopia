@@ -49,6 +49,9 @@ public static class CommandErrorText
                 ? $"已达上限，最多 {result.Required}"
                 : "已达上限",
             CommandError.NoCropInField => "田里没有作物",
+            CommandError.RequestNotAccepted => "先接这条委托",
+            CommandError.CropNotRequested => "这条委托不要这种作物",
+            CommandError.NothingToDeliver => "这项已经交齐",
             _ => $"操作失败（错误码 {(int)result.Error}）",
         };
     }
