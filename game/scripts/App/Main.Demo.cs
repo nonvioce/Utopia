@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -245,6 +245,54 @@ public partial class Main
 
                 return;
 
+            case "skill-detail":
+                // 打开技能商店并点开详情：优先货架上效果 >=2 的技能，截图里至少两行效果；
+                // 货架全是单效果时退回内容表里效果最多的技能（只读 Def，仍走 Rules 取价）。
+                AdvanceToDaytime(sim);
+                _hud.OpenSkillShop();
+                var detailRules = sim.Rules.Skills;
+                SkillDef? detailDef = null;
+                for (int slot = 0; slot < detailRules.ShopSlotCount; slot++)
+                {
+                    int detailHandle = detailRules.ShopSkillAt(slot);
+                    if (detailHandle < 0 || !sim.Content.Skills.Contains(detailHandle))
+                    {
+                        continue;
+                    }
+
+                    SkillDef candidate = sim.Content.Skills[detailHandle];
+                    detailDef ??= candidate;
+                    if (candidate.Effects.Count >= 2)
+                    {
+                        detailDef = candidate;
+                        break;
+                    }
+                }
+
+                if (detailDef is null || detailDef.Effects.Count < 2)
+                {
+                    for (int i = 0; i < sim.Content.Skills.Count; i++)
+                    {
+                        if (sim.Content.Skills[i].Effects.Count >= 2)
+                        {
+                            detailDef = sim.Content.Skills[i];
+                            break;
+                        }
+                    }
+                }
+
+                if (detailDef is null && sim.Content.Skills.Count > 0)
+                {
+                    detailDef = sim.Content.Skills[0];
+                }
+
+                if (detailDef is not null)
+                {
+                    _hud.OpenSkillDetail(detailDef.Id);
+                }
+
+                return;
+
             case "animal":
                 // 先推进到鸡第一次产出之后（FeedCycles=0），截图显示饥饿状态与喂食按钮。
                 AdvanceToDaytime(sim);
@@ -389,7 +437,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -789,6 +837,32 @@ public partial class Main
             ok = false;
         }
 
+        // 技能详情浮层：打开后必须完整落在竖屏内，且至少有一行内容（效果或空态）。
+        bool detailFits = false;
+        if (sim.Content.Skills.Count > 0)
+        {
+            _hud.OpenSkillDetail(sim.Content.Skills[0].Id);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Control detailPanel = _hud.GetNode<Control>("SkillDetailOverlay/SkillDetailPanel");
+            Rect2 detailRect = detailPanel.GetGlobalRect();
+            detailFits = _hud.SkillDetailOpen
+                && detailPanel.Visible
+                && detailRect.Size.X > 0f
+                && detailRect.Size.Y > 0f
+                && detailRect.Position.X >= -0.5f
+                && detailRect.Position.Y >= -0.5f
+                && detailRect.End.X <= viewport.X + 0.5f
+                && detailRect.End.Y <= viewport.Y + 0.5f
+                && _hud.SkillDetailEffectRows >= 1;
+            _hud.CloseSkillDetail();
+            detailFits &= !_hud.SkillDetailOpen;
+        }
+
+        if (!detailFits)
+        {
+            ok = false;
+        }
+
         // 图鉴面板：与技能商店同一停靠位，行数必须与 Content.Bibles 一致。
         _hud.OpenBible();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
@@ -1137,6 +1211,7 @@ public partial class Main
             + " item_target=" + _hud.ItemTargetLabel
             + " item_bad=" + itemButtonsDetail
             + " tabs_inside=" + tabsInside
+            + " detail_fits=" + detailFits
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -1158,6 +1233,7 @@ public partial class Main
         sample.Append("商店购买已养价入");
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
+        sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");
         sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
         sample.Append("全部农场市场动物商店没有这类记录");
