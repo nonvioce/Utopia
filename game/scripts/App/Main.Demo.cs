@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|log|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -291,6 +291,29 @@ public partial class Main
                 _shotFramesLeft = 30;
                 return;
 
+            case "log":
+                // 收获一株成熟作物并卖 1 单位，再打开日志：面板同帧可见
+                // 「收获作物 N 单位 / 卖货收入 M 金」两条与顶栏「日志」按钮。
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: true, out int logPlot, out _))
+                {
+                    string logCropId = string.Empty;
+                    if (sim.World.TryGet(new EntityId(logPlot), out Crop logCrop)
+                        && sim.Content.Crops.Contains(logCrop.CropHandle))
+                    {
+                        logCropId = sim.Content.Crops[logCrop.CropHandle].Id;
+                    }
+
+                    _simHost.TryHarvest(logPlot);
+                    if (logCropId.Length > 0)
+                    {
+                        _simHost.TrySell(logCropId, 1);
+                    }
+                }
+
+                _hud.OpenLog();
+                return;
+
             case "nightrain":
                 // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
                 StepToHour(sim, 20);
@@ -303,7 +326,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / log / nightrain / system）");
                 return;
         }
     }
@@ -718,6 +741,66 @@ public partial class Main
             ok = false;
         }
 
+        // 事件日志：与图鉴同一停靠位；行数取 min(20, 日志实体数)，
+        // 行矩形互不重叠、不越面板右边界；顶栏「日志」按钮不压暂停按钮。
+        _hud.OpenLog();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control logPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/LogPanel");
+        Rect2 logRect = logPanel.GetGlobalRect();
+        Control logRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/LogScroll/LogRows");
+        int expectedLogRows = Math.Min(20, sim.World.Count<EventLogEntry>());
+        bool logRowsOk = true;
+        var logRowRects = new List<Rect2>();
+        foreach (Node rowNode in logRows.GetChildren())
+        {
+            if (rowNode is not Control row)
+            {
+                logRowsOk = false;
+                continue;
+            }
+
+            Rect2 rowRect = row.GetGlobalRect();
+            logRowsOk &= rowRect.Size.X > 0f
+                && rowRect.Position.X >= logRect.Position.X - 0.5f
+                && rowRect.End.X <= logRect.End.X + 0.5f;
+            for (int r = 0; r < logRowRects.Count; r++)
+            {
+                logRowsOk &= !logRowRects[r].Intersects(rowRect);
+            }
+
+            logRowRects.Add(rowRect);
+        }
+
+        bool logFits = logPanel.Visible
+            && logRect.Size.Y > 0f
+            && logRect.Position.X >= -0.5f
+            && logRect.Position.Y >= topBarBottom - 0.5f
+            && logRect.End.X <= viewport.X + 0.5f
+            && logRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.LogRowCount == expectedLogRows
+            && logRowsOk;
+        int logRowsSeen = _hud.LogRowCount;
+        _hud.CloseLog();
+
+        Control logButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton");
+        Control pauseButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
+        Rect2 logButtonRect = logButton.GetGlobalRect();
+        Rect2 pauseButtonRect = pauseButton.GetGlobalRect();
+        bool logButtonInside = logButtonRect.Size.X > 0f
+            && logButtonRect.Size.Y > 0f
+            && logButtonRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
+            && logButtonRect.End.Y <= topBarBottom + 0.5f
+            && logButtonRect.Position.X >= -0.5f
+            && logButtonRect.End.X <= viewport.X + 0.5f
+            && !logButtonRect.Intersects(pauseButtonRect);
+        if (!logFits || !logButtonInside)
+        {
+            ok = false;
+        }
+
         // 道具面板：第 4 个 tab 与 6 行道具必须落在 258 高的 PanelBody 内；
         // 每行的「买」「用」「用在此地块」不能越出面板且两两不重叠，
         // 目标标签必须落在 ItemHeader 内且不压金币，4 个 tab 互不重叠。
@@ -899,6 +982,12 @@ public partial class Main
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
             + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
+            + " log_fits=" + logFits
+            + " log_rect=" + logRect.Position.X.ToString("0.0") + "," + logRect.Position.Y.ToString("0.0")
+            + " " + logRect.Size.X.ToString("0.0") + "x" + logRect.Size.Y.ToString("0.0")
+            + " log_bottom=" + logRect.End.Y.ToString("0.0")
+            + " log_rows=" + logRowsSeen + "/" + expectedLogRows
+            + " log_button_inside=" + logButtonInside
             + " items_fits=" + itemsFit
             + " item_rect=" + itemRect.Position.X.ToString("0.0") + "," + itemRect.Position.Y.ToString("0.0")
             + " " + itemRect.Size.X.ToString("0.0") + "x" + itemRect.Size.Y.ToString("0.0")
@@ -935,6 +1024,7 @@ public partial class Main
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
         sample.Append("图鉴已发现未发现？？？新图鉴");
+        sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
         sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
