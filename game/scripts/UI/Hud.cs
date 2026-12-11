@@ -61,6 +61,9 @@ public partial class Hud : Control
     public delegate void RefreshSkillShopRequestedEventHandler();
 
     [Signal]
+    public delegate void BibleRequestedEventHandler();
+
+    [Signal]
     public delegate void SaveRequestedEventHandler();
 
     [Signal]
@@ -160,6 +163,7 @@ public partial class Hud : Control
         _shopPanel = GetNode<ShopPanel>("SafeMargin/VBox/InfoSlot/ShopPanel");
         _requestPanel = GetNode<RequestPanel>("SafeMargin/VBox/InfoSlot/RequestPanel");
         _skillShopPanel = GetNode<SkillShopPanel>("SafeMargin/VBox/InfoSlot/SkillShopPanel");
+        _biblePanel = GetNode<BiblePanel>("SafeMargin/VBox/InfoSlot/BiblePanel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
@@ -169,6 +173,7 @@ public partial class Hud : Control
         _shopButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/ShopButton");
         _requestButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/RequestButton");
         _skillShopButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/SkillShopButton");
+        _bibleButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/BibleButton");
         _saveButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/SaveButton");
         _loadButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/LoadButton");
         _closeButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/CloseButton");
@@ -200,6 +205,8 @@ public partial class Hud : Control
         _skillShopPanel.BuyRequested += skillId => EmitSignal(SignalName.BuySkillRequested, skillId);
         _skillShopPanel.RefreshRequested += () => EmitSignal(SignalName.RefreshSkillShopRequested);
         _skillShopPanel.CloseRequested += CloseSkillShop;
+        _biblePanel.Visible = false;
+        _biblePanel.CloseRequested += CloseBible;
         _warehouse.Visible = false;
         _seedPanel.Visible = false;
         _systemOverlay.Visible = false;
@@ -225,6 +232,7 @@ public partial class Hud : Control
         _shopButton.Pressed += OnShopMenuPressed;
         _requestButton.Pressed += OnRequestMenuPressed;
         _skillShopButton.Pressed += OnSkillShopMenuPressed;
+        _bibleButton.Pressed += OnBibleMenuPressed;
         _saveButton.Pressed += () => EmitSignal(SignalName.SaveRequested);
         _loadButton.Pressed += () => EmitSignal(SignalName.LoadRequested);
         _closeButton.Pressed += CloseSystemPanel;
@@ -267,6 +275,7 @@ public partial class Hud : Control
         _shopPanel.Bind(host);
         _requestPanel.Bind(host);
         _skillShopPanel.Bind(host);
+        _biblePanel.Bind(host);
         _warehouse.Bind(host);
         _warehouse.Refresh();
         BuildSeedGrid();
@@ -329,6 +338,7 @@ public partial class Hud : Control
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
+        _biblePanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _infoPanel.ShowPlot(info);
         UpdateButtons();
@@ -340,6 +350,7 @@ public partial class Hud : Control
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
+        _biblePanel.ClosePanel();
         _selectedPlot = 0;
         _infoPanel.ShowBuilding(info);
         UpdateButtons();
@@ -351,6 +362,7 @@ public partial class Hud : Control
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
+        _biblePanel.ClosePanel();
         _selectedPlot = 0;
         _infoPanel.ShowAnimal(info);
         UpdateButtons();
@@ -408,6 +420,11 @@ public partial class Hud : Control
             _skillShopPanel.Refresh();
         }
 
+        if (_biblePanel.Visible)
+        {
+            _biblePanel.Refresh();
+        }
+
         if (_mode == BottomMode.Warehouse && tick % 20 == 0)
         {
             RefreshWarehouse();
@@ -425,6 +442,7 @@ public partial class Hud : Control
     {
         _infoPanel.Clear();
         _skillShopPanel.ClosePanel();
+        _biblePanel.ClosePanel();
         _shopPanel.OpenPanel();
     }
 
@@ -445,6 +463,7 @@ public partial class Hud : Control
         CloseShop();
         CloseRequests();
         CloseSkillShop();
+        CloseBible();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
     }
@@ -467,6 +486,7 @@ public partial class Hud : Control
         CloseShop();
         CloseRequests();
         CloseSkillShop();
+        CloseBible();
         ClearSelection();
     }
 
@@ -495,6 +515,12 @@ public partial class Hud : Control
         if (_skillShopPanel.Visible && key.Keycode == Key.Escape)
         {
             CloseSkillShop();
+            return;
+        }
+
+        if (_biblePanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseBible();
             return;
         }
 
@@ -532,9 +558,10 @@ public partial class Hud : Control
     private void SetMode(BottomMode mode)
     {
         _mode = mode;
-        // 底部三块面板与委托/技能商店互斥：切 tab 时先收起底部浮层。
+        // 底部三块面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
+        _biblePanel.ClosePanel();
         _actionRow.Visible = mode == BottomMode.Action;
         _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;
@@ -751,6 +778,7 @@ public partial class Hud : Control
             _shopPanel,
             _requestPanel,
             _skillShopPanel,
+            _biblePanel,
             GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
         })
         {
@@ -764,7 +792,8 @@ public partial class Hud : Control
         {
             _speedButton, _pauseButton, _menuButton, _plantButton, _waterButton, _harvestButton,
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab,
-            _shopButton, _requestButton, _skillShopButton, _saveButton, _loadButton, _closeButton,
+            _shopButton, _requestButton, _skillShopButton, _bibleButton,
+            _saveButton, _loadButton, _closeButton,
         })
         {
             UiStyles.ApplyButtonStyle(button);
@@ -777,6 +806,7 @@ public partial class Hud : Control
         _shopPanel.ApplyStyles();
         _requestPanel.ApplyStyles();
         _skillShopPanel.ApplyStyles();
+        _biblePanel.ApplyStyles();
         _warehouse.ApplyStyles();
     }
 

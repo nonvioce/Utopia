@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/UI/ShopPanel.cs" id="6_shop"]
 [ext_resource type="Script" path="res://scripts/UI/RequestPanel.cs" id="7_request"]
 [ext_resource type="Script" path="res://scripts/UI/SkillShopPanel.cs" id="8_skills"]
+[ext_resource type="Script" path="res://scripts/UI/BiblePanel.cs" id="9_bible"]
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -160,7 +161,7 @@ show_percentage = false
 
 [node name="InfoActionButton" type="Button" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 visible = false
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "开工"
 
@@ -307,6 +308,47 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
+
+[node name="BiblePanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -324.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("9_bible")
+
+[node name="BibleVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BibleTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "图鉴 已发现 0/0"
+
+[node name="BibleCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/HeaderRow"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+
+[node name="BibleScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BibleRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/BibleScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
 [node name="ActionBar" type="PanelContainer" parent="SafeMargin/VBox"]
 layout_mode = 2
@@ -472,7 +514,7 @@ grow_vertical = 2
 
 [node name="SystemVBox" type="VBoxContainer" parent="SystemOverlay/SystemPanel"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 12
 
 [node name="SystemTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
@@ -480,7 +522,7 @@ text = "系统"
 horizontal_alignment = 1
 
 [node name="SystemInfo" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 190)
+custom_minimum_size = Vector2(0, 130)
 layout_mode = 2
 text = "槽位 1
 暂无存档"
@@ -489,31 +531,36 @@ vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="ShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "商店"
 
 [node name="RequestButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "委托"
 
 [node name="SkillShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "技能"
 
+[node name="BibleButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+text = "图鉴"
+
 [node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "保存"
 
 [node name="LoadButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "读取"
 
 [node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 88)
+custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "关闭"

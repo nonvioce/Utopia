@@ -18,6 +18,7 @@ public partial class Hud
         _infoPanel.Clear();
         _shopPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
+        _biblePanel.ClosePanel();
         // 切回操作栏会顺带收起委托；随后再打开，保证同一时刻只有一个底部面板。
         SetMode(BottomMode.Action);
         _requestPanel.OpenPanel();
