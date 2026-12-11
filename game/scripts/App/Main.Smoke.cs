@@ -26,6 +26,33 @@ public partial class Main
         // dev 新档从 09:00 开始：先验证首屏是白天，再推进到成熟与夜晚。
         int startHour = sim.Date.Hour;
         bool startDaytime = startHour == 9 && _tint.Color.R > 0.9f;
+
+        // 图鉴内容与「新档 0 条已发现」必须在任何推进前检查。
+        int bibleContentCount = sim.Content.Bibles.Count;
+        bool bibleContentOk = bibleContentCount == 7;
+        int bibleCropEntries = 0;
+        for (int i = 0; i < bibleContentCount; i++)
+        {
+            BibleDef definition = sim.Content.Bibles[i];
+            if (definition.Kind == "crop")
+            {
+                bibleCropEntries++;
+                bibleContentOk &= sim.Content.Crops.TryGet(definition.Target, out CropDef? crop, out _)
+                    && crop is not null
+                    && crop.Plantable;
+            }
+            else if (definition.Kind == "product")
+            {
+                bibleContentOk &= sim.Content.Crops.TryGetHandle(definition.Target, out _);
+            }
+            else
+            {
+                bibleContentOk = false;
+            }
+        }
+
+        bibleContentOk &= bibleCropEntries == 4;
+        bool bibleNewGameEmpty = CountDiscoveredBibles(sim) == 0;
         _simHost.StepTicks(600);
 
         int plots = sim.World.Count<Soil>();
@@ -53,6 +80,206 @@ public partial class Main
                 && sim.Content.Buildings[building.BuildingHandle].WidthCells >= 4)
             {
                 wideBuildings++;
+            }
+        }
+
+        // 图鉴闭环：收获自动登记 → 再次收获累计 → 工厂产出登记 → 手动命令 → 存档往返。
+        bool bibleHarvestOk = false;
+        bool bibleRepeatOk = false;
+        bool bibleProduceOk = false;
+        bool bibleAutoCountOk = false;
+        bool bibleCommandOk = false;
+        bool bibleFailuresOk = false;
+        bool bibleSaveOk = false;
+        int bibleRowCount = _hud.BibleRowCount;
+        int bibleEggCount = -1;
+        int bibleMilkCount = -1;
+        int bibleFlourCount = -1;
+        int bibleUnknownCode = 0;
+        int bibleZeroCode = 0;
+        int bibleFirstError = 0;
+        int bibleSecondError = 0;
+        int bibleStage = -1;
+        long bibleProgress = -1;
+        bool bibleMature = false;
+        bool biblePlant1 = false;
+        bool biblePlant2 = false;
+        int bibleFirstEvents = 0;
+        int bibleRepeatEvents = 0;
+        int bibleCornEvents = 0;
+        bool bibleFirstFlag = false;
+        bool bibleRepeatFlag = true;
+        bool bibleCornFlag = false;
+        int bibleFirstCount = 0;
+        int bibleRepeatCount = 0;
+        int bibleCornCount = 0;
+        int carrotBibleHandle = -1;
+        int cornBibleHandle = -1;
+        int eggBibleHandle = -1;
+        int milkBibleHandle = -1;
+        int flourBibleHandle = -1;
+        if (sim.Content.Bibles.TryGet("carrot", out _, out carrotBibleHandle)
+            && sim.Content.Bibles.TryGet("corn", out _, out cornBibleHandle)
+            && sim.Content.Bibles.TryGet("egg", out _, out eggBibleHandle)
+            && sim.Content.Bibles.TryGet("milk", out _, out milkBibleHandle)
+            && sim.Content.Bibles.TryGet("flour", out _, out flourBibleHandle))
+        {
+            // 开局 600 tick 内 3 只鸡、2 头牛各产出一次：每次事件记 1 次，不乘 YieldUnits。
+            bibleEggCount = TryReadBible(sim, eggBibleHandle, out BibleEntry eggEntry) ? eggEntry.Count : -1;
+            bibleMilkCount = TryReadBible(sim, milkBibleHandle, out BibleEntry milkEntry) ? milkEntry.Count : -1;
+            bibleAutoCountOk = bibleEggCount == 3 && bibleMilkCount == 2;
+
+            int plotValue = FindEmptyPlotValue(sim);
+            biblePlant1 = plotValue != 0
+                && sim.Execute(new PlantCrop(new EntityId(plotValue), "carrot")).IsSuccess;
+            // 4 个阶段各需约 151 tick（整数进度），650 留出余量，确保真的成熟。
+            _simHost.StepTicks(650);
+            if (sim.World.TryGet(new EntityId(plotValue), out Crop growCrop))
+            {
+                bibleStage = growCrop.Stage;
+                bibleProgress = growCrop.StageProgress;
+                bibleMature = growCrop.Mature;
+            }
+
+            SimHost.BibleDiscoveredEventHandler onFirstHarvest = (handle, firstTime, count) =>
+            {
+                if (handle == carrotBibleHandle)
+                {
+                    bibleFirstEvents++;
+                    bibleFirstFlag = firstTime;
+                    bibleFirstCount = count;
+                }
+            };
+            _simHost.BibleDiscovered += onFirstHarvest;
+            CommandResult firstHarvest = sim.Execute(new HarvestPlot(new EntityId(plotValue)));
+            bibleFirstError = (int)firstHarvest.Error;
+            _simHost.StepTicks(0);
+            _simHost.BibleDiscovered -= onFirstHarvest;
+
+            bool carrotFound = TryReadBible(sim, carrotBibleHandle, out BibleEntry carrotEntry);
+            bibleHarvestOk = biblePlant1
+                && firstHarvest.IsSuccess
+                && bibleFirstEvents == 1
+                && bibleFirstFlag
+                && bibleFirstCount == 1
+                && carrotFound
+                && carrotEntry.Discovered
+                && carrotEntry.Count == 1;
+
+            biblePlant2 = plotValue != 0
+                && sim.Execute(new PlantCrop(new EntityId(plotValue), "carrot")).IsSuccess;
+            _simHost.StepTicks(650);
+
+            SimHost.BibleDiscoveredEventHandler onRepeatHarvest = (handle, firstTime, count) =>
+            {
+                if (handle == carrotBibleHandle)
+                {
+                    bibleRepeatEvents++;
+                    bibleRepeatFlag = firstTime;
+                    bibleRepeatCount = count;
+                }
+            };
+            _simHost.BibleDiscovered += onRepeatHarvest;
+            CommandResult secondHarvest = sim.Execute(new HarvestPlot(new EntityId(plotValue)));
+            bibleSecondError = (int)secondHarvest.Error;
+            _simHost.StepTicks(0);
+            _simHost.BibleDiscovered -= onRepeatHarvest;
+
+            carrotFound = TryReadBible(sim, carrotBibleHandle, out carrotEntry);
+            bibleRepeatOk = biblePlant2
+                && secondHarvest.IsSuccess
+                && bibleRepeatEvents == 1
+                && !bibleRepeatFlag
+                && bibleRepeatCount == 2
+                && carrotFound
+                && carrotEntry.Count == 2;
+
+            // 工厂产出走独立新档的真实 StartFactoryJob → FactoryJobCompleted：
+            // 主实例的玉米要留给后面的委托交付断言，不能在这里消耗。
+            if (_factory is not null && _content is not null)
+            {
+                ISimulation mill = _factory.CreateNew(
+                    _content,
+                    new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+                bool factoryStarted = mill.Execute(new StartFactoryJob("mill_flour")).IsSuccess;
+                mill.Step(240);
+                bool factoryEventOk = false;
+                IReadOnlyList<ISimEvent> millEvents = mill.DrainEvents();
+                for (int i = 0; i < millEvents.Count; i++)
+                {
+                    if (millEvents[i] is Funfun.Sim.Events.BibleDiscovered discovered
+                        && discovered.BibleHandle == flourBibleHandle
+                        && discovered.FirstTime
+                        && discovered.Count == 1)
+                    {
+                        factoryEventOk = true;
+                    }
+                }
+
+                bool flourFound = TryReadBible(mill, flourBibleHandle, out BibleEntry flourEntry);
+                bibleFlourCount = flourFound ? flourEntry.Count : -1;
+                bibleProduceOk = factoryStarted
+                    && factoryEventOk
+                    && bibleFlourCount == 1
+                    && flourEntry.Discovered;
+            }
+
+            CommandResult bibleUnknown = sim.Validate(new DiscoverBibleEntry("no_such_bible"));
+            bibleUnknownCode = (int)bibleUnknown.Error;
+            CommandResult bibleZero = sim.Validate(new DiscoverBibleEntry("carrot", 0));
+            bibleZeroCode = (int)bibleZero.Error;
+            bibleFailuresOk = !bibleUnknown.IsSuccess
+                && bibleUnknown.Error == CommandError.UnknownContent
+                && !bibleZero.IsSuccess
+                && bibleZero.Error == CommandError.InvalidArgument;
+
+            SimHost.BibleDiscoveredEventHandler onCommand = (handle, firstTime, count) =>
+            {
+                if (handle == cornBibleHandle)
+                {
+                    bibleCornEvents++;
+                    bibleCornFlag = firstTime;
+                    bibleCornCount = count;
+                }
+            };
+            _simHost.BibleDiscovered += onCommand;
+            CommandResult discoverCorn = sim.Execute(new DiscoverBibleEntry("corn", 2));
+            _simHost.StepTicks(0);
+            _simHost.BibleDiscovered -= onCommand;
+            bool cornFound = TryReadBible(sim, cornBibleHandle, out BibleEntry cornEntry);
+            bibleCommandOk = discoverCorn.IsSuccess
+                && discoverCorn.Amount == 0
+                && discoverCorn.Entity.Value != 0
+                && bibleCornEvents == 1
+                && bibleCornFlag
+                && bibleCornCount == 2
+                && cornFound
+                && cornEntry.Discovered
+                && cornEntry.Count == 2;
+
+            if (_factory is not null && _content is not null)
+            {
+                SimulationLoadResult loadedBible = _factory.Load(
+                    _content,
+                    sim.Save(),
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                if (loadedBible.IsSuccess && loadedBible.Simulation is not null)
+                {
+                    ISimulation copy = loadedBible.Simulation;
+                    bool countsMatch = true;
+                    for (int handle = 0; handle < bibleContentCount; handle++)
+                    {
+                        bool inMemory = TryReadBible(sim, handle, out BibleEntry memoryEntry);
+                        bool inCopy = TryReadBible(copy, handle, out BibleEntry copyEntry);
+                        countsMatch &= inMemory
+                            && inCopy
+                            && memoryEntry.Discovered == copyEntry.Discovered
+                            && memoryEntry.Count == copyEntry.Count;
+                    }
+
+                    bibleSaveOk = countsMatch
+                        && CountDiscoveredBibles(copy) == CountDiscoveredBibles(sim);
+                }
             }
         }
 
@@ -758,7 +985,17 @@ public partial class Main
             && skillNotInShopOk
             && skillRefreshOk
             && skillSaveOk
-            && skillAutoOk;
+            && skillAutoOk
+            && bibleContentOk
+            && bibleNewGameEmpty
+            && bibleRowCount == bibleContentCount
+            && bibleHarvestOk
+            && bibleRepeatOk
+            && bibleAutoCountOk
+            && bibleProduceOk
+            && bibleCommandOk
+            && bibleFailuresOk
+            && bibleSaveOk;
 
         string report =
             "== smoke test ==\n"
@@ -833,11 +1070,67 @@ public partial class Main
             + " events=" + skillAutoEvents + " paid=" + skillAutoPaid
             + " cost=" + skillAutoCost + " offers=" + skillAutoOffers
             + " autoOk=" + skillAutoOk + "\n"
+            + "bibles: count=" + bibleContentCount + " crops=" + bibleCropEntries
+            + " rows=" + bibleRowCount + "/" + bibleContentCount
+            + " contentOk=" + bibleContentOk + " newGameEmpty=" + bibleNewGameEmpty + "\n"
+            + "bibleHarvest: plant=" + biblePlant1 + " stage=" + bibleStage
+            + " progress=" + bibleProgress + " mature=" + bibleMature + " error=" + bibleFirstError
+            + " events=" + bibleFirstEvents + " first=" + bibleFirstFlag
+            + " count=" + bibleFirstCount + " harvestOk=" + bibleHarvestOk + "\n"
+            + "bibleRepeat: plant=" + biblePlant2 + " error=" + bibleSecondError
+            + " events=" + bibleRepeatEvents + " first=" + bibleRepeatFlag
+            + " count=" + bibleRepeatCount + " repeatOk=" + bibleRepeatOk + "\n"
+            + "bibleProduce: egg=" + bibleEggCount + " milk=" + bibleMilkCount
+            + " flour=" + bibleFlourCount + " perEventOk=" + bibleAutoCountOk
+            + " produceOk=" + bibleProduceOk + "\n"
+            + "bibleCommand: cornEvents=" + bibleCornEvents + " first=" + bibleCornFlag
+            + " count=" + bibleCornCount + " commandOk=" + bibleCommandOk + "\n"
+            + "bibleFail: unknown=" + bibleUnknownCode + " zero=" + bibleZeroCode
+            + " failuresOk=" + bibleFailuresOk + " saveOk=" + bibleSaveOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
         WriteSmokeReport(report);
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private static bool TryReadBible(ISimulation simulation, int handle, out BibleEntry entry)
+    {
+        if (simulation.World.TryFind<BibleEntry>(handle, out EntityId entity))
+        {
+            entry = simulation.World.Get<BibleEntry>(entity);
+            return true;
+        }
+
+        entry = default;
+        return false;
+    }
+
+    private static int CountDiscoveredBibles(ISimulation simulation)
+    {
+        int count = 0;
+        for (int handle = 0; handle < simulation.Content.Bibles.Count; handle++)
+        {
+            if (TryReadBible(simulation, handle, out BibleEntry entry) && entry.Discovered)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static int FindEmptyPlotValue(ISimulation simulation)
+    {
+        foreach (EntityId entity in simulation.World.EntitiesWith<Soil>())
+        {
+            if (!simulation.World.Has<Crop>(entity))
+            {
+                return entity.Value;
+            }
+        }
+
+        return 0;
     }
 
     private static long GoldOf(ISimulation simulation) =>

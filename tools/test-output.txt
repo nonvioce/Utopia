@@ -1,5 +1,5 @@
 == smoke test ==
-tick=1020
+tick=2110
 startHour=9 startDaytime=True
 map=28x30 mapOk=True
 plots=64
@@ -14,20 +14,26 @@ animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=7
+noticesAdded=3 queue=14
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
 buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
 animalPick=True chicken=339 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
 plotSwitch=True
 saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
-saveDetail: tick=1020/1020 gold=760/760 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=2/2 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
+saveDetail: tick=2110/2110 gold=774/774 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=1/1 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
 shop: cost=120 animals=5->6 events=1 buyOk=True saveOk=True
 shopFail: unknown=True(code 1) insufficientGold=True penFull=True(code 64)
-request: months=1 progress=0->100 carrot=12->6 corn=4->0 gold=997720->997870 goldDelta=150 reward=150 events=1/1 acceptOk=True deliverOk=True rewardOk=True
+request: months=1 progress=0->100 carrot=22->16 corn=4->0 gold=997720->997870 goldDelta=150 reward=150 events=1/1 acceptOk=True deliverOk=True rewardOk=True
 requestFail: retry=True(code 200) unknown=True(code 1) notAccepted=True(code 202) saveOk=True
-skills: slots=3 filled=3 untilRefresh=420 bought=green_thumb price=150 gold=997870->997720 shelfOk=True buyOk=True
+skills: slots=3 filled=3 untilRefresh=770 bought=crop_tender price=120 gold=997870->997750 shelfOk=True buyOk=True
 skillsFail: already=True(code 340) unknown=True(code 1) notInShop=True(code 341) offShelf=golden_season
-skillsRefresh: cost=80 events=1 offers=3 count=0->1 refreshOk=True saveOk=True
-skillsAuto: from=1->2 events=1 paid=False cost=0 offers=3 autoOk=True
+skillsRefresh: cost=80 events=1 offers=3 count=1->2 refreshOk=True saveOk=True
+skillsAuto: from=2->3 events=1 paid=False cost=0 offers=3 autoOk=True
+bibles: count=7 crops=4 rows=7/7 contentOk=True newGameEmpty=True
+bibleHarvest: plant=True stage=3 progress=0 mature=True error=0 events=1 first=True count=1 harvestOk=True
+bibleRepeat: plant=True error=0 events=1 first=False count=2 repeatOk=True
+bibleProduce: egg=3 milk=2 flour=1 perEventOk=True produceOk=True
+bibleCommand: cornEvents=1 first=True count=2 commandOk=True
+bibleFail: unknown=1 zero=3 failuresOk=True saveOk=True
 result=PASS
