@@ -491,6 +491,10 @@ text = "道具"
 layout_mode = 2
 text = "金币 0"
 
+[node name="ItemTarget" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader"]
+layout_mode = 2
+text = "未选中地块"
+
 [node name="ItemScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel"]
 layout_mode = 2
 size_flags_vertical = 3

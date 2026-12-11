@@ -216,6 +216,8 @@ public partial class Hud : Control
         _itemPanel.Visible = false;
         _itemPanel.ItemBuyRequested += itemId => EmitSignal(SignalName.ItemBuyRequested, itemId);
         _itemPanel.ItemUseRequested += itemId => EmitSignal(SignalName.ItemUseRequested, itemId);
+        _itemPanel.ItemUseAtRequested += (itemId, plotValue) =>
+            EmitSignal(SignalName.ItemUseAtRequested, itemId, plotValue);
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
@@ -288,6 +290,7 @@ public partial class Hud : Control
         _warehouse.Bind(host);
         _warehouse.Refresh();
         BindItems(host);
+        SetItemTarget(_selectedPlot);
         RefreshItems();
         BuildSeedGrid();
         UpdateSeedButton();
@@ -353,6 +356,7 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
+        _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
         UpdateButtons();
     }
@@ -366,6 +370,7 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _selectedPlot = 0;
+        _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
         UpdateButtons();
     }
@@ -379,6 +384,7 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _selectedPlot = 0;
+        _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
         UpdateButtons();
     }
@@ -386,6 +392,7 @@ public partial class Hud : Control
     public void ClearSelection()
     {
         _selectedPlot = 0;
+        _itemPanel.SetTargetPlot(0);
         _infoPanel.Clear();
         UpdateButtons();
     }
@@ -600,6 +607,7 @@ public partial class Hud : Control
         }
         else if (mode == BottomMode.Items)
         {
+            _itemPanel.SetTargetPlot(_selectedPlot);
             _itemPanel.Refresh();
         }
     }

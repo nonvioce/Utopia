@@ -7,8 +7,8 @@ namespace Funfun.Game.UI;
 
 /// <summary>
 /// 道具面板：按内容表逐条列出道具，显示效果、说明、持有数与单价。
-/// 只读 Content.Items 与 Rules.Inventory.CountItems，按钮可用性一律取 SimHost.Validate；
-/// 买/用只发信号，实际命令由 Hud/Main 转给 SimHost。
+/// 只读 Content.Items、Rules.Inventory.CountItems 与选中地块 id，按钮可用性一律取 SimHost；
+/// 买/用/用在此地块只发信号，实际命令由 Hud/Main 转给 SimHost。
 /// </summary>
 public partial class ItemPanel : VBoxContainer
 {
@@ -17,6 +17,9 @@ public partial class ItemPanel : VBoxContainer
 
     [Signal]
     public delegate void ItemUseRequestedEventHandler(string itemId);
+
+    [Signal]
+    public delegate void ItemUseAtRequestedEventHandler(string itemId, int plotValue);
 
     private sealed class Row
     {
@@ -29,14 +32,19 @@ public partial class ItemPanel : VBoxContainer
         public Label Price = null!;
         public Button Buy = null!;
         public Button Use = null!;
+        public Button UseAt = null!;
     }
+
+    private const string NoTargetText = "未选中地块";
 
     private readonly List<Row> _rows = new();
     private Label _title = null!;
     private Label _goldLabel = null!;
+    private Label _targetLabel = null!;
     private VBoxContainer _rowBox = null!;
     private SimHost? _host;
     private long _gold;
+    private int _targetPlot;
 
     public int RowCount => _rows.Count;
 
@@ -44,7 +52,9 @@ public partial class ItemPanel : VBoxContainer
     {
         _title = GetNode<Label>("ItemHeader/ItemTitle");
         _goldLabel = GetNode<Label>("ItemHeader/ItemGold");
+        _targetLabel = GetNode<Label>("ItemHeader/ItemTarget");
         _rowBox = GetNode<VBoxContainer>("ItemScroll/ItemRows");
+        SetTargetPlot(_targetPlot);
     }
 
     public void Bind(SimHost host)
@@ -61,6 +71,26 @@ public partial class ItemPanel : VBoxContainer
         _goldLabel.Text = "金币 " + gold;
     }
 
+    /// <summary>
+    /// 同步选中地块：0 表示未选中。目标标签立即更新，按钮灰化随 Refresh 跟手；
+    /// 这里只读选中 id，不判定该地块能不能用。
+    /// </summary>
+    public void SetTargetPlot(int plotValue)
+    {
+        _targetPlot = plotValue;
+        if (_targetLabel is not null)
+        {
+            _targetLabel.Text = plotValue == 0 ? NoTargetText : "目标 #" + plotValue;
+        }
+
+        if (_host is not null)
+        {
+            Refresh();
+        }
+    }
+
+    public string TargetLabel => _targetLabel?.Text ?? string.Empty;
+
     /// <summary>HUD 主题统一入口：标题、金币、行文字与买/用按钮。</summary>
     public void ApplyStyles()
     {
@@ -70,6 +100,8 @@ public partial class ItemPanel : VBoxContainer
         _title.AddThemeFontSizeOverride("font_size", 24);
         _goldLabel.AddThemeColorOverride("font_color", text);
         _goldLabel.AddThemeFontSizeOverride("font_size", 22);
+        _targetLabel.AddThemeColorOverride("font_color", muted);
+        _targetLabel.AddThemeFontSizeOverride("font_size", 18);
 
         for (int i = 0; i < _rows.Count; i++)
         {
@@ -86,6 +118,7 @@ public partial class ItemPanel : VBoxContainer
             row.Price.AddThemeFontSizeOverride("font_size", 18);
             UiStyles.ApplyCompactButtonStyle(row.Buy);
             UiStyles.ApplyCompactButtonStyle(row.Use);
+            UiStyles.ApplyCompactButtonStyle(row.UseAt);
         }
     }
 
@@ -112,6 +145,7 @@ public partial class ItemPanel : VBoxContainer
                 row.Price.Text = string.Empty;
                 row.Buy.Disabled = true;
                 row.Use.Disabled = true;
+                row.UseAt.Disabled = true;
                 continue;
             }
 
@@ -125,12 +159,16 @@ public partial class ItemPanel : VBoxContainer
             row.Price.Text = "单价 " + definition.Price;
             row.Buy.Disabled = !_host.CanBuyItem(definition.Id);
             row.Use.Disabled = !_host.CanUseItem(definition.Id);
+            row.UseAt.Disabled = _targetPlot == 0
+                || !_host.CanUseItemAt(definition.Id, _targetPlot);
         }
     }
 
     public bool BuyEnabled(string itemId) => FindRow(itemId)?.Buy.Disabled == false;
 
     public bool UseEnabled(string itemId) => FindRow(itemId)?.Use.Disabled == false;
+
+    public bool UseAtEnabled(string itemId) => FindRow(itemId)?.UseAt.Disabled == false;
 
     public string InventoryLabel(string itemId) => FindRow(itemId)?.Hold.Text ?? string.Empty;
 
@@ -188,6 +226,7 @@ public partial class ItemPanel : VBoxContainer
             Price = MakeLabel(100, 18),
             Buy = MakeButton("买"),
             Use = MakeButton("用"),
+            UseAt = MakeButton("用在此地块", 104),
         };
         row.Description.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.Description.ClipText = true;
@@ -201,10 +240,12 @@ public partial class ItemPanel : VBoxContainer
         parent.AddChild(row.Price);
         parent.AddChild(row.Buy);
         parent.AddChild(row.Use);
+        parent.AddChild(row.UseAt);
 
         string id = itemId;
         row.Buy.Pressed += () => EmitSignal(SignalName.ItemBuyRequested, id);
         row.Use.Pressed += () => EmitSignal(SignalName.ItemUseRequested, id);
+        row.UseAt.Pressed += () => EmitSignal(SignalName.ItemUseAtRequested, id, _targetPlot);
         row.Parent = parent;
         return row;
     }
@@ -220,12 +261,12 @@ public partial class ItemPanel : VBoxContainer
         return label;
     }
 
-    private static Button MakeButton(string text)
+    private static Button MakeButton(string text, float minWidth = 64)
     {
         return new Button
         {
             Text = text,
-            CustomMinimumSize = new Vector2(64, 32),
+            CustomMinimumSize = new Vector2(minWidth, 32),
         };
     }
 

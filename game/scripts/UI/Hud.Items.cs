@@ -15,6 +15,9 @@ public partial class Hud
     [Signal]
     public delegate void ItemUseRequestedEventHandler(string itemId);
 
+    [Signal]
+    public delegate void ItemUseAtRequestedEventHandler(string itemId, int plotValue);
+
     public bool ItemPanelOpen => _itemPanel.Visible;
 
     public int ItemRowCount => _itemPanel.RowCount;
@@ -23,7 +26,14 @@ public partial class Hud
 
     public bool ItemUseEnabled(string itemId) => _itemPanel.UseEnabled(itemId);
 
+    public bool ItemUseAtEnabled(string itemId) => _itemPanel.UseAtEnabled(itemId);
+
     public string ItemInventoryLabel(string itemId) => _itemPanel.InventoryLabel(itemId);
+
+    public string ItemTargetLabel => _itemPanel.TargetLabel;
+
+    /// <summary>把世界选中地块同步给道具面板；0 = 未选中。</summary>
+    public void SetItemTarget(int plotValue) => _itemPanel.SetTargetPlot(plotValue);
 
     public void BindItems(SimHost host) => _itemPanel.Bind(host);
 
