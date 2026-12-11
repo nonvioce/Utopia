@@ -167,6 +167,9 @@ jobs:
           # 动物商店：价目、产量、已养数与购买按钮；bought 图验证买完后的计数与金币刷新。
           capture shop --demo=shop
           capture bought --demo=bought
+          # 委托面板：两条可接委托；delivered 图验证接单交付后的完成状态与金币变化。
+          capture requests --demo=requests
+          capture request-delivered --demo=request-delivered
           capture nightrain --demo=nightrain
           # 系统面板：保存后打开，验证菜单入口、槽位时间与按钮没有被裁切。
           capture system --demo=system
@@ -179,7 +182,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds building animal shop bought nightrain system; do
+          for name in main selected warehouse sold seeds building animal shop bought requests request-delivered nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -193,7 +196,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 11 screenshots are pairwise distinct"
+          echo "all 13 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
