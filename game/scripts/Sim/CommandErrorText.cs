@@ -35,6 +35,7 @@ public static class CommandErrorText
                 : "原料不够",
             CommandError.InvalidRecipe => "配方不可用",
             CommandError.RecipeLocked => "配方未解锁或加工坊正忙",
+            CommandError.NoFreeCell => "没有可用空地",
             CommandError.NoAnimals => "没有这种动物的存栏",
             CommandError.FeedNotConfigured => "这种动物不需要喂食",
             CommandError.MissingFeed => result.Required > 0

@@ -33,35 +33,57 @@ public partial class AnimalLayerView : Node
         _sim = sim;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
+        Sync();
+    }
 
-        foreach (EntityId entity in sim.World.EntitiesWith<Animal, GridPosition>())
+    /// <summary>运行期新增动物（例如商店购买）后立即补节点，不等 20 tick 对账。</summary>
+    public void Refresh() => Sync();
+
+    /// <summary>只补当前世界里还没有节点的动物；读档重建仍走 Clear + Bind。</summary>
+    private void Sync()
+    {
+        if (_sim is null)
         {
-            Animal animal = sim.World.Get<Animal>(entity);
-            GridPosition at = sim.World.Get<GridPosition>(entity);
-            if (!sim.Content.Animals.Contains(animal.AnimalHandle))
-            {
-                continue;
-            }
-
-            AnimalDef definition = sim.Content.Animals[animal.AnimalHandle];
-            ResourceCatalog assets = ResourceCatalog.Instance;
-            bool cow = definition.Id == "cow";
-            ActorView view = Acquire();
-            view.ConfigureIdle(
-                assets.AnimalTexture(definition.Id),
-                assets.AnimalFrameSize(definition.Id),
-                baselinePx: assets.AnimalBaselinePx(definition.Id),
-                idleRow: 0,
-                idleFrameCount: 2,
-                scale: WorldMetrics.Scale,
-                minInterval: 1.1f,
-                maxInterval: 2.6f,
-                shadowRadiusX: cow ? 22f : 12f,
-                shadowRadiusY: cow ? 7f : 4f,
-                seed: entity.Value);
-            view.SetTarget(CellCenter(at), instant: true);
-            _views[entity.Value] = view;
+            return;
         }
+
+        foreach (EntityId entity in _sim.World.EntitiesWith<Animal, GridPosition>())
+        {
+            if (!_views.ContainsKey(entity.Value))
+            {
+                CreateView(entity);
+            }
+        }
+    }
+
+    private void CreateView(EntityId entity)
+    {
+        ISimulation sim = _sim!;
+        Animal animal = sim.World.Get<Animal>(entity);
+        if (!sim.Content.Animals.Contains(animal.AnimalHandle))
+        {
+            return;
+        }
+
+        GridPosition at = sim.World.Get<GridPosition>(entity);
+        AnimalDef definition = sim.Content.Animals[animal.AnimalHandle];
+        ResourceCatalog assets = ResourceCatalog.Instance;
+        bool cow = definition.Id == "cow";
+        ActorView view = Acquire();
+        view.ConfigureIdle(
+            assets.AnimalTexture(definition.Id),
+            assets.AnimalFrameSize(definition.Id),
+            baselinePx: assets.AnimalBaselinePx(definition.Id),
+            idleRow: 0,
+            idleFrameCount: 2,
+            scale: WorldMetrics.Scale,
+            minInterval: 1.1f,
+            maxInterval: 2.6f,
+            shadowRadiusX: cow ? 22f : 12f,
+            shadowRadiusY: cow ? 7f : 4f,
+            seed: entity.Value);
+        view.SetTarget(CellCenter(at), instant: true);
+        _views[entity.Value] = view;
     }
 
     /// <summary>读档重建时归还动物节点到对象池，并清空实体映射。</summary>

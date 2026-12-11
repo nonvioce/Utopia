@@ -81,6 +81,9 @@ public partial class SimHost : Node
     public delegate void AnimalsFedEventHandler(int animalHandle, int animals, int feedUnits);
 
     [Signal]
+    public delegate void AnimalBoughtEventHandler(int animalValue, int animalHandle);
+
+    [Signal]
     public delegate void NoticeEventHandler(string text);
 
     [Signal]
@@ -146,9 +149,14 @@ public partial class SimHost : Node
     public bool TryFeedAnimals(string animalId) =>
         Run(new FeedAnimals(animalId));
 
+    public bool TryBuyAnimal(string animalId) =>
+        Run(new BuyAnimal(animalId));
+
     public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
 
     public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
+
+    public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
 
     public bool CanPlant(int plotValue, string cropId) => Can(new PlantCrop(new EntityId(plotValue), cropId));
 
@@ -326,6 +334,11 @@ public partial class SimHost : Node
                         + fed.FeedUnits + " " + FeedName(fed.AnimalHandle));
                     break;
 
+                case Funfun.Sim.Events.AnimalBought bought:
+                    EmitSignal(SignalName.AnimalBought, bought.Animal.Value, bought.AnimalHandle);
+                    EmitSignal(SignalName.Notice, "买入 " + AnimalName(bought.AnimalHandle));
+                    break;
+
                 case Funfun.Sim.Events.DisasterStarted disaster:
                     EmitSignal(SignalName.Notice, "灾害清除了 " + disaster.KilledCrops + " 株作物");
                     break;
@@ -346,6 +359,13 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Crops.Contains(cropHandle)
             ? _sim.Content.Crops[cropHandle].Name
             : "作物";
+    }
+
+    private string AnimalName(int animalHandle)
+    {
+        return _sim is not null && _sim.Content.Animals.Contains(animalHandle)
+            ? _sim.Content.Animals[animalHandle].Name
+            : "动物";
     }
 
     private string FeedName(int animalHandle)

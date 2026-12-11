@@ -297,6 +297,9 @@ public partial class WorldRoot : Node2D
     /// <summary>加工作业新增/完成时立即重算建筑→作业映射，进度条不用等低频对账。</summary>
     public void RefreshJobs() => _buildings.RefreshJobs();
 
+    /// <summary>动物实体增减（商店购买等）后立即补齐节点，不等 20 tick 对账。</summary>
+    public void RefreshAnimals() => _animals.Refresh();
+
     public void OnVisitorArrived(int visitorId) => _visitors.OnVisitorArrived(visitorId);
 
     public void OnVisitorDeparted(int visitorId) => _visitors.OnVisitorDeparted(visitorId);
