@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -111,6 +111,24 @@ public partial class Main
             case "seeds":
                 AdvanceToDaytime(sim);
                 _hud.OpenSeeds();
+                return;
+
+            case "items":
+                // 道具面板：6 条内容、持有数与单价都来自内容表与 Rules。
+                AdvanceToDaytime(sim);
+                _hud.OpenItems();
+                return;
+
+            case "item-used":
+                // 买一件再全田用一件：等「已买」飘字过去，让「使用 洒水壶（N 块地）」
+                // 成为画面主提示，同时金币与持有数已变化。
+                AdvanceToDaytime(sim);
+                _hud.OpenItems();
+                _simHost.TryBuyItem("watering_can");
+                _shotFramesLeft = -1;
+                await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
+                _simHost.TryUseItem("watering_can");
+                _shotFramesLeft = 30;
                 return;
 
             case "system":
@@ -255,7 +273,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / nightrain / system）");
                 return;
         }
     }
@@ -596,6 +614,94 @@ public partial class Main
             ok = false;
         }
 
+        // 道具面板：第 4 个 tab 与 6 行道具必须落在 258 高的 PanelBody 内；
+        // 每行的「买」「用」按钮不能越出面板，4 个 tab 矩形互不重叠。
+        _hud.OpenItems();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control panelBodyForItems = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
+        Control itemPanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel");
+        Control itemRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemScroll/ItemRows");
+        Rect2 itemRect = itemPanel.GetGlobalRect();
+        float panelBodyBottomForItems = panelBodyForItems.GlobalPosition.Y + panelBodyForItems.Size.Y;
+        bool itemsFit = itemPanel.Visible
+            && itemRect.Size.Y > 0f
+            && itemRect.End.Y <= panelBodyBottomForItems + 0.5f
+            && _hud.ItemRowCount == sim.Content.Items.Count;
+        bool itemButtonsInside = itemPanel.Visible;
+        int itemButtonsSeen = 0;
+        string itemButtonsDetail = string.Empty;
+        foreach (Node rowNode in itemRows.GetChildren())
+        {
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button button)
+                {
+                    continue;
+                }
+
+                itemButtonsSeen++;
+                Rect2 buttonRect = button.GetGlobalRect();
+                bool inside = buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= itemRect.Position.X - 0.5f
+                    && buttonRect.Position.Y >= itemRect.Position.Y - 0.5f
+                    && buttonRect.End.X <= itemRect.End.X + 0.5f
+                    && buttonRect.End.Y <= itemRect.End.Y + 0.5f;
+                if (!inside && itemButtonsDetail.Length == 0)
+                {
+                    itemButtonsDetail = button.Text + "@"
+                        + buttonRect.Position.X.ToString("0.0") + ","
+                        + buttonRect.Position.Y.ToString("0.0") + " "
+                        + buttonRect.Size.X.ToString("0.0") + "x"
+                        + buttonRect.Size.Y.ToString("0.0");
+                }
+
+                itemButtonsInside &= inside;
+            }
+        }
+
+        Control tabsRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/TabsRow");
+        Rect2 tabsRect = tabsRow.GetGlobalRect();
+        Control[] tabButtons =
+        {
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ActionTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/SeedTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ItemTab"),
+        };
+        bool tabsInside = true;
+        var tabRects = new Rect2[tabButtons.Length];
+        for (int i = 0; i < tabButtons.Length; i++)
+        {
+            tabRects[i] = tabButtons[i].GetGlobalRect();
+            tabsInside &= tabRects[i].Size.X > 0f
+                && tabRects[i].Size.Y > 0f
+                && tabRects[i].Position.X >= tabsRect.Position.X - 0.5f
+                && tabRects[i].Position.Y >= tabsRect.Position.Y - 0.5f
+                && tabRects[i].End.X <= tabsRect.End.X + 0.5f
+                && tabRects[i].End.Y <= tabsRect.End.Y + 0.5f;
+        }
+
+        for (int i = 0; i < tabRects.Length; i++)
+        {
+            for (int j = i + 1; j < tabRects.Length; j++)
+            {
+                tabsInside &= !tabRects[i].Intersects(tabRects[j]);
+            }
+        }
+
+        _hud.OpenActions();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!itemsFit || !itemButtonsInside || !tabsInside)
+        {
+            ok = false;
+        }
+
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
         float coveredHeight = _world.WorldRect.Size.Y * zoom;
@@ -648,6 +754,16 @@ public partial class Main
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
             + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
+            + " items_fits=" + itemsFit
+            + " item_rect=" + itemRect.Position.X.ToString("0.0") + "," + itemRect.Position.Y.ToString("0.0")
+            + " " + itemRect.Size.X.ToString("0.0") + "x" + itemRect.Size.Y.ToString("0.0")
+            + " item_bottom=" + itemRect.End.Y.ToString("0.0")
+            + " panel_body_bottom=" + panelBodyBottomForItems.ToString("0.0")
+            + " item_rows=" + _hud.ItemRowCount + "/" + sim.Content.Items.Count
+            + " item_buttons_inside=" + itemButtonsInside
+            + " item_buttons_seen=" + itemButtonsSeen
+            + " item_bad=" + itemButtonsDetail
+            + " tabs_inside=" + tabsInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -670,6 +786,8 @@ public partial class Main
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
         sample.Append("图鉴已发现未发现？？？新图鉴");
+        sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
+        sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
 
