@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|shop|bought|requests|request-delivered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -56,7 +56,7 @@ public partial class Main
     }
 
     /// <summary>截图专用演示状态：只做选中/快进/相机聚焦，不重算任何规则数值。</summary>
-    private void ApplyDemoMode(ISimulation sim)
+    private async void ApplyDemoMode(ISimulation sim)
     {
         switch (_demoMode)
         {
@@ -159,6 +159,23 @@ public partial class Main
                 _simHost.TryBuyAnimal("chicken");
                 return;
 
+            case "requests":
+                // 委托面板：两条开局可接委托，需求、期限与奖励都来自内容表。
+                AdvanceToDaytime(sim);
+                _hud.OpenRequests();
+                return;
+
+            case "request-delivered":
+                // 接单 → 等接单飘字过去 → 一键交付：截图里能看到完成状态、金币变化与完成飘字。
+                AdvanceToDaytime(sim);
+                _hud.OpenRequests();
+                _simHost.TryAcceptRequest("carrot_order");
+                _shotFramesLeft = -1;
+                await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
+                _simHost.TryDeliverRequestAll("carrot_order");
+                _shotFramesLeft = 30;
+                return;
+
             case "animal":
                 // 先推进到鸡第一次产出之后（FeedCycles=0），截图显示饥饿状态与喂食按钮。
                 AdvanceToDaytime(sim);
@@ -185,7 +202,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / shop / bought / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / shop / bought / requests / request-delivered / nightrain / system）");
                 return;
         }
     }
@@ -460,6 +477,21 @@ public partial class Main
             ok = false;
         }
 
+        // 委托面板：与商店同一停靠位，行数必须与 Content.Requests 一致。
+        _hud.OpenRequests();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control requestPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/RequestPanel");
+        Rect2 requestRect = requestPanel.GetGlobalRect();
+        bool requestsFit = requestPanel.Visible
+            && requestRect.Size.Y > 0f
+            && requestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.RequestRowCount == sim.Content.Requests.Count;
+        _hud.CloseRequests();
+        if (!requestsFit)
+        {
+            ok = false;
+        }
+
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
         float coveredHeight = _world.WorldRect.Size.Y * zoom;
@@ -496,6 +528,11 @@ public partial class Main
             + " shop_bottom=" + shopRect.End.Y.ToString("0.0")
             + " action_top=" + actionBar.GlobalPosition.Y.ToString("0.0")
             + " shop_rows=" + _hud.ShopRowCount + "/" + sim.Content.Animals.Count
+            + " requests_fits=" + requestsFit
+            + " request_rect=" + requestRect.Position.X.ToString("0.0") + "," + requestRect.Position.Y.ToString("0.0")
+            + " " + requestRect.Size.X.ToString("0.0") + "x" + requestRect.Size.Y.ToString("0.0")
+            + " request_bottom=" + requestRect.End.Y.ToString("0.0")
+            + " request_rows=" + _hud.RequestRowCount + "/" + sim.Content.Requests.Count
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -515,6 +552,7 @@ public partial class Main
         sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取");
         sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
         sample.Append("商店购买已养价入");
+        sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
 
