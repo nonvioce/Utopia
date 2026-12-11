@@ -17,8 +17,8 @@ barnSlots=7
 noticesAdded=3 queue=7
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
-buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True
-animalPick=True chicken=339 panel=True feed=True hungry=3->0 cycles=0->1
+buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
+animalPick=True chicken=339 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
 plotSwitch=True
 saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
 saveDetail: tick=1020/1020 gold=760/760 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=2/2 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
