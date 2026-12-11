@@ -21,6 +21,13 @@ public sealed class DevSimulation : ISimulation
     private const int FeedCyclesPerFeed = 1;
     private const long ProgressPerTick = RuleUnits.ProgressPerTick / StageTicks;
 
+    // 畜栏范围与 BuildAnimals 的摆位一致：x=1..5、y=22..26。
+    // 空位查找只服务 dev 假模拟器，正式模拟层有自己的畜栏规则。
+    private const int PenLeft = 1;
+    private const int PenRight = 5;
+    private const int PenTop = 22;
+    private const int PenBottom = 26;
+
     private sealed class WorkerAgent
     {
         public EntityId Entity;
@@ -212,6 +219,9 @@ public sealed class DevSimulation : ISimulation
             case FeedAnimals feed:
                 return Feed(feed);
 
+            case BuyAnimal buy:
+                return Buy(buy);
+
             case SetSpeed setSpeed:
                 _speed = setSpeed.Speed;
                 Emit(new SpeedChanged(_tick, ++_seq, _speed));
@@ -327,6 +337,9 @@ public sealed class DevSimulation : ISimulation
             case FeedAnimals feed:
                 return ValidateFeed(feed);
 
+            case BuyAnimal buy:
+                return ValidateBuyAnimal(buy);
+
             case SetSpeed setSpeed:
                 return _content.Time.SpeedMultipliers.Contains(setSpeed.Speed)
                     ? CommandResult.Ok()
@@ -416,6 +429,26 @@ public sealed class DevSimulation : ISimulation
         }
 
         return CommandResult.Ok(amount: count);
+    }
+
+    private CommandResult ValidateBuyAnimal(BuyAnimal buy)
+    {
+        if (!_content.Animals.TryGet(buy.AnimalId, out AnimalDef animal, out _))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (_gold < animal.BuyCost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, animal.BuyCost - _gold);
+        }
+
+        if (!TryFindPenCell(out _))
+        {
+            return CommandResult.Fail(CommandError.NoFreeCell);
+        }
+
+        return CommandResult.Ok(-animal.BuyCost);
     }
 
     public IReadOnlyList<ISimEvent> DrainEvents()
@@ -1724,6 +1757,77 @@ public sealed class DevSimulation : ISimulation
         AddToBarn(def.FeedCrop, -(int)feedUnits);
         Emit(new AnimalsFed(_tick, ++_seq, handle, count, (int)feedUnits));
         return CommandResult.Ok(amount: count);
+    }
+
+    /// <summary>
+    /// 买一头动物：扣买入价，在畜栏空地新建实体，事件交给表现层刷新。
+    /// 初始化口径与 <see cref="BuildAnimals"/> 一致。
+    /// </summary>
+    private CommandResult Buy(BuyAnimal buy)
+    {
+        _content.Animals.TryGet(buy.AnimalId, out AnimalDef animal, out int handle);
+        if (!TryFindPenCell(out GridPoint cell))
+        {
+            return CommandResult.Fail(CommandError.NoFreeCell);
+        }
+
+        SetGold(_gold - animal.BuyCost);
+        int entity = _world.Create();
+        _world.Add(entity, new Animal
+        {
+            AnimalHandle = handle,
+            FeedCycles = 1,
+            MatureTick = _tick,
+            NextProduceTick = _tick + animal.ProduceTicks,
+        });
+        _world.Add(entity, new GridPosition { X = cell.X, Y = cell.Y });
+        Emit(new AnimalBought(_tick, ++_seq, new EntityId(entity), handle));
+        return CommandResult.Ok(-animal.BuyCost, new EntityId(entity));
+    }
+
+    /// <summary>在畜栏范围里按「先 y 后 x」找第一块没被动物或建筑占用的格子。</summary>
+    private bool TryFindPenCell(out GridPoint cell)
+    {
+        var occupied = new HashSet<(int X, int Y)>();
+        foreach (EntityId entity in _world.EntitiesWith<Animal, GridPosition>())
+        {
+            GridPosition at = _world.Get<GridPosition>(entity);
+            occupied.Add((at.X, at.Y));
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = _world.Get<Building>(entity);
+            if (!_content.Buildings.Contains(building.BuildingHandle))
+            {
+                continue;
+            }
+
+            BuildingDef definition = _content.Buildings[building.BuildingHandle];
+            GridPosition at = _world.Get<GridPosition>(entity);
+            for (int y = at.Y; y < at.Y + definition.HeightCells; y++)
+            {
+                for (int x = at.X; x < at.X + definition.WidthCells; x++)
+                {
+                    occupied.Add((x, y));
+                }
+            }
+        }
+
+        for (int y = PenTop; y <= PenBottom; y++)
+        {
+            for (int x = PenLeft; x <= PenRight; x++)
+            {
+                if (!occupied.Contains((x, y)))
+                {
+                    cell = new GridPoint(x, y);
+                    return true;
+                }
+            }
+        }
+
+        cell = default;
+        return false;
     }
 
     private int CountAnimals(int handle)
