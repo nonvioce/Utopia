@@ -316,6 +316,9 @@ public sealed class DevSimulation : ISimulation
             case DeliverRequestAll deliver:
                 return DeliverAll(deliver);
 
+            case DeliverRequest deliver:
+                return DeliverOne(deliver);
+
             case SetSpeed setSpeed:
                 _speed = setSpeed.Speed;
                 Emit(new SpeedChanged(_tick, ++_seq, _speed));
@@ -461,9 +464,8 @@ public sealed class DevSimulation : ISimulation
             case DeliverRequestAll deliver:
                 return ValidateDeliverRequestAll(deliver);
 
-            case DeliverRequest:
-                // 单项交付留给待办：本批只做「一键交齐」；不静默成功。
-                return CommandResult.Fail(CommandError.UnknownContent);
+            case DeliverRequest deliver:
+                return ValidateDeliverRequest(deliver);
 
             case SetSpeed setSpeed:
                 return _content.Time.SpeedMultipliers.Contains(setSpeed.Speed)
@@ -795,6 +797,101 @@ public sealed class DevSimulation : ISimulation
         }
 
         return CommandResult.Ok(reward, default, total);
+    }
+
+    /// <summary>
+    /// 单项交付的校验：只处理「已接委托里的某一种作物」，数量超需求时截断到剩余量。
+    /// 与一键交齐共用 RequestRuntime.Delivered / StockOf / IsRequestSatisfied，不新增数值。
+    /// </summary>
+    private CommandResult ValidateDeliverRequest(DeliverRequest deliver)
+    {
+        if (!_content.Requests.TryGet(deliver.RequestId, out RequestDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (deliver.Units <= 0)
+        {
+            return CommandResult.Fail(CommandError.InvalidArgument);
+        }
+
+        RequestRuntime runtime = _requests[handle];
+        if (runtime.Phase == RequestPhase.Finished)
+        {
+            return CommandResult.Fail(CommandError.NothingToDeliver);
+        }
+
+        if (runtime.Phase != RequestPhase.Accepted)
+        {
+            return CommandResult.Fail(CommandError.RequestNotAccepted);
+        }
+
+        if (!TryFindRequirement(def, deliver.CropId, out RequestRequirementDef requirement)
+            || !_content.Crops.TryGetHandle(deliver.CropId, out int cropHandle))
+        {
+            return CommandResult.Fail(CommandError.CropNotRequested);
+        }
+
+        int delivered = runtime.Delivered.TryGetValue(cropHandle, out int units) ? units : 0;
+        int remaining = Math.Max(0, requirement.Units - delivered);
+        if (remaining == 0)
+        {
+            return CommandResult.Fail(CommandError.NothingToDeliver);
+        }
+
+        int handIn = Math.Min(deliver.Units, remaining);
+        int stock = StockOf(deliver.CropId);
+        if (stock < handIn)
+        {
+            return CommandResult.Fail(CommandError.NotEnoughStock, handIn - stock);
+        }
+
+        return CommandResult.Ok(amount: handIn);
+    }
+
+    /// <summary>只交这一种作物的指定数量；交齐全部需求时沿用一键交齐的结算路径。</summary>
+    private CommandResult DeliverOne(DeliverRequest deliver)
+    {
+        _content.Requests.TryGet(deliver.RequestId, out RequestDef def, out int handle);
+        _content.Crops.TryGetHandle(deliver.CropId, out int cropHandle);
+        RequestRuntime runtime = _requests[handle];
+        int delivered = runtime.Delivered.TryGetValue(cropHandle, out int units) ? units : 0;
+        TryFindRequirement(def, deliver.CropId, out RequestRequirementDef requirement);
+        int remaining = Math.Max(0, requirement.Units - delivered);
+        int handIn = Math.Min(deliver.Units, remaining);
+
+        AddToBarn(deliver.CropId, -handIn);
+        runtime.Delivered[cropHandle] = delivered + handIn;
+        Emit(new RequestDelivered(_tick, ++_seq, handle, cropHandle, handIn));
+
+        long reward = 0;
+        if (IsRequestSatisfied(def, runtime))
+        {
+            runtime.Phase = RequestPhase.Finished;
+            reward = def.RewardGold;
+            SetGold(_gold + reward);
+            Emit(new RequestCompleted(_tick, ++_seq, handle, reward));
+        }
+
+        return CommandResult.Ok(reward, default, handIn);
+    }
+
+    private static bool TryFindRequirement(
+        RequestDef def,
+        string cropId,
+        out RequestRequirementDef requirement)
+    {
+        for (int i = 0; i < def.Requirements.Count; i++)
+        {
+            if (string.Equals(def.Requirements[i].Crop, cropId, StringComparison.Ordinal))
+            {
+                requirement = def.Requirements[i];
+                return true;
+            }
+        }
+
+        requirement = null;
+        return false;
     }
 
     private bool IsRequestSatisfied(RequestDef def, RequestRuntime runtime)
