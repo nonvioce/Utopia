@@ -50,6 +50,15 @@ public sealed class DevSimulation : ISimulation
         public int Index;
     }
 
+    /// <summary>dev 委托运行时：阶段、截止 tick 与「作物句柄 → 已交数」。</summary>
+    private sealed class RequestRuntime
+    {
+        public RequestPhase Phase;
+        public long AcceptedTick;
+        public long DeadlineTick;
+        public readonly Dictionary<int, int> Delivered = new();
+    }
+
     private readonly DevWorld _world = new();
     private readonly List<ISimEvent> _events = new();
     private readonly List<int> _plotIds = new();
@@ -59,6 +68,7 @@ public sealed class DevSimulation : ISimulation
     private readonly List<EntityId> _jobs = new();
     private readonly List<WorkerAgent> _workers = new();
     private readonly List<VisitorAgent> _visitors = new();
+    private readonly List<RequestRuntime> _requests = new();
     private readonly DevContent _content;
     private readonly DevCalendar _calendar;
     private readonly DevRules _rules;
@@ -86,7 +96,25 @@ public sealed class DevSimulation : ISimulation
         // dev 新档从白天 09:00 开始：首屏不是夜晚，也不影响正式模拟层口径。
         _tick = NewGameStartTick(content.Time);
         _nextVisitorSpawnTick = _tick + 240;
+        InitializeRequests();
         BuildWorld(content.NewGame.Gold);
+    }
+
+    /// <summary>按内容表重建委托运行时；开局可接的进入 Available，其余先 Hidden。</summary>
+    private void InitializeRequests()
+    {
+        _requests.Clear();
+        long monthIndex = _calendar.MonthIndex(_tick);
+        for (int i = 0; i < _content.Requests.Count; i++)
+        {
+            RequestDef def = _content.Requests[i];
+            bool available = def.AvailableAtStart
+                || (def.AvailableMonth > 0 && monthIndex >= def.AvailableMonth);
+            _requests.Add(new RequestRuntime
+            {
+                Phase = available ? RequestPhase.Available : RequestPhase.Hidden,
+            });
+        }
     }
 
     private static long NewGameStartTick(TimeDef time)
@@ -104,6 +132,28 @@ public sealed class DevSimulation : ISimulation
     internal long Gold => _gold;
 
     internal int WorkerCount => _workers.Count;
+
+    internal RequestPhase RequestPhaseOf(int requestHandle) =>
+        requestHandle >= 0 && requestHandle < _requests.Count
+            ? _requests[requestHandle].Phase
+            : RequestPhase.Hidden;
+
+    internal long RequestDeadlineTick(int requestHandle) =>
+        requestHandle >= 0 && requestHandle < _requests.Count
+            ? _requests[requestHandle].DeadlineTick
+            : 0;
+
+    internal int RequestDeliveredUnits(int requestHandle, int cropHandle)
+    {
+        if (requestHandle < 0 || requestHandle >= _requests.Count)
+        {
+            return 0;
+        }
+
+        return _requests[requestHandle].Delivered.TryGetValue(cropHandle, out int delivered)
+            ? delivered
+            : 0;
+    }
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
@@ -221,6 +271,12 @@ public sealed class DevSimulation : ISimulation
 
             case BuyAnimal buy:
                 return Buy(buy);
+
+            case AcceptRequest accept:
+                return Accept(accept);
+
+            case DeliverRequestAll deliver:
+                return DeliverAll(deliver);
 
             case SetSpeed setSpeed:
                 _speed = setSpeed.Speed;
@@ -340,6 +396,16 @@ public sealed class DevSimulation : ISimulation
             case BuyAnimal buy:
                 return ValidateBuyAnimal(buy);
 
+            case AcceptRequest accept:
+                return ValidateAcceptRequest(accept);
+
+            case DeliverRequestAll deliver:
+                return ValidateDeliverRequestAll(deliver);
+
+            case DeliverRequest:
+                // 单项交付留给待办：本批只做「一键交齐」；不静默成功。
+                return CommandResult.Fail(CommandError.UnknownContent);
+
             case SetSpeed setSpeed:
                 return _content.Time.SpeedMultipliers.Contains(setSpeed.Speed)
                     ? CommandResult.Ok()
@@ -449,6 +515,138 @@ public sealed class DevSimulation : ISimulation
         }
 
         return CommandResult.Ok(-animal.BuyCost);
+    }
+
+    private CommandResult ValidateAcceptRequest(AcceptRequest accept)
+    {
+        if (!_content.Requests.TryGet(accept.RequestId, out _, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        RequestRuntime runtime = _requests[handle];
+        if (runtime.Phase != RequestPhase.Available)
+        {
+            // 已接、已完成、已过期、未上架都归为「当前不可接」。
+            return CommandResult.Fail(CommandError.RequestNotAvailable);
+        }
+
+        return CommandResult.Ok();
+    }
+
+    private CommandResult ValidateDeliverRequestAll(DeliverRequestAll deliver)
+    {
+        if (!_content.Requests.TryGet(deliver.RequestId, out RequestDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        RequestRuntime runtime = _requests[handle];
+        if (runtime.Phase == RequestPhase.Finished)
+        {
+            return CommandResult.Fail(CommandError.NothingToDeliver);
+        }
+
+        if (runtime.Phase != RequestPhase.Accepted)
+        {
+            return CommandResult.Fail(CommandError.RequestNotAccepted);
+        }
+
+        int deliverable = DeliverableUnits(def, runtime);
+        return deliverable > 0
+            ? CommandResult.Ok(amount: deliverable)
+            : CommandResult.Fail(CommandError.NothingToDeliver);
+    }
+
+    /// <summary>当前仓库里能交出的总量：逐项取「还差多少」与库存的较小值。</summary>
+    private int DeliverableUnits(RequestDef def, RequestRuntime runtime)
+    {
+        int total = 0;
+        for (int i = 0; i < def.Requirements.Count; i++)
+        {
+            RequestRequirementDef requirement = def.Requirements[i];
+            if (!_content.Crops.TryGetHandle(requirement.Crop, out int cropHandle))
+            {
+                continue;
+            }
+
+            int delivered = runtime.Delivered.TryGetValue(cropHandle, out int units) ? units : 0;
+            int remaining = Math.Max(0, requirement.Units - delivered);
+            total += Math.Min(remaining, StockOf(requirement.Crop));
+        }
+
+        return total;
+    }
+
+    private CommandResult Accept(AcceptRequest accept)
+    {
+        _content.Requests.TryGet(accept.RequestId, out RequestDef def, out int handle);
+        RequestRuntime runtime = _requests[handle];
+        runtime.Phase = RequestPhase.Accepted;
+        runtime.AcceptedTick = _tick;
+        runtime.DeadlineTick = _tick + (long)Math.Max(0, def.Months) * _calendar.TicksPerMonth;
+        runtime.Delivered.Clear();
+        Emit(new RequestAccepted(_tick, ++_seq, handle, runtime.DeadlineTick));
+        return CommandResult.Ok(amount: def.Months);
+    }
+
+    private CommandResult DeliverAll(DeliverRequestAll deliver)
+    {
+        _content.Requests.TryGet(deliver.RequestId, out RequestDef def, out int handle);
+        RequestRuntime runtime = _requests[handle];
+        int total = 0;
+        for (int i = 0; i < def.Requirements.Count; i++)
+        {
+            RequestRequirementDef requirement = def.Requirements[i];
+            if (!_content.Crops.TryGetHandle(requirement.Crop, out int cropHandle))
+            {
+                continue;
+            }
+
+            int delivered = runtime.Delivered.TryGetValue(cropHandle, out int units) ? units : 0;
+            int remaining = Math.Max(0, requirement.Units - delivered);
+            int handIn = Math.Min(remaining, StockOf(requirement.Crop));
+            if (handIn <= 0)
+            {
+                continue;
+            }
+
+            AddToBarn(requirement.Crop, -handIn);
+            runtime.Delivered[cropHandle] = delivered + handIn;
+            total += handIn;
+            Emit(new RequestDelivered(_tick, ++_seq, handle, cropHandle, handIn));
+        }
+
+        long reward = 0;
+        if (IsRequestSatisfied(def, runtime))
+        {
+            runtime.Phase = RequestPhase.Finished;
+            reward = def.RewardGold;
+            SetGold(_gold + reward);
+            Emit(new RequestCompleted(_tick, ++_seq, handle, reward));
+        }
+
+        return CommandResult.Ok(reward, default, total);
+    }
+
+    private bool IsRequestSatisfied(RequestDef def, RequestRuntime runtime)
+    {
+        for (int i = 0; i < def.Requirements.Count; i++)
+        {
+            RequestRequirementDef requirement = def.Requirements[i];
+            if (!_content.Crops.TryGetHandle(requirement.Crop, out int cropHandle))
+            {
+                return false;
+            }
+
+            int delivered = runtime.Delivered.TryGetValue(cropHandle, out int units) ? units : 0;
+            if (delivered < requirement.Units)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public IReadOnlyList<ISimEvent> DrainEvents()
@@ -713,6 +911,37 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        // 只存非初始阶段的委托：Available/Hidden 可由内容表与日历重新推导。
+        for (int i = 0; i < _requests.Count; i++)
+        {
+            RequestRuntime runtime = _requests[i];
+            if (runtime.Phase is RequestPhase.Available or RequestPhase.Hidden)
+            {
+                continue;
+            }
+
+            var saved = new DevRequestSave
+            {
+                Id = _content.Requests[i].Id,
+                Phase = (int)runtime.Phase,
+                AcceptedTick = runtime.AcceptedTick,
+                DeadlineTick = runtime.DeadlineTick,
+            };
+            foreach (KeyValuePair<int, int> pair in runtime.Delivered)
+            {
+                if (_content.Crops.Contains(pair.Key))
+                {
+                    saved.Requirements.Add(new DevRequestRequirementSave
+                    {
+                        CropId = _content.Crops[pair.Key].Id,
+                        Delivered = pair.Value,
+                    });
+                }
+            }
+
+            body.Requests.Add(saved);
+        }
+
         return body;
     }
 
@@ -752,6 +981,29 @@ public sealed class DevSimulation : ISimulation
         _jobs.Clear();
         _workers.Clear();
         _visitors.Clear();
+
+        InitializeRequests();
+        foreach (DevRequestSave save in body.Requests)
+        {
+            if (!_content.Requests.TryGetHandle(save.Id, out int requestHandle))
+            {
+                continue;
+            }
+
+            RequestRuntime runtime = _requests[requestHandle];
+            runtime.Phase = (RequestPhase)save.Phase;
+            runtime.AcceptedTick = save.AcceptedTick;
+            runtime.DeadlineTick = save.DeadlineTick;
+            runtime.Delivered.Clear();
+            for (int i = 0; i < save.Requirements.Count; i++)
+            {
+                DevRequestRequirementSave requirement = save.Requirements[i];
+                if (_content.Crops.TryGetHandle(requirement.CropId, out int cropHandle))
+                {
+                    runtime.Delivered[cropHandle] = requirement.Delivered;
+                }
+            }
+        }
 
         // 地块实体保持稳定 id：先全部回到空地，再按存档覆盖。
         for (int i = 0; i < _plotIds.Count; i++)
@@ -1065,6 +1317,33 @@ public sealed class DevSimulation : ISimulation
             {
                 message = "存档游客商品 " + goods + " 不在当前内容表里。";
                 return SaveError.IncompatibleContent;
+            }
+        }
+
+        for (int i = 0; i < body.Requests.Count; i++)
+        {
+            DevRequestSave request = body.Requests[i];
+            if (!_content.Requests.TryGetHandle(request.Id, out _))
+            {
+                message = "存档委托 " + request.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (request.Phase is < (int)RequestPhase.Hidden or > (int)RequestPhase.Expired)
+            {
+                message = "存档委托 " + request.Id + " 的阶段不合法。";
+                return SaveError.Malformed;
+            }
+
+            for (int r = 0; r < request.Requirements.Count; r++)
+            {
+                DevRequestRequirementSave requirement = request.Requirements[r];
+                if (!_content.Crops.TryGetHandle(requirement.CropId, out _)
+                    || requirement.Delivered < 0)
+                {
+                    message = "存档委托需求 " + requirement.CropId + " 不合法。";
+                    return SaveError.IncompatibleContent;
+                }
             }
         }
 
@@ -1444,6 +1723,44 @@ public sealed class DevSimulation : ISimulation
         AdvanceVisitors();
         ProduceAnimals();
         AdvanceFactory();
+        ExpireRequests();
+
+        if (_tick % Calendar.TicksPerMonth == 0)
+        {
+            RefreshRequestAvailability();
+        }
+    }
+
+    /// <summary>已接委托超过截止 tick 时置为过期并移除出「已接」集合（dev 用阶段表达）。</summary>
+    private void ExpireRequests()
+    {
+        for (int i = 0; i < _requests.Count; i++)
+        {
+            RequestRuntime runtime = _requests[i];
+            if (runtime.Phase == RequestPhase.Accepted && _tick >= runtime.DeadlineTick)
+            {
+                runtime.Phase = RequestPhase.Expired;
+                Emit(new RequestExpired(_tick, ++_seq, i));
+            }
+        }
+    }
+
+    /// <summary>到上架月份的隐藏委托转为可接；只服务 dev 的 AvailableMonth 口径。</summary>
+    private void RefreshRequestAvailability()
+    {
+        long monthIndex = _calendar.MonthIndex(_tick);
+        for (int i = 0; i < _content.Requests.Count; i++)
+        {
+            RequestDef def = _content.Requests[i];
+            RequestRuntime runtime = _requests[i];
+            if (runtime.Phase == RequestPhase.Hidden
+                && def.AvailableMonth > 0
+                && monthIndex >= def.AvailableMonth)
+            {
+                runtime.Phase = RequestPhase.Available;
+                Emit(new RequestAppeared(_tick, ++_seq, i));
+            }
+        }
     }
 
     private void GrowCrops()

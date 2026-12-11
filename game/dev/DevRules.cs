@@ -347,13 +347,75 @@ public sealed class DevRules :
 
     public int AverageVisitorSatisfaction() => 0;
 
-    public int RequestProgressPercent(int requestHandle) => 0;
+    public int RequestProgressPercent(int requestHandle)
+    {
+        if (!Content.Requests.Contains(requestHandle))
+        {
+            return 0;
+        }
 
-    public int RequestRemaining(int requestHandle, int cropHandle) => 0;
+        RequestDef def = Content.Requests[requestHandle];
+        int required = 0;
+        int delivered = 0;
+        for (int i = 0; i < def.Requirements.Count; i++)
+        {
+            RequestRequirementDef requirement = def.Requirements[i];
+            if (!Content.Crops.TryGetHandle(requirement.Crop, out int cropHandle))
+            {
+                continue;
+            }
 
-    public bool IsRequestCompleted(int requestHandle) => false;
+            required += requirement.Units;
+            delivered += Math.Min(
+                requirement.Units,
+                _owner.RequestDeliveredUnits(requestHandle, cropHandle));
+        }
 
-    public int RequestRemainingMonths(int requestHandle) => 0;
+        return required <= 0 ? 0 : (int)((long)delivered * 100 / required);
+    }
+
+    public int RequestRemaining(int requestHandle, int cropHandle)
+    {
+        if (!Content.Requests.Contains(requestHandle) || !Content.Crops.Contains(cropHandle))
+        {
+            return 0;
+        }
+
+        string cropId = Content.Crops[cropHandle].Id;
+        RequestDef def = Content.Requests[requestHandle];
+        for (int i = 0; i < def.Requirements.Count; i++)
+        {
+            if (string.Equals(def.Requirements[i].Crop, cropId, StringComparison.Ordinal))
+            {
+                return Math.Max(
+                    0,
+                    def.Requirements[i].Units - _owner.RequestDeliveredUnits(requestHandle, cropHandle));
+            }
+        }
+
+        return 0;
+    }
+
+    public bool IsRequestCompleted(int requestHandle) =>
+        _owner.RequestPhaseOf(requestHandle) == RequestPhase.Finished;
+
+    public int RequestRemainingMonths(int requestHandle)
+    {
+        if (!Content.Requests.Contains(requestHandle)
+            || _owner.RequestPhaseOf(requestHandle) != RequestPhase.Accepted)
+        {
+            return 0;
+        }
+
+        long remaining = _owner.RequestDeadlineTick(requestHandle) - _owner.Tick;
+        if (remaining <= 0)
+        {
+            return 0;
+        }
+
+        int ticksPerMonth = Math.Max(1, _owner.Calendar.TicksPerMonth);
+        return (int)((remaining + ticksPerMonth - 1) / ticksPerMonth);
+    }
 
     // —— IRankingRules ——
 

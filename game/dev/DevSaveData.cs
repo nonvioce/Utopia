@@ -40,6 +40,28 @@ public sealed class DevSaveBody
     public List<DevVisitorSave> Visitors { get; set; } = new();
 
     public List<DevJobSave> Jobs { get; set; } = new();
+
+    public List<DevRequestSave> Requests { get; set; } = new();
+}
+
+public sealed class DevRequestSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public int Phase { get; set; }
+
+    public long AcceptedTick { get; set; }
+
+    public long DeadlineTick { get; set; }
+
+    public List<DevRequestRequirementSave> Requirements { get; set; } = new();
+}
+
+public sealed class DevRequestRequirementSave
+{
+    public string CropId { get; set; } = string.Empty;
+
+    public int Delivered { get; set; }
 }
 
 public sealed class DevWeatherSave
