@@ -1107,6 +1107,157 @@ public partial class Main
                 == CommandError.ItemOutOfStock;
         }
 
+        // —— 第 18 批：单地块使用（真实命令；A/B 两块带作物地块，验证只动目标）——
+        bool itemUseAtEmptyOk = false;
+        bool itemUseAtBadTargetOk = false;
+        bool itemWaterAtOk = false;
+        bool itemWaterAtIsolatedOk = false;
+        bool itemWorkAtOk = false;
+        bool itemWorkAtIsolatedOk = false;
+        bool itemOutOfStockAtOk = false;
+        bool itemUseAtHudOk = false;
+        string itemUseAtDetail = string.Empty;
+        if (itemHandlesOk)
+        {
+            EntityId plotA = EntityId.None;
+            EntityId plotB = EntityId.None;
+            foreach (EntityId entity in itemSim.World.EntitiesWith<Crop>())
+            {
+                if (plotA.IsNone)
+                {
+                    plotA = entity;
+                }
+                else if (entity != plotA)
+                {
+                    plotB = entity;
+                    break;
+                }
+            }
+
+            EntityId emptyPlot = EntityId.None;
+            foreach (EntityId entity in itemSim.World.EntitiesWith<Soil>())
+            {
+                if (!itemSim.World.Has<Crop>(entity))
+                {
+                    emptyPlot = entity;
+                    break;
+                }
+            }
+
+            EntityId badTarget = EntityId.None;
+            foreach (EntityId entity in itemSim.World.EntitiesWith<Building>())
+            {
+                badTarget = entity;
+                break;
+            }
+
+            bool plotsFound = !plotA.IsNone && !plotB.IsNone;
+            itemUseAtDetail = "A=" + plotA.Value + " B=" + plotB.Value
+                + " empty=" + emptyPlot.Value + " bad=" + badTarget.Value;
+
+            // 1) 无作物地块：NoCropInField，且不消耗道具。
+            if (!emptyPlot.IsNone)
+            {
+                itemSim.Execute(new GrantItem("watering_can", 1));
+                int stockBeforeEmpty = itemSim.Rules.Inventory.CountItems(wateringHandle);
+                CommandResult emptyResult = itemSim.Execute(new UseItemAt("watering_can", emptyPlot));
+                itemUseAtEmptyOk = emptyResult.Error == CommandError.NoCropInField
+                    && itemSim.Rules.Inventory.CountItems(wateringHandle) == stockBeforeEmpty;
+            }
+
+            // 2) 非地块实体：NotAPlot，且不消耗道具。
+            if (!badTarget.IsNone)
+            {
+                int stockBeforeBad = itemSim.Rules.Inventory.CountItems(wateringHandle);
+                CommandResult badResult = itemSim.Execute(new UseItemAt("watering_can", badTarget));
+                itemUseAtBadTargetOk = badResult.Error == CommandError.NotAPlot
+                    && itemSim.Rules.Inventory.CountItems(wateringHandle) == stockBeforeBad;
+            }
+
+            // 3) 洒水壶只浇 A：事件带目标地块，B 的字段逐项不变。
+            if (plotsFound)
+            {
+                Crop aBefore = itemSim.World.Get<Crop>(plotA);
+                Crop bBefore = itemSim.World.Get<Crop>(plotB);
+                int stockBeforeAt = itemSim.Rules.Inventory.CountItems(wateringHandle);
+                CommandResult atResult = itemSim.Execute(new UseItemAt("watering_can", plotA));
+                int usedEvents = 0;
+                EntityId usedPlot = EntityId.None;
+                int usedAffected = -1;
+                IReadOnlyList<ISimEvent> atEvents = itemSim.DrainEvents();
+                for (int i = 0; i < atEvents.Count; i++)
+                {
+                    if (atEvents[i] is Funfun.Sim.Events.ItemUsed used
+                        && used.ItemHandle == wateringHandle)
+                    {
+                        usedEvents++;
+                        usedPlot = used.Plot;
+                        usedAffected = used.AffectedPlots;
+                    }
+                }
+
+                bool aWatered = itemSim.World.TryGet(plotA, out Crop aAfter)
+                    && aAfter.WateredUntilTick > itemSim.Tick
+                    && aAfter.Water == itemSim.Content.Constants.WaterMax;
+                bool bUntouched = itemSim.World.TryGet(plotB, out Crop bAfter)
+                    && bAfter.Water == bBefore.Water
+                    && bAfter.WateredUntilTick == bBefore.WateredUntilTick
+                    && bAfter.DryTicks == bBefore.DryTicks
+                    && bAfter.Stage == bBefore.Stage
+                    && bAfter.StageProgress == bBefore.StageProgress;
+                itemWaterAtOk = atResult.IsSuccess
+                    && atResult.Amount == 1
+                    && itemSim.Rules.Inventory.CountItems(wateringHandle) == stockBeforeAt - 1
+                    && usedEvents == 1
+                    && usedPlot == plotA
+                    && usedAffected == 1
+                    && aWatered;
+                itemWaterAtIsolatedOk = bUntouched;
+            }
+
+            // 4) 堆肥只推进 A：StageProgress 变大或升阶，B 不变。
+            if (plotsFound)
+            {
+                itemSim.Execute(new GrantItem("compost", 1));
+                Crop aBeforeWork = itemSim.World.Get<Crop>(plotA);
+                Crop bBeforeWork = itemSim.World.Get<Crop>(plotB);
+                CommandResult workAtResult = itemSim.Execute(new UseItemAt("compost", plotA));
+                bool aGrew = itemSim.World.TryGet(plotA, out Crop aAfterWork)
+                    && (aAfterWork.StageProgress > aBeforeWork.StageProgress
+                        || aAfterWork.Stage > aBeforeWork.Stage
+                        || (aAfterWork.Mature && !aBeforeWork.Mature));
+                bool bSameWork = itemSim.World.TryGet(plotB, out Crop bAfterWork)
+                    && bAfterWork.Stage == bBeforeWork.Stage
+                    && bAfterWork.StageProgress == bBeforeWork.StageProgress
+                    && bAfterWork.Mature == bBeforeWork.Mature;
+                itemWorkAtOk = workAtResult.IsSuccess && workAtResult.Amount == 1 && aGrew;
+                itemWorkAtIsolatedOk = bSameWork;
+            }
+
+            // 5) 持有 0：ItemOutOfStock（grow_spray 开局就是 0，不发放）。
+            itemOutOfStockAtOk = plotsFound
+                && itemSim.Rules.Inventory.CountItems(growSprayHandle) == 0
+                && itemSim.Validate(new UseItemAt("grow_spray", plotA)).Error
+                    == CommandError.ItemOutOfStock;
+
+            // 6) Hud 语义：未选中全灰且文案为未选中；选中 A 后可用；ClearSelection 回到未选中。
+            if (plotsFound)
+            {
+                _hud.SetItemTarget(0);
+                bool unselectedDisabled = !_hud.ItemUseAtEnabled("watering_can");
+                bool unselectedLabel = _hud.ItemTargetLabel.Contains("未选中");
+                _hud.SetItemTarget(plotA.Value);
+                bool selectedEnabled = _hud.ItemUseAtEnabled("watering_can");
+                bool selectedLabel = _hud.ItemTargetLabel.Contains("#")
+                    && _hud.ItemTargetLabel.Contains(plotA.Value.ToString());
+                _hud.ClearSelection();
+                bool cleared = _hud.ItemTargetLabel.Contains("未选中")
+                    && !_hud.ItemUseAtEnabled("watering_can");
+                itemUseAtHudOk = unselectedDisabled && unselectedLabel
+                    && selectedEnabled && selectedLabel && cleared;
+            }
+        }
+
         // 存档往返：逐条道具持有数一致；HUD 行数取内容表条数。
         bool itemSaveOk = false;
         bool itemRowsOk = _hud.ItemRowCount == itemCount;
@@ -1144,6 +1295,14 @@ public partial class Main
             && itemWorkOk
             && itemWorkStockOk
             && itemOutOfStockOk
+            && itemUseAtEmptyOk
+            && itemUseAtBadTargetOk
+            && itemWaterAtOk
+            && itemWaterAtIsolatedOk
+            && itemWorkAtOk
+            && itemWorkAtIsolatedOk
+            && itemOutOfStockAtOk
+            && itemUseAtHudOk
             && itemSaveOk
             && itemRowsOk;
 
@@ -1320,6 +1479,11 @@ public partial class Main
             + "itemsUse: noCropOk=" + noCropOk + " noCropStockOk=" + noCropStockOk
             + " waterOk=" + itemWaterOk + " workOk=" + itemWorkOk
             + " workStockOk=" + itemWorkStockOk + " outOfStockOk=" + itemOutOfStockOk + "\n"
+            + "itemsAt: empty=" + itemUseAtEmptyOk + " badTarget=" + itemUseAtBadTargetOk
+            + " water=" + itemWaterAtOk + " isolated=" + itemWaterAtIsolatedOk
+            + " work=" + itemWorkAtOk + " workIsolated=" + itemWorkAtIsolatedOk
+            + " outOfStock=" + itemOutOfStockAtOk + " hud=" + itemUseAtHudOk
+            + " " + itemUseAtDetail + "\n"
             + "itemsSave: saveOk=" + itemSaveOk + " rowsOk=" + itemRowsOk
             + " rows=" + _hud.ItemRowCount + "/" + itemCount + " itemsOk=" + itemsOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
