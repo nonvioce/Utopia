@@ -70,6 +70,7 @@ public sealed class DevSimulation : ISimulation
     private readonly List<VisitorAgent> _visitors = new();
     private readonly List<RequestRuntime> _requests = new();
     private readonly List<int> _skillOfferIds = new();
+    private readonly List<int> _bibleIds = new();
     private readonly List<int> _grantOrder = new();
     private readonly Dictionary<int, long> _grantedTicks = new();
     private readonly DevContent _content;
@@ -311,6 +312,9 @@ public sealed class DevSimulation : ISimulation
             case RefreshSkillShop:
                 return RefreshSkillShopNow(paid: true);
 
+            case DiscoverBibleEntry discover:
+                return DiscoverBible(discover);
+
             case GrantGold grant:
                 SetGold(_gold + grant.Amount);
                 return check;
@@ -448,6 +452,16 @@ public sealed class DevSimulation : ISimulation
                         CommandError.InsufficientGold,
                         _content.SkillShop.RefreshCost - _gold)
                     : CommandResult.Ok(-_content.SkillShop.RefreshCost);
+
+            case DiscoverBibleEntry discover:
+                if (!_content.Bibles.TryGet(discover.BibleId, out BibleDef _, out _))
+                {
+                    return CommandResult.Fail(CommandError.UnknownContent);
+                }
+
+                return discover.Count <= 0
+                    ? CommandResult.Fail(CommandError.InvalidArgument)
+                    : CommandResult.Ok();
 
             case GrantGold grant:
                 return grant.Amount == 0
@@ -1267,6 +1281,23 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        // 图鉴只写已发现条目；未发现条目读档时按内容表重建为 Count=0。
+        foreach (int entity in _bibleIds)
+        {
+            if (!_world.TryGet(new EntityId(entity), out BibleEntry entry)
+                || !entry.Discovered
+                || !_content.Bibles.Contains(entry.BibleHandle))
+            {
+                continue;
+            }
+
+            body.Bibles.Add(new DevBibleSave
+            {
+                Id = _content.Bibles[entry.BibleHandle].Id,
+                Count = entry.Count,
+            });
+        }
+
         return body;
     }
 
@@ -1302,6 +1333,7 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<Visitor>();
         DestroyAll<SkillGrant>();
         DestroyAll<SkillOffer>();
+        DestroyAll<BibleEntry>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -1311,6 +1343,24 @@ public sealed class DevSimulation : ISimulation
         _skillOfferIds.Clear();
         _grantOrder.Clear();
         _grantedTicks.Clear();
+        _bibleIds.Clear();
+
+        BuildBibles();
+        foreach (DevBibleSave save in body.Bibles ?? new List<DevBibleSave>())
+        {
+            if (save.Count <= 0 || !_content.Bibles.TryGetHandle(save.Id, out int bibleHandle))
+            {
+                continue;
+            }
+
+            var entity = new EntityId(_bibleIds[bibleHandle]);
+            _world.Set(entity, new BibleEntry
+            {
+                BibleHandle = bibleHandle,
+                Discovered = true,
+                Count = save.Count,
+            });
+        }
 
         InitializeRequests();
         foreach (DevRequestSave save in body.Requests)
@@ -1749,6 +1799,22 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        for (int i = 0; i < (body.Bibles?.Count ?? 0); i++)
+        {
+            DevBibleSave bible = body.Bibles![i];
+            if (!_content.Bibles.TryGetHandle(bible.Id, out _))
+            {
+                message = "存档图鉴 " + bible.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (bible.Count < 0)
+            {
+                message = "存档图鉴 " + bible.Id + " 的次数不合法。";
+                return SaveError.Malformed;
+            }
+        }
+
         if (body.SkillShop is not null
             && (body.SkillShop.RefreshCount < 0 || body.SkillShop.NextRefreshTick < 0))
         {
@@ -1847,6 +1913,7 @@ public sealed class DevSimulation : ISimulation
         BuildVisitors();
         BuildWeather();
         InitializeSkillShop();
+        BuildBibles();
 
         // 开局预种 8 株，保证第一帧就有作物可见。
         for (int i = 0; i < 8; i++)
@@ -1967,6 +2034,23 @@ public sealed class DevSimulation : ISimulation
                 NextProduceTick = _tick + def.ProduceTicks,
             });
             _world.Add(entity, new GridPosition { X = x, Y = y });
+        }
+    }
+
+    /// <summary>每条图鉴内容一个实体，键 = 内容表句柄；新档全部未发现。</summary>
+    private void BuildBibles()
+    {
+        _bibleIds.Clear();
+        for (int handle = 0; handle < _content.Bibles.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new BibleEntry
+            {
+                BibleHandle = handle,
+                Discovered = false,
+                Count = 0,
+            });
+            _bibleIds.Add(entity);
         }
     }
 
@@ -2393,6 +2477,8 @@ public sealed class DevSimulation : ISimulation
             animal.NextProduceTick = _tick + Math.Max(1, def.ProduceTicks);
             _world.Set(entity, animal);
             Emit(new AnimalProduced(_tick, ++_seq, animal.AnimalHandle, productHandle, def.YieldUnits, 0));
+            // 一次产出事件登记一次，不按 YieldUnits 乘数量。
+            RegisterBibleFor("product", def.Product);
         }
     }
 
@@ -2416,6 +2502,7 @@ public sealed class DevSimulation : ISimulation
             {
                 AddToBarn(recipe.OutputCrop, recipe.OutputUnits);
                 Emit(new FactoryJobCompleted(_tick, ++_seq, jobEntity, job.RecipeHandle, outputHandle, recipe.OutputUnits, job.Quality));
+                RegisterBibleFor("product", recipe.OutputCrop);
             }
 
             job.Done = true;
@@ -2666,6 +2753,67 @@ public sealed class DevSimulation : ISimulation
         Emit(new CropWatered(_tick, ++_seq, water.Plot, crop.CropHandle, until, WaterSource.Manual));
     }
 
+    /// <summary>
+    /// 手动登记图鉴：一次命令内累计 <paramref name="count"/> 次，只发一条事件，
+    /// FirstTime 取登记前的 Discovered。
+    /// </summary>
+    private CommandResult DiscoverBible(DiscoverBibleEntry discover)
+    {
+        _content.Bibles.TryGet(discover.BibleId, out BibleDef _, out int handle);
+        if (!TryRegisterBible(handle, discover.Count, out EntityId entity, out bool firstTime, out int total))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        Emit(new BibleDiscovered(_tick, ++_seq, handle, firstTime, total));
+        // 契约未定义 DiscoverBibleEntry 的成功字段：Entity 指向条目实体，Amount 保持 0。
+        return CommandResult.Ok(entity: entity);
+    }
+
+    /// <summary>按「Kind + Target」自动登记一次；同一目标只登记第一条图鉴定义。</summary>
+    private void RegisterBibleFor(string kind, string target)
+    {
+        for (int handle = 0; handle < _content.Bibles.Count; handle++)
+        {
+            BibleDef def = _content.Bibles[handle];
+            if (def.Kind != kind || def.Target != target)
+            {
+                continue;
+            }
+
+            if (TryRegisterBible(handle, 1, out _, out bool firstTime, out int total))
+            {
+                Emit(new BibleDiscovered(_tick, ++_seq, handle, firstTime, total));
+            }
+
+            return;
+        }
+    }
+
+    private bool TryRegisterBible(
+        int handle,
+        int count,
+        out EntityId entity,
+        out bool firstTime,
+        out int total)
+    {
+        entity = EntityId.None;
+        firstTime = false;
+        total = 0;
+        if (count <= 0 || !_world.TryFind<BibleEntry>(handle, out entity))
+        {
+            return false;
+        }
+
+        BibleEntry entry = _world.Get<BibleEntry>(entity);
+        firstTime = !entry.Discovered;
+        entry.Discovered = true;
+        entry.Count += count;
+        total = entry.Count;
+        _world.Set(entity, entry);
+        return true;
+    }
+
     private CommandResult Harvest(HarvestPlot harvest)
     {
         _world.TryGet(harvest.Plot, out Crop crop);
@@ -2673,6 +2821,7 @@ public sealed class DevSimulation : ISimulation
         int units = def.YieldUnits;
         AddToBarn(def.Id, units);
         Emit(new CropHarvested(_tick, ++_seq, harvest.Plot, crop.CropHandle, units, 0, 0, false, EntityId.None));
+        RegisterBibleFor("crop", def.Id);
 
         if (def.MaxHarvests <= 1)
         {

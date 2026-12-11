@@ -48,6 +48,16 @@ public sealed class DevSaveBody
     public DevSkillShopSave SkillShop { get; set; }
 
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
+
+    public List<DevBibleSave> Bibles { get; set; } = new();
+}
+
+/// <summary>图鉴存档：只写已发现条目；<see cref="Count"/> &gt; 0 即已发现。</summary>
+public sealed class DevBibleSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public int Count { get; set; }
 }
 
 public sealed class DevSkillSave

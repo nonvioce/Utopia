@@ -81,7 +81,7 @@ public sealed class DevContent : IContent
         Stories = Empty<StoryDef>();
         DelayedEvents = Empty<DelayedEventDef>();
         EventLogs = Empty<EventLogDef>();
-        Bibles = Empty<BibleDef>();
+        Bibles = new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
         Investments = Empty<InvestmentDef>();
         Places = Empty<PlaceDef>();
         Tours = Empty<TourDef>();
@@ -443,6 +443,31 @@ public sealed class DevContent : IContent
             RewardGold = 220,
             AvailableAtStart = true,
             Comment = "丰收集市需要南瓜和番茄装点摊位，期限两个月。",
+        };
+    }
+
+    private static IEnumerable<BibleDef> BuildBibles()
+    {
+        // 契约 BibleDef 只有 Name/Kind/Target/Rank：不臆造说明文本。
+        // Kind=crop 对应可种植作物；Kind=product 对应 AnimalProduced / FactoryJobCompleted 的产物。
+        yield return Bible("carrot", "胡萝卜", "crop", "carrot", 1);
+        yield return Bible("corn", "玉米", "crop", "corn", 2);
+        yield return Bible("pumpkin", "南瓜", "crop", "pumpkin", 3);
+        yield return Bible("tomato", "番茄", "crop", "tomato", 4);
+        yield return Bible("egg", "鸡蛋", "product", "egg", 5);
+        yield return Bible("milk", "牛奶", "product", "milk", 6);
+        yield return Bible("flour", "面粉", "product", "flour", 7);
+    }
+
+    private static BibleDef Bible(string id, string name, string kind, string target, int rank)
+    {
+        return new BibleDef
+        {
+            Id = id,
+            Name = name,
+            Kind = kind,
+            Target = target,
+            Rank = rank,
         };
     }
 
