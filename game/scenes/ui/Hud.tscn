@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/UI/ItemPanel.cs" id="10_items"]
 [ext_resource type="Script" path="res://scripts/UI/EventLogPanel.cs" id="11_log"]
 [ext_resource type="Script" path="res://scripts/UI/SkillDetailPanel.cs" id="12_detail"]
+[ext_resource type="Script" path="res://scripts/UI/BuildPanel.cs" id="13_build"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -490,6 +491,13 @@ size_flags_horizontal = 3
 toggle_mode = true
 text = "道具"
 
+[node name="BuildTab" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabsRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "建造"
+
 [node name="PanelBody" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
 custom_minimum_size = Vector2(0, 258)
 layout_mode = 2
@@ -600,6 +608,70 @@ size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
 [node name="ItemRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BuildPanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
+visible = false
+custom_minimum_size = Vector2(0, 258)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+theme_override_constants/separation = 4
+script = ExtResource("13_build")
+
+[node name="BuildHeader" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BuildTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildHeader"]
+layout_mode = 2
+text = "建造"
+
+[node name="BuildGold" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildHeader"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="BuildMode" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "选择建筑或道路"
+
+[node name="BuildCancelButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildHeader"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+text = "退出"
+
+[node name="BuildActions" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RoadButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildActions"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "铺路"
+
+[node name="RemoveRoadButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildActions"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "拆路"
+
+[node name="DemolishButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildActions"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "拆除建筑"
+
+[node name="BuildScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BuildRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2

@@ -99,6 +99,21 @@ public partial class SimHost : Node
     public delegate void ItemUsedEventHandler(int itemHandle, int plotValue, int affectedPlots);
 
     [Signal]
+    public delegate void BuildingPlacedEventHandler(int entityId, int buildingHandle, int x, int y, long finishTick);
+
+    [Signal]
+    public delegate void BuildingCompletedEventHandler(int entityId, int buildingHandle);
+
+    [Signal]
+    public delegate void BuildingDemolishedEventHandler(int buildingHandle, int x, int y, long goldDelta);
+
+    [Signal]
+    public delegate void RoadPlacedEventHandler(int x, int y);
+
+    [Signal]
+    public delegate void RoadRemovedEventHandler(int x, int y, long goldDelta);
+
+    [Signal]
     public delegate void RequestsChangedEventHandler();
 
     [Signal]
@@ -190,6 +205,41 @@ public partial class SimHost : Node
 
     public bool TryUseItemAt(string itemId, int plotValue) =>
         Run(new UseItemAt(itemId, new EntityId(plotValue)));
+
+    public bool TryPlaceBuilding(string buildingId, int x, int y) =>
+        Run(new PlaceBuilding(buildingId, x, y));
+
+    public bool TryPlaceBuildingAtNextFree(string buildingId) =>
+        Run(new PlaceBuildingAtNextFree(buildingId));
+
+    public bool TryDemolishBuilding(int x, int y) =>
+        Run(new DemolishBuilding(x, y));
+
+    public bool TryPlaceRoad(int x, int y) =>
+        Run(new PlaceRoad(x, y));
+
+    public bool TryRemoveRoad(int x, int y) =>
+        Run(new RemoveRoad(x, y));
+
+    public bool TryPlaceRoadAny() => Run(new PlaceRoadAny());
+
+    public bool TryRemoveRoadAny() => Run(new RemoveRoadAny());
+
+    public bool CanPlaceBuilding(string buildingId, int x, int y) =>
+        Can(new PlaceBuilding(buildingId, x, y));
+
+    public bool CanPlaceBuildingAtNextFree(string buildingId) =>
+        Can(new PlaceBuildingAtNextFree(buildingId));
+
+    public bool CanDemolishBuilding(int x, int y) => Can(new DemolishBuilding(x, y));
+
+    public bool CanPlaceRoad(int x, int y) => Can(new PlaceRoad(x, y));
+
+    public bool CanRemoveRoad(int x, int y) => Can(new RemoveRoad(x, y));
+
+    public bool CanPlaceRoadAny() => Can(new PlaceRoadAny());
+
+    public bool CanRemoveRoadAny() => Can(new RemoveRoadAny());
 
     /// <summary>只校验不执行：给 Main 翻译单地块使用的失败文案，避免先发通用拒绝提示。</summary>
     public CommandResult ValidateUseItemAt(string itemId, int plotValue) =>
@@ -429,6 +479,50 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.ItemUsed, used.ItemHandle, used.Plot.Value, used.AffectedPlots);
                     break;
 
+                case Funfun.Sim.Events.BuildingPlaced placed:
+                    EmitSignal(
+                        SignalName.BuildingPlaced,
+                        placed.Building.Value,
+                        placed.BuildingHandle,
+                        placed.X,
+                        placed.Y,
+                        placed.FinishTick);
+                    EmitSignal(
+                        SignalName.Notice,
+                        (placed.FinishTick <= placed.Tick ? "建成 " : "开工 ") + BuildingName(placed.BuildingHandle));
+                    break;
+
+                case Funfun.Sim.Events.BuildingCompleted completed:
+                    EmitSignal(
+                        SignalName.BuildingCompleted,
+                        completed.Building.Value,
+                        completed.BuildingHandle);
+                    EmitSignal(SignalName.Notice, "完工 " + BuildingName(completed.BuildingHandle));
+                    break;
+
+                case Funfun.Sim.Events.BuildingDemolished demolished:
+                    EmitSignal(
+                        SignalName.BuildingDemolished,
+                        demolished.BuildingHandle,
+                        demolished.X,
+                        demolished.Y,
+                        demolished.GoldDelta);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "拆除 " + BuildingName(demolished.BuildingHandle)
+                        + GoldDeltaText(demolished.GoldDelta));
+                    break;
+
+                case Funfun.Sim.Events.RoadPlaced road:
+                    EmitSignal(SignalName.RoadPlaced, road.X, road.Y);
+                    EmitSignal(SignalName.Notice, "铺路");
+                    break;
+
+                case Funfun.Sim.Events.RoadRemoved road:
+                    EmitSignal(SignalName.RoadRemoved, road.X, road.Y, road.GoldDelta);
+                    EmitSignal(SignalName.Notice, "拆路" + GoldDeltaText(road.GoldDelta));
+                    break;
+
                 case Funfun.Sim.Events.SkillGranted granted:
                     EmitSignal(SignalName.SkillGranted, granted.SkillHandle, granted.Paid, granted.Price);
                     EmitSignal(
@@ -500,6 +594,19 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Crops.Contains(cropHandle)
             ? _sim.Content.Crops[cropHandle].Name
             : "作物";
+    }
+
+    private string BuildingName(int buildingHandle)
+    {
+        return _sim is not null && _sim.Content.Buildings.Contains(buildingHandle)
+            ? _sim.Content.Buildings[buildingHandle].Name
+            : "建筑";
+    }
+
+    /// <summary>金币变化的小后缀：0 不显示，正数带 +，负数原样带 -。</summary>
+    private static string GoldDeltaText(long delta)
+    {
+        return delta == 0 ? string.Empty : " " + (delta > 0 ? "+" : string.Empty) + delta + " 金";
     }
 
     private string AnimalName(int animalHandle)

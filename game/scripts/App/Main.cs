@@ -42,6 +42,7 @@ public partial class Main : Node
 
     public override void _Ready()
     {
+        SetProcessUnhandledInput(true);
         _simHost = GetNode<SimHost>("SimHost");
         _saveService = GetNode<SaveService>("SaveService");
         _world = GetNode<WorldRoot>("World");
@@ -172,7 +173,23 @@ public partial class Main : Node
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;
 
+        // 建造 / 拆除 / 道路事件驱动世界层增量刷新；命令仍由 Main 在点格时转发。
+        _simHost.BuildingPlaced += (entityId, buildingHandle, x, y, finishTick) =>
+        {
+            _world.RefreshBuildings();
+            _world.RefreshPlacement();
+        };
+        _simHost.BuildingCompleted += (entityId, buildingHandle) => _world.RefreshBuildings();
+        _simHost.BuildingDemolished += (buildingHandle, x, y, goldDelta) =>
+        {
+            _world.RefreshBuildings();
+            _world.RefreshPlacement();
+        };
+        _simHost.RoadPlaced += (x, y) => _world.RefreshRoads();
+        _simHost.RoadRemoved += (x, y, goldDelta) => _world.RefreshRoads();
+
         _picker.BindPickSource(_world.PickCell);
+        _picker.CellPicked += OnCellPicked;
         _picker.EntityPicked += OnEntityPicked;
         _picker.DragDelta += delta => _cameraRig.Pan(delta);
         _picker.ZoomAt += (position, factor) => _cameraRig.ZoomAt(position, factor);
@@ -199,8 +216,26 @@ public partial class Main : Node
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
         _hud.ItemUseRequested += itemId => _simHost.TryUseItem(itemId);
         _hud.ItemUseAtRequested += OnItemUseAtRequested;
+        _hud.BuildRequested += buildingId => _world.BeginBuildingPlacement(buildingId);
+        _hud.BuildRoadRequested += _world.BeginRoadPlacement;
+        _hud.BuildRemoveRoadRequested += _world.BeginRemoveRoadPlacement;
+        _hud.BuildDemolishRequested += _world.BeginDemolishPlacement;
+        _hud.BuildCancelRequested += _world.CancelPlacement;
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
+    }
+
+    /// <summary>右键退出建造放置模式；手机端用面板里的「退出」按钮。</summary>
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton mouse
+            && mouse.Pressed
+            && mouse.ButtonIndex == MouseButton.Right
+            && _world.PlacementActive)
+        {
+            _hud.CancelBuildMode();
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     private void OnSystemMenuRequested()
@@ -386,8 +421,42 @@ public partial class Main : Node
         _hud.SetPaused(sim.IsPaused);
     }
 
+    /// <summary>
+    /// 点格：建造模式优先消费，命令只走 SimHost；成功后的世界刷新由事件回调完成，
+    /// 失败时重算一次高亮，避免金币不足等原因留下的旧高亮。
+    /// </summary>
+    private void OnCellPicked(int x, int y)
+    {
+        if (!_world.PlacementActive)
+        {
+            return;
+        }
+
+        _cameraRig.SkipIntro();
+        bool executed = _world.PlacementKind switch
+        {
+            BuildPlacementKind.Building => _world.PlacementBuildingId.Length > 0
+                && _simHost.TryPlaceBuilding(_world.PlacementBuildingId, x, y),
+            BuildPlacementKind.Road => _simHost.TryPlaceRoad(x, y),
+            BuildPlacementKind.DemolishBuilding => _simHost.TryDemolishBuilding(x, y),
+            BuildPlacementKind.RemoveRoad => _simHost.TryRemoveRoad(x, y),
+            _ => false,
+        };
+
+        if (!executed)
+        {
+            _world.RefreshPlacement();
+        }
+    }
+
     private void OnEntityPicked(int entityId, int kind)
     {
+        // 建造模式下的点击已经被 OnCellPicked 消费，不能再穿透成选中建筑/地块。
+        if (_world.PlacementActive)
+        {
+            return;
+        }
+
         _cameraRig.SkipIntro();
         switch ((WorldPickKind)kind)
         {
