@@ -36,4 +36,9 @@ bibleRepeat: plant=True error=0 events=1 first=False count=2 repeatOk=True
 bibleProduce: egg=3 milk=2 flour=1 perEventOk=True produceOk=True
 bibleCommand: cornEvents=1 first=True count=2 commandOk=True
 bibleFail: unknown=1 zero=3 failuresOk=True saveOk=True
+items: count=6 kinds=15 contentOk=True defsOk=True kindsOk=True initialOk=True
+itemsBuy: before=1 goldDelta=-60 amount=2 events=1 units=2 buyOk=True unknownOk=True
+itemsCap: capOk=True required=5 poorOk=True
+itemsUse: noCropOk=True noCropStockOk=True waterOk=True workOk=True workStockOk=True outOfStockOk=True
+itemsSave: saveOk=True rowsOk=True rows=6/6 itemsOk=True
 result=PASS

@@ -927,6 +927,226 @@ public partial class Main
             }
         }
 
+        // —— 第 17 批：道具商店（买 → 全田用 → 持有数入档）——
+        // 前面的读档断言已经把 _simHost 换成新实例；这里统一走当前活动实例，
+        // 保证命令、事件与 HUD 面板看到的是同一个世界。
+        ISimulation itemSim = _simHost.Simulation;
+        int itemCount = itemSim.Content.Items.Count;
+        bool itemContentOk = itemCount == 6;
+        int itemKindMask = 0;
+        bool itemDefsOk = true;
+        for (int i = 0; i < itemCount; i++)
+        {
+            ItemDef item = itemSim.Content.Items[i];
+            itemKindMask |= 1 << (int)item.Kind;
+            itemDefsOk &= !string.IsNullOrEmpty(item.Id)
+                && !string.IsNullOrEmpty(item.Name)
+                && !string.IsNullOrEmpty(item.Description)
+                && item.Price > 0
+                && item.HaveMax >= 0;
+        }
+
+        bool itemKindsOk = itemKindMask == 0b1111;
+        bool itemInitialOk = false;
+        int wateringHandle = -1;
+        int fertilizerHandle = -1;
+        int priceTagHandle = -1;
+        int growSprayHandle = -1;
+        int compostHandle = -1;
+        bool itemHandlesOk = itemSim.Content.Items.TryGetHandle("watering_can", out wateringHandle)
+            && itemSim.Content.Items.TryGetHandle("fertilizer", out fertilizerHandle)
+            && itemSim.Content.Items.TryGetHandle("price_tag", out priceTagHandle)
+            && itemSim.Content.Items.TryGetHandle("grow_spray", out growSprayHandle)
+            && itemSim.Content.Items.TryGetHandle("compost", out compostHandle);
+        if (itemHandlesOk)
+        {
+            itemInitialOk = itemSim.Rules.Inventory.CountItems(wateringHandle) == 2
+                && itemSim.Rules.Inventory.CountItems(fertilizerHandle) == 1
+                && itemSim.Rules.Inventory.CountItems(priceTagHandle) == 0;
+        }
+
+        // 金币先补足，避免前面批次的花费影响本组断言；不参与任何规则计算。
+        long itemGold = GoldOf(itemSim);
+        if (itemGold < 500)
+        {
+            itemSim.Execute(new GrantGold(500 - itemGold));
+        }
+
+        int fertilizerBefore = itemHandlesOk ? itemSim.Rules.Inventory.CountItems(fertilizerHandle) : -1;
+        int itemBoughtEvents = 0;
+        int itemBoughtUnits = -1;
+        SimHost.ItemBoughtEventHandler onItemBought = (handle, units) =>
+        {
+            if (handle == fertilizerHandle)
+            {
+                itemBoughtEvents++;
+                itemBoughtUnits = units;
+            }
+        };
+        _simHost.ItemBought += onItemBought;
+        CommandResult itemBuyResult = itemSim.Execute(new BuyItem("fertilizer"));
+        _simHost.StepTicks(0);
+        _simHost.ItemBought -= onItemBought;
+        bool itemBuyOk = itemBuyResult.IsSuccess
+            && itemBuyResult.GoldDelta == -60
+            && itemBuyResult.Amount == fertilizerBefore + 1
+            && itemBoughtEvents == 1
+            && itemBoughtUnits == fertilizerBefore + 1;
+
+        bool itemUnknownOk = itemSim.Validate(new BuyItem("no_such_item")).Error
+            == CommandError.UnknownContent;
+
+        // price_tag 上限 5：先发到 5，再买一件必须命中 ItemCapReached（Required=5）。
+        CommandResult itemGrantResult = itemSim.Execute(new GrantItem("price_tag", 5));
+        CommandResult itemCapResult = itemSim.Execute(new BuyItem("price_tag"));
+        bool itemCapOk = itemGrantResult.IsSuccess
+            && itemCapResult.Error == CommandError.ItemCapReached
+            && itemCapResult.Required == 5;
+
+        long goldBeforePoor = GoldOf(itemSim);
+        if (goldBeforePoor > 29)
+        {
+            itemSim.Execute(new GrantGold(29 - goldBeforePoor));
+        }
+
+        bool itemPoorOk = itemSim.Validate(new BuyItem("watering_can")).Error
+            == CommandError.InsufficientGold;
+
+        // 独立新档清空全部作物，验证 NoCropInField 不消耗道具。
+        bool noCropOk = false;
+        bool noCropStockOk = false;
+        if (_factory is not null && _content is not null && itemHandlesOk)
+        {
+            ISimulation emptyField = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            emptyField.Step(650);
+            foreach (EntityId entity in emptyField.World.EntitiesWith<Soil>())
+            {
+                if (emptyField.World.TryGet(entity, out Crop emptyCrop) && emptyCrop.Mature)
+                {
+                    emptyField.Execute(new HarvestPlot(entity));
+                }
+            }
+
+            int emptyStock = emptyField.Rules.Inventory.CountItems(wateringHandle);
+            CommandResult noCropResult = emptyField.Execute(new UseItem("watering_can"));
+            noCropOk = noCropResult.Error == CommandError.NoCropInField;
+            noCropStockOk = emptyField.Rules.Inventory.CountItems(wateringHandle) == emptyStock;
+        }
+
+        // 全田浇水：记录真实事件里的 Plot=None 与受影响地块数。
+        bool itemWaterOk = false;
+        if (itemHandlesOk)
+        {
+            int cropPlots = itemSim.World.Count<Crop>();
+            int waterBefore = itemSim.Rules.Inventory.CountItems(wateringHandle);
+            EntityId waterPlot = EntityId.None;
+            foreach (EntityId entity in itemSim.World.EntitiesWith<Crop>())
+            {
+                waterPlot = entity;
+                break;
+            }
+
+            CommandResult waterResult = itemSim.Execute(new UseItem("watering_can"));
+            bool sawItemUsed = false;
+            int usedAffected = -1;
+            bool usedPlotNone = false;
+            IReadOnlyList<ISimEvent> waterEvents = itemSim.DrainEvents();
+            for (int i = 0; i < waterEvents.Count; i++)
+            {
+                if (waterEvents[i] is Funfun.Sim.Events.ItemUsed used
+                    && used.ItemHandle == wateringHandle)
+                {
+                    sawItemUsed = true;
+                    usedAffected = used.AffectedPlots;
+                    usedPlotNone = used.Plot == EntityId.None;
+                }
+            }
+
+            bool waterStateOk = waterPlot != EntityId.None
+                && itemSim.World.TryGet(waterPlot, out Crop wateredCrop)
+                && wateredCrop.WateredUntilTick > itemSim.Tick
+                && wateredCrop.Water == itemSim.Content.Constants.WaterMax;
+            itemWaterOk = waterResult.IsSuccess
+                && waterResult.Amount == cropPlots
+                && sawItemUsed
+                && usedAffected == cropPlots
+                && usedPlotNone
+                && waterStateOk
+                && itemSim.Rules.Inventory.CountItems(wateringHandle) == waterBefore - 1;
+        }
+
+        // 工量道具：新种一株（StageProgress=0），用堆肥后进度必须增加。
+        bool itemWorkOk = false;
+        bool itemWorkStockOk = false;
+        bool itemOutOfStockOk = false;
+        if (itemHandlesOk)
+        {
+            itemSim.Execute(new GrantItem("compost", 1));
+            int workPlotValue = FindEmptyPlotValue(itemSim);
+            bool workPlanted = workPlotValue != 0
+                && itemSim.Execute(new PlantCrop(new EntityId(workPlotValue), "carrot")).IsSuccess;
+            long progressBefore = 0;
+            if (workPlanted && itemSim.World.TryGet(new EntityId(workPlotValue), out Crop workCrop))
+            {
+                progressBefore = workCrop.StageProgress;
+            }
+
+            int compostBefore = itemSim.Rules.Inventory.CountItems(compostHandle);
+            CommandResult workResult = itemSim.Execute(new UseItem("compost"));
+            itemSim.DrainEvents();
+            bool progressGrew = workPlanted
+                && itemSim.World.TryGet(new EntityId(workPlotValue), out Crop grownCrop)
+                && grownCrop.StageProgress > progressBefore;
+            itemWorkOk = workPlanted
+                && workResult.IsSuccess
+                && progressGrew;
+            itemWorkStockOk = itemSim.Rules.Inventory.CountItems(compostHandle) == compostBefore - 1;
+            itemOutOfStockOk = itemSim.Validate(new UseItem("grow_spray")).Error
+                == CommandError.ItemOutOfStock;
+        }
+
+        // 存档往返：逐条道具持有数一致；HUD 行数取内容表条数。
+        bool itemSaveOk = false;
+        bool itemRowsOk = _hud.ItemRowCount == itemCount;
+        if (_factory is not null && _content is not null && itemContentOk)
+        {
+            string itemSave = itemSim.Save();
+            SimulationLoadResult itemLoad = _factory.Load(
+                _content,
+                itemSave,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (itemLoad.IsSuccess && itemLoad.Simulation is not null)
+            {
+                bool countsMatch = true;
+                for (int handle = 0; handle < itemSim.Content.Items.Count; handle++)
+                {
+                    countsMatch &= itemSim.Rules.Inventory.CountItems(handle)
+                        == itemLoad.Simulation.Rules.Inventory.CountItems(handle);
+                }
+
+                itemSaveOk = countsMatch;
+            }
+        }
+
+        bool itemsOk = itemContentOk
+            && itemDefsOk
+            && itemKindsOk
+            && itemInitialOk
+            && itemBuyOk
+            && itemUnknownOk
+            && itemCapOk
+            && itemPoorOk
+            && noCropOk
+            && noCropStockOk
+            && itemWaterOk
+            && itemWorkOk
+            && itemWorkStockOk
+            && itemOutOfStockOk
+            && itemSaveOk
+            && itemRowsOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -995,7 +1215,8 @@ public partial class Main
             && bibleProduceOk
             && bibleCommandOk
             && bibleFailuresOk
-            && bibleSaveOk;
+            && bibleSaveOk
+            && itemsOk;
 
         string report =
             "== smoke test ==\n"
@@ -1087,6 +1308,20 @@ public partial class Main
             + " count=" + bibleCornCount + " commandOk=" + bibleCommandOk + "\n"
             + "bibleFail: unknown=" + bibleUnknownCode + " zero=" + bibleZeroCode
             + " failuresOk=" + bibleFailuresOk + " saveOk=" + bibleSaveOk + "\n"
+            + "items: count=" + itemCount + " kinds=" + itemKindMask
+            + " contentOk=" + itemContentOk + " defsOk=" + itemDefsOk
+            + " kindsOk=" + itemKindsOk + " initialOk=" + itemInitialOk + "\n"
+            + "itemsBuy: before=" + fertilizerBefore
+            + " goldDelta=" + itemBuyResult.GoldDelta + " amount=" + itemBuyResult.Amount
+            + " events=" + itemBoughtEvents + " units=" + itemBoughtUnits
+            + " buyOk=" + itemBuyOk + " unknownOk=" + itemUnknownOk + "\n"
+            + "itemsCap: capOk=" + itemCapOk + " required=" + itemCapResult.Required
+            + " poorOk=" + itemPoorOk + "\n"
+            + "itemsUse: noCropOk=" + noCropOk + " noCropStockOk=" + noCropStockOk
+            + " waterOk=" + itemWaterOk + " workOk=" + itemWorkOk
+            + " workStockOk=" + itemWorkStockOk + " outOfStockOk=" + itemOutOfStockOk + "\n"
+            + "itemsSave: saveOk=" + itemSaveOk + " rowsOk=" + itemRowsOk
+            + " rows=" + _hud.ItemRowCount + "/" + itemCount + " itemsOk=" + itemsOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
