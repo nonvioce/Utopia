@@ -1803,6 +1803,125 @@ public partial class Main
             && logUnreadZeroOk
             && logUnreadTextOk;
 
+        // —— 第 23 批：建造 / 拆除 / 道路（真实命令 + 放置模式高亮）——
+        bool buildOk = false;
+        bool buildPanelOk = false;
+        bool buildModeOk = false;
+        bool buildCancelOk = false;
+        bool demolishOk = false;
+        bool roadOk = false;
+        bool roadRemoveOk = false;
+        bool buildInvalidOk = false;
+        int buildRows = 0;
+        string buildBuildingId = string.Empty;
+        int buildCellX = -1;
+        int buildCellY = -1;
+        long buildCost = 0;
+        long buildRemoval = 0;
+        long buildGoldBefore = 0;
+        long buildGoldAfterPlace = 0;
+        long buildGoldAfterDemolish = 0;
+        int placeBuildingsBefore = 0;
+        int placeBuildingsAfterPlace = 0;
+        int placeBuildingsAfterDemolish = 0;
+        int placeWorldBuildingsBefore = 0;
+        int placeWorldBuildingsAfter = 0;
+        int placeHighlights = 0;
+        int roadCellX = -1;
+        int roadCellY = -1;
+        int roadCountBefore = 0;
+        int roadCountAfterPlace = 0;
+        int roadCountAfterRemove = 0;
+        // 前面的读档测试已把 SimHost/World 换到新实例；建造链路必须读 SimHost 当前模拟。
+        ISimulation buildSim = _simHost.Simulation;
+        long roadCost = buildSim.Content.Constants.RoadCost;
+        long roadRemovalCost = buildSim.Content.Constants.RoadRemovalCost;
+        long roadGoldBefore = 0;
+        long roadGoldAfterPlace = 0;
+        long roadGoldAfterRemove = 0;
+
+        _hud.OpenBuilds();
+        buildRows = _hud.BuildRowCount;
+        buildPanelOk = _hud.BuildPanelOpen && buildRows == buildSim.Content.Buildings.Count;
+
+        if (TryFindBuildCell(buildSim, out buildBuildingId, out buildCellX, out buildCellY))
+        {
+            buildSim.Content.Buildings.TryGet(buildBuildingId, out BuildingDef? buildDef, out int buildHandle);
+            buildCost = buildDef!.BuildCost;
+            buildRemoval = buildDef.Removal;
+            placeBuildingsBefore = buildSim.World.Count<Building>();
+            placeWorldBuildingsBefore = _world.BuildingCount;
+            buildGoldBefore = GoldOf(buildSim);
+
+            // 放置模式：面板点建筑 → Main 开始高亮；此时还没落子，必须能算出可放格。
+            _hud.PressBuildBuilding(buildBuildingId);
+            placeHighlights = _world.PlacementHighlightCount;
+            buildModeOk = _hud.BuildModeActive
+                && _world.PlacementActive
+                && _world.PlacementKind == BuildPlacementKind.Building
+                && _world.PlacementBuildingId == buildBuildingId
+                && placeHighlights > 0;
+            _hud.CancelBuildMode();
+            buildCancelOk = !_hud.BuildModeActive && !_world.PlacementActive;
+
+            buildOk = _simHost.TryPlaceBuilding(buildBuildingId, buildCellX, buildCellY);
+            placeBuildingsAfterPlace = buildSim.World.Count<Building>();
+            placeWorldBuildingsAfter = _world.BuildingCount;
+            buildGoldAfterPlace = GoldOf(buildSim);
+            buildOk &= buildHandle >= 0
+                && placeBuildingsAfterPlace == placeBuildingsBefore + 1
+                && placeWorldBuildingsAfter == placeWorldBuildingsBefore + 1
+                && buildGoldBefore - buildGoldAfterPlace == buildCost
+                && HasBuildingAt(buildSim, buildHandle, buildCellX, buildCellY);
+
+            demolishOk = _simHost.TryDemolishBuilding(buildCellX, buildCellY);
+            placeBuildingsAfterDemolish = buildSim.World.Count<Building>();
+            buildGoldAfterDemolish = GoldOf(buildSim);
+            demolishOk &= placeBuildingsAfterDemolish == placeBuildingsBefore
+                && _world.BuildingCount == placeWorldBuildingsBefore
+                && buildGoldAfterDemolish - buildGoldAfterPlace == -buildRemoval
+                && !HasBuildingAt(buildSim, buildHandle, buildCellX, buildCellY);
+        }
+
+        if (TryFindRoadCell(buildSim, out roadCellX, out roadCellY))
+        {
+            roadCountBefore = buildSim.Rules.Map.RoadCount();
+            roadGoldBefore = GoldOf(buildSim);
+            roadOk = _simHost.TryPlaceRoad(roadCellX, roadCellY);
+            roadCountAfterPlace = buildSim.Rules.Map.RoadCount();
+            roadGoldAfterPlace = GoldOf(buildSim);
+            roadOk &= roadCountAfterPlace == roadCountBefore + 1
+                && buildSim.Rules.Map.IsRoad(roadCellX, roadCellY)
+                && roadGoldBefore - roadGoldAfterPlace == roadCost;
+
+            roadRemoveOk = _simHost.TryRemoveRoad(roadCellX, roadCellY);
+            roadCountAfterRemove = buildSim.Rules.Map.RoadCount();
+            roadGoldAfterRemove = GoldOf(buildSim);
+            roadRemoveOk &= roadCountAfterRemove == roadCountBefore
+                && !buildSim.Rules.Map.IsRoad(roadCellX, roadCellY)
+                && roadGoldAfterPlace - roadGoldAfterRemove == roadRemovalCost;
+        }
+
+        // 失败码必须来自契约：拆空地 → NoBuildingAtCell；拆已恢复的草地 → NotARoad。
+        CommandResult buildNoBuilding = buildCellX >= 0
+            ? buildSim.Validate(new DemolishBuilding(buildCellX, buildCellY))
+            : CommandResult.Fail(CommandError.NoBuildingAtCell);
+        CommandResult buildNoRoad = roadCellX >= 0
+            ? buildSim.Validate(new RemoveRoad(roadCellX, roadCellY))
+            : CommandResult.Fail(CommandError.NotARoad);
+        buildInvalidOk = buildNoBuilding.Error == CommandError.NoBuildingAtCell
+            && buildNoRoad.Error == CommandError.NotARoad;
+
+        bool buildAllOk = buildOk
+            && buildPanelOk
+            && buildModeOk
+            && buildCancelOk
+            && demolishOk
+            && roadOk
+            && roadRemoveOk
+            && buildInvalidOk
+            && buildRows == buildSim.Content.Buildings.Count;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -1881,7 +2000,8 @@ public partial class Main
             && bibleFailuresOk
             && bibleSaveOk
             && itemsOk
-            && logOk;
+            && logOk
+            && buildAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -2018,6 +2138,27 @@ public partial class Main
             + "logUnread: count=" + logUnreadCount + " text=" + logUnreadText
             + " unreadOk=" + logUnreadOk + " zeroOk=" + logUnreadZeroOk
             + " textOk=" + logUnreadTextOk + "\n"
+            + "build: id=" + buildBuildingId + " cell=" + buildCellX + "," + buildCellY
+            + " cost=" + buildCost + " gold=" + buildGoldBefore + "->" + buildGoldAfterPlace
+            + " buildings=" + placeBuildingsBefore + "->" + placeBuildingsAfterPlace
+            + " world=" + placeWorldBuildingsBefore + "->" + placeWorldBuildingsAfter
+            + " placeOk=" + buildOk + "\n"
+            + "buildMode: rows=" + buildRows + "/" + buildSim.Content.Buildings.Count
+            + " highlights=" + placeHighlights
+            + " panelOk=" + buildPanelOk + " modeOk=" + buildModeOk
+            + " cancelOk=" + buildCancelOk + "\n"
+            + "demolish: buildings=" + placeBuildingsAfterDemolish
+            + " world=" + _world.BuildingCount
+            + " gold=" + buildGoldAfterDemolish + " removal=" + buildRemoval
+            + " ok=" + demolishOk + "\n"
+            + "road: cell=" + roadCellX + "," + roadCellY
+            + " cost=" + roadCost + " removeCost=" + roadRemovalCost
+            + " count=" + roadCountBefore + "->" + roadCountAfterPlace + "->" + roadCountAfterRemove
+            + " gold=" + roadGoldBefore + "->" + roadGoldAfterPlace + "->" + roadGoldAfterRemove
+            + " placeOk=" + roadOk + " removeOk=" + roadRemoveOk + "\n"
+            + "buildInvalid: noBuilding=" + buildNoBuilding.Error
+            + " noRoad=" + buildNoRoad.Error + " ok=" + buildInvalidOk
+            + " allOk=" + buildAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
@@ -2123,6 +2264,80 @@ public partial class Main
         }
 
         return count;
+    }
+
+    /// <summary>找第一块 Validate 通过的建筑落点；只读内容表与契约校验。</summary>
+    private static bool TryFindBuildCell(
+        ISimulation simulation,
+        out string buildingId,
+        out int x,
+        out int y)
+    {
+        buildingId = string.Empty;
+        x = 0;
+        y = 0;
+        MapDef map = simulation.Content.Map;
+        for (int handle = 0; handle < simulation.Content.Buildings.Count; handle++)
+        {
+            BuildingDef definition = simulation.Content.Buildings[handle];
+            if (definition.WidthCells <= 0 || definition.HeightCells <= 0)
+            {
+                continue;
+            }
+
+            for (int yy = 0; yy < map.Height; yy++)
+            {
+                for (int xx = 0; xx < map.Width; xx++)
+                {
+                    if (simulation.Validate(new PlaceBuilding(definition.Id, xx, yy)).IsSuccess)
+                    {
+                        buildingId = definition.Id;
+                        x = xx;
+                        y = yy;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>找第一块可铺路的草地格；只读契约 Validate，不自己判规则。</summary>
+    private static bool TryFindRoadCell(ISimulation simulation, out int x, out int y)
+    {
+        MapDef map = simulation.Content.Map;
+        for (int yy = 0; yy < map.Height; yy++)
+        {
+            for (int xx = 0; xx < map.Width; xx++)
+            {
+                if (simulation.Validate(new PlaceRoad(xx, yy)).IsSuccess)
+                {
+                    x = xx;
+                    y = yy;
+                    return true;
+                }
+            }
+        }
+
+        x = 0;
+        y = 0;
+        return false;
+    }
+
+    private static bool HasBuildingAt(ISimulation simulation, int handle, int x, int y)
+    {
+        foreach (EntityId entity in simulation.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = simulation.World.Get<Building>(entity);
+            GridPosition at = simulation.World.Get<GridPosition>(entity);
+            if (building.BuildingHandle == handle && at.X == x && at.Y == y)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int FindEmptyPlotValue(ISimulation simulation)

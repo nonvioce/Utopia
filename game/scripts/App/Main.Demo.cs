@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -117,6 +117,19 @@ public partial class Main
                 // 道具面板：6 条内容、持有数与单价都来自内容表与 Rules。
                 AdvanceToDaytime(sim);
                 _hud.OpenItems();
+                return;
+
+            case "build":
+                // 建造面板：8 栋建筑按 id 序，名称/价格/占地与铺路/拆路/拆除入口同帧可见。
+                AdvanceToDaytime(sim);
+                _hud.OpenBuilds();
+                return;
+
+            case "build-place":
+                // 建造放置：进面板后选第一栋有可放格的建筑，地图上出现绿色可放格高亮。
+                AdvanceToDaytime(sim);
+                _hud.OpenBuilds();
+                EnterBuildPlacementDemo();
                 return;
 
             case "item-used":
@@ -437,7 +450,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -455,6 +468,25 @@ public partial class Main
         }
 
         StepToHour(sim, 9);
+    }
+
+    /// <summary>
+    /// 截图用：按固定优先级挑一栋能放下的建筑进入放置模式。
+    /// 只调 Hud 的按钮入口，不直接摸世界节点，也不执行任何建造命令。
+    /// </summary>
+    private void EnterBuildPlacementDemo()
+    {
+        string[] candidates = { "shop", "granary", "coop", "house_a", "house_b", "workshop", "warehouse", "barn" };
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            _hud.PressBuildBuilding(candidates[i]);
+            if (_world.PlacementActive && _world.PlacementHighlightCount > 0)
+            {
+                return;
+            }
+        }
+
+        GD.PushWarning("[Funfun] build-place 演示没有找到可放建筑");
     }
 
     /// <summary>按日历推进到目标小时（同小时不推进）。</summary>
@@ -1099,6 +1131,7 @@ public partial class Main
             _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab"),
             _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/SeedTab"),
             _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ItemTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/BuildTab"),
         };
         bool tabsInside = true;
         var tabRects = new Rect2[tabButtons.Length];
@@ -1121,10 +1154,98 @@ public partial class Main
             }
         }
 
+        // 建造面板：第 5 个 tab、建筑行与铺路/拆路/拆除按钮必须落在 PanelBody 内。
+        _hud.OpenBuilds();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control buildPanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel");
+        Control buildRowsBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildRows");
+        Control buildActions = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildActions");
+        Control buildScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll");
+        Rect2 buildRect = buildPanel.GetGlobalRect();
+        Rect2 buildScrollRect = buildScroll.GetGlobalRect();
+        // 8 栋建筑超出 258 高的 PanelBody，靠 ScrollContainer 滚动；
+        // 这里断言滚动区在面板内、每行按钮横向不出界，纵向滚动是设计内行为。
+        bool buildFits = buildPanel.Visible
+            && buildRect.Size.Y > 0f
+            && buildRect.End.Y <= panelBodyBottomForItems + 0.5f
+            && buildScrollRect.Size.Y > 0f
+            && buildScrollRect.Position.X >= buildRect.Position.X - 0.5f
+            && buildScrollRect.End.X <= buildRect.End.X + 0.5f
+            && buildScrollRect.Position.Y >= buildRect.Position.Y - 0.5f
+            && buildScrollRect.End.Y <= buildRect.End.Y + 0.5f
+            && _hud.BuildRowCount == sim.Content.Buildings.Count;
+        int buildRowsSeen = 0;
+        bool buildRowButtonsInside = true;
+        foreach (Node rowNode in buildRowsBox.GetChildren())
+        {
+            buildRowsSeen++;
+            int rowButtons = 0;
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button rowButton)
+                {
+                    continue;
+                }
+
+                rowButtons++;
+                Rect2 buttonRect = rowButton.GetGlobalRect();
+                buildRowButtonsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                    && buttonRect.End.X <= buildRect.End.X + 0.5f;
+            }
+
+            buildRowButtonsInside &= rowButtons == 1;
+        }
+
+        int buildActionsSeen = 0;
+        bool buildActionsInside = true;
+        foreach (Node child in buildActions.GetChildren())
+        {
+            if (child is not Button actionButton)
+            {
+                continue;
+            }
+
+            buildActionsSeen++;
+            Rect2 buttonRect = actionButton.GetGlobalRect();
+            buildActionsInside &= buttonRect.Size.X > 0f
+                && buttonRect.Size.Y > 0f
+                && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                && buttonRect.Position.Y >= buildRect.Position.Y - 0.5f
+                && buttonRect.End.X <= buildRect.End.X + 0.5f
+                && buttonRect.End.Y <= buildRect.End.Y + 0.5f;
+        }
+
+        bool buildPanelOk = buildFits
+            && buildRowsSeen == _hud.BuildRowCount
+            && buildRowButtonsInside
+            && buildActionsSeen == 3
+            && buildActionsInside;
+
+        // --demo=build-place 的同一链路：点建筑 → 世界层按 Validate 逐格算高亮 → 退出。
+        EnterBuildPlacementDemo();
+        bool buildHighlightOk = _world.PlacementActive
+            && _world.PlacementKind == BuildPlacementKind.Building
+            && _world.PlacementHighlightCount > 0;
+        int buildHighlightCount = _world.PlacementHighlightCount;
+        _hud.CancelBuildMode();
+        buildHighlightOk &= !_world.PlacementActive;
+        if (!buildHighlightOk)
+        {
+            ok = false;
+        }
+
         _hud.OpenActions();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
-            || !itemTargetInside || !itemTargetSeparated || !tabsInside)
+            || !itemTargetInside || !itemTargetSeparated || !tabsInside
+            || !buildPanelOk)
         {
             ok = false;
         }
@@ -1211,6 +1332,18 @@ public partial class Main
             + " item_target=" + _hud.ItemTargetLabel
             + " item_bad=" + itemButtonsDetail
             + " tabs_inside=" + tabsInside
+            + " build_fits=" + buildFits
+            + " build_rect=" + buildRect.Position.X.ToString("0.0") + ","
+            + buildRect.Position.Y.ToString("0.0") + " "
+            + buildRect.Size.X.ToString("0.0") + "x" + buildRect.Size.Y.ToString("0.0")
+            + " build_bottom=" + buildRect.End.Y.ToString("0.0")
+            + " build_rows=" + buildRowsSeen + "/" + sim.Content.Buildings.Count
+            + " build_row_buttons=" + buildRowButtonsInside
+            + " build_actions=" + buildActionsSeen
+            + " build_actions_inside=" + buildActionsInside
+            + " build_ok=" + buildPanelOk
+            + " build_highlight=" + buildHighlightCount
+            + " build_highlight_ok=" + buildHighlightOk
             + " detail_fits=" + detailFits
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
@@ -1238,6 +1371,8 @@ public partial class Main
         sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
         sample.Append("全部农场市场动物商店没有这类记录");
         sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
+        sample.Append("建造铺路拆路拆除建筑退出占地放置点左上角草地道路选择建筑或道路");
+        sample.Append("这栋建筑还没解锁超出地图范围这块地不能占用已被占用这里没有建筑不是道路不是草地地图上没有道路");
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");

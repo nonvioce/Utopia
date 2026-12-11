@@ -71,13 +71,16 @@ python3 -I tools/godot.py --headless --path game -- --smoke
    在仓库选中番茄卖 1 + 卖光，校验库存归零与金币增量等于 `Rules.Price.SellValue` 之和。
 5. 建筑/动物交互：点击加工坊任意占地格命中、面板出现、开工后进度 >0；
    点击鸡命中、喂食后饥饿数下降；再点地块时动物/建筑选中让位。
-6. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
+6. 建造模式：面板行数 = `Content.Buildings.Count`；点建筑行后放置高亮 >0；
+   放一栋建筑扣 `BuildCost`、模拟层与世界层各 +1；拆除后还原；铺路/拆路后
+   `RoadCount` 与金币还原；失败码为 `NoBuildingAtCell` / `NotARoad`。
+7. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
 最近一次本机输出：
 
 ```text
 == smoke test ==
-tick=1020
+tick=2110
 startHour=9 startDaytime=True
 map=28x30 mapOk=True
 plots=64
@@ -92,14 +95,20 @@ animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=7
+noticesAdded=3 queue=14
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
-buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True
-animalPick=True chicken=339 panel=True feed=True hungry=3->0 cycles=0->1
+buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
+animalPick=True chicken=339 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
 plotSwitch=True
 saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
-saveDetail: tick=1020/1020 gold=760/760 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=2/2 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
+saveDetail: tick=2110/2110 gold=774/774 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=1/1 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
+...（第 9–22 批断言省略，见 tools/test-output.txt）...
+build: id=barn cell=20,19 cost=100 gold=999121->999021 buildings=8->9 world=8->9 placeOk=True
+buildMode: rows=8/8 highlights=1 panelOk=True modeOk=True cancelOk=True
+demolish: buildings=8 world=8 gold=999021 removal=0 ok=True
+road: cell=1,1 cost=10 removeCost=0 count=258->259->258 gold=999021->999011->999011 placeOk=True removeOk=True
+buildInvalid: noBuilding=NoBuildingAtCell noRoad=NotARoad ok=True allOk=True
 result=PASS
 ```
 
@@ -116,7 +125,9 @@ python3 -I tools/godot.py --headless --path game -- --fontcheck
 2. 对 HUD/提示实际用到的中文逐字调用 `Font.HasChar`，缺字直接列出并以非 0 退出。
 3. 断言默认字号 ≥ 28、顶/底栏在屏幕内、相机按地图尺寸铺满可视区。
 4. 打开仓库面板等一帧，断言 Header + 两行格子落在固定高度内、卖货按钮不出底栏。
-5. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
+5. 打开建造面板等一帧，断言第 5 个 tab、滚动区与行按钮/操作按钮都在 PanelBody 内，
+   并走一遍「点建筑 → 可放格高亮 > 0 → 退出」。
+6. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
 
 ### 4.2 截图模式（需显示环境，CI 用）
 
@@ -132,6 +143,12 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/warehouse.png" -
 
 # 仓库卖光番茄：截图包含「卖出 N 单位」提示、库存归零与金币变化
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/sold.png" --demo=sold
+
+# 建造面板：8 栋建筑按 id 序，含名称/占地/造价与铺路/拆路/拆除入口
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build.png" --demo=build
+
+# 建造放置：面板 + 地图上绿色可放格高亮（逐格 Validate，不执行命令）
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build-place.png" --demo=build-place
 
 # 种子选择面板
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/seeds.png" --demo=seeds
