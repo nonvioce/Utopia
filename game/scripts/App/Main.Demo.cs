@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|bibles|bible-discovered|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -129,6 +129,25 @@ public partial class Main
                 await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
                 _simHost.TryUseItem("watering_can");
                 _shotFramesLeft = 30;
+                return;
+
+            case "item-plot":
+                // 选中一块带作物的地块再买单件道具：等「已买」飘字过去，
+                // 让「在 #N 用了 洒水壶」成为主提示；面板目标标签同步为 #N。
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: false, out int targetPlot, out Vector2 targetPosition))
+                {
+                    _world.SelectPlot(targetPlot);
+                    _cameraRig.FocusOn(targetPosition, 3.6f);
+                    RevealSelection(instant: true);
+                    _hud.OpenItems();
+                    _simHost.TryBuyItem("watering_can");
+                    _shotFramesLeft = -1;
+                    await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
+                    _simHost.TryUseItemAt("watering_can", targetPlot);
+                    _shotFramesLeft = 30;
+                }
+
                 return;
 
             case "system":
@@ -273,7 +292,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / bibles / bible-discovered / nightrain / system）");
                 return;
         }
     }
@@ -615,7 +634,13 @@ public partial class Main
         }
 
         // 道具面板：第 4 个 tab 与 6 行道具必须落在 258 高的 PanelBody 内；
-        // 每行的「买」「用」按钮不能越出面板，4 个 tab 矩形互不重叠。
+        // 每行的「买」「用」「用在此地块」不能越出面板且两两不重叠，
+        // 目标标签必须落在 ItemHeader 内且不压金币，4 个 tab 互不重叠。
+        if (TryFindCropPlot(sim, matureOnly: false, out int itemTargetPlot, out _))
+        {
+            _world.SelectPlot(itemTargetPlot);
+        }
+
         _hud.OpenItems();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -632,10 +657,13 @@ public partial class Main
             && itemRect.End.Y <= panelBodyBottomForItems + 0.5f
             && _hud.ItemRowCount == sim.Content.Items.Count;
         bool itemButtonsInside = itemPanel.Visible;
+        bool itemButtonsSeparated = itemPanel.Visible;
         int itemButtonsSeen = 0;
         string itemButtonsDetail = string.Empty;
         foreach (Node rowNode in itemRows.GetChildren())
         {
+            int rowButtonCount = 0;
+            var rowButtonRects = new List<Rect2>(3);
             foreach (Node child in rowNode.GetChildren())
             {
                 if (child is not Button button)
@@ -644,7 +672,9 @@ public partial class Main
                 }
 
                 itemButtonsSeen++;
+                rowButtonCount++;
                 Rect2 buttonRect = button.GetGlobalRect();
+                rowButtonRects.Add(buttonRect);
                 bool inside = buttonRect.Size.X > 0f
                     && buttonRect.Size.Y > 0f
                     && buttonRect.Position.X >= itemRect.Position.X - 0.5f
@@ -662,7 +692,33 @@ public partial class Main
 
                 itemButtonsInside &= inside;
             }
+
+            itemButtonsSeparated &= rowButtonCount == 3;
+            for (int a = 0; a < rowButtonRects.Count; a++)
+            {
+                for (int b = a + 1; b < rowButtonRects.Count; b++)
+                {
+                    itemButtonsSeparated &= !rowButtonRects[a].Intersects(rowButtonRects[b]);
+                }
+            }
         }
+
+        Control itemHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader");
+        Control itemGold = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader/ItemGold");
+        Control itemTarget = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader/ItemTarget");
+        Rect2 itemHeaderRect = itemHeader.GetGlobalRect();
+        Rect2 itemGoldRect = itemGold.GetGlobalRect();
+        Rect2 itemTargetRect = itemTarget.GetGlobalRect();
+        bool itemTargetInside = itemTargetRect.Size.X > 0f
+            && itemTargetRect.Size.Y > 0f
+            && itemTargetRect.Position.X >= itemHeaderRect.Position.X - 0.5f
+            && itemTargetRect.Position.Y >= itemHeaderRect.Position.Y - 0.5f
+            && itemTargetRect.End.X <= itemHeaderRect.End.X + 0.5f
+            && itemTargetRect.End.Y <= itemHeaderRect.End.Y + 0.5f;
+        bool itemTargetSeparated = !itemTargetRect.Intersects(itemGoldRect);
 
         Control tabsRow = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/TabsRow");
@@ -697,7 +753,8 @@ public partial class Main
 
         _hud.OpenActions();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!itemsFit || !itemButtonsInside || !tabsInside)
+        if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
+            || !itemTargetInside || !itemTargetSeparated || !tabsInside)
         {
             ok = false;
         }
@@ -761,7 +818,11 @@ public partial class Main
             + " panel_body_bottom=" + panelBodyBottomForItems.ToString("0.0")
             + " item_rows=" + _hud.ItemRowCount + "/" + sim.Content.Items.Count
             + " item_buttons_inside=" + itemButtonsInside
+            + " item_buttons_separated=" + itemButtonsSeparated
             + " item_buttons_seen=" + itemButtonsSeen
+            + " item_target_inside=" + itemTargetInside
+            + " item_target_separated=" + itemTargetSeparated
+            + " item_target=" + _hud.ItemTargetLabel
             + " item_bad=" + itemButtonsDetail
             + " tabs_inside=" + tabsInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
@@ -787,6 +848,7 @@ public partial class Main
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
         sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
+        sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("·×「」（）,./:;!?()");
