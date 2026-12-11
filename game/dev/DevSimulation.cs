@@ -852,11 +852,16 @@ public sealed class DevSimulation : ISimulation
     /// <summary>只交这一种作物的指定数量；交齐全部需求时沿用一键交齐的结算路径。</summary>
     private CommandResult DeliverOne(DeliverRequest deliver)
     {
-        _content.Requests.TryGet(deliver.RequestId, out RequestDef def, out int handle);
-        _content.Crops.TryGetHandle(deliver.CropId, out int cropHandle);
+        if (!_content.Requests.TryGet(deliver.RequestId, out RequestDef def, out int handle)
+            || !TryFindRequirement(def, deliver.CropId, out RequestRequirementDef requirement)
+            || !_content.Crops.TryGetHandle(deliver.CropId, out int cropHandle))
+        {
+            // Execute 约定在 Validate 成功后调用；这里兜底防止直接 Execute 时越界。
+            return CommandResult.Fail(CommandError.CropNotRequested);
+        }
+
         RequestRuntime runtime = _requests[handle];
         int delivered = runtime.Delivered.TryGetValue(cropHandle, out int units) ? units : 0;
-        TryFindRequirement(def, deliver.CropId, out RequestRequirementDef requirement);
         int remaining = Math.Max(0, requirement.Units - delivered);
         int handIn = Math.Min(deliver.Units, remaining);
 
