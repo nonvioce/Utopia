@@ -200,6 +200,7 @@ public partial class Hud : Control
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel");
 
         ApplyTheme();
+        ReadySkills();
         _infoPanel.Visible = false;
         _infoPanel.ActionRequested += action => EmitSignal(SignalName.ActionRequested, action);
         _shopPanel.Visible = false;

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -11,6 +11,23 @@
 [ext_resource type="Script" path="res://scripts/UI/BiblePanel.cs" id="9_bible"]
 [ext_resource type="Script" path="res://scripts/UI/ItemPanel.cs" id="10_items"]
 [ext_resource type="Script" path="res://scripts/UI/EventLogPanel.cs" id="11_log"]
+[ext_resource type="Script" path="res://scripts/UI/SkillDetailPanel.cs" id="12_detail"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
+bg_color = Color(0.16, 0.12, 0.1, 0.98)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.93, 0.78, 0.55, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+content_margin_left = 32.0
+content_margin_top = 28.0
+content_margin_right = 32.0
+content_margin_bottom = 28.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_logbadge"]
 bg_color = Color(1, 0.45, 0.4, 1)
@@ -604,6 +621,94 @@ layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
 columns = 4
+
+[node name="SkillDetailOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 20
+
+[node name="SkillDetailBackdrop" type="ColorRect" parent="SkillDetailOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="SkillDetailPanel" type="PanelContainer" parent="SkillDetailOverlay"]
+visible = false
+custom_minimum_size = Vector2(760, 420)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -210.0
+offset_right = 380.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_detail")
+script = ExtResource("12_detail")
+
+[node name="DetailVBox" type="VBoxContainer" parent="SkillDetailOverlay/SkillDetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="DetailHeader" type="HBoxContainer" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="DetailTitle" type="Label" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox/DetailHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "技能名"
+vertical_alignment = 1
+clip_text = true
+
+[node name="DetailRarity" type="Label" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox/DetailHeader"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "普通"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DetailPrice" type="Label" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox/DetailHeader"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "0 金"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="DetailCloseButton" type="Button" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox/DetailHeader"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+
+[node name="DetailScroll" type="ScrollContainer" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="DetailBody" type="VBoxContainer" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox/DetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DetailDescription" type="Label" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox/DetailScroll/DetailBody"]
+layout_mode = 2
+text = ""
+autowrap_mode = 2
 
 [node name="SystemOverlay" type="Control" parent="."]
 visible = false

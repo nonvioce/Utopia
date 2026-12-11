@@ -28,6 +28,10 @@ public partial class SkillShopPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    /// <summary>点「详情」只转发技能 id；详情内容由 Hud 从 Content/Rules 读取。</summary>
+    [Signal]
+    public delegate void DetailRequestedEventHandler(string skillId);
+
     private sealed class Row
     {
         public int Slot;
@@ -36,6 +40,7 @@ public partial class SkillShopPanel : PanelContainer
         public Label Rarity = null!;
         public Label Description = null!;
         public Label Price = null!;
+        public Button Detail = null!;
         public Button Buy = null!;
     }
 
@@ -133,10 +138,12 @@ public partial class SkillShopPanel : PanelContainer
                 row.Price.Text = "—";
                 row.Buy.Text = "购买";
                 row.Buy.Disabled = true;
+                row.Detail.Disabled = true;
                 continue;
             }
 
             row.SkillId = definition.Id;
+            row.Detail.Disabled = false;
             row.Name.Text = definition.Name;
             row.Rarity.Text = RarityName(definition.Rarity);
             row.Rarity.AddThemeColorOverride("font_color", UiStyles.RarityColor(definition.Rarity));
@@ -274,6 +281,14 @@ public partial class SkillShopPanel : PanelContainer
         info.AddChild(description);
         outer.AddChild(info);
 
+        var detail = new Button
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(96, 60),
+        };
+        UiStyles.ApplyButtonStyle(detail);
+        detail.AddThemeFontSizeOverride("font_size", 22);
+
         var buy = new Button
         {
             Text = "购买",
@@ -289,12 +304,26 @@ public partial class SkillShopPanel : PanelContainer
             Rarity = rarity,
             Description = description,
             Price = price,
+            Detail = detail,
             Buy = buy,
         };
+        detail.Pressed += () => OnDetailPressed(row);
         buy.Pressed += () => OnBuyPressed(row);
+        outer.AddChild(detail);
         outer.AddChild(buy);
         _rows.Add(row);
         return outer;
+    }
+
+    /// <summary>详情只转发当前行技能 id；空槽位不打开浮层。</summary>
+    private void OnDetailPressed(Row row)
+    {
+        if (string.IsNullOrEmpty(row.SkillId))
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.DetailRequested, row.SkillId);
     }
 
     /// <summary>按钮意图只按当前货架内容发出；空槽/已售不产生命令。</summary>
