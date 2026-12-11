@@ -36,6 +36,7 @@ public partial class WorldRoot : Node2D
     private DecorView _decor = null!;
     private ISimulation? _sim;
     private MapDef? _map;
+    private float _shadowStrength = 0.55f;
     private int _selected;
     private int _selectedBuilding;
     private int _selectedAnimal;
@@ -117,6 +118,24 @@ public partial class WorldRoot : Node2D
         {
             _crops.Refresh(plotId);
         }
+
+        ApplyShadowStrength();
+    }
+
+    /// <summary>昼夜/天气决定的阴影浓度，由 Main 从 WorldTint 转发；重建世界后重新套用。</summary>
+    public void SetShadowStrength(float strength)
+    {
+        _shadowStrength = Mathf.Clamp(strength, 0f, 1f);
+        ApplyShadowStrength();
+    }
+
+    private void ApplyShadowStrength()
+    {
+        _buildings?.SetShadowStrength(_shadowStrength);
+        _animals?.SetShadowStrength(_shadowStrength);
+        _workers?.SetShadowStrength(_shadowStrength);
+        _visitors?.SetShadowStrength(_shadowStrength);
+        _decor?.SetShadowStrength(_shadowStrength);
     }
 
     /// <summary>

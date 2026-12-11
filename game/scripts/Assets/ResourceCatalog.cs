@@ -344,6 +344,36 @@ public sealed class ResourceCatalog
     /// <summary>风车叶片：54×54，枢轴在叶片图中心。</summary>
     public Texture2D WindmillBlades => Crop(Windmill, 69, 14, 54, 54);
 
+    private Texture2D? _softShadow;
+
+    /// <summary>
+    /// 统一柔和椭圆阴影：64×64 白色径向衰减贴图，节点用 Sprite2D 非等比缩放成椭圆。
+    /// 建筑 / 树 / 角色共用同一张，颜色由 Modulate 控制，夜里可整体调淡。
+    /// </summary>
+    public Texture2D SoftShadow => _softShadow ??= CreateSoftShadow();
+
+    private static Texture2D CreateSoftShadow()
+    {
+        const int size = 64;
+        const float radius = size * 0.5f;
+        Image image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - radius) / radius;
+                float dy = (y + 0.5f - radius) / radius;
+                float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp(1f - distance, 0f, 1f);
+                // smoothstep 让边缘更柔，中心也留一点透，不出现硬黑饼。
+                alpha = alpha * alpha * (3f - 2f * alpha);
+                image.SetPixel(x, y, new Color(1f, 1f, 1f, alpha * 0.72f));
+            }
+        }
+
+        return ImageTexture.CreateFromImage(image);
+    }
+
     private Texture2D? _smokePuff;
 
     /// <summary>烟囱烟团：运行时生成 16×16 软圆，缩放淡出用。</summary>

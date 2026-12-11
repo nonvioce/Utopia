@@ -54,6 +54,14 @@ public partial class WorkerLayerView : Node
     }
 
     /// <summary>读档重建时归还工人节点到对象池，并清空实体映射。</summary>
+    public void SetShadowStrength(float strength)
+    {
+        foreach (ActorView view in _views.Values)
+        {
+            view.SetShadowStrength(strength);
+        }
+    }
+
     public void Clear()
     {
         foreach (ActorView view in _views.Values)

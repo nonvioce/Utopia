@@ -137,6 +137,14 @@ public partial class BuildingLayerView : Node
         }
     }
 
+    public void SetShadowStrength(float strength)
+    {
+        foreach (BuildingView view in _views.Values)
+        {
+            view.SetShadowStrength(strength);
+        }
+    }
+
     public void Select(int buildingId)
     {
         foreach ((int id, BuildingView view) in _views)

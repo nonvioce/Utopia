@@ -14,7 +14,11 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class DecorView : Node2D
 {
+    private const float ShadowTextureRadius = 32f;
+
     private readonly List<Sprite2D> _sprites = new();
+    private readonly List<Sprite2D> _shadows = new();
+    private float _shadowStrength = 0.55f;
     private Rect2I _pen;
     private bool _hasPen;
     private float _cellSize = WorldMetrics.CellSize;
@@ -35,7 +39,7 @@ public partial class DecorView : Node2D
         };
         for (int i = 0; i < trees.GetLength(0); i++)
         {
-            Add(ResourceCatalog.Instance.TreeSprite, trees[i, 0], trees[i, 1], WorldMetrics.Scale);
+            Add(ResourceCatalog.Instance.TreeSprite, trees[i, 0], trees[i, 1], WorldMetrics.Scale, withShadow: true);
         }
 
         int[,] flowers =
@@ -116,10 +120,28 @@ public partial class DecorView : Node2D
         }
     }
 
-    private void Add(Texture2D texture, int cellX, int cellY, float scale)
+    private void Add(Texture2D texture, int cellX, int cellY, float scale, bool withShadow = false)
     {
         float width = texture.GetWidth() * scale;
         float height = texture.GetHeight() * scale;
+        if (withShadow)
+        {
+            // 树影先加，树贴图后加，保证阴影压在树根下面；
+            // 半径按源图树冠比例取，树干不会被一团黑饼盖住。
+            var shadow = new Sprite2D
+            {
+                Texture = ResourceCatalog.Instance.SoftShadow,
+                Centered = true,
+                Position = new Vector2(cellX * _cellSize + _cellSize * 0.5f, (cellY + 1) * _cellSize - 2f),
+                Scale = new Vector2(
+                    WorldMetrics.PixelsToWorld(13f) / ShadowTextureRadius,
+                    WorldMetrics.PixelsToWorld(4.5f) / ShadowTextureRadius),
+                Modulate = new Color(0.07f, 0.10f, 0.06f, _shadowStrength),
+            };
+            AddChild(shadow);
+            _shadows.Add(shadow);
+        }
+
         var sprite = new Sprite2D
         {
             Texture = texture,
@@ -133,6 +155,16 @@ public partial class DecorView : Node2D
         _sprites.Add(sprite);
     }
 
+    /// <summary>世界层统一调节树影浓度：白天可见，夜里变淡。</summary>
+    public void SetShadowStrength(float strength)
+    {
+        _shadowStrength = Mathf.Clamp(strength, 0f, 1f);
+        foreach (Sprite2D shadow in _shadows)
+        {
+            shadow.Modulate = new Color(0.07f, 0.10f, 0.06f, _shadowStrength);
+        }
+    }
+
     private void Clear()
     {
         foreach (Sprite2D sprite in _sprites)
@@ -142,6 +174,14 @@ public partial class DecorView : Node2D
             sprite.QueueFree();
         }
 
+        foreach (Sprite2D shadow in _shadows)
+        {
+            shadow.Visible = false;
+            RemoveChild(shadow);
+            shadow.QueueFree();
+        }
+
         _sprites.Clear();
+        _shadows.Clear();
     }
 }

@@ -13,6 +13,14 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class WorldTint : CanvasModulate
 {
+    /// <summary>阴影浓度变化：Main 转给 WorldRoot，不经过事件总线。</summary>
+    [Signal]
+    public delegate void ShadowStrengthChangedEventHandler(float strength);
+
+    private const float DayShadow = 0.55f;
+    private const float RainShadow = 0.38f;
+    private const float NightShadow = 0.20f;
+
     private static readonly Color Night = new(0.55f, 0.62f, 0.85f);
     private static readonly Color Spring = new(0.97f, 1.00f, 0.96f);
     private static readonly Color Summer = new(1.00f, 0.99f, 0.93f);
@@ -22,6 +30,10 @@ public partial class WorldTint : CanvasModulate
 
     private ISimulation? _sim;
     private int _weatherHandle = -1;
+    private float _shadowStrength = DayShadow;
+
+    /// <summary>当前阴影浓度：白天最清晰，雨天略淡，夜晚最淡。</summary>
+    public float ShadowStrength => _shadowStrength;
 
     public void Bind(ISimulation sim)
     {
@@ -77,6 +89,24 @@ public partial class WorldTint : CanvasModulate
 
         Color = color;
         Visible = true;
+
+        float shadow = IsNight() ? NightShadow : (IsRainy() ? RainShadow : DayShadow);
+        if (!Mathf.IsEqualApprox(shadow, _shadowStrength))
+        {
+            _shadowStrength = shadow;
+            EmitSignal(SignalName.ShadowStrengthChanged, shadow);
+        }
+    }
+
+    private bool IsNight()
+    {
+        if (_sim is null)
+        {
+            return false;
+        }
+
+        int hour = _sim.Date.Hour;
+        return hour >= _sim.Calendar.NightStartHour || hour < _sim.Calendar.NightEndHour;
     }
 
     private int CurrentWeatherHandle()

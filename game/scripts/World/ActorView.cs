@@ -14,7 +14,11 @@ public partial class ActorView : Node2D
     private const float MoveSpeed = 340f;
     private const int ShadowSegments = 24;
 
+    private const float ShadowTextureRadius = 32f;
+
     private Sprite2D _sprite = null!;
+    private Sprite2D _shadow = null!;
+    private float _shadowStrength = 0.55f;
     private Texture2D? _sheet;
     private Vector2I _frameSize = new(64, 64);
     private int _baselinePx = 41;
@@ -46,6 +50,34 @@ public partial class ActorView : Node2D
     {
         _sprite = GetNode<Sprite2D>("Sprite");
         _sprite.Centered = false;
+        // 阴影是节点子项，跟着 ActorView.Position 移动；ZIndex=-1 画在角色贴图下面。
+        _shadow = new Sprite2D
+        {
+            Texture = ResourceCatalog.Instance.SoftShadow,
+            Centered = true,
+            Position = new Vector2(0f, -2f),
+            ZIndex = -1,
+        };
+        AddChild(_shadow);
+        UpdateShadow();
+    }
+
+    /// <summary>世界层统一调阴影浓度：白天清晰，夜晚随 CanvasModulate 一起变淡。</summary>
+    public void SetShadowStrength(float strength)
+    {
+        _shadowStrength = Mathf.Clamp(strength, 0f, 1f);
+        UpdateShadow();
+    }
+
+    private void UpdateShadow()
+    {
+        if (_shadow is null)
+        {
+            return;
+        }
+
+        _shadow.Scale = new Vector2(_shadowRadiusX / ShadowTextureRadius, _shadowRadiusY / ShadowTextureRadius);
+        _shadow.Modulate = new Color(0.07f, 0.10f, 0.06f, _shadowStrength);
     }
 
     /// <summary>
@@ -74,6 +106,7 @@ public partial class ActorView : Node2D
         _frameTimer = 0f;
         _shadowRadiusX = 14f;
         _shadowRadiusY = 5f;
+        UpdateShadow();
         ApplyFrameAt(_walkRow, 0);
         QueueRedraw();
     }
@@ -107,6 +140,7 @@ public partial class ActorView : Node2D
         _idleTimer = NextIdleInterval();
         _shadowRadiusX = shadowRadiusX;
         _shadowRadiusY = shadowRadiusY;
+        UpdateShadow();
         ApplyFrameAt(_idleRow, 0);
         QueueRedraw();
     }
@@ -254,18 +288,7 @@ public partial class ActorView : Node2D
 
     public override void _Draw()
     {
-        // 椭圆阴影落在节点原点（脚底）附近，由 Node2D 自身绘制，始终在 Sprite 下面。
-        var points = new Vector2[ShadowSegments];
-        for (int i = 0; i < ShadowSegments; i++)
-        {
-            float angle = Mathf.Tau * i / ShadowSegments;
-            points[i] = new Vector2(
-                Mathf.Cos(angle) * _shadowRadiusX,
-                -2f + Mathf.Sin(angle) * _shadowRadiusY);
-        }
-
-        DrawColoredPolygon(points, new Color(0f, 0f, 0f, 0.22f));
-
+        // 柔和阴影由 _shadow 子精灵负责；这里只画选中环。
         if (!_selected)
         {
             return;

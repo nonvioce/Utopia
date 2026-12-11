@@ -77,6 +77,14 @@ public partial class AnimalLayerView : Node
         _views.Clear();
     }
 
+    public void SetShadowStrength(float strength)
+    {
+        foreach (ActorView view in _views.Values)
+        {
+            view.SetShadowStrength(strength);
+        }
+    }
+
     public void Select(int animalId)
     {
         foreach ((int id, ActorView view) in _views)

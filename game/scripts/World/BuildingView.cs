@@ -12,8 +12,11 @@ public partial class BuildingView : Node2D
     private const float BladeSpeed = 1.1f;
     private const float SmokeMinInterval = 2f;
     private const float SmokeMaxInterval = 3f;
+    private const float ShadowTextureRadius = 32f;
 
     private Sprite2D _sprite = null!;
+    private Sprite2D _shadow = null!;
+    private float _shadowStrength = 0.55f;
     private ProgressBar _progress = null!;
     private Line2D? _highlight;
     private Sprite2D? _tower;
@@ -40,6 +43,17 @@ public partial class BuildingView : Node2D
         _progress.ShowPercentage = false;
         _progress.AddThemeStyleboxOverride("background", MakeBar(new Color(0.15f, 0.12f, 0.1f, 0.8f)));
         _progress.AddThemeStyleboxOverride("fill", MakeBar(new Color(1f, 0.78f, 0.3f)));
+
+        // 建筑脚下一层柔和椭圆影，ZIndex=-1 保证在贴图与进度条下面。
+        _shadow = new Sprite2D
+        {
+            Texture = ResourceCatalog.Instance.SoftShadow,
+            Centered = true,
+            Position = new Vector2(0f, -2f),
+            ZIndex = -1,
+        };
+        AddChild(_shadow);
+        UpdateShadow();
     }
 
     /// <summary>
@@ -57,6 +71,7 @@ public partial class BuildingView : Node2D
         _heightCells = heightCells;
         _cellSize = cellSize;
         _selected = false;
+        UpdateShadow();
         ConfigureHighlight();
         float scale = WorldMetrics.Scale;
         _width = texture.GetWidth() * scale;
@@ -171,6 +186,26 @@ public partial class BuildingView : Node2D
         {
             _blades.Visible = visible;
         }
+    }
+
+    /// <summary>按占地宽度铺椭圆影；世界层统一调节浓度（夜晚变淡）。</summary>
+    public void SetShadowStrength(float strength)
+    {
+        _shadowStrength = Mathf.Clamp(strength, 0f, 1f);
+        UpdateShadow();
+    }
+
+    private void UpdateShadow()
+    {
+        if (_shadow is null)
+        {
+            return;
+        }
+
+        float radiusX = Mathf.Max(10f, _widthCells * _cellSize * 0.46f);
+        float radiusY = Mathf.Max(6f, _cellSize * 0.16f);
+        _shadow.Scale = new Vector2(radiusX / ShadowTextureRadius, radiusY / ShadowTextureRadius);
+        _shadow.Modulate = new Color(0.07f, 0.10f, 0.06f, _shadowStrength);
     }
 
     public void SetProduction(float fraction, bool visible)

@@ -71,6 +71,7 @@ public partial class Main : Node
 
         ConnectSignals();
         RefreshInitialHud(sim);
+        _world.SetShadowStrength(_tint.ShadowStrength);
         ReadLaunchArguments();
 
         if (HasUserArg("--smoke"))
@@ -148,6 +149,7 @@ public partial class Main : Node
         _simHost.WeatherChanged += _hud.SetWeather;
         _simHost.WeatherChanged += _atmosphere.SetWeather;
         _simHost.WeatherChanged += _tint.SetWeather;
+        _tint.ShadowStrengthChanged += _world.SetShadowStrength;
         _simHost.Notice += _hud.ShowNotice;
         _simHost.CommandRejected += _hud.ShowNotice;
 
@@ -233,6 +235,7 @@ public partial class Main : Node
         _world.Rebind(simulation, _simHost);
         _atmosphere.Bind(simulation);
         _tint.Bind(simulation);
+        _world.SetShadowStrength(_tint.ShadowStrength);
         _hud.Bind(_simHost, _world);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         RefreshInitialHud(simulation);
