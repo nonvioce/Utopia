@@ -46,4 +46,6 @@ itemsSave: saveOk=True rowsOk=True rows=6/6 itemsOk=True
 log: initial=10 seqOk=True dayOk=True harvest=11 value=1 sell=12 income=12 value=12 harvestOk=True sellOk=True
 logCap: count=50/50 capOk=True saveOk=True
 logHud: rows=20 top=第 10 天 · 卖货收入 30 金 actionOk=True newest=7#51 hudOk=True logOk=True
+logFilter: tabs=5 marketRows=4 marketTop=第 10 天 · 卖货收入 30 金 marketOk=True noneOk=True readOnlyOk=True
+logUnread: count=12 text=9+ unreadOk=True zeroOk=True textOk=True
 result=PASS

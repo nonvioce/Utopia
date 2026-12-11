@@ -1445,6 +1445,18 @@ public partial class Main
         bool logHudActionOk = false;
         int logHudNewestHandle = -1;
         long logHudNewestSeq = -1;
+        // —— 第 21 批：日志分类筛选 + 未读红点 ——
+        int logFilterTabs = 0;
+        int logFilterMarketRows = 0;
+        string logFilterMarketTop = string.Empty;
+        bool logFilterMarketOk = false;
+        bool logFilterNoneOk = false;
+        bool logFilterReadOnlyOk = false;
+        int logUnreadCount = -1;
+        string logUnreadText = string.Empty;
+        bool logUnreadOk = false;
+        bool logUnreadZeroOk = false;
+        bool logUnreadTextOk = false;
 #if DEBUG
         if (_factory is not null && _content is not null)
         {
@@ -1610,6 +1622,112 @@ public partial class Main
                 && logTopOk
                 && logClosed
                 && logRebuilt;
+
+            // —— 第 21 批：日志分类筛选 + 未读红点（只读契约字段，命令全走 SimHost）——
+            int logCountBeforeFilter = _simHost.Simulation.World.Count<EventLogEntry>();
+            _hud.OpenLog();
+            logFilterTabs = _hud.LogFilterTabs;
+            bool logFilterTabsOk = logFilterTabs == 5 && _hud.LogFilter == string.Empty;
+
+            // 市场类条数与最新一条模板文本（与面板同一套 {0} 替换规则）。
+            IContentTable<EventLogDef> logDefs = _simHost.Simulation.Content.EventLogs;
+            int marketCount = 0;
+            EventLogEntry newestMarket = default;
+            bool hasMarket = false;
+            foreach (EntityId entity in _simHost.Simulation.World.EntitiesWith<EventLogEntry>())
+            {
+                if (!_simHost.Simulation.World.TryGet(entity, out EventLogEntry entry)
+                    || !logDefs.Contains(entry.LogHandle)
+                    || logDefs[entry.LogHandle].Kind != "market")
+                {
+                    continue;
+                }
+
+                marketCount++;
+                if (!hasMarket || entry.Seq > newestMarket.Seq)
+                {
+                    newestMarket = entry;
+                    hasMarket = true;
+                }
+            }
+
+            _hud.SetLogFilter("market");
+            logFilterMarketRows = _hud.LogRowCount;
+            logFilterMarketTop = _hud.LogTopText;
+            string newestMarketText = hasMarket
+                ? ResolveLogText(logDefs[newestMarket.LogHandle], newestMarket.Value)
+                : string.Empty;
+            logFilterMarketOk = hasMarket
+                && _hud.LogFilter == "market"
+                && logFilterMarketRows == Math.Min(20, marketCount)
+                && logFilterMarketTop.Contains(newestMarketText);
+
+            // 未知分类 → 空态「没有这类记录」；切回「全部」恢复全量行数。
+            _hud.SetLogFilter("nonexistent_kind");
+            bool logFilterNoneRow = _hud.LogRowCount == 1
+                && _hud.LogTopText == "没有这类记录";
+            _hud.SetLogFilter(string.Empty);
+            int logAllCount = _simHost.Simulation.World.Count<EventLogEntry>();
+            bool logFilterRestored = _hud.LogFilter == string.Empty
+                && _hud.LogRowCount == Math.Min(20, logAllCount);
+            logFilterNoneOk = logFilterNoneRow && logFilterRestored;
+            // 开合面板、切 tab 都不写世界：条数必须与操作前一致。
+            logFilterReadOnlyOk = logAllCount == logCountBeforeFilter;
+            logFilterMarketOk &= logFilterTabsOk;
+
+            // 未读：卖 1 单位 → 1；再收 1 株 → 2；打开面板清零，没新记录不涨。
+            _hud.CloseLog();
+            _hud.MarkLogsSeen();
+            bool logUnreadZero = !_hud.UnreadVisible && _hud.UnreadCount == 0;
+            string unreadSellCrop = FindSellableCrop(_simHost.Simulation);
+            bool unreadSold = unreadSellCrop.Length > 0 && _simHost.TrySell(unreadSellCrop, 1);
+            _hud.RefreshLogBadge();
+            bool logUnreadOne = unreadSold
+                && _hud.UnreadCount == 1
+                && _hud.UnreadVisible
+                && _hud.UnreadText == "1";
+
+            bool unreadHarvested = false;
+            foreach (EntityId entity in _simHost.Simulation.World.EntitiesWith<Crop>())
+            {
+                if (_simHost.Simulation.World.TryGet(entity, out Crop unreadCrop) && unreadCrop.Mature)
+                {
+                    unreadHarvested = _simHost.TryHarvest(entity.Value);
+                    break;
+                }
+            }
+
+            _hud.RefreshLogBadge();
+            bool logUnreadTwo = unreadHarvested && _hud.UnreadCount == 2;
+            logUnreadOk = logUnreadOne && logUnreadTwo;
+
+            _hud.OpenLog();
+            bool logUnreadCleared = _hud.UnreadCount == 0 && !_hud.UnreadVisible;
+            _hud.RefreshLogBadge();
+            bool logUnreadStay = _hud.UnreadCount == 0 && !_hud.UnreadVisible;
+            logUnreadZeroOk = logUnreadZero && logUnreadCleared && logUnreadStay;
+
+            // 红点文本上限：连续买道具造 10 条以上真实日志，必须显示「9+」。
+            _simHost.Simulation.Execute(new GrantGold(1000000));
+            int unreadTriggers = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                string buyId = FindBuyableItem(_simHost.Simulation);
+                if (buyId.Length == 0 || !_simHost.TryBuyItem(buyId))
+                {
+                    break;
+                }
+
+                unreadTriggers++;
+            }
+
+            _hud.RefreshLogBadge();
+            logUnreadCount = _hud.UnreadCount;
+            logUnreadText = _hud.UnreadText;
+            logUnreadTextOk = unreadTriggers >= 10
+                && _hud.UnreadCount == unreadTriggers
+                && logUnreadText == "9+";
+            _hud.CloseLog();
         }
 #endif
         logOk = logInitialCount > 0
@@ -1619,7 +1737,13 @@ public partial class Main
             && logSellOk
             && logCapOk
             && logSaveOk
-            && logHudOk;
+            && logHudOk
+            && logFilterMarketOk
+            && logFilterNoneOk
+            && logFilterReadOnlyOk
+            && logUnreadOk
+            && logUnreadZeroOk
+            && logUnreadTextOk;
 
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
@@ -1822,11 +1946,55 @@ public partial class Main
             + "logHud: rows=" + logHudRows + " top=" + logHudTop
             + " actionOk=" + logHudActionOk + " newest=" + logHudNewestHandle + "#" + logHudNewestSeq
             + " hudOk=" + logHudOk + " logOk=" + logOk + "\n"
+            + "logFilter: tabs=" + logFilterTabs + " marketRows=" + logFilterMarketRows
+            + " marketTop=" + logFilterMarketTop
+            + " marketOk=" + logFilterMarketOk + " noneOk=" + logFilterNoneOk
+            + " readOnlyOk=" + logFilterReadOnlyOk + "\n"
+            + "logUnread: count=" + logUnreadCount + " text=" + logUnreadText
+            + " unreadOk=" + logUnreadOk + " zeroOk=" + logUnreadZeroOk
+            + " textOk=" + logUnreadTextOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
         WriteSmokeReport(report);
         GetTree().Quit(ok ? 0 : 1);
+    }
+
+    /// <summary>与面板同一套规则：Text 为空退回 Name，再把 {0} 替换成 Value。</summary>
+    private static string ResolveLogText(EventLogDef definition, long value)
+    {
+        string text = string.IsNullOrEmpty(definition.Text) ? definition.Name : definition.Text;
+        return (text ?? string.Empty).Replace("{0}", value.ToString());
+    }
+
+    /// <summary>找第一个 Validate 通过的可卖作物；只读内容表，不做价格判断。</summary>
+    private static string FindSellableCrop(ISimulation simulation)
+    {
+        for (int handle = 0; handle < simulation.Content.Crops.Count; handle++)
+        {
+            string cropId = simulation.Content.Crops[handle].Id;
+            if (simulation.Validate(new SellCrop(cropId, 1)).IsSuccess)
+            {
+                return cropId;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>找第一个 Validate 通过的可买道具；用于低成本制造未读日志。</summary>
+    private static string FindBuyableItem(ISimulation simulation)
+    {
+        for (int handle = 0; handle < simulation.Content.Items.Count; handle++)
+        {
+            string itemId = simulation.Content.Items[handle].Id;
+            if (simulation.Validate(new BuyItem(itemId)).IsSuccess)
+            {
+                return itemId;
+            }
+        }
+
+        return string.Empty;
     }
 
     /// <summary>按 Seq 升序收集日志实体；只读契约组件，不做任何规则判断。</summary>
