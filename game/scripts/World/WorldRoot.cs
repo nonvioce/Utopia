@@ -34,6 +34,7 @@ public partial class WorldRoot : Node2D
     private WorkerLayerView _workers = null!;
     private VisitorLayerView _visitors = null!;
     private DecorView _decor = null!;
+    private BuildPlacementView _placement = null!;
     private ISimulation? _sim;
     private MapDef? _map;
     private float _shadowStrength = 0.55f;
@@ -65,6 +66,14 @@ public partial class WorldRoot : Node2D
 
     public int VisitorCount => _visitors?.Count ?? 0;
 
+    public bool PlacementActive => _placement?.Active ?? false;
+
+    public BuildPlacementKind PlacementKind => _placement?.Kind ?? BuildPlacementKind.None;
+
+    public string PlacementBuildingId => _placement?.BuildingId ?? string.Empty;
+
+    public int PlacementHighlightCount => _placement?.HighlightCount ?? 0;
+
     /// <summary>actor 根下的实际节点数；读档重建后必须与首次绑定时一致，不能翻倍。</summary>
     public int ActorNodeCount => _actors?.GetChildCount() ?? 0;
 
@@ -92,6 +101,7 @@ public partial class WorldRoot : Node2D
         _workers = GetNode<WorkerLayerView>("Workers");
         _visitors = GetNode<VisitorLayerView>("Visitors");
         _decor = GetNode<DecorView>("Decor");
+        _placement = GetNode<BuildPlacementView>("Placement");
     }
 
     public void Bind(ISimulation sim, SimHost host)
@@ -106,6 +116,7 @@ public partial class WorldRoot : Node2D
         _workers.Bind(sim, CellSize, _actors);
         _visitors.Bind(sim, CellSize, _actors);
         _decor.Bind(sim, _map, CellSize);
+        _placement.Bind(sim, _map, CellSize);
 
         foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
         {
@@ -145,6 +156,7 @@ public partial class WorldRoot : Node2D
     public void Rebind(ISimulation sim, SimHost host)
     {
         ClearSelection();
+        _placement?.Cancel();
         _sim = null;
         _map = null;
         _selected = 0;
@@ -296,6 +308,32 @@ public partial class WorldRoot : Node2D
 
     /// <summary>加工作业新增/完成时立即重算建筑→作业映射，进度条不用等低频对账。</summary>
     public void RefreshJobs() => _buildings.RefreshJobs();
+
+    /// <summary>建筑实体增删后补齐/归还节点；由 SimHost 的建造事件驱动。</summary>
+    public void RefreshBuildings() => _buildings.Refresh();
+
+    /// <summary>道路变化后重建地形图块，并重算建造高亮（道路会改变可建造格）。</summary>
+    public void RefreshRoads()
+    {
+        if (_sim is not null && _map is not null)
+        {
+            _terrain.Bind(_sim, _map, CellSize);
+        }
+
+        _placement.Refresh();
+    }
+
+    public void BeginBuildingPlacement(string buildingId) => _placement.BeginBuilding(buildingId);
+
+    public void BeginRoadPlacement() => _placement.BeginRoad();
+
+    public void BeginDemolishPlacement() => _placement.BeginDemolish();
+
+    public void BeginRemoveRoadPlacement() => _placement.BeginRemoveRoad();
+
+    public void CancelPlacement() => _placement.Cancel();
+
+    public void RefreshPlacement() => _placement.Refresh();
 
     /// <summary>动物实体增减（商店购买等）后立即补齐节点，不等 20 tick 对账。</summary>
     public void RefreshAnimals() => _animals.Refresh();

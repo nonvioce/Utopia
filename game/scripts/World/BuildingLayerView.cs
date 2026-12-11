@@ -51,33 +51,81 @@ public partial class BuildingLayerView : Node
         _sim = sim;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
+        Sync();
+        RefreshJobs();
+    }
 
-        foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
+    /// <summary>
+    /// 运行期增删建筑（建造 / 拆除）后做增量对账：新实体补节点，旧实体归还对象池。
+    /// 读档重建仍走 Clear + Bind，不在这里做全量重建。
+    /// </summary>
+    public void Refresh() => Sync();
+
+    private void Sync()
+    {
+        if (_sim is null)
         {
-            Building building = sim.World.Get<Building>(entity);
-            GridPosition at = sim.World.Get<GridPosition>(entity);
-            if (!sim.Content.Buildings.Contains(building.BuildingHandle))
+            return;
+        }
+
+        var alive = new HashSet<int>();
+        foreach (EntityId entity in _sim.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = _sim.World.Get<Building>(entity);
+            if (!_sim.Content.Buildings.Contains(building.BuildingHandle))
             {
                 continue;
             }
 
-            BuildingDef definition = sim.Content.Buildings[building.BuildingHandle];
-            BuildingView view = Acquire();
-            // 占地来自内容表（dev 已按源图内容还原），贴图本身按统一比例尺缩放。
-            view.Position = new Vector2(
-                at.X * cellSize + definition.WidthCells * cellSize * 0.5f,
-                (at.Y + definition.HeightCells) * cellSize);
-            view.Configure(
-                ResourceCatalog.Instance.BuildingTexture(definition.Id),
-                definition.Id,
-                definition.WidthCells,
-                definition.HeightCells,
-                cellSize);
-            _views[entity.Value] = view;
-            _origins[entity.Value] = at;
+            alive.Add(entity.Value);
+            if (!_views.ContainsKey(entity.Value))
+            {
+                CreateView(entity);
+            }
+        }
+
+        var stale = new List<int>();
+        foreach (int id in _views.Keys)
+        {
+            if (!alive.Contains(id))
+            {
+                stale.Add(id);
+            }
+        }
+
+        for (int i = 0; i < stale.Count; i++)
+        {
+            _origins.Remove(stale[i]);
+            Release(stale[i]);
         }
 
         RefreshJobs();
+    }
+
+    private void CreateView(EntityId entity)
+    {
+        ISimulation sim = _sim!;
+        Building building = sim.World.Get<Building>(entity);
+        if (!sim.Content.Buildings.Contains(building.BuildingHandle))
+        {
+            return;
+        }
+
+        GridPosition at = sim.World.Get<GridPosition>(entity);
+        BuildingDef definition = sim.Content.Buildings[building.BuildingHandle];
+        BuildingView view = Acquire();
+        // 占地来自内容表（dev 已按源图内容还原），贴图本身按统一比例尺缩放。
+        view.Position = new Vector2(
+            at.X * _cellSize + definition.WidthCells * _cellSize * 0.5f,
+            (at.Y + definition.HeightCells) * _cellSize);
+        view.Configure(
+            ResourceCatalog.Instance.BuildingTexture(definition.Id),
+            definition.Id,
+            definition.WidthCells,
+            definition.HeightCells,
+            _cellSize);
+        _views[entity.Value] = view;
+        _origins[entity.Value] = at;
     }
 
     /// <summary>读档重建时归还建筑节点到对象池，并清空实体映射。</summary>
@@ -189,8 +237,15 @@ public partial class BuildingLayerView : Node
         return view;
     }
 
-    private void Release(BuildingView view)
+    private void Release(int id)
     {
+        if (!_views.Remove(id, out BuildingView? view))
+        {
+            return;
+        }
+
+        view.SetProduction(0f, false);
+        view.SetSelected(false);
         view.Visible = false;
         _pool.Push(view);
     }
