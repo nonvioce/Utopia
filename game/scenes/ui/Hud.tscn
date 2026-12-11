@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -11,6 +11,17 @@
 [ext_resource type="Script" path="res://scripts/UI/BiblePanel.cs" id="9_bible"]
 [ext_resource type="Script" path="res://scripts/UI/ItemPanel.cs" id="10_items"]
 [ext_resource type="Script" path="res://scripts/UI/EventLogPanel.cs" id="11_log"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_logbadge"]
+bg_color = Color(1, 0.45, 0.4, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -78,6 +89,26 @@ text = "暂停"
 custom_minimum_size = Vector2(120, 96)
 layout_mode = 2
 text = "日志"
+
+[node name="LogBadge" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -46.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_logbadge")
+
+[node name="LogBadgeLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton/LogBadge"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
 
 [node name="StatsRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 layout_mode = 2
@@ -387,6 +418,10 @@ text = "日志"
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+
+[node name="FilterRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/LogPanel/LogVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="LogScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/LogPanel/LogVBox"]
 layout_mode = 2

@@ -168,10 +168,9 @@ public partial class Hud : Control
         _requestPanel = GetNode<RequestPanel>("SafeMargin/VBox/InfoSlot/RequestPanel");
         _skillShopPanel = GetNode<SkillShopPanel>("SafeMargin/VBox/InfoSlot/SkillShopPanel");
         _biblePanel = GetNode<BiblePanel>("SafeMargin/VBox/InfoSlot/BiblePanel");
-        _logPanel = GetNode<EventLogPanel>("SafeMargin/VBox/InfoSlot/LogPanel");
+        ReadyLog();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
-        _logButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
         _systemOverlay = GetNode<Control>("SystemOverlay");
         _systemTitle = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemTitle");
@@ -298,6 +297,8 @@ public partial class Hud : Control
         _skillShopPanel.Bind(host);
         _biblePanel.Bind(host);
         _logPanel.Bind(host);
+        // 新开档 / 读档后未读从 0 起算，不做跨档未读。
+        MarkLogsSeen();
         _warehouse.Bind(host);
         _warehouse.Refresh();
         BindItems(host);
@@ -464,6 +465,12 @@ public partial class Hud : Control
         if (_logPanel.Visible && tick % 20 == 0)
         {
             RefreshLog();
+        }
+
+        // 面板开着也要更新：命令推进产生的新记录不能漏算（开面板那一刻已清零）。
+        if (tick % 20 == 0)
+        {
+            RefreshLogBadge();
         }
 
         if (_mode == BottomMode.Warehouse && tick % 20 == 0)
@@ -876,6 +883,7 @@ public partial class Hud : Control
         _skillShopPanel.ApplyStyles();
         _biblePanel.ApplyStyles();
         _logPanel.ApplyStyles();
+        ApplyLogBadgeStyle();
         _warehouse.ApplyStyles();
         _itemPanel.ApplyStyles();
     }
