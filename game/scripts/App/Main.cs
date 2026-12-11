@@ -189,6 +189,7 @@ public partial class Main : Node
         _hud.RequestsRequested += OnRequestsRequested;
         _hud.AcceptRequestRequested += requestId => _simHost.TryAcceptRequest(requestId);
         _hud.DeliverRequestAllRequested += requestId => _simHost.TryDeliverRequestAll(requestId);
+        _hud.DeliverOneRequested += OnDeliverOneRequested;
         _hud.BuyAnimalRequested += animalId => _simHost.TryBuyAnimal(animalId);
         _hud.SkillShopRequested += OnSkillShopRequested;
         _hud.BibleRequested += () => _hud.OpenBible();
@@ -279,6 +280,26 @@ public partial class Main : Node
     {
         IContentTable<ItemDef> items = _simHost.Simulation.Content.Items;
         return items.Contains(itemHandle) ? items[itemHandle].Name : "道具";
+    }
+
+    /// <summary>
+    /// 需求行「交 1」：成功补一条交付飘字；失败文案由 SimHost.Run 的 CommandRejected 通道统一给出，
+    /// 这里不重复播报，避免两套口径。
+    /// </summary>
+    private void OnDeliverOneRequested(string requestId, string cropId)
+    {
+        if (_simHost.TryDeliverRequest(requestId, cropId, 1))
+        {
+            _hud.ShowNotice("交付 " + CropNameOf(cropId) + " 1");
+        }
+    }
+
+    private string CropNameOf(string cropId)
+    {
+        IContentTable<CropDef> crops = _simHost.Simulation.Content.Crops;
+        return crops.TryGet(cropId, out CropDef? crop, out _) && crop is not null
+            ? crop.Name
+            : cropId;
     }
 
     /// <summary>
