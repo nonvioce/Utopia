@@ -1,0 +1,575 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Funfun.Game.Camera;
+using Funfun.Game.Input;
+using Funfun.Game.Sim;
+using Funfun.Game.UI;
+using Funfun.Game.World;
+using Godot;
+
+namespace Funfun.Game.App;
+
+public partial class Main
+{
+    /// <summary>
+    /// 读取用户参数：
+    /// <list type="bullet">
+    /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|building|animal|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
+    /// </list>
+    /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
+    /// </summary>
+    private void ReadLaunchArguments()
+    {
+        foreach (string value in OS.GetCmdlineUserArgs())
+        {
+            if (value.StartsWith(ShotArgumentPrefix, StringComparison.Ordinal))
+            {
+                string path = value.Substring(ShotArgumentPrefix.Length);
+                if (path.Length == 0)
+                {
+                    GD.PushWarning("[Funfun] --shot= 后没有路径，忽略截图参数");
+                    continue;
+                }
+
+                _shotPath = path;
+                _shotFramesLeft = 30;
+            }
+            else if (value.StartsWith(DemoArgumentPrefix, StringComparison.Ordinal))
+            {
+                _demoMode = value.Substring(DemoArgumentPrefix.Length);
+            }
+            else if (value == FontCheckArgument)
+            {
+                _fontCheckRequested = true;
+            }
+        }
+    }
+
+    /// <summary>截图专用演示状态：只做选中/快进/相机聚焦，不重算任何规则数值。</summary>
+    private void ApplyDemoMode(ISimulation sim)
+    {
+        switch (_demoMode)
+        {
+            case "":
+                AdvanceToDaytime(sim);
+                return;
+
+            case "select":
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: false, out int cropPlot, out _))
+                {
+                    _world.SelectPlot(cropPlot);
+                }
+
+                return;
+
+            case "mature":
+                // dev 假模拟器每阶段 150 tick；600 tick 保证预种作物进入成熟态，
+                // 再推回白天，截图不会变成夜景。
+                _simHost.StepTicks(600);
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: true, out int maturePlot, out Vector2 maturePosition))
+                {
+                    _world.SelectPlot(maturePlot);
+                    _cameraRig.FocusOn(maturePosition, 3.6f);
+                    RevealSelection(instant: true);
+                }
+
+                return;
+
+            case "warehouse":
+                AdvanceToDaytime(sim);
+                _hud.OpenWarehouse();
+                return;
+
+            case "sold":
+                // 截图证据：选中番茄卖光，画面同时能看到卖货提示、库存归零与金币变化。
+                AdvanceToDaytime(sim);
+                _hud.OpenWarehouse();
+                if (sim.Content.Crops.TryGetHandle("tomato", out int tomatoHandle))
+                {
+                    _hud.SelectWarehouseCrop("tomato");
+                    int units = sim.Rules.Inventory.CountUnits(tomatoHandle);
+                    if (units > 0)
+                    {
+                        _hud.SellSelected(units);
+                    }
+                }
+
+                return;
+
+            case "seeds":
+                AdvanceToDaytime(sim);
+                _hud.OpenSeeds();
+                return;
+
+            case "system":
+                // 先落一次真实存档，再打开系统面板，截图里能同时看到槽位时间与 tick。
+                AdvanceToDaytime(sim);
+                _saveService.Save(sim, out _, out string saveError);
+                if (saveError.Length > 0)
+                {
+                    GD.PushWarning("[Funfun] system 演示保存失败：" + saveError);
+                }
+
+                _hud.SetLoadEnabled(_saveService.HasSave());
+                _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                return;
+
+            case "building":
+                // 点加工坊 → 面板开工 → 推进 90 tick，截图里同时有选中框、进度条和按钮。
+                AdvanceToDaytime(sim);
+                if (TryFindBuilding(sim, "workshop", out int workshop, out Vector2 workshopPosition))
+                {
+                    _world.SelectBuilding(workshop);
+                    BuildingInfo info = _world.GetBuildingInfo(workshop);
+                    if (info.HasRecipe && _simHost.CanStartFactoryJob(info.RecipeId))
+                    {
+                        _simHost.TryStartFactoryJob(info.RecipeId);
+                    }
+
+                    _simHost.StepTicks(90);
+                    _world.SelectBuilding(workshop);
+                    _cameraRig.FocusOn(workshopPosition, 2.6f);
+                    RevealSelection(instant: true);
+                }
+
+                return;
+
+            case "shop":
+                // 商店面板：金币充足，价目、产量与已养数都来自内容表与 Rules。
+                AdvanceToDaytime(sim);
+                _hud.OpenShop();
+                return;
+
+            case "bought":
+                // 买完一只鸡：面板已养数 +1、金币扣减、牧场多一只，飘字同帧可见。
+                AdvanceToDaytime(sim);
+                _hud.OpenShop();
+                _simHost.TryBuyAnimal("chicken");
+                return;
+
+            case "animal":
+                // 先推进到鸡第一次产出之后（FeedCycles=0），截图显示饥饿状态与喂食按钮。
+                AdvanceToDaytime(sim);
+                _simHost.StepTicks(430);
+                AdvanceToDaytime(sim);
+                if (TryFindAnimal(sim, "chicken", out int chicken, out Vector2 chickenPosition))
+                {
+                    _world.SelectAnimal(chicken);
+                    _cameraRig.FocusOn(chickenPosition, 3.2f);
+                    RevealSelection(instant: true);
+                }
+
+                return;
+
+            case "nightrain":
+                // 20:00 既是夜晚又落在 dev 日历的雨天时段；只推进 tick，不手改天气。
+                StepToHour(sim, 20);
+                if (TryFindCropPlot(sim, matureOnly: true, out int nightPlot, out _))
+                {
+                    _world.SelectPlot(nightPlot);
+                }
+
+                return;
+
+            default:
+                GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
+                    + "（支持 select / mature / warehouse / sold / seeds / building / animal / shop / bought / nightrain / system）");
+                return;
+        }
+    }
+
+    /// <summary>
+    /// 白天四张图确保停在 09:00–18:00。dev 新档本身是 09:00，这里只兜底
+    /// 其它演示模式推进过时间后的截图；只推进时钟，不改任何状态字段。
+    /// </summary>
+    private void AdvanceToDaytime(ISimulation sim)
+    {
+        int hour = sim.Date.Hour;
+        if (hour >= 6 && hour < 19)
+        {
+            return;
+        }
+
+        StepToHour(sim, 9);
+    }
+
+    /// <summary>按日历推进到目标小时（同小时不推进）。</summary>
+    private void StepToHour(ISimulation sim, int targetHour)
+    {
+        int hour = sim.Date.Hour;
+        int delta = ((targetHour - hour + 24) % 24) * sim.Calendar.TicksPerHour;
+        if (delta > 0)
+        {
+            _simHost.StepTicks(delta);
+        }
+    }
+
+    private static bool TryFindBuilding(
+        ISimulation sim,
+        string buildingId,
+        out int buildingValue,
+        out Vector2 worldPosition)
+    {
+        buildingValue = 0;
+        worldPosition = Vector2.Zero;
+        if (!sim.Content.Buildings.TryGetHandle(buildingId, out int handle))
+        {
+            return false;
+        }
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = sim.World.Get<Building>(entity);
+            if (building.BuildingHandle != handle)
+            {
+                continue;
+            }
+
+            BuildingDef definition = sim.Content.Buildings[handle];
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            buildingValue = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + definition.WidthCells * 0.5f) * WorldRoot.CellSize,
+                (grid.Y + definition.HeightCells * 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFindAnimal(
+        ISimulation sim,
+        string animalId,
+        out int animalValue,
+        out Vector2 worldPosition)
+    {
+        animalValue = 0;
+        worldPosition = Vector2.Zero;
+        if (!sim.Content.Animals.TryGetHandle(animalId, out int handle))
+        {
+            return false;
+        }
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Animal, GridPosition>())
+        {
+            Animal animal = sim.World.Get<Animal>(entity);
+            if (animal.AnimalHandle != handle)
+            {
+                continue;
+            }
+
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            animalValue = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + 0.5f) * WorldRoot.CellSize,
+                (grid.Y + 1f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFindCropPlot(
+        ISimulation sim,
+        bool matureOnly,
+        out int plotId,
+        out Vector2 worldPosition)
+    {
+        plotId = 0;
+        worldPosition = Vector2.Zero;
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (!sim.World.TryGet(entity, out Crop crop) || (matureOnly && !crop.Mature))
+            {
+                continue;
+            }
+
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            plotId = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + 0.5f) * WorldRoot.CellSize,
+                (grid.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 中文字形 + 竖屏布局自检。任何一项失败都以非 0 退出码结束，让 CI 直接红。
+    /// 只检查本项目 HUD/提示实际用到的字符，不做泛化的字体覆盖报告。
+    /// </summary>
+    private async void RunFontCheckAndQuit(ISimulation sim)
+    {
+        bool ok = true;
+        var report = new StringBuilder();
+        report.AppendLine("== fontcheck ==");
+
+        Theme? theme = ResourceCatalog.Instance.UiTheme;
+        Font? font = theme?.DefaultFont ?? ResourceCatalog.Instance.Font;
+        int fontSize = theme?.DefaultFontSize ?? 0;
+        report.AppendLine("font=" + (font?.ResourcePath ?? "<null>"));
+        report.AppendLine("font_size=" + fontSize);
+        if (font is null or not FontFile)
+        {
+            report.AppendLine("font_error=主题字体不是 FontFile");
+            ok = false;
+        }
+
+        var checkedChars = new HashSet<char>();
+        var missing = new List<string>();
+        if (font is not null)
+        {
+            if (fontSize < 28)
+            {
+                report.AppendLine("font_error=默认字号小于 28，竖屏可读性不达标");
+                ok = false;
+            }
+
+            foreach (char c in BuildFontCheckSample(sim))
+            {
+                if (char.IsWhiteSpace(c) || !checkedChars.Add(c))
+                {
+                    continue;
+                }
+
+                if (!font.HasChar(c))
+                {
+                    missing.Add("U+" + ((int)c).ToString("X4") + "'" + c + "'");
+                }
+            }
+        }
+
+        report.AppendLine("glyphs_checked=" + checkedChars.Count + " missing=" + missing.Count);
+        if (missing.Count > 0)
+        {
+            report.AppendLine("missing_chars=" + string.Join(" ", missing));
+            ok = false;
+        }
+
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        (float bandTop, float bandBottom) = _hud.GetSafeBand();
+        Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
+        Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
+        float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
+        float actionBarBottom = actionBar.GlobalPosition.Y + actionBar.Size.Y;
+        bool barsInside = topBar.GlobalPosition.Y >= -0.5f
+            && topBarBottom <= viewport.Y + 0.5f
+            && actionBar.GlobalPosition.Y >= -0.5f
+            && actionBarBottom <= viewport.Y + 0.5f
+            && actionBarBottom > actionBar.GlobalPosition.Y;
+        bool bandOk = bandTop >= 0f && bandBottom >= 0f && bandTop + bandBottom < viewport.Y;
+        // 底栏下沿必须留出呼吸区（SafeArea 兜底 56 + 32），贴屏幕边就会裁切。
+        // 这个检查同时守住截图里「按钮下沿被切」的回归。
+        const float BottomBarMinGap = 72f;
+        float bottomGap = viewport.Y - actionBarBottom;
+        bool bottomGapOk = bottomGap >= BottomBarMinGap;
+        if (!barsInside || !bandOk || !bottomGapOk)
+        {
+            ok = false;
+        }
+
+        // 白色 Logo 不能被顶栏裁切：标题必须完整落在顶栏内、也在屏幕内。
+        Control titleLabel = _hud.GetNode<Control>("SafeMargin/VBox/TopBar/TopVBox/TopRow/TitleLabel");
+        bool titleInside = titleLabel.GlobalPosition.X >= topBar.GlobalPosition.X - 0.5f
+            && titleLabel.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && titleLabel.GlobalPosition.X + titleLabel.Size.X <= viewport.X + 0.5f
+            && titleLabel.GlobalPosition.Y + titleLabel.Size.Y <= topBarBottom + 0.5f;
+        if (!titleInside)
+        {
+            ok = false;
+        }
+
+        // 雨幕层必须在 UI 层下面，否则雨丝会盖住按钮和文字。
+        var atmosphereLayer = GetNode<CanvasLayer>("Atmosphere");
+        var uiLayer = GetNode<CanvasLayer>("UI");
+        bool layersOk = atmosphereLayer.Layer < uiLayer.Layer;
+        if (!layersOk)
+        {
+            ok = false;
+        }
+
+        // 仓库面板：Header + 两行格子必须落在固定 258 高的 PanelBody 内，
+        // 新增的卖货按钮不能被顶出底栏，也不能把底栏撑高挤掉主画面。
+        _hud.OpenWarehouse();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control panelBody = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
+        Control warehousePanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
+        Control sellAllButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader/SellAllButton");
+        float panelBodyBottom = panelBody.GlobalPosition.Y + panelBody.Size.Y;
+        float warehouseBottom = warehousePanel.GlobalPosition.Y + warehousePanel.Size.Y;
+        bool warehouseFits = warehousePanel.Size.Y > 0f && warehouseBottom <= panelBodyBottom + 0.5f;
+        bool sellButtonsInside = sellAllButton.Size.Y > 0f
+            && sellAllButton.GlobalPosition.Y + sellAllButton.Size.Y <= actionBarBottom + 0.5f;
+        if (!warehouseFits || !sellButtonsInside)
+        {
+            ok = false;
+        }
+
+        // 顶栏新增的菜单按钮不能被挤出顶栏；系统面板打开后必须完整落在竖屏内。
+        Control menuButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
+        bool menuInside = menuButton.Size.X > 0f
+            && menuButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && menuButton.GlobalPosition.Y + menuButton.Size.Y <= topBarBottom + 0.5f;
+        _hud.OpenSystemPanel("槽位 1\n保存时间 2026-01-01 09:00\ntick 0 · 金币 0\nY1 M1 W1 09:00");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control systemPanel = _hud.GetNode<Control>("SystemOverlay/SystemPanel");
+        Rect2 systemRect = systemPanel.GetGlobalRect();
+        bool systemInside = systemPanel.Visible
+            && systemRect.Size.X > 0f
+            && systemRect.Size.Y > 0f
+            && systemRect.Position.X >= -0.5f
+            && systemRect.Position.Y >= -0.5f
+            && systemRect.End.X <= viewport.X + 0.5f
+            && systemRect.End.Y <= viewport.Y + 0.5f;
+        _hud.CloseSystemPanel();
+        if (!menuInside || !systemInside)
+        {
+            ok = false;
+        }
+
+        // 商店面板：与信息面板同一停靠位，底边不得压到操作栏；每行都来自 Content.Animals。
+        // OpenPanel 会滑入 0.15s，必须等落位后再量，否则量到的是动画中途。
+        _hud.OpenShop();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control shopPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/ShopPanel");
+        Rect2 shopRect = shopPanel.GetGlobalRect();
+        bool shopFits = shopPanel.Visible
+            && shopRect.Size.Y > 0f
+            && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.ShopRowCount == sim.Content.Animals.Count;
+        _hud.CloseShop();
+        if (!shopFits)
+        {
+            ok = false;
+        }
+
+        float zoom = _cameraRig.CurrentZoom;
+        float coveredWidth = _world.WorldRect.Size.X * zoom;
+        float coveredHeight = _world.WorldRect.Size.Y * zoom;
+        // FitCamera 在 HUD 上下各留 8px 呼吸空间，验收用同一口径。
+        float availableHeight = viewport.Y - (bandTop + 8f) - (bandBottom + 8f);
+        // cover：宽高都必须铺满可视区，任何一边露出空底色都算失败。
+        bool cameraOk = zoom > 0f
+            && coveredWidth >= viewport.X - 1f
+            && coveredHeight >= availableHeight - 1f;
+        if (!cameraOk)
+        {
+            ok = false;
+        }
+
+        report.AppendLine(
+            "viewport=" + viewport.X.ToString("0") + "x" + viewport.Y.ToString("0")
+            + " topBarBottom=" + topBarBottom.ToString("0.0")
+            + " actionBarBottom=" + actionBarBottom.ToString("0.0")
+            + " bandTop=" + bandTop.ToString("0.0")
+            + " bandBottom=" + bandBottom.ToString("0.0"));
+        report.AppendLine(
+            "cameraZoom=" + zoom.ToString("0.###")
+            + " covered=" + coveredWidth.ToString("0.0") + "x" + coveredHeight.ToString("0.0"));
+        report.AppendLine(
+            "bars_inside=" + barsInside + " band_ok=" + bandOk
+            + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
+            + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk
+            + " title_inside=" + titleInside + " layers_ok=" + layersOk
+            + " warehouse_fits=" + warehouseFits + " sell_buttons_inside=" + sellButtonsInside
+            + " menu_inside=" + menuInside + " system_inside=" + systemInside
+            + " shop_fits=" + shopFits
+            + " shop_rect=" + shopRect.Position.X.ToString("0.0") + "," + shopRect.Position.Y.ToString("0.0")
+            + " " + shopRect.Size.X.ToString("0.0") + "x" + shopRect.Size.Y.ToString("0.0")
+            + " shop_bottom=" + shopRect.End.Y.ToString("0.0")
+            + " action_top=" + actionBar.GlobalPosition.Y.ToString("0.0")
+            + " shop_rows=" + _hud.ShopRowCount + "/" + sim.Content.Animals.Count
+            + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
+        report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
+
+        GD.Print(report.ToString());
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private static string BuildFontCheckSample(ISimulation sim)
+    {
+        var sample = new StringBuilder();
+        sample.Append("金币天气速度继续暂停地块空地可播种撂荒选择作物后点播种阶段已成熟水分预计单位约金浇水收获卖");
+        sample.Append("卖出估值选中单价卖光仓库");
+        sample.Append("没有这个内容目标不存在参数不对不够还差这不是可耕种的地块这块地在撂荒已经有作物了工人正在这块地上作业");
+        sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
+        sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
+        sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
+        sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取");
+        sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
+        sample.Append("商店购买已养价入");
+        sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("·×「」（）,./:;!?()");
+
+        for (int i = 0; i < sim.Content.Crops.Count; i++)
+        {
+            sample.Append(sim.Content.Crops[i].Name);
+        }
+
+        for (int i = 0; i < sim.Content.Weathers.Count; i++)
+        {
+            sample.Append(sim.Content.Weathers[i].Name);
+        }
+
+        return sample.ToString();
+    }
+
+    private void CaptureScreenshotAndQuit()
+    {
+        string? directory = Path.GetDirectoryName(_shotPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        Image? image = GetViewport().GetTexture().GetImage();
+        if (image is null || image.GetWidth() == 0 || image.GetHeight() == 0)
+        {
+            GD.PushError("[Funfun] 截图失败：viewport 没有可用图像");
+            GetTree().Quit(1);
+            return;
+        }
+
+        Error error = image.SavePng(_shotPath);
+        if (error != Error.Ok)
+        {
+            GD.PushError("[Funfun] 截图保存失败 " + _shotPath + "：" + error);
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print("[Funfun] 截图已保存：" + _shotPath + "（"
+            + image.GetWidth() + "×" + image.GetHeight() + "）");
+        GetTree().Quit(0);
+    }
+
+    private static bool HasUserArg(string arg)
+    {
+        foreach (string value in OS.GetCmdlineUserArgs())
+        {
+            if (value == arg)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

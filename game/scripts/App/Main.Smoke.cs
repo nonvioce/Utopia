@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Funfun.Game.Camera;
+using Funfun.Game.Input;
+using Funfun.Game.Sim;
+using Funfun.Game.UI;
+using Funfun.Game.World;
+using Godot;
+
+namespace Funfun.Game.App;
+
+public partial class Main
+{
+    private void RunSmoke(ISimulation sim)
+    {
+        _simHost.Realtime = false;
+        // dev 新档从 09:00 开始：先验证首屏是白天，再推进到成熟与夜晚。
+        int startHour = sim.Date.Hour;
+        bool startDaytime = startHour == 9 && _tint.Color.R > 0.9f;
+        _simHost.StepTicks(600);
+
+        int plots = sim.World.Count<Soil>();
+        int plotNodes = _world.PlotCount;
+        int terrainNodes = _world.TerrainNodeCount;
+        int terrainTiles = _world.TerrainTileCount;
+        int cropSprites = _world.ActiveCropCount;
+        int buildings = _world.BuildingCount;
+        int animals = _world.AnimalCount;
+        int workers = _world.WorkerCount;
+        int visitors = _world.VisitorCount;
+        int buildingAnimations = _world.BuildingAnimationCount;
+        int animalAnimations = _world.AnimatedAnimalCount;
+        int shadowActors = _world.ShadowActorCount;
+        int mature = _world.MaturePlotCount();
+        int barnSlots = sim.Rules.Inventory.BarnSlotCount();
+        MapDef map = sim.Content.Map;
+        int expectedTerrainTiles = TerrainView.ExpectedTileCount(map);
+        bool terrainOk = terrainNodes == 1 && terrainTiles == expectedTerrainTiles;
+        int wideBuildings = 0;
+        foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = sim.World.Get<Building>(entity);
+            if (sim.Content.Buildings.Contains(building.BuildingHandle)
+                && sim.Content.Buildings[building.BuildingHandle].WidthCells >= 4)
+            {
+                wideBuildings++;
+            }
+        }
+
+        int noticeBefore = _hud.NoticeTotal;
+        _hud.ShowNotice("通知一");
+        _hud.ShowNotice("通知二");
+        _hud.ShowNotice("通知三");
+        int noticesAdded = _hud.NoticeTotal - noticeBefore;
+        int noticeQueue = _hud.NoticeQueueLength;
+        bool noticeQueued = noticeQueue + 1 >= 3;
+
+        _hud.OpenWarehouse();
+        bool warehouseOpen = _hud.WarehouseOpen;
+
+        // 仓库卖货：选中番茄 → 卖 1 → 卖光；库存与金币差额必须和 Rules 的预估一致，
+        // 证明表现层没有自己算价格、也没有绕开 SellCrop 改库存。
+        bool sellOk = false;
+        int soldUnits = 0;
+        long soldGold = 0;
+        long soldExpected = 0;
+        if (sim.Content.Crops.TryGetHandle("tomato", out int tomatoHandle)
+            && sim.World.TryFirst<Wallet>(out EntityId walletEntity))
+        {
+            long goldBefore = sim.World.Get<Wallet>(walletEntity).Gold;
+            int stockBefore = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            _hud.SelectWarehouseCrop("tomato");
+            bool selectedOk = _hud.SelectedWarehouseCropId == "tomato";
+            long priceOne = sim.Rules.Price.SellValue(tomatoHandle, 1);
+            _hud.SellSelected(1);
+            int stockAfterOne = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            long priceRest = sim.Rules.Price.SellValue(tomatoHandle, stockAfterOne);
+            if (stockAfterOne > 0)
+            {
+                _hud.SellSelected(stockAfterOne);
+            }
+
+            int stockAfter = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            long goldAfter = sim.World.Get<Wallet>(walletEntity).Gold;
+            soldUnits = stockBefore - stockAfter;
+            soldGold = goldAfter - goldBefore;
+            soldExpected = priceOne + (stockAfterOne > 0 ? priceRest : 0);
+            sellOk = selectedOk
+                && stockBefore > 0
+                && stockAfter == 0
+                && soldUnits == stockBefore
+                && soldGold == soldExpected
+                && _hud.SelectedWarehouseCropId == "tomato";
+        }
+
+        _hud.OpenSeeds();
+        bool seedOpen = _hud.SeedPanelOpen && !_hud.WarehouseOpen;
+        _hud.OpenActions();
+        bool actionOpen = !_hud.WarehouseOpen && !_hud.SeedPanelOpen;
+
+        // 建筑/动物交互：Picker 命中 → WorldRoot 选中 → Hud 面板 → 按钮命令，全链路走同一条。
+        WorldPick workshopPick = _world.PickCell(16, 19);
+        // (13,6) 不是住宅原点，但落在 house_a 的 5×8 占地里，验证多格命中。
+        WorldPick widePick = _world.PickCell(13, 6);
+        bool buildingPickOk = workshopPick.Kind == WorldPickKind.Building
+            && workshopPick.EntityId != 0
+            && widePick.Kind == WorldPickKind.Building
+            && widePick.EntityId != 0
+            && widePick.EntityId != workshopPick.EntityId;
+
+        bool buildingPanelOk = false;
+        bool factoryProgressOk = false;
+        bool factoryNoticeOk = false;
+        bool factoryButtonOk = false;
+        float factoryProgress = 0f;
+        if (workshopPick.Kind == WorldPickKind.Building)
+        {
+            _picker.PickCell(16, 19);
+            buildingPanelOk = _hud.BuildingPanelOpen
+                && _world.SelectedBuilding == workshopPick.EntityId
+                && _world.SelectedPlot == 0
+                && _world.SelectedAnimal == 0
+                && _hud.InfoProgressVisible
+                && _hud.InfoActionVisible
+                && _hud.InfoActionText == "开工";
+            BuildingInfo building = _world.GetBuildingInfo(workshopPick.EntityId);
+            if (building.HasRecipe)
+            {
+                _hud.PressInfoAction();
+                factoryNoticeOk = _hud.HasNotice("已开工");
+                _simHost.StepTicks(60);
+                BuildingInfo after = _world.GetBuildingInfo(workshopPick.EntityId);
+                factoryProgress = after.Progress;
+                factoryProgressOk = after.IsWorking
+                    && after.Progress > 0f
+                    && after.Progress < 1f;
+                // 加工中：按钮必须切文案并禁用，不能与进度条同时表达「可开工」。
+                factoryButtonOk = _hud.InfoActionText == "加工中…" && _hud.InfoActionDisabled;
+            }
+        }
+
+        WorldPick chickenPick = _world.PickCell(2, 23);
+        bool animalPickOk = chickenPick.Kind == WorldPickKind.Animal && chickenPick.EntityId != 0;
+        bool animalPanelOk = false;
+        bool feedOk = false;
+        bool feedButtonOk = false;
+        int hungryBeforeFeed = 0;
+        int hungryAfterFeed = 0;
+        int feedCyclesBefore = 0;
+        int feedCyclesAfter = 0;
+        if (animalPickOk)
+        {
+            _picker.PickCell(2, 23);
+            AnimalInfo before = _world.GetAnimalInfo(chickenPick.EntityId);
+            animalPanelOk = _hud.AnimalPanelOpen
+                && _world.SelectedAnimal == chickenPick.EntityId
+                && _world.SelectedPlot == 0
+                && _world.SelectedBuilding == 0
+                && _hud.InfoProgressVisible
+                && _hud.InfoActionVisible
+                && _hud.InfoActionText == "喂食";
+            hungryBeforeFeed = sim.Rules.Production.HungryAnimalCount(before.AnimalHandle);
+            feedCyclesBefore = before.FeedCycles;
+            _hud.PressInfoAction();
+            AnimalInfo after = _world.GetAnimalInfo(chickenPick.EntityId);
+            hungryAfterFeed = sim.Rules.Production.HungryAnimalCount(after.AnimalHandle);
+            feedCyclesAfter = after.FeedCycles;
+            feedOk = before.Hungry
+                && before.NeedsFeed
+                && after.FeedCycles > before.FeedCycles
+                && hungryAfterFeed < hungryBeforeFeed;
+            // 已喂食：按钮保持可见但切成「已喂食」并禁用，防止重复点。
+            feedButtonOk = _hud.InfoActionText == "已喂食" && _hud.InfoActionDisabled;
+        }
+
+        // 点地块必须把动物/建筑选中态让出来，反过来也不保留地块框。
+        bool plotSwitchOk = false;
+        if (animalPickOk)
+        {
+            _picker.PickCell(2, 6);
+            plotSwitchOk = _world.SelectedAnimal == 0
+                && _world.SelectedBuilding == 0
+                && _world.SelectedPlot != 0
+                && _hud.PlotPanelOpen
+                && !_hud.AnimalPanelOpen;
+        }
+
+        // 推进到 20:00（dev 日历此时既入夜又下雨），验证夜晚 CanvasModulate 真的压成偏蓝。
+        StepToHour(sim, 20);
+        Color night = _tint.Color;
+        bool nightTint = night.R <= 0.56f && night.G <= 0.63f && night.B >= 0.84f;
+
+        // 存档往返：同一实例 Save → 新建实例 Load，核心状态必须逐项一致；坏文本只返回错误，不抛异常。
+        bool saveRoundTrip = false;
+        bool fileRoundTrip = false;
+        bool badSaveRejected = false;
+        bool rebindOk = false;
+        string roundTripDetail = "factory unavailable";
+        if (_factory is not null && _content is not null)
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string saved = sim.Save();
+            SimulationLoadResult loaded = _factory.Load(_content, saved, now);
+            if (loaded.IsSuccess && loaded.Simulation is not null)
+            {
+                ISimulation copy = loaded.Simulation;
+                int stockBefore = TotalStock(sim);
+                int stockAfter = TotalStock(copy);
+                int cropsBefore = sim.World.Count<Crop>();
+                int cropsAfter = copy.World.Count<Crop>();
+                int animalsBefore = sim.World.Count<Animal>();
+                int animalsAfter = copy.World.Count<Animal>();
+                int workersBefore = sim.World.Count<Worker>();
+                int workersAfter = copy.World.Count<Worker>();
+                int visitorsBefore = sim.World.Count<Visitor>();
+                int visitorsAfter = copy.World.Count<Visitor>();
+                int jobsBefore = sim.World.Count<FactoryJob>();
+                int jobsAfter = copy.World.Count<FactoryJob>();
+                long goldBefore = GoldOf(sim);
+                long goldAfter = GoldOf(copy);
+                saveRoundTrip = copy.Tick == sim.Tick
+                    && goldAfter == goldBefore
+                    && stockAfter == stockBefore
+                    && cropsAfter == cropsBefore
+                    && animalsAfter == animalsBefore
+                    && workersAfter == workersBefore
+                    && visitorsAfter == visitorsBefore
+                    && jobsAfter == jobsBefore
+                    && loaded.CatchUp.TicksRun == 0;
+                roundTripDetail = "tick=" + copy.Tick + "/" + sim.Tick
+                    + " gold=" + goldAfter + "/" + goldBefore
+                    + " stock=" + stockAfter + "/" + stockBefore
+                    + " crops=" + cropsAfter + "/" + cropsBefore
+                    + " animals=" + animalsAfter + "/" + animalsBefore
+                    + " workers=" + workersAfter + "/" + workersBefore
+                    + " visitors=" + visitorsAfter + "/" + visitorsBefore
+                    + " jobs=" + jobsAfter + "/" + jobsBefore
+                    + " catchUp=" + loaded.CatchUp.TicksRun;
+            }
+            else
+            {
+                roundTripDetail = loaded.Error + " " + loaded.Message;
+            }
+
+            SimulationLoadResult broken = _factory.Load(_content, "这不是存档", now);
+            badSaveRejected = !broken.IsSuccess && broken.Error != SaveError.None;
+
+            if (_saveService.Save(sim, out _, out string fileError))
+            {
+                SimulationLoadResult fromFile = _saveService.Load(_content, now);
+                fileRoundTrip = fromFile.IsSuccess
+                    && fromFile.Simulation is not null
+                    && fromFile.Simulation.Tick == sim.Tick
+                    && GoldOf(fromFile.Simulation) == GoldOf(sim)
+                    && TotalStock(fromFile.Simulation) == TotalStock(sim);
+                if (!fileRoundTrip)
+                {
+                    roundTripDetail += " fileError=" + fromFile.Error;
+                }
+                else
+                {
+                    ISimulation fileSim = fromFile.Simulation!;
+                    int actorNodesBefore = _world.ActorNodeCount;
+                    int plotNodesBefore = _world.PlotNodeCount;
+                    ApplyLoadedSimulation(fileSim);
+                    rebindOk = _world.PlotCount == 64
+                        && _world.PlotNodeCount == plotNodesBefore
+                        && _world.ActorNodeCount == actorNodesBefore
+                        && _world.WorkerCount == fileSim.World.Count<Worker>()
+                        && _world.VisitorCount == fileSim.World.Count<Visitor>()
+                        && _world.BuildingCount == fileSim.World.Count<Building>()
+                        && _world.ActiveCropCount == fileSim.World.Count<Crop>();
+                    roundTripDetail += " rebind=" + rebindOk
+                        + " actors=" + _world.ActorNodeCount + "/" + actorNodesBefore
+                        + " plots=" + _world.PlotNodeCount + "/" + plotNodesBefore;
+                }
+            }
+            else
+            {
+                roundTripDetail += " fileWriteError=" + fileError;
+            }
+        }
+
+        // 商店闭环：真实 BuyAnimal 命令走 Validate → Execute → AnimalBought；
+        // 同时断言金币差额、实体数、已养数、世界节点与存档往返，失败分支逐项验证。
+        bool shopBuyOk = false;
+        bool shopSaveOk = false;
+        bool shopUnknownOk = false;
+        bool shopGoldOk = false;
+        bool shopFullOk = false;
+        long shopCost = 0;
+        int shopAnimalsBefore = 0;
+        int shopAnimalsAfter = 0;
+        int shopEventCount = 0;
+        int shopUnknownCode = 0;
+        int shopFullCode = 0;
+        ISimulation active = _simHost.Simulation;
+        if (active.Content.Animals.TryGet("chicken", out AnimalDef? chickenDef, out int chickenHandle)
+            && chickenDef is not null)
+        {
+            shopCost = chickenDef.BuyCost;
+            shopAnimalsBefore = active.World.Count<Animal>();
+            int chickenBefore = active.Rules.Production.AnimalCount(chickenHandle);
+            long goldBefore = GoldOf(active);
+            int nodesBefore = _world.AnimalCount;
+
+            SimHost.AnimalBoughtEventHandler onBought = (animalValue, animalHandle) =>
+            {
+                if (animalHandle == chickenHandle)
+                {
+                    shopEventCount++;
+                }
+            };
+            _simHost.AnimalBought += onBought;
+            bool bought = _simHost.TryBuyAnimal("chicken");
+            _simHost.AnimalBought -= onBought;
+
+            shopAnimalsAfter = active.World.Count<Animal>();
+            long goldAfter = GoldOf(active);
+            shopBuyOk = bought
+                && shopEventCount == 1
+                && shopAnimalsAfter == shopAnimalsBefore + 1
+                && goldBefore - goldAfter == shopCost
+                && active.Rules.Production.AnimalCount(chickenHandle) == chickenBefore + 1
+                && _world.AnimalCount == nodesBefore + 1;
+
+            if (shopBuyOk && _factory is not null && _content is not null)
+            {
+                SimulationLoadResult loadedShop = _factory.Load(
+                    _content,
+                    active.Save(),
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                shopSaveOk = loadedShop.IsSuccess
+                    && loadedShop.Simulation is not null
+                    && loadedShop.Simulation.World.Count<Animal>() == shopAnimalsAfter
+                    && loadedShop.Simulation.Rules.Production.AnimalCount(chickenHandle) == chickenBefore + 1;
+            }
+
+            CommandResult unknown = active.Validate(new BuyAnimal("no_such_animal"));
+            shopUnknownCode = (int)unknown.Error;
+            shopUnknownOk = !unknown.IsSuccess && unknown.Error == CommandError.UnknownContent;
+
+            // dev 的 GrantGold 支持负值：先把金币清零，再验证金币不足与缺口数值。
+            long current = GoldOf(active);
+            if (current > 0)
+            {
+                active.Execute(new GrantGold(-current));
+                active.DrainEvents();
+            }
+
+            CommandResult poor = active.Validate(new BuyAnimal("chicken"));
+            shopGoldOk = !poor.IsSuccess
+                && poor.Error == CommandError.InsufficientGold
+                && poor.Required == shopCost;
+
+            // 补足金币后把畜栏买满，直到 Validate 返回 NoFreeCell。
+            active.Execute(new GrantGold(1000000));
+            CommandResult full = active.Validate(new BuyAnimal("chicken"));
+            int guard = 0;
+            while (full.IsSuccess && guard < 64)
+            {
+                active.Execute(new BuyAnimal("chicken"));
+                guard++;
+                full = active.Validate(new BuyAnimal("chicken"));
+            }
+
+            active.DrainEvents();
+            shopFullCode = (int)full.Error;
+            shopFullOk = !full.IsSuccess && full.Error == CommandError.NoFreeCell;
+        }
+
+        bool mapOk = map.Width >= 18 && map.Height >= 26;
+        bool animationsOk = buildingAnimations >= 1
+            && animalAnimations == animals
+            && shadowActors == animals + workers + visitors;
+        bool ok = plots == 64
+            && plotNodes == 64
+            && startDaytime
+            && terrainOk
+            && cropSprites >= 10
+            && buildings >= 8
+            && wideBuildings >= 5
+            && animals >= 5
+            && workers == 3
+            && visitors >= 2
+            && animationsOk
+            && mature >= 2
+            && barnSlots >= 6
+            && mapOk
+            && nightTint
+            && noticesAdded == 3
+            && noticeQueued
+            && warehouseOpen
+            && sellOk
+            && seedOpen
+            && actionOpen
+            && buildingPickOk
+            && buildingPanelOk
+            && factoryProgressOk
+            && factoryNoticeOk
+            && factoryButtonOk
+            && animalPickOk
+            && animalPanelOk
+            && feedOk
+            && feedButtonOk
+            && plotSwitchOk
+            && saveRoundTrip
+            && fileRoundTrip
+            && badSaveRejected
+            && rebindOk
+            && shopBuyOk
+            && shopSaveOk
+            && shopUnknownOk
+            && shopGoldOk
+            && shopFullOk;
+
+        string report =
+            "== smoke test ==\n"
+            + "tick=" + sim.Tick + "\n"
+            + "startHour=" + startHour + " startDaytime=" + startDaytime + "\n"
+            + "map=" + map.Width + "x" + map.Height + " mapOk=" + mapOk + "\n"
+            + "plots=" + plots + "\n"
+            + "plotNodes=" + plotNodes + "\n"
+            + "terrainNodes=" + terrainNodes + " terrainTiles=" + terrainTiles
+            + " expected=" + expectedTerrainTiles + " terrainOk=" + terrainOk + "\n"
+            + "cropSprites=" + cropSprites + "\n"
+            + "buildings=" + buildings + " wide(>=4 cells)=" + wideBuildings + "\n"
+            + "animals=" + animals + " idleAnimated=" + animalAnimations + "\n"
+            + "workers=" + workers + "\n"
+            + "visitors=" + visitors + "\n"
+            + "animations: buildings=" + buildingAnimations
+            + " shadowActors=" + shadowActors + " animationsOk=" + animationsOk + "\n"
+            + "maturePlots=" + mature + "\n"
+            + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
+            + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
+            + "barnSlots=" + barnSlots + "\n"
+            + "noticesAdded=" + noticesAdded + " queue=" + noticeQueue + "\n"
+            + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
+            + "warehouseSell: crop=tomato sold=" + soldUnits + " gold=" + soldGold
+            + " expected=" + soldExpected + " sellOk=" + sellOk + "\n"
+            + "buildingPick=" + buildingPickOk + " workshop=" + workshopPick.EntityId
+            + " wideCell=" + widePick.EntityId + " panel=" + buildingPanelOk
+            + " factoryProgress=" + factoryProgress.ToString("0.00") + " factoryOk=" + factoryProgressOk
+            + " noticeOk=" + factoryNoticeOk + " buttonOk=" + factoryButtonOk + "\n"
+            + "animalPick=" + animalPickOk + " chicken=" + chickenPick.EntityId
+            + " panel=" + animalPanelOk + " feed=" + feedOk + " feedButtonOk=" + feedButtonOk
+            + " hungry=" + hungryBeforeFeed + "->" + hungryAfterFeed
+            + " cycles=" + feedCyclesBefore + "->" + feedCyclesAfter + "\n"
+            + "plotSwitch=" + plotSwitchOk + "\n"
+            + "saveRoundTrip=" + saveRoundTrip + " fileRoundTrip=" + fileRoundTrip
+            + " badSaveRejected=" + badSaveRejected + " rebindOk=" + rebindOk + "\n"
+            + "saveDetail: " + roundTripDetail + "\n"
+            + "shop: cost=" + shopCost
+            + " animals=" + shopAnimalsBefore + "->" + shopAnimalsAfter
+            + " events=" + shopEventCount + " buyOk=" + shopBuyOk
+            + " saveOk=" + shopSaveOk + "\n"
+            + "shopFail: unknown=" + shopUnknownOk + "(code " + shopUnknownCode + ")"
+            + " insufficientGold=" + shopGoldOk
+            + " penFull=" + shopFullOk + "(code " + shopFullCode + ")\n"
+            + "result=" + (ok ? "PASS" : "FAIL") + "\n";
+
+        GD.Print(report);
+        WriteSmokeReport(report);
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private static long GoldOf(ISimulation simulation) =>
+        simulation.World.TryFirst<Wallet>(out EntityId wallet)
+            ? simulation.World.Get<Wallet>(wallet).Gold
+            : 0;
+
+    private static int TotalStock(ISimulation simulation)
+    {
+        int total = 0;
+        for (int i = 0; i < simulation.Content.Crops.Count; i++)
+        {
+            total += simulation.Rules.Inventory.CountUnits(i);
+        }
+
+        return total;
+    }
+
+    private static void WriteSmokeReport(string report)
+    {
+        try
+        {
+            string gameRoot = ProjectSettings.GlobalizePath("res://");
+            string path = Path.GetFullPath(Path.Combine(gameRoot, "..", "tools", "test-output.txt"));
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+            File.WriteAllText(path, report);
+        }
+        catch (Exception exception)
+        {
+            GD.PushError("写 smoke 报告失败：" + exception.Message);
+        }
+    }
+}
