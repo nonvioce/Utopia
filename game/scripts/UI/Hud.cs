@@ -168,8 +168,10 @@ public partial class Hud : Control
         _requestPanel = GetNode<RequestPanel>("SafeMargin/VBox/InfoSlot/RequestPanel");
         _skillShopPanel = GetNode<SkillShopPanel>("SafeMargin/VBox/InfoSlot/SkillShopPanel");
         _biblePanel = GetNode<BiblePanel>("SafeMargin/VBox/InfoSlot/BiblePanel");
+        _logPanel = GetNode<EventLogPanel>("SafeMargin/VBox/InfoSlot/LogPanel");
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
+        _logButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
         _systemOverlay = GetNode<Control>("SystemOverlay");
         _systemTitle = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemTitle");
@@ -216,6 +218,8 @@ public partial class Hud : Control
         _skillShopPanel.CloseRequested += CloseSkillShop;
         _biblePanel.Visible = false;
         _biblePanel.CloseRequested += CloseBible;
+        _logPanel.Visible = false;
+        _logPanel.CloseRequested += CloseLog;
         _warehouse.Visible = false;
         _seedPanel.Visible = false;
         _itemPanel.Visible = false;
@@ -244,6 +248,7 @@ public partial class Hud : Control
         _warehouse.SellRequested += (cropId, units) => EmitSignal(SignalName.SellRequested, cropId, units);
         _speedButton.Pressed += OnSpeedPressed;
         _pauseButton.Pressed += OnPausePressed;
+        _logButton.Pressed += OnLogMenuPressed;
         _menuButton.Pressed += () => EmitSignal(SignalName.SystemMenuRequested);
         _shopButton.Pressed += OnShopMenuPressed;
         _requestButton.Pressed += OnRequestMenuPressed;
@@ -292,6 +297,7 @@ public partial class Hud : Control
         _requestPanel.Bind(host);
         _skillShopPanel.Bind(host);
         _biblePanel.Bind(host);
+        _logPanel.Bind(host);
         _warehouse.Bind(host);
         _warehouse.Refresh();
         BindItems(host);
@@ -360,6 +366,7 @@ public partial class Hud : Control
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
+        _logPanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
@@ -374,6 +381,7 @@ public partial class Hud : Control
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
+        _logPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
@@ -388,6 +396,7 @@ public partial class Hud : Control
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
+        _logPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
@@ -452,6 +461,11 @@ public partial class Hud : Control
             _biblePanel.Refresh();
         }
 
+        if (_logPanel.Visible && tick % 20 == 0)
+        {
+            RefreshLog();
+        }
+
         if (_mode == BottomMode.Warehouse && tick % 20 == 0)
         {
             RefreshWarehouse();
@@ -476,6 +490,7 @@ public partial class Hud : Control
         _infoPanel.Clear();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
+        CloseLog();
         _shopPanel.OpenPanel();
     }
 
@@ -498,6 +513,7 @@ public partial class Hud : Control
         CloseRequests();
         CloseSkillShop();
         CloseBible();
+        CloseLog();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
     }
@@ -522,6 +538,7 @@ public partial class Hud : Control
         CloseRequests();
         CloseSkillShop();
         CloseBible();
+        CloseLog();
         ClearSelection();
     }
 
@@ -556,6 +573,12 @@ public partial class Hud : Control
         if (_biblePanel.Visible && key.Keycode == Key.Escape)
         {
             CloseBible();
+            return;
+        }
+
+        if (_logPanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseLog();
             return;
         }
 
@@ -597,6 +620,7 @@ public partial class Hud : Control
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
+        _logPanel.ClosePanel();
         _actionRow.Visible = mode == BottomMode.Action;
         _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;
@@ -821,6 +845,7 @@ public partial class Hud : Control
             _requestPanel,
             _skillShopPanel,
             _biblePanel,
+            _logPanel,
             GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
         })
         {
@@ -832,7 +857,7 @@ public partial class Hud : Control
 
         foreach (Button button in new[]
         {
-            _speedButton, _pauseButton, _menuButton, _plantButton, _waterButton, _harvestButton,
+            _speedButton, _pauseButton, _logButton, _menuButton, _plantButton, _waterButton, _harvestButton,
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab, _itemTab,
             _shopButton, _requestButton, _skillShopButton, _bibleButton,
             _saveButton, _loadButton, _closeButton,
@@ -850,6 +875,7 @@ public partial class Hud : Control
         _requestPanel.ApplyStyles();
         _skillShopPanel.ApplyStyles();
         _biblePanel.ApplyStyles();
+        _logPanel.ApplyStyles();
         _warehouse.ApplyStyles();
         _itemPanel.ApplyStyles();
     }

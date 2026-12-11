@@ -193,6 +193,7 @@ public partial class Main : Node
         _hud.BuyAnimalRequested += animalId => _simHost.TryBuyAnimal(animalId);
         _hud.SkillShopRequested += OnSkillShopRequested;
         _hud.BibleRequested += () => _hud.OpenBible();
+        _hud.LogRequested += () => _hud.OpenLog();
         _hud.BuySkillRequested += skillId => _simHost.TryBuySkill(skillId);
         _hud.RefreshSkillShopRequested += () => _simHost.TryRefreshSkillShop();
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
