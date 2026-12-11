@@ -53,6 +53,24 @@ public sealed class DevSaveBody
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
 
     public List<DevBibleSave> Bibles { get; set; } = new();
+
+    /// <summary>事件日志；按 Seq 升序写出。</summary>
+    public List<DevLogSave> Logs { get; set; } = new();
+
+    /// <summary>日志全局序号游标；读档后从这里继续自增。</summary>
+    public long NextLogSeq { get; set; }
+}
+
+/// <summary>事件日志存档：模板句柄 + 写入日 + 全局序号 + 数值占位。</summary>
+public sealed class DevLogSave
+{
+    public int LogHandle { get; set; }
+
+    public long DayIndex { get; set; }
+
+    public long Seq { get; set; }
+
+    public long Value { get; set; }
 }
 
 /// <summary>图鉴存档：只写已发现条目；<see cref="Count"/> &gt; 0 即已发现。</summary>

@@ -21,6 +21,9 @@ public sealed class DevSimulation : ISimulation
     private const int FeedCyclesPerFeed = 1;
     private const long ProgressPerTick = RuleUnits.ProgressPerTick / StageTicks;
 
+    /// <summary>事件日志上限：超出按 Seq 淘汰最旧一条。</summary>
+    public const int MaxLogEntries = 50;
+
     // 畜栏范围与 BuildAnimals 的摆位一致：x=1..5、y=22..26。
     // 空位查找只服务 dev 假模拟器，正式模拟层有自己的畜栏规则。
     private const int PenLeft = 1;
@@ -82,6 +85,7 @@ public sealed class DevSimulation : ISimulation
 
     private long _tick;
     private long _seq;
+    private long _logSeq;
     private long _gold;
     private long _lastUpdateMs = -1;
     private long _pendingMs;
@@ -1531,6 +1535,21 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        // 事件日志：按 Seq 升序写出，读档后按同一顺序恢复。
+        foreach (EntityId logEntity in _world.EntitiesWith<EventLogEntry>()
+            .OrderBy(id => _world.Get<EventLogEntry>(id).Seq))
+        {
+            EventLogEntry entry = _world.Get<EventLogEntry>(logEntity);
+            body.Logs.Add(new DevLogSave
+            {
+                LogHandle = entry.LogHandle,
+                DayIndex = entry.DayIndex,
+                Seq = entry.Seq,
+                Value = entry.Value,
+            });
+        }
+
+        body.NextLogSeq = _logSeq;
         return body;
     }
 
@@ -1549,6 +1568,7 @@ public sealed class DevSimulation : ISimulation
 
         _tick = body.Tick;
         _seq = body.Seq;
+        _logSeq = 0;
         _gold = body.Gold;
         _speed = body.Speed > 0 ? body.Speed : 1;
         _nextVisitorIndex = body.NextVisitorIndex;
@@ -1568,6 +1588,7 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<SkillGrant>();
         DestroyAll<SkillOffer>();
         DestroyAll<BibleEntry>();
+        DestroyAll<EventLogEntry>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -1904,6 +1925,22 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        // 事件日志：按 Seq 升序恢复，超过上限只保留最新 MaxLogEntries 条。
+        body.Logs ??= new List<DevLogSave>();
+        body.Logs.Sort((a, b) => a.Seq.CompareTo(b.Seq));
+        _logSeq = body.NextLogSeq;
+        foreach (DevLogSave save in body.Logs.Skip(Math.Max(0, body.Logs.Count - MaxLogEntries)))
+        {
+            _world.Add(_world.Create(), new EventLogEntry
+            {
+                LogHandle = save.LogHandle,
+                DayIndex = save.DayIndex,
+                Seq = save.Seq,
+                Value = save.Value,
+            });
+            _logSeq = Math.Max(_logSeq, save.Seq);
+        }
+
         _world.Set(_walletId, new Wallet { Gold = _gold });
         _world.Set(_clockId, new SimClock { Tick = _tick, EventSeq = _seq });
 
@@ -2104,6 +2141,22 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        // 旧档没有 Logs 字段时按空列表处理；有日志时句柄必须能在模板表里找到。
+        for (int i = 0; i < (body.Logs?.Count ?? 0); i++)
+        {
+            DevLogSave log = body.Logs![i];
+            if (!_content.EventLogs.Contains(log.LogHandle))
+            {
+                message = "存档日志句柄 " + log.LogHandle + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+            if (log.Seq <= 0 || log.DayIndex < 0)
+            {
+                message = "存档日志序号不合法。";
+                return SaveError.Malformed;
+            }
+        }
+
         return SaveError.None;
     }
 
@@ -2202,6 +2255,7 @@ public sealed class DevSimulation : ISimulation
                 BonusPrice = 0,
                 BonusQuantity = 0,
             });
+            AppendLog(LogTrigger.CropPlanted, 1);
         }
 
         // 再补两株成熟作物，首帧就能看到收获态。
@@ -2227,6 +2281,7 @@ public sealed class DevSimulation : ISimulation
                 BonusPrice = 0,
                 BonusQuantity = 0,
             });
+            AppendLog(LogTrigger.CropPlanted, 1);
         }
     }
 
@@ -2584,6 +2639,7 @@ public sealed class DevSimulation : ISimulation
                 crop.Mature = true;
                 _world.Set(plot, crop);
                 Emit(new CropMatured(_tick, ++_seq, plot, crop.CropHandle));
+                AppendLog(LogTrigger.CropMatured, 1);
             }
             else
             {
@@ -2782,6 +2838,7 @@ public sealed class DevSimulation : ISimulation
             {
                 AddToBarn(recipe.OutputCrop, recipe.OutputUnits);
                 Emit(new FactoryJobCompleted(_tick, ++_seq, jobEntity, job.RecipeHandle, outputHandle, recipe.OutputUnits, job.Quality));
+                AppendLog(LogTrigger.FactoryJobCompleted, recipe.OutputUnits);
                 RegisterBibleFor("product", recipe.OutputCrop);
             }
 
@@ -2870,6 +2927,7 @@ public sealed class DevSimulation : ISimulation
         long feedUnits = (long)def.FeedUnits * count;
         AddToBarn(def.FeedCrop, -(int)feedUnits);
         Emit(new AnimalsFed(_tick, ++_seq, handle, count, (int)feedUnits));
+        AppendLog(LogTrigger.AnimalsFed, count);
         return CommandResult.Ok(amount: count);
     }
 
@@ -2896,6 +2954,7 @@ public sealed class DevSimulation : ISimulation
         });
         _world.Add(entity, new GridPosition { X = cell.X, Y = cell.Y });
         Emit(new AnimalBought(_tick, ++_seq, new EntityId(entity), handle));
+        AppendLog(LogTrigger.AnimalBought, 1);
         return CommandResult.Ok(-animal.BuyCost, new EntityId(entity));
     }
 
@@ -2914,6 +2973,7 @@ public sealed class DevSimulation : ISimulation
         SetGold(_gold - item.Price);
         SetItemUnits(handle, units);
         Emit(new ItemBought(_tick, ++_seq, handle, units));
+        AppendLog(LogTrigger.ItemBought, units);
         return CommandResult.Ok(-item.Price, amount: units);
     }
 
@@ -3182,6 +3242,7 @@ public sealed class DevSimulation : ISimulation
             BonusQuantity = 0,
         });
         Emit(new CropPlanted(_tick, ++_seq, plant.Plot, handle, false));
+        AppendLog(LogTrigger.CropPlanted, 1);
     }
 
     private void Water(WaterPlot water)
@@ -3255,6 +3316,34 @@ public sealed class DevSimulation : ISimulation
         return true;
     }
 
+    /// <summary>追加持久日志：按触发器找模板，缺失静默返回，超上限淘汰最旧。</summary>
+    private void AppendLog(LogTrigger trigger, long value)
+    {
+        int handle = -1;
+        for (int i = 0; i < _content.EventLogs.Count && handle < 0; i++)
+        {
+            handle = _content.EventLogs[i].Trigger == trigger ? i : -1;
+        }
+
+        if (handle < 0) return;
+        _world.Add(_world.Create(), new EventLogEntry
+        {
+            LogHandle = handle,
+            DayIndex = _calendar.DayIndex(_tick),
+            Seq = ++_logSeq,
+            Value = value,
+        });
+        if (_world.Count<EventLogEntry>() > MaxLogEntries)
+        {
+            EntityId oldest = _world.EntitiesWith<EventLogEntry>()
+                .OrderBy(id => _world.Get<EventLogEntry>(id).Seq)
+                .First();
+            _world.Destroy(oldest.Value);
+        }
+
+        Emit(new EventLogAppended(_tick, ++_seq, handle, value));
+    }
+
     private CommandResult Harvest(HarvestPlot harvest)
     {
         _world.TryGet(harvest.Plot, out Crop crop);
@@ -3262,6 +3351,7 @@ public sealed class DevSimulation : ISimulation
         int units = def.YieldUnits;
         AddToBarn(def.Id, units);
         Emit(new CropHarvested(_tick, ++_seq, harvest.Plot, crop.CropHandle, units, 0, 0, false, EntityId.None));
+        AppendLog(LogTrigger.CropHarvested, units);
         RegisterBibleFor("crop", def.Id);
 
         if (def.MaxHarvests <= 1)
@@ -3288,6 +3378,7 @@ public sealed class DevSimulation : ISimulation
         AddToBarn(def.Id, -sell.Units);
         SetGold(_gold + income);
         Emit(new CropSold(_tick, ++_seq, handle, sell.Units, income));
+        AppendLog(LogTrigger.CropSold, income);
         return CommandResult.Ok(income, EntityId.None, sell.Units);
     }
 

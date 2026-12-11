@@ -80,7 +80,7 @@ public sealed class DevContent : IContent
         Events = Empty<EventDef>();
         Stories = Empty<StoryDef>();
         DelayedEvents = Empty<DelayedEventDef>();
-        EventLogs = Empty<EventLogDef>();
+        EventLogs = new DevContentTable<EventLogDef>(BuildEventLogs(), d => d.Id);
         Bibles = new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
         Investments = Empty<InvestmentDef>();
         Places = Empty<PlaceDef>();
@@ -515,6 +515,39 @@ public sealed class DevContent : IContent
             Kind = kind,
             Target = target,
             Rank = rank,
+        };
+    }
+
+    /// <summary>
+    /// 8 条日志模板：Id 排序后句柄稳定；表现层只按 handle 读，不按 Id 硬编码。
+    /// <c>{0}</c> 由模拟层写入的 <see cref="Funfun.Sim.State.EventLogEntry.Value"/> 替换。
+    /// </summary>
+    private static IEnumerable<EventLogDef> BuildEventLogs()
+    {
+        yield return EventLog("log_planted", "播种", "种下了作物（{0} 株）", LogTrigger.CropPlanted, "farm");
+        yield return EventLog("log_matured", "成熟", "有作物成熟了", LogTrigger.CropMatured, "farm");
+        yield return EventLog("log_harvested", "收获", "收获作物 {0} 单位", LogTrigger.CropHarvested, "farm");
+        yield return EventLog("log_sold", "卖货", "卖货收入 {0} 金", LogTrigger.CropSold, "market");
+        yield return EventLog("log_factory_done", "加工完成", "加工完成 {0} 单位", LogTrigger.FactoryJobCompleted, "market");
+        yield return EventLog("log_fed", "喂食", "喂了 {0} 头动物", LogTrigger.AnimalsFed, "animal");
+        yield return EventLog("log_animal_bought", "买动物", "买了一只动物", LogTrigger.AnimalBought, "animal");
+        yield return EventLog("log_item_bought", "买道具", "买了道具，现有 {0}", LogTrigger.ItemBought, "shop");
+    }
+
+    private static EventLogDef EventLog(
+        string id,
+        string name,
+        string text,
+        LogTrigger trigger,
+        string kind)
+    {
+        return new EventLogDef
+        {
+            Id = id,
+            Name = name,
+            Text = text,
+            Trigger = trigger,
+            Kind = kind,
         };
     }
 
