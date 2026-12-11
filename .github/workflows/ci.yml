@@ -183,6 +183,8 @@ jobs:
           # 图鉴：收获后 1/7；第二次收获后 2/7，并出现「新图鉴：X」飘字。
           capture bibles --demo=bibles
           capture bible-discovered --demo=bible-discovered
+          # 事件日志：收获 + 卖货后打开日志面板，面板内可见两条记录与顶栏「日志」按钮。
+          capture log --demo=log
           capture nightrain --demo=nightrain
           # 系统面板：保存后打开，验证菜单入口、槽位时间与按钮没有被裁切。
           capture system --demo=system
@@ -195,7 +197,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot building animal shop bought requests request-delivered request-partial skills skill-bought bibles bible-discovered nightrain system; do
+          for name in main selected warehouse sold seeds items item-used item-plot building animal shop bought requests request-delivered request-partial skills skill-bought bibles bible-discovered log nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -209,7 +211,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 21 screenshots are pairwise distinct"
+          echo "all 22 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
