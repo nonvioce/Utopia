@@ -1,4 +1,5 @@
 using Funfun.Game.Assets;
+using Funfun.Sim.Content;
 using Godot;
 
 namespace Funfun.Game.UI;
@@ -16,6 +17,19 @@ internal static class UiStyles
         button.AddThemeStyleboxOverride("hover", MakeButtonBox(new Color(1f, 0.86f, 0.62f)));
         button.AddThemeStyleboxOverride("pressed", MakeButtonBox(new Color(0.82f, 0.66f, 0.44f)));
         button.AddThemeStyleboxOverride("disabled", MakeButtonBox(new Color(0.78f, 0.70f, 0.61f)));
+    }
+
+    /// <summary>
+    /// 稀有度标签取色：复用 HUD 已有的正文金、按钮边框金与飘字黄，不引入新配色。
+    /// </summary>
+    public static Color RarityColor(SkillRarity rarity)
+    {
+        return rarity switch
+        {
+            SkillRarity.Rare => new Color(0.93f, 0.78f, 0.55f),
+            SkillRarity.Legendary => new Color(1f, 0.83f, 0.38f),
+            _ => new Color(0.97f, 0.91f, 0.79f),
+        };
     }
 
     public static StyleBoxFlat MakeButtonBox(Color color)
