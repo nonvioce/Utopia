@@ -187,6 +187,8 @@ public partial class Main : Node
         _simHost.SkillShopRefreshed += (paid, cost, offers) => _hud.RefreshSkillShop();
         _simHost.LicensePurchased += licenseHandle => _hud.RefreshGrowth();
         _simHost.ResearchPurchased += researchHandle => _hud.RefreshGrowth();
+        _simHost.PlaceOpened += placeHandle => _hud.RefreshTown();
+        _simHost.InvestmentPurchased += (investmentHandle, shares, cost) => _hud.RefreshTown();
         _simHost.BibleDiscovered += OnBibleDiscovered;
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;
@@ -255,6 +257,10 @@ public partial class Main : Node
         _hud.GrowthRequested += () => _hud.OpenGrowth();
         _hud.BuyLicenseRequested += licenseId => _simHost.TryBuyLicense(licenseId);
         _hud.BuyResearchRequested += researchId => _simHost.TryBuyResearch(researchId);
+        _hud.TownRequested += () => _hud.OpenTown();
+        _hud.OpenPlaceRequested += placeId => _simHost.TryOpenPlace(placeId);
+        _hud.BuyInvestmentRequested += investmentId =>
+            _simHost.TryPurchaseInvestment(investmentId);
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
         _hud.ItemUseRequested += itemId => _simHost.TryUseItem(itemId);
         _hud.ItemUseAtRequested += OnItemUseAtRequested;

@@ -123,6 +123,15 @@ public partial class SimHost : Node
     public delegate void ResearchPurchasedEventHandler(int researchHandle);
 
     [Signal]
+    public delegate void PlaceOpenedEventHandler(int placeHandle);
+
+    [Signal]
+    public delegate void InvestmentPurchasedEventHandler(
+        int investmentHandle,
+        int shares,
+        long cost);
+
+    [Signal]
     public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
 
     [Signal]
@@ -639,6 +648,23 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.Notice, "完成研究 " + ResearchName(research.ResearchHandle));
                     break;
 
+                case Funfun.Sim.Events.PlaceOpened place:
+                    EmitSignal(SignalName.PlaceOpened, place.PlaceHandle);
+                    EmitSignal(SignalName.Notice, "开放场所 " + PlaceName(place.PlaceHandle));
+                    break;
+
+                case Funfun.Sim.Events.InvestmentPurchased investment:
+                    EmitSignal(
+                        SignalName.InvestmentPurchased,
+                        investment.InvestmentHandle,
+                        investment.Shares,
+                        investment.Cost);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "入股 " + InvestmentName(investment.InvestmentHandle)
+                            + " · " + investment.Shares + " 份");
+                    break;
+
                 case Funfun.Sim.Events.RequestAppeared appeared:
                     EmitSignal(SignalName.RequestsChanged);
                     break;
@@ -754,6 +780,20 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Research.Contains(researchHandle)
             ? _sim.Content.Research[researchHandle].Name
             : "研究";
+    }
+
+    private string PlaceName(int placeHandle)
+    {
+        return _sim is not null && _sim.Content.Places.Contains(placeHandle)
+            ? _sim.Content.Places[placeHandle].Name
+            : "场所";
+    }
+
+    private string InvestmentName(int investmentHandle)
+    {
+        return _sim is not null && _sim.Content.Investments.Contains(investmentHandle)
+            ? _sim.Content.Investments[investmentHandle].Name
+            : "投资";
     }
 
     private string VehicleName(int vehicleHandle)

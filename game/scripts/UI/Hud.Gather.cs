@@ -39,6 +39,7 @@ public partial class Hud
         CloseWorkers();
         CloseVehicles();
         CloseGrowth();
+        CloseTown();
         CloseLog();
         _gatherPanel.OpenPanel();
     }

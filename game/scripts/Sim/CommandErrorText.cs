@@ -59,6 +59,9 @@ public static class CommandErrorText
             CommandError.SkillNotInShop => "技能不在当前货架上",
             CommandError.AlreadyUnlocked => "已经解锁",
             CommandError.PrerequisiteNotMet => "前置研究还没完成",
+            CommandError.ConditionsNotMet => "开放条件还没满足",
+            CommandError.AlreadyOpened => "这处场所已经开放",
+            CommandError.AlreadyInvested => "已经入股，且不能追加",
             CommandError.ItemOutOfStock => "道具用完了",
             CommandError.ItemCapReached => result.Required > 0
                 ? $"已达上限，最多 {result.Required}"

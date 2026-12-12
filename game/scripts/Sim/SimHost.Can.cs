@@ -56,6 +56,17 @@ public partial class SimHost
 
     public bool CanBuyResearch(string researchId) => Can(new PurchaseResearch(researchId));
 
+    public bool TryOpenPlace(string placeId) =>
+        Run(new OpenPlace(placeId));
+
+    public bool TryPurchaseInvestment(string investmentId) =>
+        Run(new PurchaseInvestment(investmentId));
+
+    public bool CanOpenPlace(string placeId) => Can(new OpenPlace(placeId));
+
+    public bool CanPurchaseInvestment(string investmentId) =>
+        Can(new PurchaseInvestment(investmentId));
+
     public bool TryAcceptRequest(string requestId) =>
         Run(new AcceptRequest(requestId));
 
