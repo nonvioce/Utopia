@@ -576,6 +576,29 @@ public partial class WorldRoot : Node2D
         int units = hasCrop ? _sim.Rules.Crops.HarvestUnits(entity, crop.CropHandle) : 0;
         long sellValue = hasCrop ? _sim.Rules.Price.SellValue(crop.CropHandle, units) : 0;
 
+        string planCropId = string.Empty;
+        bool planEnabled = false;
+        int preferredWorkerId = 0;
+        string preferredWorkerName = string.Empty;
+        if (_sim.World.TryGet(entity, out PlotPlan plan))
+        {
+            planEnabled = plan.Enabled;
+            if (plan.CropHandle >= 0 && _sim.Content.Crops.Contains(plan.CropHandle))
+            {
+                planCropId = _sim.Content.Crops[plan.CropHandle].Id;
+            }
+
+            if (!plan.PreferredWorker.IsNone)
+            {
+                preferredWorkerId = plan.PreferredWorker.Value;
+                if (_sim.World.TryGet(plan.PreferredWorker, out Worker worker)
+                    && _sim.Content.Workers.Contains(worker.WorkerHandle))
+                {
+                    preferredWorkerName = _sim.Content.Workers[worker.WorkerHandle].Name;
+                }
+            }
+        }
+
         return new PlotInfo(
             plotId,
             position.X,
@@ -588,7 +611,11 @@ public partial class WorldRoot : Node2D
             crop.Water,
             soil.Fallowed,
             units,
-            sellValue);
+            sellValue,
+            planCropId,
+            planEnabled,
+            preferredWorkerId,
+            preferredWorkerName);
     }
 
     public int MaturePlotCount()

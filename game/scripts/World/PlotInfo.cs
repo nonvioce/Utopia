@@ -15,7 +15,11 @@ public readonly struct PlotInfo
         int water,
         bool fallowed,
         int harvestUnits,
-        long sellValue)
+        long sellValue,
+        string planCropId,
+        bool planEnabled,
+        int preferredWorkerId,
+        string preferredWorkerName)
     {
         PlotValue = plotValue;
         X = x;
@@ -29,6 +33,10 @@ public readonly struct PlotInfo
         Fallowed = fallowed;
         HarvestUnits = harvestUnits;
         SellValue = sellValue;
+        PlanCropId = planCropId;
+        PlanEnabled = planEnabled;
+        PreferredWorkerId = preferredWorkerId;
+        PreferredWorkerName = preferredWorkerName;
     }
 
     public int PlotValue { get; }
@@ -54,6 +62,18 @@ public readonly struct PlotInfo
     public int HarvestUnits { get; }
 
     public long SellValue { get; }
+
+    /// <summary>种植计划作物 id；未启用计划时为空。</summary>
+    public string PlanCropId { get; }
+
+    /// <summary>种植计划是否启用。</summary>
+    public bool PlanEnabled { get; }
+
+    /// <summary>指定工人的实体 id；0 表示不限定。</summary>
+    public int PreferredWorkerId { get; }
+
+    /// <summary>指定工人的模板名；不限定或工人已不存在时为空。</summary>
+    public string PreferredWorkerName { get; }
 
     public bool IsEmpty => PlotValue == 0;
 

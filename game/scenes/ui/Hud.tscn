@@ -210,6 +210,43 @@ text = "状态"
 layout_mode = 2
 text = "数值"
 
+[node name="PlotOps" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PlotButtonRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TillButton" type="Button" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotButtonRow"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "复耕"
+
+[node name="FallowButton" type="Button" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotButtonRow"]
+custom_minimum_size = Vector2(0, 54)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "撂荒"
+
+[node name="PlotOptionRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PlanOption" type="OptionButton" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotOptionRow"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "计划"
+
+[node name="WorkerOption" type="OptionButton" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotOptionRow"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "工人"
+
 [node name="InfoProgress" type="ProgressBar" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 visible = false
 custom_minimum_size = Vector2(0, 28)

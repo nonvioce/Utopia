@@ -213,6 +213,10 @@ public partial class Main : Node
         _world.BuildingSelected += OnBuildingSelected;
         _world.AnimalSelected += OnAnimalSelected;
         _hud.ActionRequested += OnActionRequested;
+        _hud.TillPlotRequested += OnTillPlotRequested;
+        _hud.FallowPlotRequested += OnFallowPlotRequested;
+        _hud.SetPlotPlanRequested += OnSetPlotPlanRequested;
+        _hud.SetPreferredWorkerRequested += OnSetPreferredWorkerRequested;
         _hud.SellRequested += OnSellRequested;
         _hud.SpeedRequested += _simHost.RequestSpeed;
         _hud.PauseRequested += _simHost.SetPaused;
@@ -699,6 +703,46 @@ public partial class Main : Node
             case "deselect":
                 _world.ClearSelection();
                 break;
+        }
+    }
+
+    /// <summary>复耕/撂荒：执行后立即刷新地块节点与信息面板，不等下一次 20-tick 对账。</summary>
+    private void OnTillPlotRequested()
+    {
+        int plot = _world.SelectedPlot;
+        if (plot != 0 && _simHost.TryTillPlot(plot))
+        {
+            _world.RefreshPlot(plot);
+            _hud.ShowPlot(_world.GetPlotInfo(plot));
+        }
+    }
+
+    private void OnFallowPlotRequested()
+    {
+        int plot = _world.SelectedPlot;
+        if (plot != 0 && _simHost.TryFallowPlot(plot))
+        {
+            _world.RefreshPlot(plot);
+            _hud.ShowPlot(_world.GetPlotInfo(plot));
+        }
+    }
+
+    /// <summary>种植计划/指定工人没有对应事件，成功后就地重读契约组件刷新下拉选中项。</summary>
+    private void OnSetPlotPlanRequested(string cropId, bool enabled)
+    {
+        int plot = _world.SelectedPlot;
+        if (plot != 0 && _simHost.TrySetPlotPlan(plot, cropId, enabled))
+        {
+            _hud.ShowPlot(_world.GetPlotInfo(plot));
+        }
+    }
+
+    private void OnSetPreferredWorkerRequested(int workerId)
+    {
+        int plot = _world.SelectedPlot;
+        if (plot != 0 && _simHost.TrySetPreferredWorker(plot, workerId))
+        {
+            _hud.ShowPlot(_world.GetPlotInfo(plot));
         }
     }
 

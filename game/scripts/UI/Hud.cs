@@ -209,6 +209,7 @@ public partial class Hud : Control
         ReadySkills();
         _infoPanel.Visible = false;
         _infoPanel.ActionRequested += action => EmitSignal(SignalName.ActionRequested, action);
+        ReadyPlotOps();
         _shopPanel.Visible = false;
         _shopPanel.BuyRequested += animalId => EmitSignal(SignalName.BuyAnimalRequested, animalId);
         _shopPanel.CloseRequested += CloseShop;
