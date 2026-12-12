@@ -3153,6 +3153,195 @@ public partial class Main
             && researchBuyOk
             && growthSaveOk;
 
+        // —— 场所 / 投资（第 30 批）——
+        // 前面的长链路可能花掉金币；这里补一笔，避免断言依赖运行顺序。
+        live.Execute(new GrantGold(5000));
+        int placeRows = _hud.PlaceRowCount;
+        int investmentRows = _hud.InvestmentRowCount;
+        _hud.OpenTown();
+        bool townPanelOk = _hud.TownPanelOpen
+            && placeRows == live.Content.Places.Count
+            && investmentRows == live.Content.Investments.Count
+            && placeRows == 3
+            && investmentRows == 3;
+
+        live.Content.Places.TryGet(
+            "farmers_market",
+            out PlaceDef? marketDef,
+            out int marketHandle);
+        live.Content.Investments.TryGet(
+            "bakery_bond",
+            out InvestmentDef? bakeryDef,
+            out int bakeryHandle);
+        bool townTextOk = marketDef is not null
+            && bakeryDef is not null
+            && _hud.PlaceRowText("farmers_market").Contains(
+                marketDef.Name,
+                StringComparison.Ordinal)
+            && _hud.PlaceRowText("farmers_market").Contains(
+                "建成任意 3 栋建筑",
+                StringComparison.Ordinal)
+            && _hud.PlaceRowText("farmers_market").Contains(
+                marketDef.Cost + " 金",
+                StringComparison.Ordinal)
+            && _hud.InvestmentRowText("bakery_bond").Contains(
+                bakeryDef.Name,
+                StringComparison.Ordinal)
+            && _hud.InvestmentRowText("bakery_bond").Contains(
+                "月分红",
+                StringComparison.Ordinal);
+
+        bool marketConditionsMet = marketDef is not null
+            && live.Rules.Unlocks.ArePlaceConditionsMet(marketHandle)
+            && _hud.PlaceOpenEnabled("farmers_market");
+        CommandResult observatoryBlocked = live.Validate(new OpenPlace("observatory"));
+        bool placeConditionsOk = marketConditionsMet
+            && observatoryBlocked.Error == CommandError.ConditionsNotMet
+            && !_hud.PlaceOpenEnabled("observatory")
+            && _hud.PlaceRowText("observatory").Contains(
+                "未满足",
+                StringComparison.Ordinal);
+
+        long placeGoldBefore = GoldOf(live);
+        int placeEvents = 0;
+        int placeEventHandle = -1;
+        void OnPlaceOpened(int placeHandle)
+        {
+            if (placeHandle == marketHandle)
+            {
+                placeEvents++;
+                placeEventHandle = placeHandle;
+            }
+        }
+
+        _simHost.PlaceOpened += OnPlaceOpened;
+        _hud.PressPlaceOpen("farmers_market");
+        _simHost.PlaceOpened -= OnPlaceOpened;
+        bool placeOpenOk = marketDef is not null
+            && placeEvents == 1
+            && placeEventHandle == marketHandle
+            && placeGoldBefore - GoldOf(live) == marketDef.Cost
+            && live.Rules.Unlocks.IsPlaceOpened(marketHandle)
+            && _hud.PlaceRowText("farmers_market").Contains(
+                "已开放",
+                StringComparison.Ordinal)
+            && !_hud.PlaceOpenEnabled("farmers_market");
+        bool placeAlreadyOk = live.Validate(new OpenPlace("farmers_market")).Error
+            == CommandError.AlreadyOpened;
+
+        var investmentEvents = new List<(int Handle, int Shares, long Cost)>();
+        void OnInvestmentPurchased(int investmentHandle, int shares, long cost)
+        {
+            investmentEvents.Add((investmentHandle, shares, cost));
+        }
+
+        long investmentGoldBefore = GoldOf(live);
+        _simHost.InvestmentPurchased += OnInvestmentPurchased;
+        _hud.PressInvestmentBuy("bakery_bond");
+        long investmentGoldAfter = GoldOf(live);
+        long expectedFirstCost = bakeryDef is null ? 0 : bakeryDef.Cost;
+        bool firstEventOk = investmentEvents.Count == 1
+            && investmentEvents[0].Handle == bakeryHandle
+            && investmentEvents[0].Shares == 1
+            && investmentEvents[0].Cost == expectedFirstCost;
+        bool investmentBuyOk = bakeryDef is not null
+            && firstEventOk
+            && investmentGoldBefore - investmentGoldAfter == expectedFirstCost
+            && _hud.InvestmentRowText("bakery_bond").Contains(
+                "份额 1",
+                StringComparison.Ordinal)
+            && _hud.InvestmentBuyEnabled("bakery_bond");
+
+        long expectedSecondCost = bakeryDef is null
+            ? 0
+            : bakeryDef.Cost * (100L + bakeryDef.CostUpPercent) / 100L;
+        bool secondCostOk = live.Rules.Economy.InvestmentCost(bakeryHandle)
+            == expectedSecondCost;
+        int firstEventCount = investmentEvents.Count;
+        _hud.PressInvestmentBuy("bakery_bond");
+        int secondEventCount = investmentEvents.Count - firstEventCount;
+        _simHost.InvestmentPurchased -= OnInvestmentPurchased;
+        int bakeryEventCount = 0;
+        int investmentShares = 0;
+        long investmentCost = 0;
+        foreach ((int handle, int shares, long cost) in investmentEvents)
+        {
+            if (handle == bakeryHandle)
+            {
+                bakeryEventCount++;
+                investmentShares = shares;
+                investmentCost = cost;
+            }
+        }
+
+        bool secondEventOk = secondEventCount == 1
+            && investmentEvents[investmentEvents.Count - 1].Handle == bakeryHandle
+            && investmentEvents[investmentEvents.Count - 1].Shares == 2
+            && investmentEvents[investmentEvents.Count - 1].Cost == expectedSecondCost;
+        bool investmentAddOk = bakeryDef is not null
+            && secondEventOk
+            && investmentGoldAfter - GoldOf(live) == expectedSecondCost
+            && secondCostOk
+            && _hud.InvestmentRowText("bakery_bond").Contains(
+                "份额 2",
+                StringComparison.Ordinal);
+
+        live.Content.Investments.TryGet(
+            "silo_fund",
+            out InvestmentDef? siloDef,
+            out int siloHandle);
+        _hud.PressInvestmentBuy("silo_fund");
+        bool investmentOnceOk = siloDef is not null
+            && live.Validate(new PurchaseInvestment("silo_fund")).Error
+                == CommandError.AlreadyInvested
+            && !_hud.InvestmentBuyEnabled("silo_fund")
+            && _hud.InvestmentRowText("silo_fund").Contains(
+                "已满额",
+                StringComparison.Ordinal);
+
+        bool townSaveOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            SimulationLoadResult townLoaded = _factory.Load(
+                _content,
+                live.Save(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (townLoaded.IsSuccess && townLoaded.Simulation is not null)
+            {
+                int loadedBakeryShares = 0;
+                int loadedSiloShares = 0;
+                foreach (EntityId entity in townLoaded.Simulation.World
+                    .EntitiesWith<InvestmentState>())
+                {
+                    InvestmentState state = townLoaded.Simulation.World.Get<InvestmentState>(entity);
+                    if (state.InvestmentHandle == bakeryHandle)
+                    {
+                        loadedBakeryShares = state.ExecCount;
+                    }
+                    else if (state.InvestmentHandle == siloHandle)
+                    {
+                        loadedSiloShares = state.ExecCount;
+                    }
+                }
+
+                townSaveOk = townLoaded.Simulation.Rules.Unlocks.IsPlaceOpened(marketHandle)
+                    && townLoaded.Simulation.Rules.Unlocks.OpenedPlaceCount() == 1
+                    && loadedBakeryShares == 2
+                    && loadedSiloShares == 1;
+            }
+        }
+
+        _hud.CloseTown();
+        bool townAllOk = townPanelOk
+            && townTextOk
+            && placeConditionsOk
+            && placeOpenOk
+            && placeAlreadyOk
+            && investmentBuyOk
+            && investmentAddOk
+            && investmentOnceOk
+            && townSaveOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -3239,7 +3428,8 @@ public partial class Main
             && craftAllOk
             && gatherAllOk
             && vehicleAllOk
-            && growthAllOk;
+            && growthAllOk
+            && townAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -3544,6 +3734,28 @@ public partial class Main
             + " buyOk=" + researchBuyOk + "\n"
             + "growthSave: saveOk=" + growthSaveOk
             + " allOk=" + growthAllOk + "\n"
+            + "town: placeRows=" + placeRows + "/" + live.Content.Places.Count
+            + " investmentRows=" + investmentRows + "/" + live.Content.Investments.Count
+            + " panelOk=" + townPanelOk + " textOk=" + townTextOk
+            + " conditionsOk=" + placeConditionsOk + "\n"
+            + "place: id=farmers_market cost="
+            + (marketDef is not null ? marketDef.Cost : -1)
+            + " events=" + placeEvents
+            + " gold=" + placeGoldBefore + "->" + (placeGoldBefore - (marketDef?.Cost ?? 0))
+            + " opened=" + live.Rules.Unlocks.IsPlaceOpened(marketHandle)
+            + " openOk=" + placeOpenOk + " alreadyOk=" + placeAlreadyOk
+            + " blocked=" + observatoryBlocked.Error + "\n"
+            + "invest: id=bakery_bond events=" + bakeryEventCount
+            + " shares=" + investmentShares
+            + " cost=" + investmentCost
+            + " expectedSecond=" + expectedSecondCost
+            + " costOk=" + secondCostOk
+            + " goldDelta=" + (investmentGoldAfter - GoldOf(live))
+            + " next=" + live.Rules.Economy.InvestmentCost(bakeryHandle)
+            + " buyOk=" + investmentBuyOk
+            + " addOk=" + investmentAddOk
+            + " onceOk=" + investmentOnceOk
+            + " saveOk=" + townSaveOk + " allOk=" + townAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

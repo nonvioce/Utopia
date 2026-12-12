@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -341,6 +341,33 @@ public partial class Main
                 _hud.OpenGrowth();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 _hud.ScrollGrowthToResearch();
+                return;
+
+            case "place":
+                // 城镇-场所：开放农夫市集；截图里同时有已开放行与条件未满足的天文台。
+                AdvanceToDaytime(sim);
+                _hud.OpenTown();
+                if (_hud.PlaceOpenEnabled("farmers_market"))
+                {
+                    _hud.PressPlaceOpen("farmers_market");
+                }
+
+                _hud.RefreshTown();
+                return;
+
+            case "invest":
+                // 城镇-投资：入一股面包坊债券，滚到投资区；截图里同时有已入股
+                // 的份额/分红与未入股的一次性基金。
+                AdvanceToDaytime(sim);
+                _hud.OpenTown();
+                if (_hud.InvestmentBuyEnabled("bakery_bond"))
+                {
+                    _hud.PressInvestmentBuy("bakery_bond");
+                }
+
+                _hud.RefreshTown();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                _hud.ScrollTownToInvestments();
                 return;
 
             case "craft":
@@ -1067,12 +1094,12 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板 11 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        // 系统面板 12 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
-            "GatherButton", "VehicleButton", "GrowthButton", "SaveButton", "LoadButton",
-            "CloseButton",
+            "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "SaveButton",
+            "LoadButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
@@ -1872,7 +1899,57 @@ public partial class Main
             && _hud.LicenseRowText("strawberry_license").Contains("草莓", StringComparison.Ordinal)
             && _hud.ResearchRowText("carrot_breed").Contains("前置", StringComparison.Ordinal);
         _hud.CloseGrowth();
-        if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk)
+
+        // 城镇面板：场所 + 投资都放在滚动区里；行数必须等于内容表，
+        // 行内按钮横向与纵向都不出面板，场所条件与投资分红有真实文案。
+        _hud.OpenTown();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control townPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/TownPanel");
+        Control townPlaceList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownScroll/TownRows/PlaceList");
+        Control townInvestmentList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownScroll/TownRows/InvestmentList");
+        Rect2 townRect = townPanel.GetGlobalRect();
+        int townButtonsSeen = 0;
+        bool townRowsInside = townPanel.Visible
+            && townRect.Size.Y > 0f
+            && townRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && townRect.Position.X >= -0.5f
+            && townRect.End.X <= viewport.X + 0.5f;
+        foreach (Control townList in new[] { townPlaceList, townInvestmentList })
+        {
+            foreach (Node rowNode in townList.GetChildren())
+            {
+                foreach (Node child in rowNode.GetChildren())
+                {
+                    if (child is not Button townButton)
+                    {
+                        continue;
+                    }
+
+                    townButtonsSeen++;
+                    Rect2 buttonRect = townButton.GetGlobalRect();
+                    townRowsInside &= buttonRect.Size.X > 0f
+                        && buttonRect.Size.Y > 0f
+                        && buttonRect.Position.X >= townRect.Position.X - 0.5f
+                        && buttonRect.End.X <= townRect.End.X + 0.5f
+                        && buttonRect.Position.Y >= townRect.Position.Y - 0.5f;
+                }
+            }
+        }
+
+        bool townPanelOk = townRowsInside
+            && _hud.PlaceRowCount == sim.Content.Places.Count
+            && _hud.InvestmentRowCount == sim.Content.Investments.Count
+            && townButtonsSeen == _hud.PlaceRowCount + _hud.InvestmentRowCount
+            && _hud.PlaceRowText("farmers_market").Contains(
+                "建成任意 3 栋建筑",
+                StringComparison.Ordinal)
+            && _hud.InvestmentRowText("bakery_bond").Contains(
+                "月分红",
+                StringComparison.Ordinal);
+        _hud.CloseTown();
+        if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk || !townPanelOk)
         {
             ok = false;
         }
@@ -1952,7 +2029,7 @@ public partial class Main
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
             || !buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
-            || !growthPanelOk || !plotOpsFits)
+            || !growthPanelOk || !townPanelOk || !plotOpsFits)
         {
             ok = false;
         }
@@ -2078,6 +2155,9 @@ public partial class Main
             + " growth_bottom=" + growthRect.End.Y.ToString("0.0")
             + " growth_buttons=" + growthButtonsSeen
             + " growth_ok=" + growthPanelOk
+            + " town_fits=" + townRowsInside
+            + " town_buttons=" + townButtonsSeen
+            + " town_ok=" + townPanelOk
             + " plot_ops_fits=" + plotOpsFits
             + " plot_ops_rect=" + plotOpsRect.Position.X.ToString("0.0") + ","
             + plotOpsRect.Position.Y.ToString("0.0") + " "
@@ -2112,6 +2192,7 @@ public partial class Main
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
         sample.Append("成长执照研究树已解锁已完成覆盖作物建筑配方前置未满足已满足购买研究全局售价改良品种提高草莓栽培土壤学胡萝卜育种南瓜育种草莓执照商店执照加工执照");
+        sample.Append("城镇场所投资份额分红追加已满额未入股开放已开放条件农夫市集茶馆天文台面包坊债券粮仓基金磨坊股份建成任意栋完成研究");
         sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");
         sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
@@ -2153,6 +2234,19 @@ public partial class Main
         {
             sample.Append(sim.Content.Research[i].Name);
             sample.Append(sim.Content.Research[i].Description);
+        }
+
+        for (int i = 0; i < sim.Content.Places.Count; i++)
+        {
+            sample.Append(sim.Content.Places[i].Name);
+            sample.Append(sim.Content.Places[i].Description);
+            sample.Append(sim.Content.Places[i].TermExplain);
+        }
+
+        for (int i = 0; i < sim.Content.Investments.Count; i++)
+        {
+            sample.Append(sim.Content.Investments[i].Name);
+            sample.Append(sim.Content.Investments[i].Description);
         }
 
         return sample.ToString();

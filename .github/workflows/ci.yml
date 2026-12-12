@@ -180,6 +180,9 @@ jobs:
           # 成长：执照买下后显示已解锁；研究树显示前置未满足而禁用的下一层。
           capture license --demo=license
           capture research --demo=research
+          # 城镇：场所开放条件/已开放；投资份额/分红/追加/已满额同帧可见。
+          capture place --demo=place
+          capture invest --demo=invest
           # 建筑面板：选中多格建筑并开工，画面里同时有选中框、进度条和「开工」按钮。
           capture building --demo=building
           # 动物面板：推进到鸡饥饿，画面里同时有「喂食」按钮与饥饿状态。
@@ -218,7 +221,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
+          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -232,7 +235,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 33 screenshots are pairwise distinct"
+          echo "all 35 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
