@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -130,6 +130,27 @@ public partial class Main
                 AdvanceToDaytime(sim);
                 _hud.OpenBuilds();
                 EnterBuildPlacementDemo();
+                return;
+
+            case "land":
+                // 土地：建造面板展开「土地」区，买下第一块地后选中新地块；
+                // 面板里同时能看到已购置灰、待售行与乱石坡的「清障」按钮。
+                AdvanceToDaytime(sim);
+                _hud.OpenBuilds();
+                if (TryFindBuyableLand(sim, out string landId, out int landX, out int landY))
+                {
+                    _hud.PressLandBuy(landId);
+                    if (TryFindPlotAt(sim, landX, landY, out int plotValue))
+                    {
+                        var position = new Vector2(
+                            (landX + 0.5f) * WorldRoot.CellSize,
+                            (landY + 0.5f) * WorldRoot.CellSize);
+                        _world.SelectPlot(plotValue);
+                        _cameraRig.FocusOn(position, 3.6f);
+                        RevealSelection(instant: true);
+                    }
+                }
+
                 return;
 
             case "item-used":
@@ -450,7 +471,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -487,6 +508,40 @@ public partial class Main
         }
 
         GD.PushWarning("[Funfun] build-place 演示没有找到可放建筑");
+    }
+
+    /// <summary>截图用：按内容表顺序找第一块当前 Validate 可买的土地，并返回槽位格。</summary>
+    private static bool TryFindBuyableLand(
+        ISimulation sim,
+        out string landId,
+        out int x,
+        out int y)
+    {
+        IContentTable<LandParcelDef> lands = sim.Content.LandParcels;
+        for (int handle = 0; handle < lands.Count; handle++)
+        {
+            LandParcelDef definition = lands[handle];
+            if (!sim.Validate(new BuyLand(definition.Id)).IsSuccess)
+            {
+                continue;
+            }
+
+            if (definition.PlotIndex < 0 || definition.PlotIndex >= sim.Content.Map.Plots.Count)
+            {
+                continue;
+            }
+
+            PlotSlotDef slot = sim.Content.Map.Plots[definition.PlotIndex];
+            landId = definition.Id;
+            x = slot.X;
+            y = slot.Y;
+            return true;
+        }
+
+        landId = string.Empty;
+        x = 0;
+        y = 0;
+        return false;
     }
 
     /// <summary>按日历推进到目标小时（同小时不推进）。</summary>
@@ -1228,6 +1283,38 @@ public partial class Main
             && buildActionsSeen == 3
             && buildActionsInside;
 
+        // 土地区：行数 = LandParcels.Count，购买/清障按钮不能横向出面板。
+        Control buildLandBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildLand");
+        int landRowsSeen = 0;
+        bool landRowsInside = true;
+        foreach (Node rowNode in buildLandBox.GetChildren())
+        {
+            if (rowNode.Name == "LandTitle")
+            {
+                continue;
+            }
+
+            landRowsSeen++;
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button landButton)
+                {
+                    continue;
+                }
+
+                Rect2 buttonRect = landButton.GetGlobalRect();
+                landRowsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                    && buttonRect.End.X <= buildRect.End.X + 0.5f;
+            }
+        }
+
+        bool landPanelOk = landRowsSeen == _hud.LandRowCount
+            && _hud.LandRowCount == sim.Content.LandParcels.Count
+            && landRowsInside;
+
         // --demo=build-place 的同一链路：点建筑 → 世界层按 Validate 逐格算高亮 → 退出。
         EnterBuildPlacementDemo();
         bool buildHighlightOk = _world.PlacementActive
@@ -1245,7 +1332,7 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
-            || !buildPanelOk)
+            || !buildPanelOk || !landPanelOk)
         {
             ok = false;
         }
@@ -1342,6 +1429,9 @@ public partial class Main
             + " build_actions=" + buildActionsSeen
             + " build_actions_inside=" + buildActionsInside
             + " build_ok=" + buildPanelOk
+            + " land_rows=" + landRowsSeen + "/" + sim.Content.LandParcels.Count
+            + " land_buttons_inside=" + landRowsInside
+            + " land_ok=" + landPanelOk
             + " build_highlight=" + buildHighlightCount
             + " build_highlight_ok=" + buildHighlightOk
             + " detail_fits=" + detailFits
@@ -1372,6 +1462,8 @@ public partial class Main
         sample.Append("全部农场市场动物商店没有这类记录");
         sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
         sample.Append("建造铺路拆路拆除建筑退出占地放置点左上角草地道路选择建筑或道路");
+        sample.Append("土地待售已购清障障碍碎石堆购买北边乱石坡后山空地无障碍已清障先清理山石才能买地这块地已经买过了这块地没有山石这块地已经清障了要先买前面的地块");
+        sample.Append("买下");
         sample.Append("这栋建筑还没解锁超出地图范围这块地不能占用已被占用这里没有建筑不是道路不是草地地图上没有道路");
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");

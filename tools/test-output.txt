@@ -17,8 +17,8 @@ barnSlots=7
 noticesAdded=3 queue=14
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
-buildingPick=True workshop=338 wideCell=331 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
-animalPick=True chicken=339 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
+buildingPick=True workshop=342 wideCell=335 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
+animalPick=True chicken=343 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
 plotSwitch=True
 saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
 saveDetail: tick=2110/2110 gold=774/774 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=1/1 jobs=1/1 catchUp=0 rebind=True actors=18/18 plots=64/64
@@ -42,7 +42,7 @@ items: count=6 kinds=15 contentOk=True defsOk=True kindsOk=True initialOk=True
 itemsBuy: before=1 goldDelta=-60 amount=2 events=1 units=2 buyOk=True unknownOk=True
 itemsCap: capOk=True required=5 poorOk=True
 itemsUse: noCropOk=True noCropStockOk=True waterOk=True workOk=True workStockOk=True outOfStockOk=True
-itemsAt: empty=True badTarget=True water=True isolated=True work=True workIsolated=True outOfStock=True hud=True A=10 B=17 empty=4 bad=654
+itemsAt: empty=True badTarget=True water=True isolated=True work=True workIsolated=True outOfStock=True hud=True A=10 B=17 empty=4 bad=662
 itemsSave: saveOk=True rowsOk=True rows=6/6 itemsOk=True
 log: initial=10 seqOk=True dayOk=True harvest=11 value=1 sell=12 income=12 value=12 harvestOk=True sellOk=True
 logCap: count=50/50 capOk=True saveOk=True
@@ -54,4 +54,7 @@ buildMode: rows=8/8 highlights=1 panelOk=True modeOk=True cancelOk=True
 demolish: buildings=8 world=8 gold=999021 removal=0 ok=True
 road: cell=1,1 cost=10 removeCost=0 count=258->259->258 gold=999021->999011->999011 placeOk=True removeOk=True
 buildInvalid: noBuilding=NoBuildingAtCell noRoad=NotARoad ok=True allOk=True
+land: rows=3/3 panelOk=True buy=land_01_north cost=120 plots=64->65 nodes=64->65 gold=999011->998891 buyOk=True
+landClear: id=land_02_rocky cost=40 gold=998891->998851 obstacles=1->0 clearOk=True
+landInvalid: alreadyPurchased=AlreadyPurchased alreadyCleared=AlreadyCleared noObstacle=NoObstacle previous=True obstacleInTheWay=True saveOk=True allOk=True
 result=PASS

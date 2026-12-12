@@ -168,6 +168,8 @@ jobs:
           # 建造：面板 8 栋建筑；build-place 同帧出现地图绿色可放格高亮。
           capture build --demo=build
           capture build-place --demo=build-place
+          # 土地：面板土地区的已购置灰/待售/清障按钮同帧可见，地图出现新买的地块。
+          capture land --demo=land
           # 建筑面板：选中多格建筑并开工，画面里同时有选中框、进度条和「开工」按钮。
           capture building --demo=building
           # 动物面板：推进到鸡饥饿，画面里同时有「喂食」按钮与饥饿状态。
@@ -206,7 +208,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot build build-place building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
+          for name in main selected warehouse sold seeds items item-used item-plot build build-place land building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -220,7 +222,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 27 screenshots are pairwise distinct"
+          echo "all 28 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

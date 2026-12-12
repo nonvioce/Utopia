@@ -1922,6 +1922,157 @@ public partial class Main
             && buildInvalidOk
             && buildRows == buildSim.Content.Buildings.Count;
 
+        // —— 第 24 批：土地购买 / 清障（面板信号 → Validate → Execute → 地块/地图增量刷新）——
+        bool landPanelOk = false;
+        bool landBuyOk = false;
+        bool landObstacleBlockedOk = false;
+        bool landPreviousOk = false;
+        bool landClearOk = false;
+        bool landInvalidOk = false;
+        bool landSaveOk = false;
+        int landRows = 0;
+        int landPlotsBefore = 0;
+        int landPlotsAfter = 0;
+        int landNodesBefore = 0;
+        int landNodesAfter = 0;
+        long landGoldBefore = 0;
+        long landGoldAfterBuy = 0;
+        long landGoldAfterClear = 0;
+        long landCost = 0;
+        long landClearCost = 0;
+        int landObstaclesBefore = 0;
+        int landObstaclesAfter = 0;
+        string landBuyId = string.Empty;
+        string landClearId = string.Empty;
+        int landPurchasedHandle = -1;
+        int landClearHandle = -1;
+        CommandResult landBuyAgain = CommandResult.Fail(CommandError.AlreadyPurchased);
+        CommandResult landClearAgain = CommandResult.Fail(CommandError.AlreadyCleared);
+        CommandResult landNoObstacle = CommandResult.Fail(CommandError.NoObstacle);
+
+        if (buildSim.Content.LandParcels.Count > 0)
+        {
+            _hud.OpenBuilds();
+            landRows = _hud.LandRowCount;
+            landPanelOk = _hud.BuildPanelOpen && landRows == buildSim.Content.LandParcels.Count;
+
+            // 第一块：无山石、无前置，按钮可用；走面板信号 → Main → SimHost 的完整链路。
+            for (int handle = 0; handle < buildSim.Content.LandParcels.Count && landBuyId.Length == 0; handle++)
+            {
+                LandParcelDef parcel = buildSim.Content.LandParcels[handle];
+                if (buildSim.Validate(new BuyLand(parcel.Id)).IsSuccess
+                    && _hud.LandBuyEnabled(parcel.Id))
+                {
+                    landBuyId = parcel.Id;
+                    landPurchasedHandle = handle;
+                }
+            }
+
+            // 再找一块带山石且未清障的地，验证 ObstacleInTheWay 与清障按钮消失。
+            for (int handle = 0; handle < buildSim.Content.LandParcels.Count && landClearId.Length == 0; handle++)
+            {
+                LandParcelDef parcel = buildSim.Content.LandParcels[handle];
+                if (parcel.Obstacle && _hud.LandClearVisible(parcel.Id))
+                {
+                    landClearId = parcel.Id;
+                    landClearHandle = handle;
+                }
+            }
+
+            if (landBuyId.Length > 0 && landClearId.Length > 0)
+            {
+                LandParcelDef buyDefinition = buildSim.Content.LandParcels[landPurchasedHandle];
+                PlotSlotDef buySlot = buildSim.Content.Map.Plots[buyDefinition.PlotIndex];
+                landCost = buyDefinition.Cost;
+                landPlotsBefore = buildSim.World.Count<Soil>();
+                landNodesBefore = _world.PlotCount;
+                landGoldBefore = GoldOf(buildSim);
+
+                _hud.PressLandBuy(landBuyId);
+                landPlotsAfter = buildSim.World.Count<Soil>();
+                landNodesAfter = _world.PlotCount;
+                landGoldAfterBuy = GoldOf(buildSim);
+                bool boughtState = buildSim.World.TryFind<LandParcelState>(
+                        landPurchasedHandle, out EntityId landState)
+                    && buildSim.World.TryGet(landState, out LandParcelState parcelState)
+                    && parcelState.Purchased;
+                bool plotAtSlot = TryFindPlotAt(buildSim, buySlot.X, buySlot.Y, out _);
+                landBuyOk = !_hud.LandBuyEnabled(landBuyId)
+                    && boughtState
+                    && plotAtSlot
+                    && landPlotsAfter == landPlotsBefore + 1
+                    && landNodesAfter == landNodesBefore + 1
+                    && landGoldBefore - landGoldAfterBuy == landCost;
+
+                landBuyAgain = buildSim.Validate(new BuyLand(landBuyId));
+                for (int handle = 0; handle < buildSim.Content.LandParcels.Count; handle++)
+                {
+                    if (buildSim.Validate(new BuyLand(buildSim.Content.LandParcels[handle].Id)).Error
+                        == CommandError.PreviousPlotMissing)
+                    {
+                        landPreviousOk = true;
+                        break;
+                    }
+                }
+
+                landObstacleBlockedOk = buildSim.Validate(new BuyLand(landClearId)).Error
+                    == CommandError.ObstacleInTheWay;
+
+                LandParcelDef clearDefinition = buildSim.Content.LandParcels[landClearHandle];
+                landClearCost = clearDefinition.ClearCost;
+                landObstaclesBefore = _world.LandObstacleCount;
+                _hud.PressLandClear(landClearId);
+                landGoldAfterClear = GoldOf(buildSim);
+                landObstaclesAfter = _world.LandObstacleCount;
+                bool clearedState = buildSim.World.TryFind<ObstacleState>(
+                        landClearHandle, out EntityId obstacleState)
+                    && buildSim.World.TryGet(obstacleState, out ObstacleState obstacle)
+                    && obstacle.Cleared;
+                landClearOk = clearedState
+                    && !_hud.LandClearVisible(landClearId)
+                    && landObstaclesBefore >= 1
+                    && landObstaclesAfter == landObstaclesBefore - 1
+                    && landGoldAfterBuy - landGoldAfterClear == landClearCost;
+
+                landClearAgain = buildSim.Validate(new ClearObstacle(landClearId));
+                landNoObstacle = buildSim.Validate(new ClearObstacle(landBuyId));
+                landInvalidOk = landBuyAgain.Error == CommandError.AlreadyPurchased
+                    && landClearAgain.Error == CommandError.AlreadyCleared
+                    && landNoObstacle.Error == CommandError.NoObstacle;
+
+                if (_factory is not null && _content is not null)
+                {
+                    SimulationLoadResult landLoaded = _factory.Load(
+                        _content,
+                        buildSim.Save(),
+                        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    if (landLoaded.IsSuccess && landLoaded.Simulation is not null)
+                    {
+                        ISimulation loaded = landLoaded.Simulation;
+                        bool loadedPurchased = loaded.World.TryFind<LandParcelState>(
+                                landPurchasedHandle, out EntityId loadedLand)
+                            && loaded.World.TryGet(loadedLand, out LandParcelState loadedLandState)
+                            && loadedLandState.Purchased;
+                        bool loadedCleared = loaded.World.TryFind<ObstacleState>(
+                                landClearHandle, out EntityId loadedObstacle)
+                            && loaded.World.TryGet(loadedObstacle, out ObstacleState loadedObstacleState)
+                            && loadedObstacleState.Cleared;
+                        landSaveOk = loaded.World.Count<Soil>() == landPlotsAfter
+                            && loadedPurchased
+                            && loadedCleared;
+                    }
+                }
+            }
+        }
+
+        bool landAllOk = landPanelOk
+            && landBuyOk
+            && landObstacleBlockedOk
+            && landPreviousOk
+            && landClearOk
+            && landInvalidOk
+            && landSaveOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -2001,7 +2152,8 @@ public partial class Main
             && bibleSaveOk
             && itemsOk
             && logOk
-            && buildAllOk;
+            && buildAllOk
+            && landAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -2159,6 +2311,24 @@ public partial class Main
             + "buildInvalid: noBuilding=" + buildNoBuilding.Error
             + " noRoad=" + buildNoRoad.Error + " ok=" + buildInvalidOk
             + " allOk=" + buildAllOk + "\n"
+            + "land: rows=" + landRows + "/" + buildSim.Content.LandParcels.Count
+            + " panelOk=" + landPanelOk
+            + " buy=" + landBuyId + " cost=" + landCost
+            + " plots=" + landPlotsBefore + "->" + landPlotsAfter
+            + " nodes=" + landNodesBefore + "->" + landNodesAfter
+            + " gold=" + landGoldBefore + "->" + landGoldAfterBuy
+            + " buyOk=" + landBuyOk + "\n"
+            + "landClear: id=" + landClearId + " cost=" + landClearCost
+            + " gold=" + landGoldAfterBuy + "->" + landGoldAfterClear
+            + " obstacles=" + landObstaclesBefore + "->" + landObstaclesAfter
+            + " clearOk=" + landClearOk + "\n"
+            + "landInvalid: alreadyPurchased=" + landBuyAgain.Error
+            + " alreadyCleared=" + landClearAgain.Error
+            + " noObstacle=" + landNoObstacle.Error
+            + " previous=" + landPreviousOk
+            + " obstacleInTheWay=" + landObstacleBlockedOk
+            + " saveOk=" + landSaveOk
+            + " allOk=" + landAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
@@ -2322,6 +2492,22 @@ public partial class Main
 
         x = 0;
         y = 0;
+        return false;
+    }
+
+    private static bool TryFindPlotAt(ISimulation simulation, int x, int y, out int plotValue)
+    {
+        foreach (EntityId entity in simulation.World.EntitiesWith<Soil, GridPosition>())
+        {
+            GridPosition at = simulation.World.Get<GridPosition>(entity);
+            if (at.X == x && at.Y == y)
+            {
+                plotValue = entity.Value;
+                return true;
+            }
+        }
+
+        plotValue = 0;
         return false;
     }
 

@@ -74,7 +74,12 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 6. 建造模式：面板行数 = `Content.Buildings.Count`；点建筑行后放置高亮 >0；
    放一栋建筑扣 `BuildCost`、模拟层与世界层各 +1；拆除后还原；铺路/拆路后
    `RoadCount` 与金币还原；失败码为 `NoBuildingAtCell` / `NotARoad`。
-7. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
+7. 土地购买/清障：土地区行数 = `Content.LandParcels.Count`；买下第一块后
+   模拟层 `Soil` 与世界地块节点各 +1、金币 -`Cost`；带山石的地 `Validate` =
+   `ObstacleInTheWay`；清障后 `ObstacleState.Cleared` 为真、山石节点归零、金币
+   -`ClearCost`；失败码为 `AlreadyPurchased` / `AlreadyCleared` / `NoObstacle` /
+   `PreviousPlotMissing`；存档往返保留已购地块与已清障状态。
+8. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
 最近一次本机输出：
 
@@ -149,6 +154,9 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build.png" --dem
 
 # 建造放置：面板 + 地图上绿色可放格高亮（逐格 Validate，不执行命令）
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build-place.png" --demo=build-place
+
+# 土地：建造面板土地区（已购置灰/待售/清障），买下第一块后地图出现新地块
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/land.png" --demo=land
 
 # 种子选择面板
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/seeds.png" --demo=seeds
