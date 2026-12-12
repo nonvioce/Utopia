@@ -9,6 +9,7 @@ using Funfun.Sim.Ecs;
 using Funfun.Sim.Rules;
 using Funfun.Sim.State;
 using Funfun.Game.Assets;
+using Funfun.Game.Audio;
 using Funfun.Game.Camera;
 using Funfun.Game.Input;
 using Funfun.Game.Sim;
@@ -4273,6 +4274,74 @@ public partial class Main
             && storyWaterOk
             && storyTruncateOk;
 
+        // —— 音频与音量（第 35 批）——
+        int audioMasterIndex = AudioServer.GetBusIndex(AudioService.MasterBus);
+        int audioSfxIndex = AudioServer.GetBusIndex(AudioService.SfxBus);
+        int audioMusicIndex = AudioServer.GetBusIndex(AudioService.MusicBus);
+        bool audioBusesOk = audioMasterIndex >= 0 && audioSfxIndex >= 0 && audioMusicIndex >= 0;
+        bool audioStreamsOk = _audioService.HasSoundStreams && _audioService.SfxPlayersOnBus;
+
+        string audioSettingsPath = _audioService.SettingsFilePath;
+        string? audioSettingsBackup = File.Exists(audioSettingsPath)
+            ? File.ReadAllText(audioSettingsPath)
+            : null;
+
+        _hud.SetAudioVolume(AudioService.MasterBus, 0.35f);
+        _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
+        _hud.SetAudioVolume(AudioService.MusicBus, 0.25f);
+        _audioService.FlushSave();
+
+        bool audioFileOk = _audioService.TryReadSavedVolumes(
+            out float savedMaster,
+            out float savedSfx,
+            out float savedMusic)
+            && Mathf.Abs(savedMaster - 0.35f) < 0.001f
+            && Mathf.Abs(savedSfx - 0.45f) < 0.001f
+            && Mathf.Abs(savedMusic - 0.25f) < 0.001f;
+
+        // 把总线先拉回 0 dB，再从文件 reload：证明恢复走的是 settings.json。
+        if (audioMasterIndex >= 0)
+        {
+            AudioServer.SetBusVolumeDb(audioMasterIndex, 0f);
+        }
+
+        if (audioSfxIndex >= 0)
+        {
+            AudioServer.SetBusVolumeDb(audioSfxIndex, 0f);
+        }
+
+        if (audioMusicIndex >= 0)
+        {
+            AudioServer.SetBusVolumeDb(audioMusicIndex, 0f);
+        }
+
+        _audioService.ReloadSettings();
+        bool audioReloadOk = audioBusesOk
+            && Mathf.Abs(
+                AudioServer.GetBusVolumeDb(audioMasterIndex) - Mathf.LinearToDb(0.35f)) < 0.01f
+            && Mathf.Abs(AudioServer.GetBusVolumeDb(audioSfxIndex) - Mathf.LinearToDb(0.45f)) < 0.01f
+            && Mathf.Abs(AudioServer.GetBusVolumeDb(audioMusicIndex) - Mathf.LinearToDb(0.25f)) < 0.01f;
+        bool audioSlidersOk = Mathf.Abs(_hud.MasterVolumeValue - 0.35f) < 0.001f
+            && Mathf.Abs(_hud.SfxVolumeValue - 0.45f) < 0.001f
+            && Mathf.Abs(_hud.MusicVolumeValue - 0.25f) < 0.001f
+            && _hud.VolumeText(AudioService.MasterBus) == "35%"
+            && _hud.VolumeText(AudioService.SfxBus) == "45%"
+            && _hud.VolumeText(AudioService.MusicBus) == "25%";
+
+        // 恢复 smoke 前的用户设置，避免在本机用户目录留下 35/45/25。
+        if (audioSettingsBackup is not null)
+        {
+            File.WriteAllText(audioSettingsPath, audioSettingsBackup);
+        }
+        else if (File.Exists(audioSettingsPath))
+        {
+            File.Delete(audioSettingsPath);
+        }
+
+        _audioService.ReloadSettings();
+        bool audioAllOk = audioBusesOk && audioStreamsOk && audioFileOk
+            && audioReloadOk && audioSlidersOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4364,7 +4433,8 @@ public partial class Main
             && toursAllOk
             && deliveryAllOk
             && contestsAllOk
-            && storiesAllOk;
+            && storiesAllOk
+            && audioAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -4751,6 +4821,15 @@ public partial class Main
             + "storyMonth: ok=" + storyMonthOk
             + " waterOk=" + storyWaterOk + " truncateOk=" + storyTruncateOk
             + " allOk=" + storiesAllOk + "\n"
+            + "audio: buses=" + audioBusesOk + "(" + audioMasterIndex + "/"
+            + audioSfxIndex + "/" + audioMusicIndex + ")"
+            + " streams=" + audioStreamsOk
+            + " file=" + audioFileOk
+            + " saved=" + savedMaster.ToString("0.00") + "/"
+            + savedSfx.ToString("0.00") + "/" + savedMusic.ToString("0.00")
+            + " reload=" + audioReloadOk
+            + " sliders=" + audioSlidersOk
+            + " allOk=" + audioAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

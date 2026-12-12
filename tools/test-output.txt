@@ -97,4 +97,5 @@ contestProduce: berryEntered=True error=NotEnoughProduce required=2 produceOk=Tr
 story: count=2 started=2 rows=2 initialOk=True panelOk=True failuresOk=True
 storyChoice: events=2/1 node=1 choice=0 goldDelta=120 gift=1x2 watered=0 nodeOk=True choiceOk=True lockedOk=True saveOk=True
 storyMonth: ok=True waterOk=True truncateOk=True allOk=True
+audio: buses=True(0/1/2) streams=True file=True saved=0.35/0.45/0.25 reload=True sliders=True allOk=True
 result=PASS
