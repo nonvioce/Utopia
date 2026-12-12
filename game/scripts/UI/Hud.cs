@@ -171,6 +171,7 @@ public partial class Hud : Control
         _biblePanel = GetNode<BiblePanel>("SafeMargin/VBox/InfoSlot/BiblePanel");
         ReadyLog();
         ReadyOrder();
+        ReadyAudio();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");

@@ -8,6 +8,7 @@ using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
 using Funfun.Game.Assets;
+using Funfun.Game.Audio;
 using Funfun.Game.Camera;
 using Funfun.Game.Input;
 using Funfun.Game.Sim;
@@ -26,6 +27,7 @@ public partial class Main : Node
 
     private SimHost _simHost = null!;
     private SaveService _saveService = null!;
+    private AudioService _audioService = null!;
     private WorldRoot _world = null!;
     private CameraRig _cameraRig = null!;
     private WorldPicker _picker = null!;
@@ -39,12 +41,14 @@ public partial class Main : Node
     private int _shotFramesLeft = -1;
     private string _demoMode = string.Empty;
     private bool _fontCheckRequested;
+    private long _lastAudioGold = long.MinValue;
 
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
         _simHost = GetNode<SimHost>("SimHost");
         _saveService = GetNode<SaveService>("SaveService");
+        _audioService = GetNode<AudioService>("Audio");
         _world = GetNode<WorldRoot>("World");
         _cameraRig = GetNode<CameraRig>("CameraRig");
         _camera = GetNode<Camera2D>("CameraRig/Camera2D");
@@ -68,6 +72,11 @@ public partial class Main : Node
         _atmosphere.Bind(sim);
         _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
+        _hud.BindAudio(
+            _audioService.MasterVolume,
+            _audioService.SfxVolume,
+            _audioService.MusicVolume);
+        _audioService.AttachUi(_hud);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         _picker.Bind(_camera, WorldRoot.CellSize);
 
@@ -144,7 +153,7 @@ public partial class Main : Node
         _simHost.Ticked += _atmosphere.OnTicked;
         _simHost.Ticked += _tint.OnTicked;
         _simHost.Ticked += _hud.OnTicked;
-        _simHost.GoldChanged += _hud.SetGold;
+        _simHost.GoldChanged += OnGoldChanged;
         _simHost.DateChanged += _hud.SetDate;
         _simHost.SpeedChanged += _hud.SetSpeed;
         _simHost.PausedChanged += _hud.SetPaused;
@@ -153,13 +162,18 @@ public partial class Main : Node
         _simHost.WeatherChanged += _tint.SetWeather;
         _tint.ShadowStrengthChanged += _world.SetShadowStrength;
         _simHost.Notice += _hud.ShowNotice;
-        _simHost.CommandRejected += _hud.ShowNotice;
+        _simHost.CommandRejected += OnCommandRejected;
+        _hud.AudioVolumeChanged += _audioService.SetVolume;
 
         _simHost.CropPlanted += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropStageAdvanced += (plotId, cropHandle, stage) => _world.RefreshPlot(plotId);
         _simHost.CropMatured += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropWatered += (plotId, cropHandle) => _world.RefreshPlot(plotId);
-        _simHost.CropHarvested += (plotId, cropHandle, units, quality) => _world.RefreshPlot(plotId);
+        _simHost.CropHarvested += (plotId, cropHandle, units, quality) =>
+        {
+            _world.RefreshPlot(plotId);
+            _audioService.PlayHarvest();
+        };
         _simHost.CropDied += (plotId, cropHandle, cause) => _world.RefreshPlot(plotId);
         _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
         _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
@@ -383,6 +397,24 @@ public partial class Main : Node
         }
     }
 
+    /// <summary>金币增加时补一声金币音；减少（买地/买东西）保持安静。</summary>
+    private void OnGoldChanged(long gold)
+    {
+        if (_lastAudioGold != long.MinValue && gold > _lastAudioGold)
+        {
+            _audioService.PlayCoin();
+        }
+
+        _lastAudioGold = gold;
+        _hud.SetGold(gold);
+    }
+
+    private void OnCommandRejected(string text)
+    {
+        _hud.ShowNotice(text);
+        _audioService.PlayFailure();
+    }
+
     private void OnSystemMenuRequested()
     {
         _hud.SetLoadEnabled(_saveService.HasSave());
@@ -567,6 +599,7 @@ public partial class Main : Node
     /// </summary>
     private void ApplyLoadedSimulation(ISimulation simulation)
     {
+        _lastAudioGold = long.MinValue;
         _hud.PrepareRebind();
         _simHost.Bind(simulation);
         _world.Rebind(simulation, _simHost);
