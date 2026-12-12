@@ -243,6 +243,10 @@ public partial class Hud : Control
         _buildPanel.BuyLandRequested += landId => EmitSignal(SignalName.BuyLandRequested, landId);
         _buildPanel.ClearObstacleRequested += landId =>
             EmitSignal(SignalName.ClearLandObstacleRequested, landId);
+        _buildPanel.StartFactoryJobRequested += recipeId =>
+            EmitSignal(SignalName.StartFactoryJobRequested, recipeId);
+        _buildPanel.CombineRequested += recipeId =>
+            EmitSignal(SignalName.CombineRequested, recipeId);
         _workerPanel.Visible = false;
         _workerPanel.HireRequested += workerId => EmitSignal(SignalName.HireWorkerRequested, workerId);
         _workerPanel.FireRequested += workerId => EmitSignal(SignalName.FireWorkerRequested, workerId);

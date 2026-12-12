@@ -30,11 +30,30 @@ public partial class Hud
     [Signal]
     public delegate void ClearLandObstacleRequestedEventHandler(string landId);
 
+    [Signal]
+    public delegate void StartFactoryJobRequestedEventHandler(string recipeId);
+
+    [Signal]
+    public delegate void CombineRequestedEventHandler(string recipeId);
+
     public bool BuildPanelOpen => _buildPanel.Visible;
 
     public int BuildRowCount => _buildPanel.RowCount;
 
     public int LandRowCount => _buildPanel.LandRowCount;
+
+    public int FactoryRecipeRowCount => _buildPanel.FactoryRecipeRowCount;
+
+    public int CombinationRecipeRowCount => _buildPanel.CombinationRecipeRowCount;
+
+    public bool FactoryRecipeEnabled(string recipeId) => _buildPanel.FactoryRecipeEnabled(recipeId);
+
+    public bool CombineEnabled(string recipeId) => _buildPanel.CombineEnabled(recipeId);
+
+    public string FactoryRecipeText(string recipeId) => _buildPanel.FactoryRecipeText(recipeId);
+
+    public string CombinationRecipeText(string recipeId) =>
+        _buildPanel.CombinationRecipeText(recipeId);
 
     public bool LandBuyEnabled(string landId) => _buildPanel.LandBuyEnabled(landId);
 
@@ -43,6 +62,10 @@ public partial class Hud
     public void PressLandBuy(string landId) => _buildPanel.PressLandBuy(landId);
 
     public void PressLandClear(string landId) => _buildPanel.PressLandClear(landId);
+
+    public void PressFactoryRecipe(string recipeId) => _buildPanel.PressFactoryRecipe(recipeId);
+
+    public void PressCombineRecipe(string recipeId) => _buildPanel.PressCombineRecipe(recipeId);
 
     public bool BuildModeActive => _buildPanel.ModeActive;
 

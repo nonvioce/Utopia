@@ -101,9 +101,9 @@ public partial class BuildPanel : VBoxContainer
         _roadButton = GetNode<Button>("BuildActions/RoadButton");
         _removeRoadButton = GetNode<Button>("BuildActions/RemoveRoadButton");
         _demolishButton = GetNode<Button>("BuildActions/DemolishButton");
-        _rowBox = GetNode<VBoxContainer>("BuildScroll/BuildRows");
-        _landBox = GetNode<VBoxContainer>("BuildScroll/BuildLand");
-        _landTitle = GetNode<Label>("BuildScroll/BuildLand/LandTitle");
+        _rowBox = GetNode<VBoxContainer>("BuildScroll/BuildContent/BuildRows");
+        _landBox = GetNode<VBoxContainer>("BuildScroll/BuildContent/BuildLand");
+        _landTitle = GetNode<Label>("BuildScroll/BuildContent/BuildLand/LandTitle");
 
         _cancelButton.Pressed += Cancel;
         _roadButton.Pressed += PressRoad;
@@ -117,6 +117,7 @@ public partial class BuildPanel : VBoxContainer
         _host = host;
         BuildRows();
         BuildLandRows();
+        BuildCraftRows();
         ApplyStyles();
         Refresh();
     }
@@ -221,6 +222,7 @@ public partial class BuildPanel : VBoxContainer
         _removeRoadButton.Disabled = !_host.CanRemoveRoadAny();
         _demolishButton.Disabled = !HasDemolishableBuilding();
         RefreshLandRows(content);
+        RefreshCraft(content);
 
         if (_mode == Mode.Building
             && content.Buildings.TryGet(_buildingId, out BuildingDef? active, out _)
@@ -275,6 +277,8 @@ public partial class BuildPanel : VBoxContainer
             UiStyles.ApplyCompactButtonStyle(row.Buy);
             UiStyles.ApplyCompactButtonStyle(row.Clear);
         }
+
+        ApplyCraftStyles();
     }
 
     private bool HasDemolishableBuilding()

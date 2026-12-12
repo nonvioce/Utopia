@@ -770,16 +770,43 @@ layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="BuildLand" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll"]
+[node name="BuildContent" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="BuildLand" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="LandTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildLand"]
+[node name="LandTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildLand"]
 layout_mode = 2
 text = "土地"
 
-[node name="BuildRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll"]
+[node name="BuildingTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
+layout_mode = 2
+text = "建筑"
+
+[node name="BuildRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="FactoryTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
+layout_mode = 2
+text = "加工配方"
+
+[node name="FactoryRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="CombineTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
+layout_mode = 2
+text = "组合配方"
+
+[node name="CombineRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
