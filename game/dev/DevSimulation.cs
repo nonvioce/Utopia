@@ -387,6 +387,15 @@ public sealed class DevSimulation : ISimulation
             case ClearObstacle clear:
                 return ClearObstacleNow(clear);
 
+            case HireWorker hire:
+                return HireWorkerNow(hire);
+
+            case FireWorker fire:
+                return FireWorkerNow(fire);
+
+            case BuyEquipment equipment:
+                return BuyEquipmentNow(equipment);
+
             case GrantGold grant:
                 SetGold(_gold + grant.Amount);
                 return check;
@@ -603,6 +612,57 @@ public sealed class DevSimulation : ISimulation
 
             case ClearObstacle clear:
                 return ValidateClearObstacle(clear);
+
+            case HireWorker hire:
+            {
+                if (!_content.Workers.TryGet(hire.WorkerId, out WorkerDef def, out _))
+                {
+                    return CommandResult.Fail(CommandError.UnknownContent);
+                }
+
+                // 机器人不占住房；住房容量与占用都走契约规则接口，表现层/假模拟器不另算。
+                if (!def.IsRobot && _rules.Workers.HousingUsed() >= _rules.Workers.HousingCapacity())
+                {
+                    return CommandResult.Fail(CommandError.HousingFull);
+                }
+
+                if (_gold < def.HireCost)
+                {
+                    return CommandResult.Fail(CommandError.InsufficientGold, def.HireCost - _gold);
+                }
+
+                return CommandResult.Ok(-def.HireCost);
+            }
+
+            case FireWorker fire:
+                return _world.Has<Worker>(fire.Worker)
+                    ? CommandResult.Ok()
+                    : CommandResult.Fail(CommandError.NotAWorker, entity: fire.Worker);
+
+            case BuyEquipment equipment:
+            {
+                if (!_world.TryGet(equipment.Worker, out Worker worker))
+                {
+                    return CommandResult.Fail(CommandError.NotAWorker, entity: equipment.Worker);
+                }
+
+                if (!_content.Equipment.TryGet(equipment.EquipmentId, out EquipmentDef def, out int handle))
+                {
+                    return CommandResult.Fail(CommandError.UnknownContent);
+                }
+
+                if (worker.EquipmentHandle == handle)
+                {
+                    return CommandResult.Fail(CommandError.AlreadyEquipped, entity: equipment.Worker);
+                }
+
+                if (_gold < def.Cost)
+                {
+                    return CommandResult.Fail(CommandError.InsufficientGold, def.Cost - _gold);
+                }
+
+                return CommandResult.Ok(-def.Cost);
+            }
 
             case GrantGold grant:
                 return grant.Amount == 0
@@ -2646,48 +2706,69 @@ public sealed class DevSimulation : ISimulation
         }
     }
 
+    /// <summary>
+    /// dev 工人的巡逻路线：只走农田四周的道路/草地，不穿建筑、不进水池、不踩畜栏。
+    /// 新雇工人按当前人数轮换路线，出生点仍取 <see cref="MapDef.WorkerSpawn"/>。
+    /// </summary>
+    private static readonly GridPoint[][] WorkerPaths =
+    {
+        new[] { new GridPoint(1, 5), new GridPoint(10, 5), new GridPoint(10, 14), new GridPoint(1, 14), new GridPoint(1, 5) },
+        new[] { new GridPoint(1, 4), new GridPoint(10, 4), new GridPoint(10, 15), new GridPoint(1, 15), new GridPoint(1, 4) },
+        new[] { new GridPoint(0, 5), new GridPoint(10, 5), new GridPoint(10, 14), new GridPoint(0, 14), new GridPoint(0, 5) },
+    };
+
     private void BuildWorkers()
     {
-        // 只走农田四周的道路/草地，不穿建筑、不进水池、不踩畜栏。
-        GridPoint[][] paths =
+        _workers.Clear();
+        IReadOnlyList<string> starters = _content.NewGame.Workers;
+        for (int i = 0; i < starters.Count; i++)
         {
-            new[] { new GridPoint(1, 5), new GridPoint(10, 5), new GridPoint(10, 14), new GridPoint(1, 14), new GridPoint(1, 5) },
-            new[] { new GridPoint(1, 4), new GridPoint(10, 4), new GridPoint(10, 15), new GridPoint(1, 15), new GridPoint(1, 4) },
-            new[] { new GridPoint(0, 5), new GridPoint(10, 5), new GridPoint(10, 14), new GridPoint(0, 14), new GridPoint(0, 5) },
-        };
-
-        for (int i = 0; i < paths.Length; i++)
-        {
-            int entity = _world.Create();
-            GridPoint start = paths[i][0];
-            _world.Add(entity, new Worker
+            if (!_content.Workers.TryGet(starters[i], out WorkerDef def, out int handle))
             {
-                WorkerHandle = i,
-                Power = 100 + i * 10,
-                Brain = 100,
-                Satisfaction = 80,
-                Stamina = 100,
-                StaminaMax = 100,
-                Activity = WorkerActivity.Idle,
-                Plot = EntityId.None,
-                Task = WorkKind.None,
-                GridX = start.X,
-                GridY = start.Y,
-                LastLunchDay = -1,
-                LunchHandle = -1,
-                EquipmentHandle = -1,
-            });
+                continue;
+            }
 
-            _workers.Add(new WorkerAgent
-            {
-                Entity = new EntityId(entity),
-                Path = paths[i],
-                PathIndex = 0,
-                Phase = "move",
-                NextMoveTick = 20 + i * 5,
-                LastCell = start,
-            });
+            SpawnWorker(def, handle, initial: true, pathIndex: i);
         }
+    }
+
+    /// <summary>按模板创建工人实体与 dev 巡逻 agent；开局工人沿用各自路线起点，新雇工人落在出生点。</summary>
+    private EntityId SpawnWorker(WorkerDef def, int handle, bool initial, int pathIndex = -1)
+    {
+        GridPoint[] path = WorkerPaths[(pathIndex >= 0 ? pathIndex : _workers.Count) % WorkerPaths.Length];
+        GridPoint start = initial ? path[0] : _content.Map.WorkerSpawn;
+        int staminaMax = def.Stamina > 0 ? def.Stamina : 100;
+
+        int entity = _world.Create();
+        _world.Add(entity, new Worker
+        {
+            WorkerHandle = handle,
+            Power = def.Power,
+            Brain = def.Brain,
+            Satisfaction = 80,
+            Stamina = staminaMax,
+            StaminaMax = staminaMax,
+            Activity = WorkerActivity.Idle,
+            Plot = EntityId.None,
+            Task = WorkKind.None,
+            GridX = start.X,
+            GridY = start.Y,
+            LastLunchDay = -1,
+            LunchHandle = -1,
+            EquipmentHandle = -1,
+        });
+
+        _workers.Add(new WorkerAgent
+        {
+            Entity = new EntityId(entity),
+            Path = path,
+            PathIndex = 0,
+            Phase = "move",
+            NextMoveTick = (int)_tick + 20 + _workers.Count * 5,
+            LastCell = start,
+        });
+
+        return new EntityId(entity);
     }
 
     private void BuildVisitors()
@@ -2886,6 +2967,10 @@ public sealed class DevSimulation : ISimulation
                 continue;
             }
 
+            // 机器人不占住房、不领薪、不吃午饭；模板缺失时按普通工人处理。
+            bool isRobot = _content.Workers.Contains(worker.WorkerHandle)
+                && _content.Workers[worker.WorkerHandle].IsRobot;
+
             agent.TicksInPhase++;
             if (worker.Activity == WorkerActivity.Idle)
             {
@@ -2923,7 +3008,7 @@ public sealed class DevSimulation : ISimulation
                 continue;
             }
 
-            if (lunchHour && agent.LunchDay != _calendar.DayIndex(_tick))
+            if (!isRobot && lunchHour && agent.LunchDay != _calendar.DayIndex(_tick))
             {
                 agent.Phase = "resting";
                 agent.TicksInPhase = 0;
@@ -3690,6 +3775,46 @@ public sealed class DevSimulation : ISimulation
         SetGold(_gold - definition.ClearCost);
         Emit(new ObstacleCleared(_tick, ++_seq, handle));
         return CommandResult.Ok(-definition.ClearCost);
+    }
+
+    private CommandResult HireWorkerNow(HireWorker hire)
+    {
+        _content.Workers.TryGet(hire.WorkerId, out WorkerDef definition, out int handle);
+        EntityId worker = SpawnWorker(definition, handle, initial: false);
+        SetGold(_gold - definition.HireCost);
+        Emit(new WorkerHired(_tick, ++_seq, worker, handle));
+        return CommandResult.Ok(-definition.HireCost, worker);
+    }
+
+    private CommandResult FireWorkerNow(FireWorker fire)
+    {
+        _world.TryGet(fire.Worker, out Worker worker);
+        int handle = worker.WorkerHandle;
+
+        for (int i = _workers.Count - 1; i >= 0; i--)
+        {
+            if (_workers[i].Entity == fire.Worker)
+            {
+                _workers.RemoveAt(i);
+            }
+        }
+
+        // 作业中的工人立即离岗：dev 不维护 FieldWork 占位，销毁实体后地块自然释放。
+        _world.Destroy(fire.Worker.Value);
+        Emit(new WorkerFired(_tick, ++_seq, fire.Worker, handle));
+        return CommandResult.Ok();
+    }
+
+    private CommandResult BuyEquipmentNow(BuyEquipment equipment)
+    {
+        _world.TryGet(equipment.Worker, out Worker worker);
+        _content.Equipment.TryGet(equipment.EquipmentId, out EquipmentDef definition, out int handle);
+        worker.EquipmentHandle = handle;
+        worker.WorkBonusBp = definition.WorkBonusBp;
+        _world.Set(equipment.Worker, worker);
+        SetGold(_gold - definition.Cost);
+        Emit(new WorkerEquipmentBought(_tick, ++_seq, equipment.Worker, handle));
+        return CommandResult.Ok(-definition.Cost);
     }
 
     private bool TryGetPlotSlot(LandParcelDef definition, out PlotSlotDef slot)

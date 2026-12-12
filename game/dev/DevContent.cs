@@ -60,8 +60,8 @@ public sealed class DevContent : IContent
         Combinations = Empty<CombinationDef>();
         CombinationRecipes = Empty<CombinationRecipeDef>();
         FactoryRecipes = new DevContentTable<FactoryRecipeDef>(BuildFactoryRecipes(), r => r.Id);
-        Workers = Empty<WorkerDef>();
-        Equipment = Empty<EquipmentDef>();
+        Workers = new DevContentTable<WorkerDef>(BuildWorkers(), w => w.Id);
+        Equipment = new DevContentTable<EquipmentDef>(BuildEquipment(), e => e.Id);
         Items = new DevContentTable<ItemDef>(BuildItems(), i => i.Id);
         Lunches = Empty<LunchDef>();
         Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
@@ -102,7 +102,13 @@ public sealed class DevContent : IContent
         };
         Tuning = new TuningDef();
         Map = BuildMap();
-        NewGame = new NewGameDef { Gold = 500 };
+        // 开局免费雇 3 人：2 名农夫占住房，1 台机器人不占住房、不吃午饭。
+        // 住房容量由开局两栋住宅的 Housing（2 + 1）决定，留好雇第 4 人的空间。
+        NewGame = new NewGameDef
+        {
+            Gold = 500,
+            Workers = new[] { "farmer", "farmer", "robot" },
+        };
         Tourism = new TourismDef();
         // 3 个槽位、1440 tick（dev 默认时间参数下一个月）自动刷新、手动刷新 80 金。
         SkillShop = new SkillShopDef
@@ -396,6 +402,66 @@ public sealed class DevContent : IContent
             SpriteSheet = "res://assets/ui/icons.png",
             SpriteRow = row,
             StageFrames = new[] { column },
+        };
+    }
+
+    private static IEnumerable<WorkerDef> BuildWorkers()
+    {
+        // 数值只用于联调：农夫占住房、吃午饭；壮农夫更贵、力量更高；机器人不占住房。
+        yield return Worker(
+            "farmer", "农夫", power: 100, brain: 10, hireCost: 120, salary: 30,
+            isRobot: false, sprite: "res://assets/actors/farmer.png");
+        yield return Worker(
+            "farmer_strong", "壮农夫", power: 160, brain: 10, hireCost: 220, salary: 45,
+            isRobot: false, sprite: "res://assets/actors/farmer_buba.png");
+        yield return Worker(
+            "robot", "机器人", power: 80, brain: 40, hireCost: 300, salary: 0,
+            isRobot: true, sprite: "res://assets/actors/farmer_buba.png");
+    }
+
+    private static WorkerDef Worker(
+        string id,
+        string name,
+        int power,
+        int brain,
+        long hireCost,
+        long salary,
+        bool isRobot,
+        string sprite)
+    {
+        return new WorkerDef
+        {
+            Id = id,
+            Name = name,
+            Power = power,
+            Brain = brain,
+            Stamina = 100,
+            HireCost = hireCost,
+            Salary = salary,
+            IsRobot = isRobot,
+            LunchCrop = isRobot ? string.Empty : "corn",
+            LunchUnits = isRobot ? 0 : 1,
+            LunchHour = 12,
+            SpriteSheet = sprite,
+            SpriteRow = 0,
+        };
+    }
+
+    private static IEnumerable<EquipmentDef> BuildEquipment()
+    {
+        yield return new EquipmentDef
+        {
+            Id = "cart",
+            Name = "手推车",
+            Cost = 140,
+            WorkBonusBp = 3000,
+        };
+        yield return new EquipmentDef
+        {
+            Id = "hoe",
+            Name = "锄头",
+            Cost = 60,
+            WorkBonusBp = 1500,
         };
     }
 

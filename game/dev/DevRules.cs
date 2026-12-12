@@ -223,15 +223,58 @@ public sealed class DevRules :
 
     // —— IWorkerRules ——
 
-    public int HousingCapacity() => 6;
+    /// <summary>住房容量 = 已建成建筑的 Housing 之和；dev 开局两栋住宅共 3 个床位。</summary>
+    public int HousingCapacity()
+    {
+        int capacity = 0;
+        foreach (EntityId entity in World.EntitiesWith<Building>())
+        {
+            Building building = World.Get<Building>(entity);
+            if (Content.Buildings.Contains(building.BuildingHandle))
+            {
+                capacity += Content.Buildings[building.BuildingHandle].Housing;
+            }
+        }
 
-    public int HousingUsed() => _owner.WorkerCount;
+        return capacity;
+    }
 
-    public bool HasHousingCapacity() => true;
+    /// <summary>只有非机器人占住房；模板缺失时按占住房处理，避免容量被静默放大。</summary>
+    public int HousingUsed()
+    {
+        int used = 0;
+        foreach (EntityId entity in World.EntitiesWith<Worker>())
+        {
+            Worker worker = World.Get<Worker>(entity);
+            if (!Content.Workers.Contains(worker.WorkerHandle)
+                || !Content.Workers[worker.WorkerHandle].IsRobot)
+            {
+                used++;
+            }
+        }
+
+        return used;
+    }
+
+    public bool HasHousingCapacity() => HousingUsed() < HousingCapacity();
 
     public int WorkerCount() => _owner.WorkerCount;
 
-    public long TotalWages() => 0;
+    public long TotalWages()
+    {
+        long wages = 0;
+        foreach (EntityId entity in World.EntitiesWith<Worker>())
+        {
+            Worker worker = World.Get<Worker>(entity);
+            if (Content.Workers.Contains(worker.WorkerHandle)
+                && !Content.Workers[worker.WorkerHandle].IsRobot)
+            {
+                wages += Content.Workers[worker.WorkerHandle].Salary;
+            }
+        }
+
+        return wages;
+    }
 
     public long TotalUpkeep() => 0;
 
