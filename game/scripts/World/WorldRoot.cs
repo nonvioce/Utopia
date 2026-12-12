@@ -138,6 +138,9 @@ public partial class WorldRoot : Node2D
         ApplyShadowStrength();
     }
 
+    /// <summary>工人实体增减后按当前实体集合补/回收 actor 节点。</summary>
+    public void RefreshWorkers() => _workers?.Refresh();
+
     /// <summary>昼夜/天气决定的阴影浓度，由 Main 从 WorldTint 转发；重建世界后重新套用。</summary>
     public void SetShadowStrength(float strength)
     {

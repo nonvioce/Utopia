@@ -31,26 +31,13 @@ public partial class WorkerLayerView : Node
         _sim = sim;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
+        Sync(addOnly: false);
+    }
 
-        int index = 0;
-        foreach (EntityId entity in sim.World.EntitiesWith<Worker>())
-        {
-            Worker worker = sim.World.Get<Worker>(entity);
-            ResourceCatalog assets = ResourceCatalog.Instance;
-            ActorView view = Acquire();
-            view.Configure(
-                assets.WorkerSheet(index),
-                ResourceCatalog.ActorFrameSize,
-                baselinePx: ResourceCatalog.ActorBaselinePx,
-                walkRow: 1,
-                frameCount: 6,
-                scale: WorldMetrics.Scale,
-                animate: true,
-                frameStride: 2);
-            view.SetTarget(Feet(worker.GridX, worker.GridY), instant: true);
-            _views[entity.Value] = view;
-            index++;
-        }
+    /// <summary>按当前 Worker 实体增量对账：新雇补节点、解雇回收节点；不改任何模拟状态。</summary>
+    public void Refresh()
+    {
+        Sync(addOnly: false);
     }
 
     /// <summary>读档重建时归还工人节点到对象池，并清空实体映射。</summary>
@@ -75,7 +62,14 @@ public partial class WorkerLayerView : Node
 
     public void OnTicked(long tick)
     {
-        if (_sim is null || tick % 4 != 0)
+        if (_sim is null)
+        {
+            return;
+        }
+
+        // 实体增删由事件触发刷新；tick 上再兜底一次，防止漏信号后工人节点长期缺席。
+        Sync(addOnly: true);
+        if (tick % 4 != 0)
         {
             return;
         }
@@ -95,6 +89,72 @@ public partial class WorkerLayerView : Node
                 _ => Colors.White,
             });
         }
+    }
+
+    /// <summary>只读 Worker 实体集合与模板，补/回收 actor 节点；addOnly 时不做回收。</summary>
+    private void Sync(bool addOnly)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        var seen = new HashSet<int>();
+        IReadOnlyList<EntityId> workers = _sim.World.EntitiesWith<Worker>();
+        for (int i = 0; i < workers.Count; i++)
+        {
+            EntityId entity = workers[i];
+            Worker worker = _sim.World.Get<Worker>(entity);
+            seen.Add(entity.Value);
+
+            if (_views.ContainsKey(entity.Value))
+            {
+                continue;
+            }
+
+            ActorView view = Acquire();
+            view.Configure(
+                WorkerSheet(worker),
+                ResourceCatalog.ActorFrameSize,
+                baselinePx: ResourceCatalog.ActorBaselinePx,
+                walkRow: 1,
+                frameCount: 6,
+                scale: WorldMetrics.Scale,
+                animate: true,
+                frameStride: 2);
+            view.SetTarget(Feet(worker.GridX, worker.GridY), instant: true);
+            _views[entity.Value] = view;
+        }
+
+        if (addOnly || seen.Count == _views.Count)
+        {
+            return;
+        }
+
+        var removed = new List<int>();
+        foreach (int id in _views.Keys)
+        {
+            if (!seen.Contains(id))
+            {
+                removed.Add(id);
+            }
+        }
+
+        for (int i = 0; i < removed.Count; i++)
+        {
+            Release(removed[i]);
+        }
+    }
+
+    /// <summary>模板存在时用内容表 sprite_sheet；缺失时按句柄轮换，保证 always renderable。</summary>
+    private Texture2D WorkerSheet(Worker worker)
+    {
+        if (_sim is not null && _sim.Content.Workers.Contains(worker.WorkerHandle))
+        {
+            return ResourceCatalog.Instance.WorkerSheet(_sim.Content.Workers[worker.WorkerHandle]);
+        }
+
+        return ResourceCatalog.Instance.WorkerSheet(worker.WorkerHandle);
     }
 
     private Vector2 Feet(int x, int y) =>

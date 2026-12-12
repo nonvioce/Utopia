@@ -1,0 +1,77 @@
+using Funfun.Game.Sim;
+using Godot;
+
+namespace Funfun.Game.UI;
+
+/// <summary>Hud 的工人部分：系统菜单入口、面板开合与雇佣/解雇/装备/定位意图转发。</summary>
+public partial class Hud
+{
+    private WorkerPanel _workerPanel = null!;
+    private Button _workerButton = null!;
+
+    [Signal]
+    public delegate void WorkerRequestedEventHandler();
+
+    [Signal]
+    public delegate void HireWorkerRequestedEventHandler(string workerId);
+
+    [Signal]
+    public delegate void FireWorkerRequestedEventHandler(int workerId);
+
+    [Signal]
+    public delegate void BuyEquipmentRequestedEventHandler(int workerId, string equipmentId);
+
+    [Signal]
+    public delegate void WorkerLocateRequestedEventHandler(int workerId);
+
+    public bool WorkerPanelOpen => _workerPanel.Visible;
+
+    public int WorkerRowCount => _workerPanel.WorkerRowCount;
+
+    public int WorkerHireRowCount => _workerPanel.HireRowCount;
+
+    public bool WorkerHireEnabled(string workerId) => _workerPanel.HireEnabled(workerId);
+
+    public bool WorkerFireEnabled(int workerId) => _workerPanel.FireEnabled(workerId);
+
+    public string WorkerRowName(int workerId) => _workerPanel.RowName(workerId);
+
+    public string WorkerRowStatus(int workerId) => _workerPanel.RowStatus(workerId);
+
+    public string WorkerRowEquipment(int workerId) => _workerPanel.RowEquipment(workerId);
+
+    public void PressWorkerHire(string workerId) => _workerPanel.PressHire(workerId);
+
+    public void PressWorkerFire(int workerId) => _workerPanel.PressFire(workerId);
+
+    public void PressWorkerEquip(int workerId, string equipmentId) =>
+        _workerPanel.PressEquip(workerId, equipmentId);
+
+    public void PressWorkerPortrait(int workerId) => _workerPanel.PressPortrait(workerId);
+
+    public void BindWorkers(SimHost host) => _workerPanel.Bind(host);
+
+    public void OpenWorkers()
+    {
+        CancelBuildMode();
+        CloseItems();
+        _infoPanel.Clear();
+        CloseShop();
+        CloseRequests();
+        CloseSkillShop();
+        CloseBible();
+        CloseLog();
+        _workerPanel.OpenPanel();
+    }
+
+    public void CloseWorkers() => _workerPanel.ClosePanel();
+
+    public void RefreshWorkers() => _workerPanel.Refresh();
+
+    private void OnWorkerMenuPressed()
+    {
+        // 工人入口挂在系统面板里：先关模态层，再由 Main 打开工人面板。
+        CloseSystemPanel();
+        EmitSignal(SignalName.WorkerRequested);
+    }
+}

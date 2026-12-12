@@ -202,6 +202,8 @@ public partial class Hud : Control
         _buildTab = GetNode<Button>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/BuildTab");
         _buildPanel = GetNode<BuildPanel>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel");
+        _workerPanel = GetNode<WorkerPanel>("SafeMargin/VBox/InfoSlot/WorkerPanel");
+        _workerButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/WorkerButton");
 
         ApplyTheme();
         ReadySkills();
@@ -240,6 +242,14 @@ public partial class Hud : Control
         _buildPanel.BuyLandRequested += landId => EmitSignal(SignalName.BuyLandRequested, landId);
         _buildPanel.ClearObstacleRequested += landId =>
             EmitSignal(SignalName.ClearLandObstacleRequested, landId);
+        _workerPanel.Visible = false;
+        _workerPanel.HireRequested += workerId => EmitSignal(SignalName.HireWorkerRequested, workerId);
+        _workerPanel.FireRequested += workerId => EmitSignal(SignalName.FireWorkerRequested, workerId);
+        _workerPanel.BuyEquipmentRequested += (workerId, equipmentId) =>
+            EmitSignal(SignalName.BuyEquipmentRequested, workerId, equipmentId);
+        _workerPanel.LocateRequested += workerId => EmitSignal(SignalName.WorkerLocateRequested, workerId);
+        _workerPanel.CloseRequested += CloseWorkers;
+        _workerButton.Pressed += OnWorkerMenuPressed;
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
@@ -319,6 +329,7 @@ public partial class Hud : Control
         _warehouse.Refresh();
         BindItems(host);
         BindBuild(host);
+        BindWorkers(host);
         SetItemTarget(_selectedPlot);
         RefreshItems();
         BuildSeedGrid();
@@ -348,6 +359,7 @@ public partial class Hud : Control
         _skillShopPanel.SetGold(gold);
         _itemPanel.SetGold(gold);
         _buildPanel.SetGold(gold);
+        _workerPanel.SetGold(gold);
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -387,6 +399,7 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
+        _workerPanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
@@ -403,6 +416,7 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
+        _workerPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
@@ -419,6 +433,7 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
+        _workerPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
@@ -509,6 +524,11 @@ public partial class Hud : Control
         {
             RefreshBuild();
         }
+
+        if (_workerPanel.Visible && tick % 20 == 0)
+        {
+            RefreshWorkers();
+        }
     }
 
     public void OpenWarehouse() => SetMode(BottomMode.Warehouse);
@@ -525,6 +545,7 @@ public partial class Hud : Control
         _infoPanel.Clear();
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
+        CloseWorkers();
         CloseLog();
         _shopPanel.OpenPanel();
     }
@@ -549,6 +570,7 @@ public partial class Hud : Control
         CloseRequests();
         CloseSkillShop();
         CloseBible();
+        CloseWorkers();
         CloseLog();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
@@ -575,6 +597,7 @@ public partial class Hud : Control
         CloseRequests();
         CloseSkillShop();
         CloseBible();
+        CloseWorkers();
         CloseLog();
         ClearSelection();
     }
@@ -622,6 +645,12 @@ public partial class Hud : Control
         if (_requestPanel.Visible && key.Keycode == Key.Escape)
         {
             CloseRequests();
+            return;
+        }
+
+        if (_workerPanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseWorkers();
             return;
         }
 
@@ -902,6 +931,7 @@ public partial class Hud : Control
             _skillShopPanel,
             _biblePanel,
             _logPanel,
+            _workerPanel,
             GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
         })
         {
@@ -915,7 +945,7 @@ public partial class Hud : Control
         {
             _speedButton, _pauseButton, _logButton, _menuButton, _plantButton, _waterButton, _harvestButton,
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab, _itemTab, _buildTab,
-            _shopButton, _requestButton, _skillShopButton, _bibleButton,
+            _shopButton, _requestButton, _skillShopButton, _bibleButton, _workerButton,
             _saveButton, _loadButton, _closeButton,
         })
         {
@@ -937,6 +967,7 @@ public partial class Hud : Control
         _warehouse.ApplyStyles();
         _itemPanel.ApplyStyles();
         _buildPanel.ApplyStyles();
+        _workerPanel.ApplyStyles();
     }
 
     /// <summary>

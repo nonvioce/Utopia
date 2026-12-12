@@ -410,6 +410,25 @@ public sealed class ResourceCatalog
     /// <summary>工人图集（按实体顺序轮换，避免所有工人长得一样）。</summary>
     public Texture2D WorkerSheet(int index) => index % 2 == 0 ? Farmer : FarmerBuba;
 
+    /// <summary>按工人模板取图集：优先内容表里的 sprite_sheet，缺失时按句柄轮换。</summary>
+    public Texture2D WorkerSheet(WorkerDef definition)
+    {
+        if (!string.IsNullOrEmpty(definition.SpriteSheet))
+        {
+            Texture2D? texture = Load(definition.SpriteSheet);
+            if (texture is not null)
+            {
+                return texture;
+            }
+        }
+
+        return WorkerSheet(definition.SpriteRow >= 0 ? definition.SpriteRow : 0);
+    }
+
+    /// <summary>工人头像：模板图集的第一帧（64×64）。</summary>
+    public AtlasTexture WorkerPortrait(WorkerDef definition) =>
+        Region(WorkerSheet(definition), 0, 0, 64);
+
     /// <summary>游客图集。</summary>
     public Texture2D VisitorSheet(int index) => index % 2 == 0 ? VisitorKaty : VisitorChloe;
 

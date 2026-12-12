@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://scripts/UI/EventLogPanel.cs" id="11_log"]
 [ext_resource type="Script" path="res://scripts/UI/SkillDetailPanel.cs" id="12_detail"]
 [ext_resource type="Script" path="res://scripts/UI/BuildPanel.cs" id="13_build"]
+[ext_resource type="Script" path="res://scripts/UI/WorkerPanel.cs" id="14_workers"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -265,6 +266,67 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
+
+[node name="WorkerPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -324.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("14_workers")
+
+[node name="WorkerVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WorkerTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "工人 · 住房 0/0"
+
+[node name="WorkerGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/HeaderRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="WorkerCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+text = "关闭"
+
+[node name="WorkerScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="WorkerRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="HireTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows"]
+layout_mode = 2
+text = "雇佣"
+
+[node name="HireList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WorkerListTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows"]
+layout_mode = 2
+text = "在岗工人"
+
+[node name="WorkerList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows"]
+layout_mode = 2
+theme_override_constants/separation = 4
 
 [node name="RequestPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
 visible = false
@@ -862,6 +924,11 @@ text = "技能"
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "图鉴"
+
+[node name="WorkerButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+text = "工人"
 
 [node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
 custom_minimum_size = Vector2(0, 76)

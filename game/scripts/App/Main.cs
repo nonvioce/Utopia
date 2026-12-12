@@ -173,6 +173,11 @@ public partial class Main : Node
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;
 
+        // 工人增删只做节点层增量对账；规则状态以模拟层 Worker 组件为准。
+        _simHost.WorkerHired += (workerId, workerHandle) => OnWorkersChanged();
+        _simHost.WorkerFired += (workerId, workerHandle) => OnWorkersChanged();
+        _simHost.WorkerEquipmentBought += (workerId, equipmentId) => _hud.RefreshWorkers();
+
         // 建造 / 拆除 / 道路事件驱动世界层增量刷新；命令仍由 Main 在点格时转发。
         _simHost.BuildingPlaced += (entityId, buildingHandle, x, y, finishTick) =>
         {
@@ -233,6 +238,12 @@ public partial class Main : Node
         _hud.BuildCancelRequested += _world.CancelPlacement;
         _hud.BuyLandRequested += landId => _simHost.TryBuyLand(landId);
         _hud.ClearLandObstacleRequested += landId => _simHost.TryClearObstacle(landId);
+        _hud.WorkerRequested += () => _hud.OpenWorkers();
+        _hud.HireWorkerRequested += workerId => _simHost.TryHireWorker(workerId);
+        _hud.FireWorkerRequested += workerValue => _simHost.TryFireWorker(workerValue);
+        _hud.BuyEquipmentRequested += (workerValue, equipmentId) =>
+            _simHost.TryBuyEquipment(workerValue, equipmentId);
+        _hud.WorkerLocateRequested += FocusWorker;
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
     }
@@ -358,6 +369,28 @@ public partial class Main : Node
     {
         _world.RefreshAnimals();
         _hud.RefreshShop();
+    }
+
+    /// <summary>工人雇佣/解雇后：世界层补/回收 actor 节点，面板重读 Worker 集合。</summary>
+    private void OnWorkersChanged()
+    {
+        _world.RefreshWorkers();
+        _hud.RefreshWorkers();
+    }
+
+    /// <summary>面板头像定位：只移动相机到工人的逻辑格，不改选中、不发命令。</summary>
+    private void FocusWorker(int workerValue)
+    {
+        if (!_simHost.Simulation.World.TryGet(new EntityId(workerValue), out Worker worker))
+        {
+            return;
+        }
+
+        _cameraRig.SkipIntro();
+        float cell = WorldRoot.CellSize;
+        _cameraRig.FocusOn(
+            new Vector2((worker.GridX + 0.5f) * cell, (worker.GridY + 0.5f) * cell),
+            3.6f);
     }
 
     private void OnSaveRequested()

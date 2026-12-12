@@ -72,6 +72,15 @@ public partial class SimHost : Node
     public delegate void WorkerAteLunchEventHandler(int workerId);
 
     [Signal]
+    public delegate void WorkerHiredEventHandler(int workerId, int workerHandle);
+
+    [Signal]
+    public delegate void WorkerFiredEventHandler(int workerId, int workerHandle);
+
+    [Signal]
+    public delegate void WorkerEquipmentBoughtEventHandler(int workerId, int equipmentHandle);
+
+    [Signal]
     public delegate void FactoryJobStartedEventHandler(int jobId, int recipeHandle);
 
     [Signal]
@@ -235,6 +244,13 @@ public partial class SimHost : Node
 
     public bool TryClearObstacle(string landId) => Run(new ClearObstacle(landId));
 
+    public bool TryHireWorker(string workerId) => Run(new HireWorker(workerId));
+
+    public bool TryFireWorker(int workerValue) => Run(new FireWorker(new EntityId(workerValue)));
+
+    public bool TryBuyEquipment(int workerValue, string equipmentId) =>
+        Run(new BuyEquipment(new EntityId(workerValue), equipmentId));
+
     public bool CanPlaceBuilding(string buildingId, int x, int y) =>
         Can(new PlaceBuilding(buildingId, x, y));
 
@@ -254,6 +270,13 @@ public partial class SimHost : Node
     public bool CanBuyLand(string landId) => Can(new BuyLand(landId));
 
     public bool CanClearObstacle(string landId) => Can(new ClearObstacle(landId));
+
+    public bool CanHireWorker(string workerId) => Can(new HireWorker(workerId));
+
+    public bool CanFireWorker(int workerValue) => Can(new FireWorker(new EntityId(workerValue)));
+
+    public bool CanBuyEquipment(int workerValue, string equipmentId) =>
+        Can(new BuyEquipment(new EntityId(workerValue), equipmentId));
 
     /// <summary>只校验不执行：给 Main 翻译单地块使用的失败文案，避免先发通用拒绝提示。</summary>
     public CommandResult ValidateUseItemAt(string itemId, int plotValue) =>
@@ -459,6 +482,24 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.WorkerAteLunch, lunch.Worker.Value);
                     break;
 
+                case Funfun.Sim.Events.WorkerHired hired:
+                    EmitSignal(SignalName.WorkerHired, hired.Worker.Value, hired.WorkerHandle);
+                    EmitSignal(SignalName.Notice, "雇到 " + WorkerName(hired.WorkerHandle));
+                    break;
+
+                case Funfun.Sim.Events.WorkerFired fired:
+                    EmitSignal(SignalName.WorkerFired, fired.Worker.Value, fired.WorkerHandle);
+                    EmitSignal(SignalName.Notice, "解雇 " + WorkerName(fired.WorkerHandle));
+                    break;
+
+                case Funfun.Sim.Events.WorkerEquipmentBought equipment:
+                    EmitSignal(
+                        SignalName.WorkerEquipmentBought,
+                        equipment.Worker.Value,
+                        equipment.EquipmentHandle);
+                    EmitSignal(SignalName.Notice, "装备 " + EquipmentName(equipment.EquipmentHandle));
+                    break;
+
                 case Funfun.Sim.Events.FactoryJobStarted started:
                     EmitSignal(SignalName.FactoryJobStarted, started.Job.Value, started.RecipeHandle);
                     // 配方名与进度已在信息面板里，飘字只保留一条「已开工」，不重复播报。
@@ -645,6 +686,20 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Animals.Contains(animalHandle)
             ? _sim.Content.Animals[animalHandle].Name
             : "动物";
+    }
+
+    private string WorkerName(int workerHandle)
+    {
+        return _sim is not null && _sim.Content.Workers.Contains(workerHandle)
+            ? _sim.Content.Workers[workerHandle].Name
+            : "工人";
+    }
+
+    private string EquipmentName(int equipmentHandle)
+    {
+        return _sim is not null && _sim.Content.Equipment.Contains(equipmentHandle)
+            ? _sim.Content.Equipment[equipmentHandle].Name
+            : "装备";
     }
 
     private string SkillName(int skillHandle)
