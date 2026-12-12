@@ -70,6 +70,8 @@ public sealed class DevSimulation : ISimulation
     private readonly Dictionary<int, int> _obstacleStateIds = new();
     private readonly Dictionary<int, int> _licenseStateIds = new();
     private readonly Dictionary<int, int> _researchStateIds = new();
+    private readonly Dictionary<int, int> _placeStateIds = new();
+    private readonly Dictionary<int, int> _investmentStateIds = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
     // 道具持有数按内容表句柄存；实体 id 同步维护，0 持有即销毁 ItemStack 实体。
@@ -198,6 +200,19 @@ public sealed class DevSimulation : ISimulation
         _researchStateIds.TryGetValue(researchHandle, out int researchEntity)
         && _world.TryGet(new EntityId(researchEntity), out ResearchState research)
         && research.Unlocked;
+
+    internal PlacePhase PlacePhaseOf(int placeHandle) =>
+        _placeStateIds.TryGetValue(placeHandle, out int placeEntity)
+        && _world.TryGet(new EntityId(placeEntity), out PlaceState place)
+            ? place.Phase
+            : PlacePhase.Unopened;
+
+    /// <summary>当前份额；没有投资状态时按 0 处理。</summary>
+    internal int InvestmentShares(int investmentHandle) =>
+        _investmentStateIds.TryGetValue(investmentHandle, out int investmentEntity)
+        && _world.TryGet(new EntityId(investmentEntity), out InvestmentState investment)
+            ? investment.ExecCount
+            : 0;
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
@@ -377,6 +392,12 @@ public sealed class DevSimulation : ISimulation
 
             case PurchaseResearch research:
                 return PurchaseResearchNow(research);
+
+            case OpenPlace place:
+                return OpenPlaceNow(place);
+
+            case PurchaseInvestment investment:
+                return PurchaseInvestmentNow(investment);
 
             case PlaceBuilding place:
                 return PlaceBuildingNow(place.BuildingId, place.X, place.Y);
@@ -626,6 +647,12 @@ public sealed class DevSimulation : ISimulation
 
             case PurchaseResearch research:
                 return ValidatePurchaseResearch(research);
+
+            case OpenPlace place:
+                return ValidateOpenPlace(place);
+
+            case PurchaseInvestment investment:
+                return ValidatePurchaseInvestment(investment);
 
             case PlaceBuilding place:
                 return ValidatePlaceBuilding(place.BuildingId, place.X, place.Y);
@@ -1532,6 +1559,105 @@ public sealed class DevSimulation : ISimulation
         return CommandResult.Ok(-def.Cost, new EntityId(entity), handle);
     }
 
+    /// <summary>场所校验：内容 → 已开放 → 开放条件 → 金币；条件判定全部交给 Rules.Unlocks。</summary>
+    private CommandResult ValidateOpenPlace(OpenPlace place)
+    {
+        if (!_content.Places.TryGet(place.PlaceId, out PlaceDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (_rules.IsPlaceOpened(handle))
+        {
+            return CommandResult.Fail(CommandError.AlreadyOpened);
+        }
+
+        if (!_rules.ArePlaceConditionsMet(handle))
+        {
+            return CommandResult.Fail(CommandError.ConditionsNotMet);
+        }
+
+        if (_gold < def.Cost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, def.Cost - _gold);
+        }
+
+        return CommandResult.Ok(-def.Cost);
+    }
+
+    private CommandResult OpenPlaceNow(OpenPlace place)
+    {
+        _content.Places.TryGet(place.PlaceId, out PlaceDef def, out int handle);
+        int entity = _placeStateIds.TryGetValue(handle, out int stateEntity) ? stateEntity : 0;
+        if (entity != 0)
+        {
+            _world.Set(entity, new PlaceState { PlaceHandle = handle, Phase = PlacePhase.Opened });
+        }
+
+        SetGold(_gold - def.Cost);
+        Emit(new PlaceOpened(_tick, ++_seq, handle));
+        return CommandResult.Ok(-def.Cost, new EntityId(entity), handle);
+    }
+
+    /// <summary>
+    /// 投资校验：内容 → 已入股且不允许追加 → 金币。允许追加由内容表的
+    /// <see cref="InvestmentDef.CostUpPercent"/> 决定（大于 0 才可追加）。
+    /// </summary>
+    private CommandResult ValidatePurchaseInvestment(PurchaseInvestment purchase)
+    {
+        if (!_content.Investments.TryGet(
+                purchase.InvestmentId,
+                out InvestmentDef def,
+                out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (InvestmentShares(handle) > 0 && def.CostUpPercent <= 0)
+        {
+            return CommandResult.Fail(CommandError.AlreadyInvested);
+        }
+
+        long cost = _rules.Economy.InvestmentCost(handle);
+        if (_gold < cost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, cost - _gold);
+        }
+
+        return CommandResult.Ok(-cost);
+    }
+
+    private CommandResult PurchaseInvestmentNow(PurchaseInvestment purchase)
+    {
+        _content.Investments.TryGet(
+            purchase.InvestmentId,
+            out InvestmentDef def,
+            out int handle);
+        long cost = _rules.Economy.InvestmentCost(handle);
+        int shares = InvestmentShares(handle) + 1;
+        int entity = _investmentStateIds.TryGetValue(handle, out int stateEntity) ? stateEntity : 0;
+        int lastPaidMonth = -1;
+        if (entity != 0 && _world.TryGet(new EntityId(entity), out InvestmentState current))
+        {
+            lastPaidMonth = current.LastPaidMonth;
+        }
+
+        if (entity != 0)
+        {
+            _world.Set(entity, new InvestmentState
+            {
+                InvestmentHandle = handle,
+                Invested = true,
+                ExecCount = shares,
+                LastPaidMonth = lastPaidMonth,
+            });
+        }
+
+        SetGold(_gold - cost);
+        Emit(new InvestmentPurchased(_tick, ++_seq, handle, shares, cost));
+        return CommandResult.Ok(-cost, new EntityId(entity), shares);
+    }
+
     /// <summary>自动刷新：跨过 NextRefreshTick 时重掷一次，不扣费。</summary>
     private void AdvanceSkillShop()
     {
@@ -1953,6 +2079,31 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        for (int handle = 0; handle < _content.Places.Count; handle++)
+        {
+            if (PlacePhaseOf(handle) == PlacePhase.Opened)
+            {
+                body.Places.Add(_content.Places[handle].Id);
+            }
+        }
+
+        for (int handle = 0; handle < _content.Investments.Count; handle++)
+        {
+            int shares = InvestmentShares(handle);
+            if (shares > 0)
+            {
+                body.Investments.Add(new DevInvestmentSave
+                {
+                    Id = _content.Investments[handle].Id,
+                    Shares = shares,
+                    LastPaidMonth = _investmentStateIds.TryGetValue(handle, out int entity)
+                        && _world.TryGet(new EntityId(entity), out InvestmentState state)
+                            ? state.LastPaidMonth
+                            : -1,
+                });
+            }
+        }
+
         SkillShopState shop = ShopStateTyped;
         body.SkillShop = new DevSkillShopSave
         {
@@ -2064,6 +2215,8 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<Vehicle>();
         DestroyAll<LicenseState>();
         DestroyAll<ResearchState>();
+        DestroyAll<PlaceState>();
+        DestroyAll<InvestmentState>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -2078,6 +2231,8 @@ public sealed class DevSimulation : ISimulation
         _bibleIds.Clear();
         _licenseStateIds.Clear();
         _researchStateIds.Clear();
+        _placeStateIds.Clear();
+        _investmentStateIds.Clear();
 
         BuildBibles();
         // 土地状态先重建，再按存档恢复；已购土地要在恢复 Plots 之前回到 _plotIdByCell。
@@ -2108,6 +2263,38 @@ public sealed class DevSimulation : ISimulation
                 });
             }
         }
+
+        foreach (string placeId in body.Places ?? new List<string>())
+        {
+            if (_content.Places.TryGetHandle(placeId, out int placeHandle)
+                && _placeStateIds.TryGetValue(placeHandle, out int placeEntity))
+            {
+                _world.Set(placeEntity, new PlaceState
+                {
+                    PlaceHandle = placeHandle,
+                    Phase = PlacePhase.Opened,
+                });
+            }
+        }
+
+        foreach (DevInvestmentSave save in body.Investments ?? new List<DevInvestmentSave>())
+        {
+            if (save.Shares <= 0
+                || !_content.Investments.TryGetHandle(save.Id, out int investmentHandle)
+                || !_investmentStateIds.TryGetValue(investmentHandle, out int investmentEntity))
+            {
+                continue;
+            }
+
+            _world.Set(investmentEntity, new InvestmentState
+            {
+                InvestmentHandle = investmentHandle,
+                Invested = true,
+                ExecCount = save.Shares,
+                LastPaidMonth = save.LastPaidMonth,
+            });
+        }
+
         foreach (DevBibleSave save in body.Bibles ?? new List<DevBibleSave>())
         {
             if (save.Count <= 0 || !_content.Bibles.TryGetHandle(save.Id, out int bibleHandle))
@@ -2613,6 +2800,30 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        foreach (string placeId in body.Places ?? new List<string>())
+        {
+            if (!_content.Places.TryGetHandle(placeId, out _))
+            {
+                message = "存档场所 " + placeId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        foreach (DevInvestmentSave investment in body.Investments ?? new List<DevInvestmentSave>())
+        {
+            if (!_content.Investments.TryGetHandle(investment.Id, out _))
+            {
+                message = "存档投资 " + investment.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (investment.Shares <= 0 || investment.LastPaidMonth < -1)
+            {
+                message = "存档投资 " + investment.Id + " 的份额或结清月份不合法。";
+                return SaveError.Malformed;
+            }
+        }
+
         for (int i = 0; i < body.Tiles.Count; i++)
         {
             if (body.Tiles[i].Kind is < 0 or > 3)
@@ -2998,6 +3209,8 @@ public sealed class DevSimulation : ISimulation
     {
         _licenseStateIds.Clear();
         _researchStateIds.Clear();
+        _placeStateIds.Clear();
+        _investmentStateIds.Clear();
         for (int handle = 0; handle < _content.Licenses.Count; handle++)
         {
             int entity = _world.Create();
@@ -3018,6 +3231,30 @@ public sealed class DevSimulation : ISimulation
                 Unlocked = false,
             });
             _researchStateIds[handle] = entity;
+        }
+
+        for (int handle = 0; handle < _content.Places.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new PlaceState
+            {
+                PlaceHandle = handle,
+                Phase = PlacePhase.Unopened,
+            });
+            _placeStateIds[handle] = entity;
+        }
+
+        for (int handle = 0; handle < _content.Investments.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new InvestmentState
+            {
+                InvestmentHandle = handle,
+                Invested = false,
+                ExecCount = 0,
+                LastPaidMonth = -1,
+            });
+            _investmentStateIds[handle] = entity;
         }
     }
 

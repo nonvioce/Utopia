@@ -85,8 +85,8 @@ public sealed class DevContent : IContent
         DelayedEvents = Empty<DelayedEventDef>();
         EventLogs = new DevContentTable<EventLogDef>(BuildEventLogs(), d => d.Id);
         Bibles = new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
-        Investments = Empty<InvestmentDef>();
-        Places = Empty<PlaceDef>();
+        Investments = new DevContentTable<InvestmentDef>(BuildInvestments(), i => i.Id);
+        Places = new DevContentTable<PlaceDef>(BuildPlaces(), p => p.Id);
         Tours = Empty<TourDef>();
         Characters = Empty<CharacterDef>();
         ChipModels = Empty<ChipModelDef>();
@@ -496,6 +496,88 @@ public sealed class DevContent : IContent
             Effect = effect,
             Target = target,
             Value = value,
+        };
+    }
+
+    /// <summary>
+    /// 3 处场所：农夫市集只需建筑数量、茶馆要求建成商店，天文台要求南瓜育种研究。
+    /// 条件只用于联调；正式口径由模拟层内容表提供。
+    /// </summary>
+    private static IEnumerable<PlaceDef> BuildPlaces()
+    {
+        yield return new PlaceDef
+        {
+            Id = "farmers_market",
+            Name = "农夫市集",
+            Description = "把农产品摆到集市上卖，提升全局售价。",
+            Cost = 300,
+            RequiresBuildings = 3,
+            Effect = PlaceEffect.SaleBonusBp,
+            EffectValue = 200,
+            TermExplain = "建成任意 3 栋建筑",
+        };
+        yield return new PlaceDef
+        {
+            Id = "tea_house",
+            Name = "茶馆",
+            Description = "游客歇脚的地方，提升满意度。",
+            Cost = 420,
+            RequiresBuilding = "shop",
+            Effect = PlaceEffect.Satisfaction,
+            EffectValue = 5,
+            TermExplain = "建成商店",
+        };
+        yield return new PlaceDef
+        {
+            Id = "observatory",
+            Name = "天文台",
+            Description = "夜间观星，提升观光吸引力。",
+            Cost = 600,
+            RequiresResearch = "pumpkin_breed",
+            Effect = PlaceEffect.TourAppeal,
+            EffectValue = 6,
+            TermExplain = "完成研究 南瓜育种",
+        };
+    }
+
+    /// <summary>
+    /// 3 笔投资：面包坊可追加，粮仓基金一次性，磨坊股份可追加但波动更大。
+    /// 分红与波动只做界面展示，dev 不在月末结算。
+    /// </summary>
+    private static IEnumerable<InvestmentDef> BuildInvestments()
+    {
+        yield return new InvestmentDef
+        {
+            Id = "bakery_bond",
+            Name = "面包坊债券",
+            Description = "面包坊的分红债券，可以追加份额。",
+            Cost = 260,
+            CostUpPercent = 25,
+            MonthlyDividend = 40,
+            VolatilityBp = 1000,
+            SellBonusBp = 50,
+        };
+        yield return new InvestmentDef
+        {
+            Id = "silo_fund",
+            Name = "粮仓基金",
+            Description = "一次性入股，不可追加。",
+            Cost = 300,
+            CostUpPercent = 0,
+            MonthlyDividend = 55,
+            VolatilityBp = 0,
+            SellBonusBp = 0,
+        };
+        yield return new InvestmentDef
+        {
+            Id = "mill_share",
+            Name = "磨坊股份",
+            Description = "磨坊股份，可以追加，分红波动更大。",
+            Cost = 480,
+            CostUpPercent = 15,
+            MonthlyDividend = 70,
+            VolatilityBp = 2000,
+            SellBonusBp = 80,
         };
     }
 

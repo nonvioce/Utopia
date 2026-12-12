@@ -63,6 +63,12 @@ public sealed class DevSaveBody
     /// <summary>已完成研究 id；旧档缺该字段时按全部未完成处理。</summary>
     public List<string> Research { get; set; } = new();
 
+    /// <summary>已开放场所 id；旧档缺该字段时按全部未开放处理。</summary>
+    public List<string> Places { get; set; } = new();
+
+    /// <summary>已入股投资；旧档缺该字段时按全部未入股处理。</summary>
+    public List<DevInvestmentSave> Investments { get; set; } = new();
+
     public DevSkillShopSave SkillShop { get; set; }
 
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
@@ -101,6 +107,16 @@ public sealed class DevSkillSave
     public string Id { get; set; } = string.Empty;
 
     public long AcquiredTick { get; set; }
+}
+
+/// <summary>投资存档：只写已入股的条目，份额与结清月份按运行时恢复。</summary>
+public sealed class DevInvestmentSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public int Shares { get; set; }
+
+    public int LastPaidMonth { get; set; } = -1;
 }
 
 public sealed class DevSkillShopSave

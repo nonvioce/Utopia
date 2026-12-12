@@ -341,9 +341,43 @@ public sealed class DevRules :
                 && IsResearchUnlocked(required));
     }
 
-    public bool IsPlaceOpened(int placeHandle) => false;
+    public bool IsPlaceOpened(int placeHandle) =>
+        Content.Places.Contains(placeHandle)
+        && _owner.PlacePhaseOf(placeHandle) == PlacePhase.Opened;
 
-    public bool ArePlaceConditionsMet(int placeHandle) => false;
+    /// <summary>
+    /// 场所开放条件：建筑总数、指定建筑、指定研究三项都满足。
+    /// 只读世界组件与内容表，不缓存判定结果。
+    /// </summary>
+    public bool ArePlaceConditionsMet(int placeHandle)
+    {
+        if (!Content.Places.Contains(placeHandle))
+        {
+            return false;
+        }
+
+        PlaceDef def = Content.Places[placeHandle];
+        if (def.RequiresBuildings > 0 && World.Count<Building>() < def.RequiresBuildings)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(def.RequiresBuilding) && !HasBuilding(def.RequiresBuilding))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(def.RequiresResearch))
+        {
+            if (!Content.Research.TryGet(def.RequiresResearch, out _, out int researchHandle)
+                || !IsResearchUnlocked(researchHandle))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     public int UnlockedLicenseCount()
     {
@@ -373,7 +407,39 @@ public sealed class DevRules :
         return count;
     }
 
-    public int OpenedPlaceCount() => 0;
+    public int OpenedPlaceCount()
+    {
+        int count = 0;
+        for (int handle = 0; handle < Content.Places.Count; handle++)
+        {
+            if (IsPlaceOpened(handle))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>世界里是否已有指定 id 的已建成建筑（工地不算）。</summary>
+    private bool HasBuilding(string buildingId)
+    {
+        if (!Content.Buildings.TryGetHandle(buildingId, out int expected))
+        {
+            return false;
+        }
+
+        IReadOnlyList<EntityId> buildings = World.EntitiesWith<Building>();
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            if (World.Get<Building>(buildings[i]).BuildingHandle == expected)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// 执照覆盖：目标 id 没被任何同类别执照列出 → 不设门；被列出 → 任一执照已解锁即可。
@@ -516,11 +582,70 @@ public sealed class DevRules :
 
     public long Gold => _owner.Gold;
 
-    public long InvestmentCost(int investmentHandle) => 0;
+    /// <summary>当前份额下的再入股金额：每次按成本上涨百分比线性加价。</summary>
+    public long InvestmentCost(int investmentHandle)
+    {
+        if (!Content.Investments.Contains(investmentHandle))
+        {
+            return 0;
+        }
 
-    public long InvestmentDividend(int investmentHandle, int monthIndex) => 0;
+        InvestmentDef def = Content.Investments[investmentHandle];
+        int shares = _owner.InvestmentShares(investmentHandle);
+        long cost = def.Cost
+            * (100L + Math.Max(0, def.CostUpPercent) * (long)shares)
+            / 100L;
+        return Math.Max(0, cost);
+    }
 
-    public long MonthlyInvestmentIncome() => 0;
+    /// <summary>
+    /// 某公司某月的分红：基础月分红 × 份额，再按波动万分比做确定性偏移。
+    /// dev 不在月末真正结算，只供面板展示。
+    /// </summary>
+    public long InvestmentDividend(int investmentHandle, int monthIndex)
+    {
+        if (!Content.Investments.Contains(investmentHandle))
+        {
+            return 0;
+        }
+
+        int shares = _owner.InvestmentShares(investmentHandle);
+        if (shares <= 0)
+        {
+            return 0;
+        }
+
+        InvestmentDef def = Content.Investments[investmentHandle];
+        long amount = def.MonthlyDividend * shares;
+        if (def.VolatilityBp <= 0 || amount <= 0)
+        {
+            return amount;
+        }
+
+        long span = amount * def.VolatilityBp / 10000;
+        if (span <= 0)
+        {
+            return amount;
+        }
+
+        long hash = ((long)(investmentHandle + 1) * 73856093L)
+            ^ ((long)(monthIndex + 1) * 19349663L);
+        hash &= 0x7fffffffL;
+        long offset = hash % (2 * span + 1) - span;
+        return Math.Max(0, amount + offset);
+    }
+
+    public long MonthlyInvestmentIncome()
+    {
+        int monthIndex = (int)_owner.Calendar.MonthIndex(Tick);
+        long total = 0;
+        for (int handle = 0; handle < Content.Investments.Count; handle++)
+        {
+            total += InvestmentDividend(handle, monthIndex);
+        }
+
+        return total;
+    }
 
     public long MonthlyTourismIncome() => 0;
 
