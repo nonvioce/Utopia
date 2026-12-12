@@ -187,6 +187,16 @@ public partial class Main : Node
         };
         _simHost.RoadPlaced += (x, y) => _world.RefreshRoads();
         _simHost.RoadRemoved += (x, y, goldDelta) => _world.RefreshRoads();
+        _simHost.LandPurchased += (landHandle, plotId) =>
+        {
+            _world.OnLandPurchased(plotId);
+            _hud.RefreshBuild();
+        };
+        _simHost.ObstacleCleared += landHandle =>
+        {
+            _world.RefreshLandObstacles();
+            _hud.RefreshBuild();
+        };
 
         _picker.BindPickSource(_world.PickCell);
         _picker.CellPicked += OnCellPicked;
@@ -221,6 +231,8 @@ public partial class Main : Node
         _hud.BuildRemoveRoadRequested += _world.BeginRemoveRoadPlacement;
         _hud.BuildDemolishRequested += _world.BeginDemolishPlacement;
         _hud.BuildCancelRequested += _world.CancelPlacement;
+        _hud.BuyLandRequested += landId => _simHost.TryBuyLand(landId);
+        _hud.ClearLandObstacleRequested += landId => _simHost.TryClearObstacle(landId);
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
     }

@@ -237,6 +237,9 @@ public partial class Hud : Control
         _buildPanel.RemoveRoadRequested += () => EmitSignal(SignalName.BuildRemoveRoadRequested);
         _buildPanel.DemolishRequested += () => EmitSignal(SignalName.BuildDemolishRequested);
         _buildPanel.CancelRequested += () => EmitSignal(SignalName.BuildCancelRequested);
+        _buildPanel.BuyLandRequested += landId => EmitSignal(SignalName.BuyLandRequested, landId);
+        _buildPanel.ClearObstacleRequested += landId =>
+            EmitSignal(SignalName.ClearLandObstacleRequested, landId);
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;

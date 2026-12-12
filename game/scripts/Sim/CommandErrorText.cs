@@ -44,6 +44,11 @@ public static class CommandErrorText
             CommandError.NotARoad => "这里不是道路",
             CommandError.NotGrass => "这里不是草地",
             CommandError.NoRoad => "地图上没有道路",
+            CommandError.AlreadyPurchased => "这块地已经买过了",
+            CommandError.PreviousPlotMissing => "要先买前面的地块",
+            CommandError.ObstacleInTheWay => "先清理山石才能买地",
+            CommandError.NoObstacle => "这块地没有山石",
+            CommandError.AlreadyCleared => "这块地已经清障了",
             CommandError.NoAnimals => "没有这种动物的存栏",
             CommandError.FeedNotConfigured => "这种动物不需要喂食",
             CommandError.MissingFeed => result.Required > 0

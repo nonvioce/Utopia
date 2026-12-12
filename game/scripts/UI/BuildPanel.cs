@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Funfun.Game.Sim;
+using Funfun.Sim;
 using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
@@ -33,8 +34,26 @@ public partial class BuildPanel : VBoxContainer
         public Button Place = null!;
     }
 
+    private sealed class LandRow
+    {
+        public HBoxContainer Parent = null!;
+        public string LandId = string.Empty;
+        public Label Name = null!;
+        public Label Price = null!;
+        public Label Status = null!;
+        public Label Obstacle = null!;
+        public Button Buy = null!;
+        public Button Clear = null!;
+    }
+
     [Signal]
     public delegate void BuildRequestedEventHandler(string buildingId);
+
+    [Signal]
+    public delegate void BuyLandRequestedEventHandler(string landId);
+
+    [Signal]
+    public delegate void ClearObstacleRequestedEventHandler(string landId);
 
     [Signal]
     public delegate void RoadRequestedEventHandler();
@@ -49,7 +68,9 @@ public partial class BuildPanel : VBoxContainer
     public delegate void CancelRequestedEventHandler();
 
     private readonly List<Row> _rows = new();
+    private readonly List<LandRow> _landRows = new();
     private Label _title = null!;
+    private Label _landTitle = null!;
     private Label _goldLabel = null!;
     private Label _modeLabel = null!;
     private Button _roadButton = null!;
@@ -57,12 +78,15 @@ public partial class BuildPanel : VBoxContainer
     private Button _demolishButton = null!;
     private Button _cancelButton = null!;
     private VBoxContainer _rowBox = null!;
+    private VBoxContainer _landBox = null!;
     private SimHost? _host;
     private long _gold;
     private Mode _mode = Mode.None;
     private string _buildingId = string.Empty;
 
     public int RowCount => _rows.Count;
+
+    public int LandRowCount => _landRows.Count;
 
     public bool ModeActive => _mode != Mode.None;
 
@@ -78,6 +102,8 @@ public partial class BuildPanel : VBoxContainer
         _removeRoadButton = GetNode<Button>("BuildActions/RemoveRoadButton");
         _demolishButton = GetNode<Button>("BuildActions/DemolishButton");
         _rowBox = GetNode<VBoxContainer>("BuildScroll/BuildRows");
+        _landBox = GetNode<VBoxContainer>("BuildScroll/BuildLand");
+        _landTitle = GetNode<Label>("BuildScroll/BuildLand/LandTitle");
 
         _cancelButton.Pressed += Cancel;
         _roadButton.Pressed += PressRoad;
@@ -90,6 +116,7 @@ public partial class BuildPanel : VBoxContainer
     {
         _host = host;
         BuildRows();
+        BuildLandRows();
         ApplyStyles();
         Refresh();
     }
@@ -153,6 +180,14 @@ public partial class BuildPanel : VBoxContainer
 
     public bool BuildEnabled(string buildingId) => FindRow(buildingId)?.Place.Disabled == false;
 
+    public bool LandBuyEnabled(string landId) => FindLandRow(landId)?.Buy.Disabled == false;
+
+    public bool LandClearVisible(string landId) => FindLandRow(landId)?.Clear.Visible == true;
+
+    public void PressLandBuy(string landId) => EmitSignal(SignalName.BuyLandRequested, landId);
+
+    public void PressLandClear(string landId) => EmitSignal(SignalName.ClearObstacleRequested, landId);
+
     /// <summary>重新读取内容并刷新价格、占地与按钮可用性；模式状态不在这里改。</summary>
     public void Refresh()
     {
@@ -185,6 +220,7 @@ public partial class BuildPanel : VBoxContainer
         _roadButton.Disabled = !_host.CanPlaceRoadAny();
         _removeRoadButton.Disabled = !_host.CanRemoveRoadAny();
         _demolishButton.Disabled = !HasDemolishableBuilding();
+        RefreshLandRows(content);
 
         if (_mode == Mode.Building
             && content.Buildings.TryGet(_buildingId, out BuildingDef? active, out _)
@@ -222,6 +258,23 @@ public partial class BuildPanel : VBoxContainer
         UiStyles.ApplyCompactButtonStyle(_removeRoadButton);
         UiStyles.ApplyCompactButtonStyle(_demolishButton);
         UiStyles.ApplyCompactButtonStyle(_cancelButton);
+
+        _landTitle.AddThemeColorOverride("font_color", text);
+        _landTitle.AddThemeFontSizeOverride("font_size", 20);
+        for (int i = 0; i < _landRows.Count; i++)
+        {
+            LandRow row = _landRows[i];
+            row.Name.AddThemeColorOverride("font_color", text);
+            row.Name.AddThemeFontSizeOverride("font_size", 18);
+            row.Price.AddThemeColorOverride("font_color", muted);
+            row.Price.AddThemeFontSizeOverride("font_size", 16);
+            row.Status.AddThemeColorOverride("font_color", muted);
+            row.Status.AddThemeFontSizeOverride("font_size", 16);
+            row.Obstacle.AddThemeColorOverride("font_color", muted);
+            row.Obstacle.AddThemeFontSizeOverride("font_size", 16);
+            UiStyles.ApplyCompactButtonStyle(row.Buy);
+            UiStyles.ApplyCompactButtonStyle(row.Clear);
+        }
     }
 
     private bool HasDemolishableBuilding()
@@ -321,6 +374,144 @@ public partial class BuildPanel : VBoxContainer
         parent.AddChild(row.Place);
         row.Parent = parent;
         return row;
+    }
+
+    private void BuildLandRows()
+    {
+        for (int i = _landBox.GetChildCount() - 1; i >= 0; i--)
+        {
+            Node child = _landBox.GetChild(i);
+            if (child == _landTitle)
+            {
+                continue;
+            }
+
+            _landBox.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _landRows.Clear();
+        if (_host is null)
+        {
+            return;
+        }
+
+        IContentTable<LandParcelDef> lands = _host.Simulation.Content.LandParcels;
+        for (int handle = 0; handle < lands.Count; handle++)
+        {
+            LandRow row = MakeLandRow(lands[handle].Id);
+            _landRows.Add(row);
+            _landBox.AddChild(row.Parent);
+        }
+    }
+
+    private LandRow MakeLandRow(string landId)
+    {
+        var parent = new HBoxContainer
+        {
+            CustomMinimumSize = new Vector2(0, 30),
+        };
+        parent.AddThemeConstantOverride("separation", 6);
+
+        var row = new LandRow
+        {
+            LandId = landId,
+            Name = MakeLabel(150, 18),
+            Price = MakeLabel(74, 16),
+            Status = MakeLabel(52, 16),
+            Obstacle = MakeLabel(150, 16),
+            Buy = new Button
+            {
+                Text = "购买",
+                CustomMinimumSize = new Vector2(64, 30),
+            },
+            Clear = new Button
+            {
+                Text = "清障",
+                CustomMinimumSize = new Vector2(64, 30),
+            },
+        };
+        row.Name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.Price.HorizontalAlignment = HorizontalAlignment.Right;
+        row.Status.HorizontalAlignment = HorizontalAlignment.Center;
+        row.Buy.Pressed += () => PressLandBuy(landId);
+        row.Clear.Pressed += () => PressLandClear(landId);
+
+        parent.AddChild(row.Name);
+        parent.AddChild(row.Price);
+        parent.AddChild(row.Status);
+        parent.AddChild(row.Obstacle);
+        parent.AddChild(row.Buy);
+        parent.AddChild(row.Clear);
+        row.Parent = parent;
+        return row;
+    }
+
+    /// <summary>只读 LandParcelState / ObstacleState 与内容表，不回写任何状态。</summary>
+    private void RefreshLandRows(IContent content)
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        ISimulation sim = _host.Simulation;
+        for (int i = 0; i < _landRows.Count; i++)
+        {
+            LandRow row = _landRows[i];
+            if (!content.LandParcels.TryGet(row.LandId, out LandParcelDef? definition, out int handle)
+                || definition is null)
+            {
+                row.Name.Text = "—";
+                row.Price.Text = string.Empty;
+                row.Status.Text = string.Empty;
+                row.Obstacle.Text = string.Empty;
+                row.Buy.Disabled = true;
+                row.Clear.Visible = false;
+                continue;
+            }
+
+            bool purchased = IsLandPurchased(sim, handle);
+            bool cleared = IsObstacleCleared(sim, handle);
+            row.Name.Text = definition.Name;
+            row.Price.Text = definition.Cost + " 金";
+            row.Status.Text = purchased ? "已购" : "待售";
+            row.Obstacle.Text = definition.Obstacle
+                ? (cleared ? "已清障" : definition.ObstacleName + " · " + definition.ClearCost + " 金")
+                : "无障碍";
+            row.Buy.Text = purchased ? "已购" : "购买";
+            row.Buy.Disabled = purchased || !_host.CanBuyLand(definition.Id);
+            row.Clear.Visible = definition.Obstacle && !cleared;
+            row.Clear.Disabled = !_host.CanClearObstacle(definition.Id);
+            row.Parent.Modulate = purchased ? new Color(0.66f, 0.66f, 0.66f) : Colors.White;
+        }
+    }
+
+    private static bool IsLandPurchased(ISimulation sim, int handle)
+    {
+        return sim.World.TryFind<LandParcelState>(handle, out EntityId entity)
+            && sim.World.TryGet(entity, out LandParcelState state)
+            && state.Purchased;
+    }
+
+    private static bool IsObstacleCleared(ISimulation sim, int handle)
+    {
+        return sim.World.TryFind<ObstacleState>(handle, out EntityId entity)
+            && sim.World.TryGet(entity, out ObstacleState state)
+            && state.Cleared;
+    }
+
+    private LandRow? FindLandRow(string landId)
+    {
+        for (int i = 0; i < _landRows.Count; i++)
+        {
+            if (_landRows[i].LandId == landId)
+            {
+                return _landRows[i];
+            }
+        }
+
+        return null;
     }
 
     private static Label MakeLabel(float minWidth, int fontSize)

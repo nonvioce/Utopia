@@ -34,6 +34,7 @@ public partial class WorldRoot : Node2D
     private WorkerLayerView _workers = null!;
     private VisitorLayerView _visitors = null!;
     private DecorView _decor = null!;
+    private LandObstacleView _landObstacles = null!;
     private BuildPlacementView _placement = null!;
     private ISimulation? _sim;
     private MapDef? _map;
@@ -43,6 +44,8 @@ public partial class WorldRoot : Node2D
     private int _selectedAnimal;
 
     public int PlotCount => _plots?.Count ?? 0;
+
+    public int LandObstacleCount => _landObstacles?.ObstacleCount ?? 0;
 
     public int TerrainNodeCount => _terrain?.NodeCount ?? 0;
 
@@ -101,6 +104,7 @@ public partial class WorldRoot : Node2D
         _workers = GetNode<WorkerLayerView>("Workers");
         _visitors = GetNode<VisitorLayerView>("Visitors");
         _decor = GetNode<DecorView>("Decor");
+        _landObstacles = GetNode<LandObstacleView>("LandObstacles");
         _placement = GetNode<BuildPlacementView>("Placement");
     }
 
@@ -116,6 +120,7 @@ public partial class WorldRoot : Node2D
         _workers.Bind(sim, CellSize, _actors);
         _visitors.Bind(sim, CellSize, _actors);
         _decor.Bind(sim, _map, CellSize);
+        _landObstacles.Bind(sim, CellSize);
         _placement.Bind(sim, _map, CellSize);
 
         foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
@@ -311,6 +316,41 @@ public partial class WorldRoot : Node2D
 
     /// <summary>建筑实体增删后补齐/归还节点；由 SimHost 的建造事件驱动。</summary>
     public void RefreshBuildings() => _buildings.Refresh();
+
+    /// <summary>
+    /// 买地成功后把新 Soil 实体补进地块层与拾取表；由 SimHost 的 LandPurchased 事件驱动。
+    /// </summary>
+    public void OnLandPurchased(int plotId)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        var entity = new EntityId(plotId);
+        if (!_sim.World.TryGet(entity, out Soil _) || !_sim.World.TryGet(entity, out GridPosition at))
+        {
+            return;
+        }
+
+        if (_cellToPlot.ContainsKey((at.X, at.Y)))
+        {
+            return;
+        }
+
+        _plots.AddPlot(entity, at, _sim, CellSize);
+        _cellToPlot[(at.X, at.Y)] = plotId;
+        _crops.Refresh(plotId);
+    }
+
+    /// <summary>清障后重画山石层；岩块由内容表 + ObstacleState 决定，不新增实体。</summary>
+    public void RefreshLandObstacles()
+    {
+        if (_sim is not null)
+        {
+            _landObstacles.Bind(_sim, CellSize);
+        }
+    }
 
     /// <summary>道路变化后重建地形图块，并重算建造高亮（道路会改变可建造格）。</summary>
     public void RefreshRoads()

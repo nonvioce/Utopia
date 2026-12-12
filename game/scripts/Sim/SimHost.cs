@@ -114,6 +114,12 @@ public partial class SimHost : Node
     public delegate void RoadRemovedEventHandler(int x, int y, long goldDelta);
 
     [Signal]
+    public delegate void LandPurchasedEventHandler(int landHandle, int plotId);
+
+    [Signal]
+    public delegate void ObstacleClearedEventHandler(int landHandle);
+
+    [Signal]
     public delegate void RequestsChangedEventHandler();
 
     [Signal]
@@ -225,6 +231,10 @@ public partial class SimHost : Node
 
     public bool TryRemoveRoadAny() => Run(new RemoveRoadAny());
 
+    public bool TryBuyLand(string landId) => Run(new BuyLand(landId));
+
+    public bool TryClearObstacle(string landId) => Run(new ClearObstacle(landId));
+
     public bool CanPlaceBuilding(string buildingId, int x, int y) =>
         Can(new PlaceBuilding(buildingId, x, y));
 
@@ -240,6 +250,10 @@ public partial class SimHost : Node
     public bool CanPlaceRoadAny() => Can(new PlaceRoadAny());
 
     public bool CanRemoveRoadAny() => Can(new RemoveRoadAny());
+
+    public bool CanBuyLand(string landId) => Can(new BuyLand(landId));
+
+    public bool CanClearObstacle(string landId) => Can(new ClearObstacle(landId));
 
     /// <summary>只校验不执行：给 Main 翻译单地块使用的失败文案，避免先发通用拒绝提示。</summary>
     public CommandResult ValidateUseItemAt(string itemId, int plotValue) =>
@@ -523,6 +537,16 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.Notice, "拆路" + GoldDeltaText(road.GoldDelta));
                     break;
 
+                case Funfun.Sim.Events.LandPurchased land:
+                    EmitSignal(SignalName.LandPurchased, land.LandHandle, land.Plot.Value);
+                    EmitSignal(SignalName.Notice, "买下 " + LandName(land.LandHandle));
+                    break;
+
+                case Funfun.Sim.Events.ObstacleCleared obstacle:
+                    EmitSignal(SignalName.ObstacleCleared, obstacle.LandHandle);
+                    EmitSignal(SignalName.Notice, "清障 " + LandName(obstacle.LandHandle));
+                    break;
+
                 case Funfun.Sim.Events.SkillGranted granted:
                     EmitSignal(SignalName.SkillGranted, granted.SkillHandle, granted.Paid, granted.Price);
                     EmitSignal(
@@ -601,6 +625,13 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Buildings.Contains(buildingHandle)
             ? _sim.Content.Buildings[buildingHandle].Name
             : "建筑";
+    }
+
+    private string LandName(int landHandle)
+    {
+        return _sim is not null && _sim.Content.LandParcels.Contains(landHandle)
+            ? _sim.Content.LandParcels[landHandle].Name
+            : "土地";
     }
 
     /// <summary>金币变化的小后缀：0 不显示，正数带 +，负数原样带 -。</summary>

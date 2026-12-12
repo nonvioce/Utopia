@@ -24,9 +24,25 @@ public partial class Hud
     [Signal]
     public delegate void BuildCancelRequestedEventHandler();
 
+    [Signal]
+    public delegate void BuyLandRequestedEventHandler(string landId);
+
+    [Signal]
+    public delegate void ClearLandObstacleRequestedEventHandler(string landId);
+
     public bool BuildPanelOpen => _buildPanel.Visible;
 
     public int BuildRowCount => _buildPanel.RowCount;
+
+    public int LandRowCount => _buildPanel.LandRowCount;
+
+    public bool LandBuyEnabled(string landId) => _buildPanel.LandBuyEnabled(landId);
+
+    public bool LandClearVisible(string landId) => _buildPanel.LandClearVisible(landId);
+
+    public void PressLandBuy(string landId) => _buildPanel.PressLandBuy(landId);
+
+    public void PressLandClear(string landId) => _buildPanel.PressLandClear(landId);
 
     public bool BuildModeActive => _buildPanel.ModeActive;
 

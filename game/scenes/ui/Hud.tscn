@@ -671,6 +671,15 @@ layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
+[node name="BuildLand" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="LandTitle" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildLand"]
+layout_mode = 2
+text = "土地"
+
 [node name="BuildRows" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
