@@ -82,9 +82,34 @@ public sealed class DevRules :
 
     // —— IPriceRules ——
 
-    public long BasePrice(int cropHandle) => Content.Crops[cropHandle].SellPrice;
+    public long BasePrice(int cropHandle) =>
+        Content.Crops[cropHandle].SellPrice + ContestBonus(cropHandle);
 
-    public long ContestBonus(int cropHandle) => 0;
+    /// <summary>夺冠加价：每场已夺冠赛事按作物原价 × 百分比累加，永久生效。</summary>
+    public long ContestBonus(int cropHandle)
+    {
+        if (!Content.Crops.Contains(cropHandle))
+        {
+            return 0;
+        }
+
+        string cropId = Content.Crops[cropHandle].Id;
+        long price = Content.Crops[cropHandle].SellPrice;
+        long total = 0;
+        for (int handle = 0; handle < Content.Contests.Count; handle++)
+        {
+            ContestDef def = Content.Contests[handle];
+            if (!string.Equals(def.Crop, cropId, StringComparison.Ordinal)
+                || !_owner.ContestStateOf(handle).Won)
+            {
+                continue;
+            }
+
+            total += price * Math.Max(0, def.PriceBonusPercent) / 100;
+        }
+
+        return total;
+    }
 
     public int SaleBonusBp(int cropHandle) => 0;
 
@@ -849,17 +874,111 @@ public sealed class DevRules :
 
     // —— IContestRules ——
 
-    public bool IsOpen(int contestHandle) => false;
+    /// <summary>本月是否开放：本月记录存在且不是隐藏阶段；已评后仍算本月赛事。</summary>
+    public bool IsOpen(int contestHandle)
+    {
+        if (!Content.Contests.Contains(contestHandle))
+        {
+            return false;
+        }
 
-    public bool IsEntered(int contestHandle) => false;
+        ContestState state = _owner.ContestStateOf(contestHandle);
+        long monthIndex = _owner.Calendar.MonthIndex(Tick);
+        return state.Phase != ContestPhase.Hidden
+            && state.LastMonthIndex == monthIndex;
+    }
 
-    public bool IsJudged(int contestHandle) => false;
+    public bool IsEntered(int contestHandle)
+    {
+        if (!Content.Contests.Contains(contestHandle))
+        {
+            return false;
+        }
 
-    public int RivalScore(int contestHandle, int monthIndex, int rivalIndex) => 0;
+        ContestPhase phase = _owner.ContestStateOf(contestHandle).Phase;
+        return phase is ContestPhase.Entered or ContestPhase.Judged;
+    }
 
-    public int RankOf(int contestHandle, int monthIndex, int playerScore) => 0;
+    public bool IsJudged(int contestHandle) =>
+        Content.Contests.Contains(contestHandle)
+        && _owner.ContestStateOf(contestHandle).Phase == ContestPhase.Judged;
 
-    public int CropPopularBonus(int cropHandle) => 0;
+    /// <summary>
+    /// 第 N 位对手的分数：没有评分表时按底分 + 确定性浮动。
+    /// 随机量由「赛事 id + 月序号 + 对手下标」的 FNV-1a 种子驱动。
+    /// </summary>
+    public int RivalScore(int contestHandle, int monthIndex, int rivalIndex)
+    {
+        if (!Content.Contests.Contains(contestHandle))
+        {
+            return 0;
+        }
+
+        ContestDef def = Content.Contests[contestHandle];
+        if (rivalIndex < 0 || rivalIndex >= ContestRivalCount(def))
+        {
+            return 0;
+        }
+
+        int spread = Math.Max(0, def.RivalSpread);
+        uint seed = DevSimulation.Fnv1a(def.Id + ":" + monthIndex + ":" + rivalIndex);
+        int roll = spread > 0 ? (int)(seed % (uint)(spread + 1)) : 0;
+        return Math.Max(0, def.RivalBaseScore + roll);
+    }
+
+    /// <summary>名次 = 1 + 分数严格高于玩家的对手数（同分对手排在玩家之后）。</summary>
+    public int RankOf(int contestHandle, int monthIndex, int playerScore)
+    {
+        if (!Content.Contests.Contains(contestHandle))
+        {
+            return 0;
+        }
+
+        ContestDef def = Content.Contests[contestHandle];
+        int rank = 1;
+        int count = ContestRivalCount(def);
+        for (int i = 0; i < count; i++)
+        {
+            if (RivalScore(contestHandle, monthIndex, i) > playerScore)
+            {
+                rank++;
+            }
+        }
+
+        return rank;
+    }
+
+    /// <summary>对手数：有评分表按行数，否则按 RivalCount，统一受 RivalCountMax 截断。</summary>
+    internal int ContestRivalCount(ContestDef def)
+    {
+        int count = def.Judgement.Count > 0 && def.RivalTaste.Count > 0
+            ? def.RivalTaste.Count
+            : def.RivalCount;
+        return Math.Clamp(count, 0, Math.Max(0, Content.Tuning.Contest.RivalCountMax));
+    }
+
+    /// <summary>已夺冠赛事给该作物的人气加成百分比合计。</summary>
+    public int CropPopularBonus(int cropHandle)
+    {
+        if (!Content.Crops.Contains(cropHandle))
+        {
+            return 0;
+        }
+
+        string cropId = Content.Crops[cropHandle].Id;
+        int total = 0;
+        for (int handle = 0; handle < Content.Contests.Count; handle++)
+        {
+            ContestDef def = Content.Contests[handle];
+            if (string.Equals(def.Crop, cropId, StringComparison.Ordinal)
+                && _owner.ContestStateOf(handle).Won)
+            {
+                total += Math.Max(0, def.PopularBonusPercent);
+            }
+        }
+
+        return total;
+    }
 
     // —— IProductionRules ——
 

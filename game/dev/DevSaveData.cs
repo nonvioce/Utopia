@@ -72,6 +72,12 @@ public sealed class DevSaveBody
     /// <summary>已发现观光点；旧档缺该字段时按全部未发现处理。</summary>
     public List<DevTourSave> Tours { get; set; } = new();
 
+    /// <summary>评鉴状态；旧档缺该字段时按「本月未参与」处理。</summary>
+    public List<DevContestSave> Contests { get; set; } = new();
+
+    /// <summary>已上架剧情；旧档缺该字段时按当前月份补上到期剧情。</summary>
+    public List<DevStorySave> Stories { get; set; } = new();
+
     public DevSkillShopSave SkillShop { get; set; }
 
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
@@ -124,6 +130,42 @@ public sealed class DevTourSave
     public int BestScore { get; set; }
 
     public int LastExecMonth { get; set; } = -1;
+}
+
+/// <summary>评鉴存档：阶段、报名 tick 与本月评分结果一并恢复。</summary>
+public sealed class DevContestSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public int Phase { get; set; } = 1;
+
+    public int LastMonthIndex { get; set; }
+
+    public long EnteredTick { get; set; }
+
+    public int Score { get; set; }
+
+    public int Quality { get; set; }
+
+    public long PrizeGold { get; set; }
+
+    public int Rank { get; set; }
+
+    public int RivalCount { get; set; }
+
+    public bool Won { get; set; }
+}
+
+/// <summary>剧情存档：节点下标与最近一次选择一并恢复；只有已上架的剧情才写入。</summary>
+public sealed class DevStorySave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public bool Resolved { get; set; }
+
+    public int NodeIndex { get; set; }
+
+    public int ChoiceIndex { get; set; } = -1;
 }
 
 /// <summary>投资存档：只写已入股的条目，份额与结清月份按运行时恢复。</summary>

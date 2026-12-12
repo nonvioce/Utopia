@@ -73,6 +73,8 @@ public sealed class DevSimulation : ISimulation
     private readonly Dictionary<int, int> _placeStateIds = new();
     private readonly Dictionary<int, int> _investmentStateIds = new();
     private readonly Dictionary<int, int> _tourStateIds = new();
+    private readonly Dictionary<int, int> _contestStateIds = new();
+    private readonly Dictionary<int, int> _storyStateIds = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
     // 道具持有数按内容表句柄存；实体 id 同步维护，0 持有即销毁 ItemStack 实体。
@@ -117,6 +119,9 @@ public sealed class DevSimulation : ISimulation
         _nextVisitorSpawnTick = _tick + 240;
         InitializeRequests();
         BuildWorld(content.NewGame.Gold);
+        // 新档在构造期就把本月及更早月份上架的剧情放进世界；
+        // StoryAvailable 先入事件队列，等 SimHost 绑定后统一消费。
+        ActivateDueStories(announce: true);
     }
 
     /// <summary>按内容表重建委托运行时；开局可接的进入 Available，其余先 Hidden。</summary>
@@ -221,6 +226,22 @@ public sealed class DevSimulation : ISimulation
         && _world.TryGet(new EntityId(tourEntity), out TourState tour)
             ? tour
             : default;
+
+    /// <summary>评鉴状态；没有状态实体时按未开放处理。</summary>
+    internal ContestState ContestStateOf(int contestHandle) =>
+        _contestStateIds.TryGetValue(contestHandle, out int contestEntity)
+        && _world.TryGet(new EntityId(contestEntity), out ContestState contest)
+            ? contest
+            : default;
+
+    /// <summary>剧情进度；没有状态实体表示该剧情还没上架。</summary>
+    internal StoryState StoryStateOf(int storyHandle) =>
+        _storyStateIds.TryGetValue(storyHandle, out int storyEntity)
+        && _world.TryGet(new EntityId(storyEntity), out StoryState story)
+            ? story
+            : default;
+
+    internal bool HasStoryState(int storyHandle) => _storyStateIds.ContainsKey(storyHandle);
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
@@ -412,6 +433,15 @@ public sealed class DevSimulation : ISimulation
 
             case ExecuteTour tour:
                 return ExecuteTourNow(tour);
+
+            case EnterContest enter:
+                return EnterContestNow(enter);
+
+            case SubmitContest submit:
+                return SubmitContestNow(submit);
+
+            case ChooseStory story:
+                return ChooseStoryNow(story);
 
             case PlaceBuilding place:
                 return PlaceBuildingNow(place.BuildingId, place.X, place.Y);
@@ -674,6 +704,15 @@ public sealed class DevSimulation : ISimulation
 
             case ExecuteTour tour:
                 return ValidateExecuteTour(tour);
+
+            case EnterContest enter:
+                return ValidateEnterContest(enter);
+
+            case SubmitContest submit:
+                return ValidateSubmitContest(submit);
+
+            case ChooseStory story:
+                return ValidateChooseStory(story);
 
             case PlaceBuilding place:
                 return ValidatePlaceBuilding(place.BuildingId, place.X, place.Y);
@@ -1847,6 +1886,424 @@ public sealed class DevSimulation : ISimulation
         return seed == 0 ? 1UL : seed;
     }
 
+    /// <summary>FNV-1a：评鉴玩家/对手随机量共用，输入是 UTF-8 文本，跨平台结果一致。</summary>
+    internal static uint Fnv1a(string text)
+    {
+        uint hash = 2166136261u;
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            hash ^= bytes[i];
+            hash *= 16777619u;
+        }
+
+        return hash;
+    }
+
+    /// <summary>报名：只允许在 Phase = Open 时扣费；已报名/已评都按未开放处理。</summary>
+    private CommandResult ValidateEnterContest(EnterContest enter)
+    {
+        if (!_content.Contests.TryGet(enter.ContestId, out ContestDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        ContestState state = ContestStateOf(handle);
+        if (state.Phase != ContestPhase.Open)
+        {
+            return CommandResult.Fail(CommandError.ContestNotOpen);
+        }
+
+        if (_gold < def.EntryFee)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, def.EntryFee - _gold);
+        }
+
+        return CommandResult.Ok(-def.EntryFee);
+    }
+
+    private CommandResult EnterContestNow(EnterContest enter)
+    {
+        if (!_content.Contests.TryGet(enter.ContestId, out ContestDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        ContestState state = ContestStateOf(handle);
+        int monthIndex = (int)_calendar.MonthIndex(_tick);
+        SetContestState(handle, new ContestState
+        {
+            ContestHandle = handle,
+            Phase = ContestPhase.Entered,
+            LastMonthIndex = monthIndex,
+            EnteredTick = _tick,
+            Score = state.Score,
+            Quality = state.Quality,
+            PrizeGold = state.PrizeGold,
+            Rank = state.Rank,
+            RivalCount = state.RivalCount,
+            Won = state.Won,
+        });
+        SetGold(_gold - def.EntryFee);
+        Emit(new ContestEntered(_tick, ++_seq, handle, def.EntryFee));
+        return CommandResult.Ok(-def.EntryFee);
+    }
+
+    /// <summary>提交：内容 → 已评 → 未报名 → 库存，与契约失败码一一对应。</summary>
+    private CommandResult ValidateSubmitContest(SubmitContest submit)
+    {
+        if (!_content.Contests.TryGet(submit.ContestId, out ContestDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        ContestState state = ContestStateOf(handle);
+        if (state.Phase == ContestPhase.Judged)
+        {
+            return CommandResult.Fail(CommandError.AlreadyJudged);
+        }
+
+        if (state.Phase != ContestPhase.Entered)
+        {
+            return CommandResult.Fail(CommandError.NotEntered);
+        }
+
+        int required = Math.Max(0, def.RequiredUnits);
+        int stock = StockOf(def.Crop);
+        if (stock < required)
+        {
+            return CommandResult.Fail(CommandError.NotEnoughProduce, required - stock);
+        }
+
+        return CommandResult.Ok();
+    }
+
+    private CommandResult SubmitContestNow(SubmitContest submit)
+    {
+        if (!_content.Contests.TryGet(submit.ContestId, out ContestDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        ContestState state = ContestStateOf(handle);
+        int required = Math.Max(0, def.RequiredUnits);
+        int quality = Math.Max(0, QualityOf(def.Crop));
+        int monthIndex = (int)_calendar.MonthIndex(_tick);
+        int score = ContestPlayerScore(def, quality, monthIndex);
+        int rivalCount = _rules.ContestRivalCount(def);
+        int rank = _rules.Contests.RankOf(handle, monthIndex, score);
+        long prize = ContestPrize(def, score, rank);
+        bool won = rank == 1 && score >= def.MinScore;
+
+        // 提交即从仓库取货：dev 每作物一摞，数量与品质在扣除前一次取出。
+        AddToBarn(def.Crop, -required);
+        int monthNow = (int)_calendar.MonthIndex(_tick);
+        SetContestState(handle, new ContestState
+        {
+            ContestHandle = handle,
+            Phase = ContestPhase.Judged,
+            LastMonthIndex = monthNow,
+            EnteredTick = state.EnteredTick,
+            Score = score,
+            Quality = quality,
+            PrizeGold = prize,
+            Rank = rank,
+            RivalCount = rivalCount,
+            Won = state.Won || won,
+        });
+
+        SetGold(_gold + prize);
+        int entity = _contestStateIds.TryGetValue(handle, out int stateEntity) ? stateEntity : 0;
+        Emit(new ContestJudged(
+            _tick,
+            ++_seq,
+            handle,
+            score,
+            quality,
+            rank,
+            prize,
+            rivalCount,
+            won));
+        return CommandResult.Ok(prize, new EntityId(entity), rank);
+    }
+
+    /// <summary>
+    /// 玩家得分：口味基数 + 作品基础分，乘品质加成，再加确定性随机量。
+    /// 随机量上限来自 <see cref="ContestTuning"/>，种子只用「赛事 id + 月序号」。
+    /// </summary>
+    private int ContestPlayerScore(ContestDef def, int quality, int monthIndex)
+    {
+        ContestTuning tuning = _content.Tuning.Contest;
+        int tasteBase = ContestTasteBase(def);
+        long baseScore = Math.Max(0, tasteBase)
+            + (long)Math.Max(0, def.ScorePerUnit) * Math.Max(0, def.RequiredUnits);
+        int qualityBp = 10000 + Math.Max(0, quality) * Math.Max(0, def.QualityBonusBp);
+        baseScore = baseScore * qualityBp / 10000;
+
+        bool element = def.Type is >= ContestType.Element0 and <= ContestType.Element7;
+        int cap = Math.Max(0, element ? tuning.PlayerRandomElement : tuning.PlayerRandomTaste);
+        uint seed = Fnv1a(def.Id + ":" + monthIndex + ":player");
+        int random = cap > 0 ? (int)(seed % (uint)(cap + 1)) : 0;
+        long score = baseScore + random;
+        return (int)Math.Clamp(score, 0, int.MaxValue);
+    }
+
+    /// <summary>按计分维度取口味基数；元素型需要 8 维表，dev 内容不启用，按 0 计。</summary>
+    private int ContestTasteBase(ContestDef def)
+    {
+        if (!_content.Crops.TryGet(def.Crop, out CropDef crop, out _) || crop is null)
+        {
+            return 0;
+        }
+
+        IReadOnlyList<int> taste = crop.Taste;
+        int sum = 0;
+        for (int i = 0; i < Math.Min(4, taste.Count); i++)
+        {
+            sum += Math.Max(0, Math.Min(_content.Tuning.Contest.TasteClamp, taste[i]));
+        }
+
+        return def.Type switch
+        {
+            ContestType.TasteSum or ContestType.TasteSumAlt => sum,
+            ContestType.Taste0 => TasteAt(taste, 0),
+            ContestType.Taste1 => TasteAt(taste, 1),
+            ContestType.Taste2 => TasteAt(taste, 2),
+            ContestType.Taste3 => TasteAt(taste, 3),
+            _ => 0,
+        };
+    }
+
+    private int TasteAt(IReadOnlyList<int> taste, int index) =>
+        index < taste.Count
+            ? Math.Max(0, Math.Min(_content.Tuning.Contest.TasteClamp, taste[index]))
+            : 0;
+
+    /// <summary>奖金：低于获奖线为 0，否则按名次取对应比例。</summary>
+    private long ContestPrize(ContestDef def, int score, int rank)
+    {
+        if (score < def.MinScore)
+        {
+            return 0;
+        }
+
+        ContestTuning tuning = _content.Tuning.Contest;
+        int bp = rank switch
+        {
+            1 => tuning.PrizeRank1Bp,
+            2 => def.SecondPrizeBp,
+            3 => def.ThirdPrizeBp,
+            _ => tuning.PrizeOtherBp,
+        };
+        return Math.Max(0, def.PrizeGold) * Math.Max(0, bp) / 10000;
+    }
+
+    private void SetContestState(int handle, ContestState state)
+    {
+        if (_contestStateIds.TryGetValue(handle, out int entity))
+        {
+            _world.Set(entity, state);
+        }
+    }
+
+    /// <summary>跨月把本月赛事重置为 Open（保留夺冠记录），并逐场广播开放事件。</summary>
+    private void AdvanceContests()
+    {
+        int monthIndex = (int)_calendar.MonthIndex(_tick);
+        for (int handle = 0; handle < _content.Contests.Count; handle++)
+        {
+            ContestState state = ContestStateOf(handle);
+            if (state.LastMonthIndex >= monthIndex)
+            {
+                continue;
+            }
+
+            SetContestState(handle, new ContestState
+            {
+                ContestHandle = handle,
+                Phase = ContestPhase.Open,
+                LastMonthIndex = monthIndex,
+                EnteredTick = 0,
+                Score = 0,
+                Quality = 0,
+                PrizeGold = 0,
+                Rank = 0,
+                RivalCount = 0,
+                Won = state.Won,
+            });
+            Emit(new ContestOpened(_tick, ++_seq, handle));
+        }
+    }
+
+    private CommandResult ValidateChooseStory(ChooseStory choose)
+    {
+        if (!_content.Stories.TryGet(choose.StoryId, out StoryDef definition, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!_storyStateIds.TryGetValue(handle, out int entity)
+            || !_world.TryGet(new EntityId(entity), out StoryState state))
+        {
+            return CommandResult.Fail(CommandError.StoryNotAvailable);
+        }
+
+        if (state.Resolved)
+        {
+            return CommandResult.Fail(CommandError.StoryResolved);
+        }
+
+        IReadOnlyList<StoryChoiceDef> choices = ChoicesOf(definition, state.NodeIndex);
+        return choose.ChoiceIndex < 0 || choose.ChoiceIndex >= choices.Count
+            ? CommandResult.Fail(CommandError.InvalidChoice)
+            : CommandResult.Ok();
+    }
+
+    /// <summary>
+    /// 在剧情当前节点选择：应用金币（不足时截断）、赠礼与全田浇水，
+    /// 按 Next 跳到分支节点或结束；节点下标口径与 <see cref="StoryState"/> 一致。
+    /// </summary>
+    private CommandResult ChooseStoryNow(ChooseStory choose)
+    {
+        _content.Stories.TryGet(choose.StoryId, out StoryDef definition, out int handle);
+        _storyStateIds.TryGetValue(handle, out int entity);
+        _world.TryGet(new EntityId(entity), out StoryState state);
+        IReadOnlyList<StoryChoiceDef> choices = ChoicesOf(definition, state.NodeIndex);
+        StoryChoiceDef choice = choices[choose.ChoiceIndex];
+
+        long goldDelta = choice.GoldDelta;
+        if (goldDelta < 0)
+        {
+            goldDelta = -Math.Min(_gold, -goldDelta);
+        }
+
+        if (goldDelta != 0)
+        {
+            SetGold(_gold + goldDelta);
+        }
+
+        int giftHandle = -1;
+        int giftUnits = 0;
+        if (!string.IsNullOrEmpty(choice.GiftCrop)
+            && choice.GiftUnits > 0
+            && _content.Crops.TryGetHandle(choice.GiftCrop, out giftHandle))
+        {
+            giftUnits = choice.GiftUnits;
+            AddToBarn(choice.GiftCrop, giftUnits, quality: 0);
+            // 赠礼既可能是作物（crop）也可能是蛋奶等产物（product）；各自只登记命中的一条。
+            RegisterBibleFor("crop", choice.GiftCrop);
+            RegisterBibleFor("product", choice.GiftCrop);
+        }
+
+        int wateredPlots = choice.WaterAll ? WaterAllCrops() : 0;
+        Emit(new StoryChoiceMade(
+            _tick,
+            ++_seq,
+            handle,
+            state.NodeIndex,
+            choose.ChoiceIndex,
+            new RewardSummary(goldDelta, giftHandle, giftUnits, wateredPlots)));
+
+        bool resolved = string.IsNullOrEmpty(choice.Next);
+        int nextNode = state.NodeIndex;
+        if (!resolved)
+        {
+            int nodeIndex = FindStoryNode(definition, choice.Next);
+            if (nodeIndex < 0)
+            {
+                resolved = true;
+            }
+            else
+            {
+                nextNode = nodeIndex + 1;
+            }
+        }
+
+        state.NodeIndex = nextNode;
+        state.ChoiceIndex = choose.ChoiceIndex;
+        state.Resolved = resolved;
+        _world.Set(entity, state);
+
+        if (resolved)
+        {
+            Emit(new StoryResolved(_tick, ++_seq, handle));
+        }
+
+        return CommandResult.Ok(goldDelta: goldDelta, amount: resolved ? 1 : 0);
+    }
+
+    private static IReadOnlyList<StoryChoiceDef> ChoicesOf(StoryDef definition, int nodeIndex)
+    {
+        if (nodeIndex <= 0)
+        {
+            return definition.Choices;
+        }
+
+        int index = nodeIndex - 1;
+        return index < definition.Nodes.Count
+            ? definition.Nodes[index].Choices
+            : Array.Empty<StoryChoiceDef>();
+    }
+
+    private static int FindStoryNode(StoryDef definition, string nodeId)
+    {
+        for (int i = 0; i < definition.Nodes.Count; i++)
+        {
+            if (string.Equals(definition.Nodes[i].Id, nodeId, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>给全田作物补满水并清掉干旱/涝害计数；返回受影响地块数。</summary>
+    private int WaterAllCrops()
+    {
+        int watered = 0;
+        foreach (EntityId entity in _world.EntitiesWith<Crop>())
+        {
+            Crop crop = _world.Get<Crop>(entity);
+            crop.Water = _content.Constants.WaterMax;
+            crop.DryTicks = 0;
+            crop.FloodTicks = 0;
+            crop.WateredFromTick = _tick;
+            crop.WateredUntilTick = _tick + _content.Constants.WaterWindowTicks;
+            _world.Set(entity, crop);
+            watered++;
+        }
+
+        return watered;
+    }
+
+    /// <summary>把到达出现月份的剧情放进世界；读档恢复时不重播事件。</summary>
+    private void ActivateDueStories(bool announce)
+    {
+        int monthIndex = (int)_calendar.MonthIndex(_tick);
+        for (int handle = 0; handle < _content.Stories.Count; handle++)
+        {
+            if (_storyStateIds.ContainsKey(handle) || _content.Stories[handle].Month > monthIndex)
+            {
+                continue;
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, new StoryState
+            {
+                StoryHandle = handle,
+                Resolved = false,
+                NodeIndex = 0,
+                ChoiceIndex = -1,
+            });
+            _storyStateIds[handle] = entity;
+            if (announce)
+            {
+                Emit(new StoryAvailable(_tick, ++_seq, handle));
+            }
+        }
+    }
+
     /// <summary>自动刷新：跨过 NextRefreshTick 时重掷一次，不扣费。</summary>
     private void AdvanceSkillShop()
     {
@@ -2311,6 +2768,41 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        for (int handle = 0; handle < _content.Contests.Count; handle++)
+        {
+            ContestState state = ContestStateOf(handle);
+            body.Contests.Add(new DevContestSave
+            {
+                Id = _content.Contests[handle].Id,
+                Phase = (int)state.Phase,
+                LastMonthIndex = state.LastMonthIndex,
+                EnteredTick = state.EnteredTick,
+                Score = state.Score,
+                Quality = state.Quality,
+                PrizeGold = state.PrizeGold,
+                Rank = state.Rank,
+                RivalCount = state.RivalCount,
+                Won = state.Won,
+            });
+        }
+
+        for (int handle = 0; handle < _content.Stories.Count; handle++)
+        {
+            if (!_storyStateIds.TryGetValue(handle, out int storyEntity)
+                || !_world.TryGet(new EntityId(storyEntity), out StoryState story))
+            {
+                continue;
+            }
+
+            body.Stories.Add(new DevStorySave
+            {
+                Id = _content.Stories[handle].Id,
+                Resolved = story.Resolved,
+                NodeIndex = story.NodeIndex,
+                ChoiceIndex = story.ChoiceIndex,
+            });
+        }
+
         SkillShopState shop = ShopStateTyped;
         body.SkillShop = new DevSkillShopSave
         {
@@ -2425,6 +2917,8 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<PlaceState>();
         DestroyAll<InvestmentState>();
         DestroyAll<TourState>();
+        DestroyAll<ContestState>();
+        DestroyAll<StoryState>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -2442,6 +2936,8 @@ public sealed class DevSimulation : ISimulation
         _placeStateIds.Clear();
         _investmentStateIds.Clear();
         _tourStateIds.Clear();
+        _contestStateIds.Clear();
+        _storyStateIds.Clear();
 
         BuildBibles();
         // 土地状态先重建，再按存档恢复；已购土地要在恢复 Plots 之前回到 _plotIdByCell。
@@ -2523,6 +3019,53 @@ public sealed class DevSimulation : ISimulation
                 LastExecMonth = save.LastExecMonth,
             });
         }
+
+        foreach (DevContestSave save in body.Contests ?? new List<DevContestSave>())
+        {
+            if (!_content.Contests.TryGetHandle(save.Id, out int contestHandle)
+                || !_contestStateIds.TryGetValue(contestHandle, out int contestEntity))
+            {
+                continue;
+            }
+
+            _world.Set(contestEntity, new ContestState
+            {
+                ContestHandle = contestHandle,
+                Phase = save.Phase is >= (int)ContestPhase.Open and <= (int)ContestPhase.Judged
+                    ? (ContestPhase)save.Phase
+                    : ContestPhase.Open,
+                LastMonthIndex = save.LastMonthIndex,
+                EnteredTick = Math.Max(0, save.EnteredTick),
+                Score = Math.Max(0, save.Score),
+                Quality = Math.Max(0, save.Quality),
+                PrizeGold = Math.Max(0, save.PrizeGold),
+                Rank = Math.Max(0, save.Rank),
+                RivalCount = Math.Max(0, save.RivalCount),
+                Won = save.Won,
+            });
+        }
+
+        foreach (DevStorySave save in body.Stories ?? new List<DevStorySave>())
+        {
+            if (!_content.Stories.TryGetHandle(save.Id, out int storyHandle))
+            {
+                continue;
+            }
+
+            int nodeIndex = Math.Max(0, Math.Min(save.NodeIndex, _content.Stories[storyHandle].Nodes.Count));
+            int storyEntity = _world.Create();
+            _world.Add(storyEntity, new StoryState
+            {
+                StoryHandle = storyHandle,
+                Resolved = save.Resolved,
+                NodeIndex = nodeIndex,
+                ChoiceIndex = Math.Max(-1, save.ChoiceIndex),
+            });
+            _storyStateIds[storyHandle] = storyEntity;
+        }
+
+        // 旧档没有 Stories 字段：按当前月份补上已到期的剧情，不重播上架事件。
+        ActivateDueStories(announce: false);
 
         foreach (DevBibleSave save in body.Bibles ?? new List<DevBibleSave>())
         {
@@ -3077,6 +3620,53 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        foreach (DevContestSave contest in body.Contests ?? new List<DevContestSave>())
+        {
+            if (!_content.Contests.TryGetHandle(contest.Id, out _))
+            {
+                message = "存档评鉴 " + contest.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (contest.Phase is < (int)ContestPhase.Hidden or > (int)ContestPhase.Judged
+                || contest.LastMonthIndex < 0
+                || contest.EnteredTick < 0
+                || contest.Score < 0
+                || contest.Quality < 0
+                || contest.PrizeGold < 0
+                || contest.Rank < 0
+                || contest.RivalCount < 0)
+            {
+                message = "存档评鉴 " + contest.Id + " 的阶段或计分字段不合法。";
+                return SaveError.Malformed;
+            }
+
+            if (contest.Phase == (int)ContestPhase.Judged && contest.Rank <= 0)
+            {
+                message = "存档评鉴 " + contest.Id + " 已评但名次为 0。";
+                return SaveError.Malformed;
+            }
+        }
+
+        foreach (DevStorySave story in body.Stories ?? new List<DevStorySave>())
+        {
+            if (!_content.Stories.TryGetHandle(story.Id, out int storyHandle))
+            {
+                message = "存档剧情 " + story.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            int nodeCount = _content.Stories[storyHandle].Nodes.Count;
+            if (story.NodeIndex < 0
+                || story.NodeIndex > nodeCount
+                || story.ChoiceIndex < -1
+                || (story.Resolved && story.ChoiceIndex < 0))
+            {
+                message = "存档剧情 " + story.Id + " 的节点或选项下标不合法。";
+                return SaveError.Malformed;
+            }
+        }
+
         for (int i = 0; i < body.Tiles.Count; i++)
         {
             if (body.Tiles[i].Kind is < 0 or > 3)
@@ -3465,6 +4055,9 @@ public sealed class DevSimulation : ISimulation
         _placeStateIds.Clear();
         _investmentStateIds.Clear();
         _tourStateIds.Clear();
+        _contestStateIds.Clear();
+        // 剧情没有「未上架」状态实体：存在即已上架，读档时按 DevStorySave 重建。
+        _storyStateIds.Clear();
         for (int handle = 0; handle < _content.Licenses.Count; handle++)
         {
             int entity = _world.Create();
@@ -3523,6 +4116,27 @@ public sealed class DevSimulation : ISimulation
                 LastExecMonth = -1,
             });
             _tourStateIds[handle] = entity;
+        }
+
+        // 新档本月赛事全部开放；读档时由 DevContestSave 覆盖本月进度。
+        int monthIndex = (int)_calendar.MonthIndex(_tick);
+        for (int handle = 0; handle < _content.Contests.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new ContestState
+            {
+                ContestHandle = handle,
+                Phase = ContestPhase.Open,
+                LastMonthIndex = monthIndex,
+                EnteredTick = 0,
+                Score = 0,
+                Quality = 0,
+                PrizeGold = 0,
+                Rank = 0,
+                RivalCount = 0,
+                Won = false,
+            });
+            _contestStateIds[handle] = entity;
         }
     }
 
@@ -3657,18 +4271,20 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildInventory()
     {
-        (string Id, int Units)[] stock =
+        // 鸡蛋给 2 级品质：评鉴的品质加成与「高品质优先」取货在 smoke 里可观察；
+        // 其余摞保持 0 级，避免影响组合/加工的品质透传断言。
+        (string Id, int Units, int Quality)[] stock =
         {
-            ("carrot", 12),
-            ("corn", 8),
-            ("pumpkin", 3),
-            ("tomato", 6),
-            ("egg", 4),
-            ("milk", 2),
-            ("flour", 1),
+            ("carrot", 12, 0),
+            ("corn", 8, 0),
+            ("pumpkin", 3, 0),
+            ("tomato", 6, 0),
+            ("egg", 4, 2),
+            ("milk", 2, 0),
+            ("flour", 1, 0),
         };
 
-        foreach ((string id, int units) in stock)
+        foreach ((string id, int units, int quality) in stock)
         {
             if (!_content.Crops.TryGetHandle(id, out int cropHandle))
             {
@@ -3680,7 +4296,7 @@ public sealed class DevSimulation : ISimulation
             {
                 CropHandle = cropHandle,
                 Units = units,
-                Quality = 0,
+                Quality = quality,
                 PriceBonus = 0,
             });
             _barn[id] = units;
@@ -3883,6 +4499,8 @@ public sealed class DevSimulation : ISimulation
         if (_tick % Calendar.TicksPerMonth == 0)
         {
             RefreshRequestAvailability();
+            AdvanceContests();
+            ActivateDueStories(announce: true);
         }
     }
 

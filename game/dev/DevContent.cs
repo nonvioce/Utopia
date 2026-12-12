@@ -76,12 +76,12 @@ public sealed class DevContent : IContent
         Requests = new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
         Customers = Empty<CustomerDef>();
         Rivals = Empty<RivalDef>();
-        Contests = Empty<ContestDef>();
+        Contests = new DevContentTable<ContestDef>(BuildContests(), c => c.Id);
         RankingFarms = Empty<RankingFarmDef>();
         RankingCrops = Empty<RankingCropDef>();
         Pests = Empty<PestDef>();
         Events = Empty<EventDef>();
-        Stories = Empty<StoryDef>();
+        Stories = new DevContentTable<StoryDef>(BuildStories(), s => s.Id);
         DelayedEvents = Empty<DelayedEventDef>();
         EventLogs = new DevContentTable<EventLogDef>(BuildEventLogs(), d => d.Id);
         Bibles = new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
@@ -354,14 +354,15 @@ public sealed class DevContent : IContent
 
     private static IEnumerable<CropDef> BuildCrops()
     {
-        yield return Crop("carrot", "胡萝卜", 1, 5, 30, 8);
-        yield return Crop("corn", "玉米", 2, 7, 55, 14);
-        yield return Crop("pumpkin", "南瓜", 3, 8, 80, 18);
-        yield return Crop("tomato", "番茄", 0, 6, 40, 10);
+        // 四维口味（鲜味、食感、香气、外观）只服务评鉴计分，不参与生长或售价。
+        yield return Crop("carrot", "胡萝卜", 1, 5, 30, 8, new[] { 12, 8, 6, 10 });
+        yield return Crop("corn", "玉米", 2, 7, 55, 14, new[] { 9, 11, 7, 6 });
+        yield return Crop("pumpkin", "南瓜", 3, 8, 80, 18, new[] { 14, 9, 11, 16 });
+        yield return Crop("tomato", "番茄", 0, 6, 40, 10, new[] { 10, 8, 7, 13 });
         // 第 29 批：草莓只由「草莓执照」放开，用来验证 CropLocked → 购买执照后变可种。
-        yield return Crop("strawberry", "草莓", 0, 9, 95, 22);
+        yield return Crop("strawberry", "草莓", 0, 9, 95, 22, new[] { 20, 15, 13, 22 });
         // 产物也走作物表（契约里 AnimalProduced / FactoryJobCompleted 用 CropHandle）。
-        yield return Product("egg", "鸡蛋", 0, 0, 12);
+        yield return Product("egg", "鸡蛋", 0, 0, 12, new[] { 7, 5, 4, 6 });
         yield return Product("milk", "牛奶", 0, 1, 20);
         yield return Product("flour", "面粉", 1, 0, 35);
         yield return Product("stew", "炖菜", 1, 2, 130);
@@ -370,7 +371,14 @@ public sealed class DevContent : IContent
         yield return Product("stone", "石料", 0, 0, 15);
     }
 
-    private static CropDef Crop(string id, string name, int row, int yield, long price, long seed)
+    private static CropDef Crop(
+        string id,
+        string name,
+        int row,
+        int yield,
+        long price,
+        long seed,
+        IReadOnlyList<int> taste = null)
     {
         return new CropDef
         {
@@ -386,13 +394,20 @@ public sealed class DevContent : IContent
             WaterRangeMax = 90,
             Workload = new[] { 40, 40, 40, 40 },
             Seasons = Array.Empty<int>(),
+            Taste = taste ?? Array.Empty<int>(),
             SpriteSheet = "res://assets/crops/crops.png",
             SpriteRow = row,
             StageFrames = new[] { 1, 2, 3, 4, 5 },
         };
     }
 
-    private static CropDef Product(string id, string name, int row, int column, long price)
+    private static CropDef Product(
+        string id,
+        string name,
+        int row,
+        int column,
+        long price,
+        IReadOnlyList<int> taste = null)
     {
         return new CropDef
         {
@@ -408,6 +423,7 @@ public sealed class DevContent : IContent
             WaterRangeMax = 100,
             Workload = Array.Empty<int>(),
             Seasons = Array.Empty<int>(),
+            Taste = taste ?? Array.Empty<int>(),
             SpriteSheet = "res://assets/ui/icons.png",
             SpriteRow = row,
             StageFrames = new[] { column },
@@ -599,6 +615,148 @@ public sealed class DevContent : IContent
                 new TourDropDef(60, "compost"),
                 new TourDropDef(100, "grow_spray"),
             },
+        };
+    }
+
+    /// <summary>
+    /// 2 条剧情：丰收节邀请（开局可用，两个分支节点）与远方的信（第 1 个月后上架）。
+    /// 金币、赠礼与浇水数值只服务联调，不代表正式平衡。
+    /// </summary>
+    private static IEnumerable<StoryDef> BuildStories()
+    {
+        yield return new StoryDef
+        {
+            Id = "festival_invite",
+            Title = "丰收节邀请",
+            Month = 0,
+            Body = "村长托人带来口信：丰收节要办了，集市缺一个懂农活的人帮忙。",
+            Choices = new[]
+            {
+                new StoryChoiceDef
+                {
+                    Id = "go_market",
+                    Label = "去集市帮忙",
+                    Next = "market_help",
+                },
+                new StoryChoiceDef
+                {
+                    Id = "stay_farm",
+                    Label = "留在农场干活",
+                    GoldDelta = 30,
+                    WaterAll = true,
+                },
+            },
+            Nodes = new[]
+            {
+                new StoryNodeDef(
+                    "market_help",
+                    "你在集市上忙到傍晚，摊主们凑了一份谢礼。",
+                    new[]
+                    {
+                        new StoryChoiceDef
+                        {
+                            Id = "take_gift",
+                            Label = "收下谢礼",
+                            GoldDelta = 120,
+                            GiftCrop = "carrot",
+                            GiftUnits = 2,
+                        },
+                        new StoryChoiceDef
+                        {
+                            Id = "give_village",
+                            Label = "把谢礼捐给村里",
+                            GoldDelta = -100,
+                            WaterAll = true,
+                        },
+                    }),
+            },
+        };
+        yield return new StoryDef
+        {
+            Id = "star_letter",
+            Title = "远方的信",
+            Month = 1,
+            Body = "第二个月，一封来自远方的信落在了农场的信箱里。",
+            Choices = new[]
+            {
+                new StoryChoiceDef
+                {
+                    Id = "read_letter",
+                    Label = "读完来信",
+                    GoldDelta = 40,
+                    GiftCrop = "egg",
+                    GiftUnits = 2,
+                },
+            },
+        };
+    }
+
+    /// <summary>
+    /// 3 场评鉴：两场蛋类（一胜一负）、一场草莓（库存不足）。
+    /// 作物与数量由内容表固定，表现层只展示；数值只服务联调，不代表正式平衡。
+    /// </summary>
+    private static IEnumerable<ContestDef> BuildContests()
+    {
+        yield return new ContestDef
+        {
+            Id = "egg_show",
+            Name = "鲜蛋品鉴",
+            Crop = "egg",
+            RequiredUnits = 2,
+            EntryFee = 20,
+            ScorePerUnit = 25,
+            QualityBonusBp = 2000,
+            MinScore = 60,
+            PrizeGold = 220,
+            SecondPrizeBp = 6000,
+            ThirdPrizeBp = 3000,
+            // 鸡蛋原价 12：25% 加价 = 3 金，便于 smoke 直接断言金额。
+            PriceBonusPercent = 25,
+            PopularBonusPercent = 3,
+            Type = ContestType.TasteSum,
+            RivalCount = 2,
+            RivalBaseScore = 40,
+            RivalSpread = 8,
+        };
+        yield return new ContestDef
+        {
+            Id = "egg_expo",
+            Name = "蛋品博览会",
+            Crop = "egg",
+            RequiredUnits = 2,
+            EntryFee = 15,
+            ScorePerUnit = 20,
+            QualityBonusBp = 1000,
+            MinScore = 80,
+            PrizeGold = 160,
+            SecondPrizeBp = 5000,
+            ThirdPrizeBp = 2000,
+            PriceBonusPercent = 2,
+            PopularBonusPercent = 2,
+            Type = ContestType.TasteSum,
+            RivalCount = 3,
+            RivalBaseScore = 300,
+            RivalSpread = 20,
+        };
+        yield return new ContestDef
+        {
+            Id = "berry_show",
+            Name = "草莓品鉴会",
+            Crop = "strawberry",
+            RequiredUnits = 2,
+            EntryFee = 10,
+            ScorePerUnit = 30,
+            QualityBonusBp = 0,
+            MinScore = 80,
+            PrizeGold = 180,
+            SecondPrizeBp = 6000,
+            ThirdPrizeBp = 3000,
+            PriceBonusPercent = 3,
+            PopularBonusPercent = 2,
+            Type = ContestType.TasteSum,
+            RivalCount = 1,
+            RivalBaseScore = 90,
+            RivalSpread = 5,
         };
     }
 
