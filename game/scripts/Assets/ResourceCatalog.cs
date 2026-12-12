@@ -32,7 +32,9 @@ public sealed class ResourceCatalog
         Crops = Load("res://assets/crops/crops.png");
         Crops2 = Load("res://assets/crops/crops2.png");
         Tree = Load("res://assets/decor/tree_small.png");
+        Rock = Load("res://assets/decor/rock.png");
         Flowers = Load("res://assets/decor/flowers.png");
+        Minecart = Load("res://assets/vehicles/minecart.png");
         Barn = Load("res://assets/buildings/barn.png");
         House = Load("res://assets/buildings/house.png");
         House2 = Load("res://assets/buildings/house2.png");
@@ -75,7 +77,11 @@ public sealed class ResourceCatalog
 
     public Texture2D Tree { get; }
 
+    public Texture2D Rock { get; }
+
     public Texture2D Flowers { get; }
+
+    public Texture2D Minecart { get; }
 
     public Texture2D Barn { get; }
 
@@ -234,6 +240,12 @@ public sealed class ResourceCatalog
 
     // 树图集 96×64：第 1 行才是完整树冠，第 0 行是裁掉的碎片。
     public AtlasTexture TreeSprite => Region(Tree, 1, 1, 32);
+
+    /// <summary>采集点树木沿用同一棵树，世界层用更大的缩放与树干格对齐。</summary>
+    public AtlasTexture GatheringTreeSprite => TreeSprite;
+
+    /// <summary>采集点山石：Cute_Fantasy 岩石动画图集的第一帧。</summary>
+    public AtlasTexture RockSprite => Region(Rock, 0, 0, 16);
 
     public AtlasTexture FlowerSprite => Region(Flowers, 0, 0);
 
@@ -406,6 +418,17 @@ public sealed class ResourceCatalog
 
     /// <summary>动物帧内脚底到帧顶的源图像素（帧底部有留白）。</summary>
     public int AnimalBaselinePx(string id) => id == "cow" ? 27 : 24;
+
+    /// <summary>车辆图集：Cute_Fantasy 矿车图（16px 一格、每行 2 帧待机）。</summary>
+    public Texture2D VehicleSheet => Minecart;
+
+    public static Vector2I VehicleFrameSize => new(16, 16);
+
+    /// <summary>车辆帧内脚底到帧顶的源图像素。</summary>
+    public const int VehicleBaselinePx = 16;
+
+    /// <summary>车型 → 图集行；手推车用橙色货斗，马车用绿色货斗。</summary>
+    public static int VehicleIdleRow(string type) => type == "wagon" ? 4 : 2;
 
     /// <summary>工人图集（按实体顺序轮换，避免所有工人长得一样）。</summary>
     public Texture2D WorkerSheet(int index) => index % 2 == 0 ? Farmer : FarmerBuba;

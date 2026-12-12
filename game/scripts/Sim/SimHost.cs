@@ -96,6 +96,15 @@ public partial class SimHost : Node
     public delegate void CombinedEventHandler(int recipeHandle, int cropHandle, int units, int quality);
 
     [Signal]
+    public delegate void GatheredEventHandler(int nodeHandle, int cropHandle, int units, long gold);
+
+    [Signal]
+    public delegate void VehicleBoughtEventHandler(int vehicleId, int vehicleHandle);
+
+    [Signal]
+    public delegate void VehicleUpgradedEventHandler(int vehicleId, int level);
+
+    [Signal]
     public delegate void AnimalsFedEventHandler(int animalHandle, int animals, int feedUnits);
 
     [Signal]
@@ -229,6 +238,15 @@ public partial class SimHost : Node
 
     public bool TryCombine(string recipeId) =>
         Run(new Combine(recipeId));
+
+    public bool TryGather(string nodeId) =>
+        Run(new Gather(nodeId));
+
+    public bool TryBuyVehicle(string vehicleId) =>
+        Run(new BuyVehicle(vehicleId));
+
+    public bool TryUpgradeVehicle(int vehicleValue) =>
+        Run(new UpgradeVehicle(new EntityId(vehicleValue)));
 
     public bool TryFeedAnimals(string animalId) =>
         Run(new FeedAnimals(animalId));
@@ -477,6 +495,39 @@ public partial class SimHost : Node
                         "组合完成 +" + combined.Units + " " + CropName(combined.CropHandle));
                     break;
 
+                case Funfun.Sim.Events.Gathered gathered:
+                {
+                    EmitSignal(
+                        SignalName.Gathered,
+                        gathered.NodeHandle,
+                        gathered.CropHandle,
+                        gathered.Units,
+                        gathered.Gold);
+                    string suffix = gathered.Units > 0
+                        ? "+" + gathered.Units + " " + CropName(gathered.CropHandle)
+                        : "+" + gathered.Gold + " 金";
+                    EmitSignal(SignalName.Notice, "采集 " + suffix);
+                    break;
+                }
+
+                case Funfun.Sim.Events.VehicleBought vehicleBought:
+                    EmitSignal(
+                        SignalName.VehicleBought,
+                        vehicleBought.Vehicle.Value,
+                        vehicleBought.VehicleHandle);
+                    EmitSignal(SignalName.Notice, "买入 " + VehicleName(vehicleBought.VehicleHandle));
+                    break;
+
+                case Funfun.Sim.Events.VehicleUpgraded upgraded:
+                    EmitSignal(
+                        SignalName.VehicleUpgraded,
+                        upgraded.Vehicle.Value,
+                        upgraded.Level);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "升级 " + VehicleNameOf(upgraded.Vehicle) + " Lv " + upgraded.Level);
+                    break;
+
                 case Funfun.Sim.Events.AnimalsFed fed:
                     EmitSignal(SignalName.AnimalsFed, fed.AnimalHandle, fed.Animals, fed.FeedUnits);
                     EmitSignal(SignalName.Notice, "喂食 " + fed.Animals + " 头 · 消耗 "
@@ -673,6 +724,21 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Skills.Contains(skillHandle)
             ? _sim.Content.Skills[skillHandle].Name
             : "技能";
+    }
+
+    private string VehicleName(int vehicleHandle)
+    {
+        return _sim is not null && _sim.Content.Vehicles.Contains(vehicleHandle)
+            ? _sim.Content.Vehicles[vehicleHandle].Name
+            : "车辆";
+    }
+
+    /// <summary>升级事件只带实体 id；名称按实体的 VehicleHandle 回查内容表。</summary>
+    private string VehicleNameOf(EntityId entity)
+    {
+        return _sim is not null && _sim.World.TryGet(entity, out Vehicle vehicle)
+            ? VehicleName(vehicle.VehicleHandle)
+            : "车辆";
     }
 
     private string RequestName(int requestHandle)

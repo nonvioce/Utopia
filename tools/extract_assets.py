@@ -31,7 +31,11 @@ FILES = {
     "crops/crops.png": (CUTE, "Cute_Fantasy/Crops/Crops.png"),
     "crops/crops2.png": (CUTE, "Cute_Fantasy/Crops/Crops_2.png"),
     "decor/tree_small.png": (CUTE, "Cute_Fantasy/Trees/Small_Oak_Tree.png"),
+    "decor/rock.png": (CUTE,
+                       "Cute_Fantasy/Outdoor decoration/Outdoor_Decor_Animations/"
+                       "Rock_Animations/Cave_Rock_1_Anim.png"),
     "decor/flowers.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Flowers.png"),
+    "vehicles/minecart.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Minecrats.png"),
     "buildings/barn.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Barn/Barn_Base_Red.png"),
     "buildings/house.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Houses/Wood/House_1_Wood_Base_Red.png"),
     "buildings/house2.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Houses/Wood/House_2_Wood_Base_Red.png"),

@@ -66,6 +66,13 @@ public partial class SimHost
 
     public bool CanCombine(string recipeId) => Can(new Combine(recipeId));
 
+    public bool CanGather(string nodeId) => Can(new Gather(nodeId));
+
+    public bool CanBuyVehicle(string vehicleId) => Can(new BuyVehicle(vehicleId));
+
+    public bool CanUpgradeVehicle(int vehicleValue) =>
+        Can(new UpgradeVehicle(new EntityId(vehicleValue)));
+
     public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
 
     public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));

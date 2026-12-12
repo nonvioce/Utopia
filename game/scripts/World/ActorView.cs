@@ -145,6 +145,31 @@ public partial class ActorView : Node2D
         QueueRedraw();
     }
 
+    /// <summary>
+    /// 配置一张已裁好的静态贴图（树/岩石这类单帧装饰）。不走图集帧计算，
+    /// 贴图本身可以是 AtlasTexture；脚底对齐与阴影仍由统一节点负责。
+    /// </summary>
+    public void ConfigureStatic(
+        Texture2D texture,
+        int baselinePx,
+        float scale,
+        float shadowRadiusX,
+        float shadowRadiusY)
+    {
+        _sheet = null;
+        _walkAnimated = false;
+        _idleAnimated = false;
+        _frame = 0;
+        _currentRow = 0;
+        _sprite.Texture = texture;
+        _sprite.Scale = new Vector2(scale, scale);
+        _sprite.Position = new Vector2(-texture.GetWidth() * scale * 0.5f, -baselinePx * scale);
+        _shadowRadiusX = shadowRadiusX;
+        _shadowRadiusY = shadowRadiusY;
+        UpdateShadow();
+        QueueRedraw();
+    }
+
     private void ConfigureBase(Texture2D sheet, Vector2I frameSize, int baselinePx, float scale)
     {
         _sheet = sheet;
