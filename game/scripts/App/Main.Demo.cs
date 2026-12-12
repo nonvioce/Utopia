@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -270,6 +270,23 @@ public partial class Main
 
                 _hud.SetLoadEnabled(_saveService.HasSave());
                 _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                return;
+
+            case "craft":
+                // 加工/组合：打开建造 tab，加工配方与组合配方两段同帧可见；
+                // 点第一条可用加工配方，截图里能同时看到开工后的按钮禁用与配方明细。
+                AdvanceToDaytime(sim);
+                _hud.OpenBuilds();
+                for (int handle = 0; handle < sim.Content.FactoryRecipes.Count; handle++)
+                {
+                    string recipeId = sim.Content.FactoryRecipes[handle].Id;
+                    if (sim.Validate(new StartFactoryJob(recipeId)).IsSuccess)
+                    {
+                        _hud.PressFactoryRecipe(recipeId);
+                        break;
+                    }
+                }
+
                 return;
 
             case "building":
@@ -546,7 +563,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -930,6 +947,7 @@ public partial class Main
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader/SellAllButton");
         float panelBodyBottom = panelBody.GlobalPosition.Y + panelBody.Size.Y;
         float warehouseBottom = warehousePanel.GlobalPosition.Y + warehousePanel.Size.Y;
+        Rect2 warehouseRect = warehousePanel.GetGlobalRect();
         bool warehouseFits = warehousePanel.Size.Y > 0f && warehouseBottom <= panelBodyBottom + 0.5f;
         bool sellButtonsInside = sellAllButton.Size.Y > 0f
             && sellAllButton.GlobalPosition.Y + sellAllButton.Size.Y <= actionBarBottom + 0.5f;
@@ -1394,7 +1412,7 @@ public partial class Main
         Control buildPanel = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel");
         Control buildRowsBox = _hud.GetNode<Control>(
-            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildRows");
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildRows");
         Control buildActions = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildActions");
         Control buildScroll = _hud.GetNode<Control>(
@@ -1463,7 +1481,7 @@ public partial class Main
 
         // 土地区：行数 = LandParcels.Count，购买/清障按钮不能横向出面板。
         Control buildLandBox = _hud.GetNode<Control>(
-            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildLand");
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildLand");
         int landRowsSeen = 0;
         bool landRowsInside = true;
         foreach (Node rowNode in buildLandBox.GetChildren())
@@ -1492,6 +1510,76 @@ public partial class Main
         bool landPanelOk = landRowsSeen == _hud.LandRowCount
             && _hud.LandRowCount == sim.Content.LandParcels.Count
             && landRowsInside;
+
+        // 加工/组合配方：行数与内容表一致，每行恰好 1 个按钮且横向不出面板。
+        Control factoryRowsBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/FactoryRows");
+        Control combineRowsBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/CombineRows");
+        int factoryRowsSeen = 0;
+        bool craftRowsInside = true;
+        foreach (Node rowNode in factoryRowsBox.GetChildren())
+        {
+            if (rowNode is not Control factoryRow)
+            {
+                craftRowsInside = false;
+                continue;
+            }
+
+            factoryRowsSeen++;
+            int factoryButtons = 0;
+            foreach (Node child in factoryRow.GetChildren())
+            {
+                if (child is not Button rowButton)
+                {
+                    continue;
+                }
+
+                factoryButtons++;
+                Rect2 buttonRect = rowButton.GetGlobalRect();
+                craftRowsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                    && buttonRect.End.X <= buildRect.End.X + 0.5f;
+            }
+
+            craftRowsInside &= factoryButtons == 1;
+        }
+
+        int combineRowsSeen = 0;
+        foreach (Node rowNode in combineRowsBox.GetChildren())
+        {
+            if (rowNode is not Control combineRow)
+            {
+                craftRowsInside = false;
+                continue;
+            }
+
+            combineRowsSeen++;
+            int combineButtons = 0;
+            foreach (Node child in combineRow.GetChildren())
+            {
+                if (child is not Button rowButton)
+                {
+                    continue;
+                }
+
+                combineButtons++;
+                Rect2 buttonRect = rowButton.GetGlobalRect();
+                craftRowsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                    && buttonRect.End.X <= buildRect.End.X + 0.5f;
+            }
+
+            craftRowsInside &= combineButtons == 1;
+        }
+
+        bool craftPanelOk = factoryRowsSeen == _hud.FactoryRecipeRowCount
+            && _hud.FactoryRecipeRowCount == sim.Content.FactoryRecipes.Count
+            && combineRowsSeen == _hud.CombinationRecipeRowCount
+            && _hud.CombinationRecipeRowCount == sim.Content.CombinationRecipes.Count
+            && craftRowsInside;
 
         // 工人面板：与商店同一停靠位；雇佣行 = 模板数，在岗行 = 工人数，行内按钮不出面板。
         _hud.OpenWorkers();
@@ -1633,7 +1721,7 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
-            || !buildPanelOk || !landPanelOk || !workerPanelOk || !plotOpsFits)
+            || !buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk || !plotOpsFits)
         {
             ok = false;
         }
@@ -1666,7 +1754,13 @@ public partial class Main
             + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
             + " bottom_gap_ok=" + bottomGapOk + " camera_ok=" + cameraOk
             + " title_inside=" + titleInside + " layers_ok=" + layersOk
-            + " warehouse_fits=" + warehouseFits + " sell_buttons_inside=" + sellButtonsInside
+            + " warehouse_fits=" + warehouseFits
+            + " warehouse_rect=" + warehouseRect.Position.X.ToString("0.0") + ","
+            + warehouseRect.Position.Y.ToString("0.0") + " "
+            + warehouseRect.Size.X.ToString("0.0") + "x" + warehouseRect.Size.Y.ToString("0.0")
+            + " warehouse_bottom=" + warehouseBottom.ToString("0.0")
+            + " panel_body_bottom=" + panelBodyBottom.ToString("0.0")
+            + " sell_buttons_inside=" + sellButtonsInside
             + " menu_inside=" + menuInside + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside
             + " shop_fits=" + shopFits
@@ -1733,6 +1827,10 @@ public partial class Main
             + " land_rows=" + landRowsSeen + "/" + sim.Content.LandParcels.Count
             + " land_buttons_inside=" + landRowsInside
             + " land_ok=" + landPanelOk
+            + " craft_factory_rows=" + factoryRowsSeen + "/" + sim.Content.FactoryRecipes.Count
+            + " craft_combine_rows=" + combineRowsSeen + "/" + sim.Content.CombinationRecipes.Count
+            + " craft_buttons_inside=" + craftRowsInside
+            + " craft_ok=" + craftPanelOk
             + " worker_fits=" + workerPanelFits
             + " worker_rect=" + workerRect.Position.X.ToString("0.0") + ","
             + workerRect.Position.Y.ToString("0.0") + " "
@@ -1771,6 +1869,7 @@ public partial class Main
         sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
         sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取");
         sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
+        sample.Append("加工配方组合配方炖菜蔬菜锅慢熬小时手续费");
         sample.Append("商店购买已养价入");
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");

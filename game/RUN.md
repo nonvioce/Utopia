@@ -158,6 +158,9 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build-place.png"
 # 土地：建造面板土地区（已购置灰/待售/清障），买下第一块后地图出现新地块
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/land.png" --demo=land
 
+# 加工/组合：建造 tab 的加工配方与组合配方列表，点一条加工配方开工
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/craft.png" --demo=craft
+
 # 工人：菜单入口打开工人面板，雇 1 人、买 1 件装备并把相机定位到新工人
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/workers.png" --demo=workers
 
