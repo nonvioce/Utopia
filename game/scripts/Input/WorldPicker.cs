@@ -19,6 +19,10 @@ public partial class WorldPicker : Node
     [Signal]
     public delegate void ZoomAtEventHandler(Vector2 screenPosition, float factor);
 
+    /// <summary>右键没有拖拽时发出；用于保留「右键退出建造放置」。</summary>
+    [Signal]
+    public delegate void RightClickedEventHandler();
+
     private const float DragThreshold = 8f;
 
     private readonly Dictionary<int, Vector2> _touches = new();
@@ -28,6 +32,9 @@ public partial class WorldPicker : Node
     private bool _mousePressed;
     private bool _mouseDragging;
     private Vector2 _mouseStart;
+    private bool _rightPressed;
+    private bool _rightDragging;
+    private Vector2 _rightStart;
     private int _primaryTouch = -1;
     private Vector2 _touchStart;
     private bool _touchDragging;
@@ -76,6 +83,19 @@ public partial class WorldPicker : Node
 
                 break;
 
+            case InputEventMouseMotion motion when _rightPressed:
+                if (motion.Position.DistanceTo(_rightStart) > DragThreshold)
+                {
+                    _rightDragging = true;
+                }
+
+                if (_rightDragging)
+                {
+                    EmitSignal(SignalName.DragDelta, motion.Relative);
+                }
+
+                break;
+
             case InputEventScreenTouch touch:
                 HandleTouch(touch);
                 break;
@@ -97,6 +117,12 @@ public partial class WorldPicker : Node
         if (mouse.ButtonIndex == MouseButton.WheelDown && mouse.Pressed)
         {
             EmitSignal(SignalName.ZoomAt, mouse.Position, 0.9f);
+            return;
+        }
+
+        if (mouse.ButtonIndex == MouseButton.Right)
+        {
+            HandleRightButton(mouse);
             return;
         }
 
@@ -122,6 +148,32 @@ public partial class WorldPicker : Node
         if (!_mouseDragging)
         {
             EmitCell(mouse.Position);
+        }
+    }
+
+    /// <summary>
+    /// 右键：按住拖动平移，未拖动的点击单独发 RightClicked。
+    /// 与左键一样只在超过 DragThreshold 后才算拖拽，避免退出建造时误判。
+    /// </summary>
+    private void HandleRightButton(InputEventMouseButton mouse)
+    {
+        if (mouse.Pressed)
+        {
+            _rightPressed = true;
+            _rightDragging = false;
+            _rightStart = mouse.Position;
+            return;
+        }
+
+        if (!_rightPressed)
+        {
+            return;
+        }
+
+        _rightPressed = false;
+        if (!_rightDragging)
+        {
+            EmitSignal(SignalName.RightClicked);
         }
     }
 

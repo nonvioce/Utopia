@@ -17,6 +17,9 @@ public partial class CameraRig : Node2D
     private const float IntroDuration = 1.2f;
     private const float IntroStartScale = 0.90f;
 
+    /// <summary>WASD 平移速度（屏幕像素/秒）；按当前缩放换算成世界位移。</summary>
+    public const float KeyboardPanSpeed = 420f;
+
     private Camera2D _camera = null!;
     private Rect2 _world;
     private float _bandTop;
@@ -138,6 +141,19 @@ public partial class CameraRig : Node2D
         _camera.Position += worldDelta;
         // 拖拽停止后按这个速度衰减，形成轻微惯性；只在表现层移动相机。
         _velocity = worldDelta * InertiaCarry;
+        ClampPosition();
+    }
+
+    /// <summary>
+    /// 键盘平移：直接移动相机世界坐标，不带惯性；调用方已按缩放换算。
+    /// 只动表现层相机，不触发点击、不改任何模拟状态。
+    /// </summary>
+    public void PanWorld(Vector2 worldDelta)
+    {
+        SkipIntro();
+        StopReveal();
+        _velocity = Vector2.Zero;
+        _camera.Position += worldDelta;
         ClampPosition();
     }
 

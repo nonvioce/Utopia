@@ -142,6 +142,7 @@ public partial class Main : Node
     public override void _Process(double delta)
     {
         UpdateAutoSaveClock(delta);
+        UpdateKeyboardPan(delta);
         if (_shotFramesLeft <= 0)
         {
             return;
@@ -269,6 +270,7 @@ public partial class Main : Node
         _picker.EntityPicked += OnEntityPicked;
         _picker.DragDelta += delta => _cameraRig.Pan(delta);
         _picker.ZoomAt += (position, factor) => _cameraRig.ZoomAt(position, factor);
+        _picker.RightClicked += OnWorldRightClicked;
 
         _world.PlotSelected += OnPlotSelected;
         _world.BuildingSelected += OnBuildingSelected;
@@ -395,17 +397,53 @@ public partial class Main : Node
         _hud.ResumeNewGameRequested += OnResumeNewGameRequested;
     }
 
-    /// <summary>右键退出建造放置模式；手机端用面板里的「退出」按钮。</summary>
-    public override void _UnhandledInput(InputEvent @event)
+    /// <summary>
+    /// 右键未拖拽时退出建造放置模式；右键拖拽由 WorldPicker 转成相机平移，
+    /// 拖动过程中不会误退出。手机端仍用面板里的「退出」按钮。
+    /// </summary>
+    private void OnWorldRightClicked()
     {
-        if (@event is InputEventMouseButton mouse
-            && mouse.Pressed
-            && mouse.ButtonIndex == MouseButton.Right
-            && _world.PlacementActive)
+        if (_world.PlacementActive)
         {
             _hud.CancelBuildMode();
-            GetViewport().SetInputAsHandled();
         }
+    }
+
+    /// <summary>
+    /// 桌面 WASD 平移：只移动相机，按当前缩放换算成世界位移，不带惯性。
+    /// 不读取/修改任何模拟状态，也不影响点击拾取。
+    /// </summary>
+    private void UpdateKeyboardPan(double delta)
+    {
+        Vector2 direction = Vector2.Zero;
+        if (Godot.Input.IsPhysicalKeyPressed(Key.W))
+        {
+            direction.Y -= 1f;
+        }
+
+        if (Godot.Input.IsPhysicalKeyPressed(Key.S))
+        {
+            direction.Y += 1f;
+        }
+
+        if (Godot.Input.IsPhysicalKeyPressed(Key.A))
+        {
+            direction.X -= 1f;
+        }
+
+        if (Godot.Input.IsPhysicalKeyPressed(Key.D))
+        {
+            direction.X += 1f;
+        }
+
+        if (direction.LengthSquared() <= 0f)
+        {
+            return;
+        }
+
+        float zoom = Mathf.Max(0.01f, _cameraRig.CurrentZoom);
+        _cameraRig.PanWorld(
+            direction.Normalized() * CameraRig.KeyboardPanSpeed * (float)delta / zoom);
     }
 
     /// <summary>金币增加时补一声金币音；减少（买地/买东西）保持安静。</summary>
