@@ -215,6 +215,8 @@ public partial class Hud : Control
         _growthPanel = GetNode<GrowthPanel>("SafeMargin/VBox/InfoSlot/GrowthPanel");
         _townPanel = GetNode<TownPanel>("SafeMargin/VBox/InfoSlot/TownPanel");
         _tourPanel = GetNode<TourPanel>("SafeMargin/VBox/InfoSlot/TourPanel");
+        _contestPanel = GetNode<ContestPanel>("SafeMargin/VBox/InfoSlot/ContestPanel");
+        _storyPanel = GetNode<StoryPanel>("StoryOverlay");
         _workerButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/WorkerButton");
         _gatherButton = GetNode<Button>(
@@ -227,6 +229,10 @@ public partial class Hud : Control
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/TownButton");
         _tourButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/TourButton");
+        _contestButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/ContestButton");
+        _storyButton = GetNode<Button>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton");
 
         ApplyTheme();
         ReadySkills();
@@ -310,6 +316,18 @@ public partial class Hud : Control
         _tourPanel.TourRequested += tourId =>
             EmitSignal(SignalName.ExecuteTourRequested, tourId);
         _tourPanel.CloseRequested += CloseTours;
+        _contestButton.Pressed += OnContestMenuPressed;
+        _contestPanel.Visible = false;
+        _contestPanel.EnterRequested += contestId =>
+            EmitSignal(SignalName.EnterContestRequested, contestId);
+        _contestPanel.SubmitRequested += contestId =>
+            EmitSignal(SignalName.SubmitContestRequested, contestId);
+        _contestPanel.CloseRequested += CloseContests;
+        _storyButton.Pressed += OnStoryButtonPressed;
+        _storyPanel.ChoiceRequested += (storyId, choiceIndex) =>
+            EmitSignal(SignalName.StoryChoiceRequested, storyId, choiceIndex);
+        _storyPanel.CloseRequested += CloseStory;
+        _storyPanel.Visible = false;
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
@@ -395,6 +413,8 @@ public partial class Hud : Control
         BindGrowth(host);
         BindTown(host);
         BindTours(host);
+        BindContests(host);
+        BindStory(host);
         SetItemTarget(_selectedPlot);
         RefreshItems();
         BuildSeedGrid();
@@ -444,6 +464,12 @@ public partial class Hud : Control
         {
             _tourPanel.Refresh();
         }
+
+        _contestPanel.SetGold(gold);
+        if (_contestPanel.Visible)
+        {
+            _contestPanel.Refresh();
+        }
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -487,6 +513,7 @@ public partial class Hud : Control
         _growthPanel.ClosePanel();
         _townPanel.ClosePanel();
         _tourPanel.ClosePanel();
+        _contestPanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
@@ -507,6 +534,7 @@ public partial class Hud : Control
         _growthPanel.ClosePanel();
         _townPanel.ClosePanel();
         _tourPanel.ClosePanel();
+        _contestPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
@@ -527,6 +555,7 @@ public partial class Hud : Control
         _growthPanel.ClosePanel();
         _townPanel.ClosePanel();
         _tourPanel.ClosePanel();
+        _contestPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
@@ -637,6 +666,16 @@ public partial class Hud : Control
         {
             RefreshTours();
         }
+
+        if (_contestPanel.Visible && tick % 20 == 0)
+        {
+            RefreshContests();
+        }
+
+        if (_storyPanel.IsOpen && tick % 20 == 0)
+        {
+            RefreshStory();
+        }
     }
 
     public void OpenWarehouse() => SetMode(BottomMode.Warehouse);
@@ -659,6 +698,7 @@ public partial class Hud : Control
         CloseGrowth();
         CloseTown();
         CloseTours();
+        CloseContests();
         CloseLog();
         _shopPanel.OpenPanel();
     }
@@ -689,6 +729,7 @@ public partial class Hud : Control
         CloseGrowth();
         CloseTown();
         CloseTours();
+        CloseContests();
         CloseLog();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
@@ -721,7 +762,9 @@ public partial class Hud : Control
         CloseGrowth();
         CloseTown();
         CloseTours();
+        CloseContests();
         CloseLog();
+        CloseStory();
         ClearSelection();
     }
 
@@ -733,6 +776,13 @@ public partial class Hud : Control
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo)
         {
+            return;
+        }
+
+        // 剧情弹窗盖在系统面板之上：Esc 先关它。
+        if (_storyPanel.IsOpen && key.Keycode == Key.Escape)
+        {
+            CloseStory();
             return;
         }
 
@@ -807,6 +857,12 @@ public partial class Hud : Control
             return;
         }
 
+        if (_contestPanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseContests();
+            return;
+        }
+
         if (_shopPanel.Visible && key.Keycode == Key.Escape)
         {
             CloseShop();
@@ -858,6 +914,7 @@ public partial class Hud : Control
         CloseGrowth();
         CloseTown();
         CloseTours();
+        CloseContests();
         _actionRow.Visible = mode == BottomMode.Action;
         _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;
@@ -1101,7 +1158,7 @@ public partial class Hud : Control
 
         foreach (Button button in new[]
         {
-            _speedButton, _pauseButton, _logButton, _menuButton, _plantButton, _waterButton, _harvestButton,
+            _speedButton, _pauseButton, _logButton, _storyButton, _menuButton, _plantButton, _waterButton, _harvestButton,
             _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab, _itemTab, _buildTab,
             _shopButton, _requestButton, _skillShopButton, _bibleButton, _workerButton,
             _saveButton, _loadButton, _closeButton,

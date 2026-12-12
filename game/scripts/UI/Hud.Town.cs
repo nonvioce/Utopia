@@ -57,6 +57,7 @@ public partial class Hud
         CloseVehicles();
         CloseGrowth();
         CloseTours();
+        CloseContests();
         CloseLog();
         SetMode(BottomMode.Action);
         _townPanel.OpenPanel();
