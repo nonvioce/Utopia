@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -30,6 +31,18 @@ public partial class SaveService : Node
 {
     public const string DefaultSlot = "slot1";
 
+    public const string AutoSlot = "slot_auto";
+
+    public const int SlotCount = 3;
+
+    /// <summary>手动存档槽位，顺序与系统面板三行一致。</summary>
+    public static readonly IReadOnlyList<string> ManualSlots =
+        new[] { "slot1", "slot2", "slot3" };
+
+    /// <summary>全部宿主存档槽位；smoke 备份/恢复与控件遍历共用。</summary>
+    public static readonly IReadOnlyList<string> AllSlots =
+        new[] { "slot1", "slot2", "slot3", AutoSlot };
+
     private const int HostSchemaVersion = 1;
 
     private readonly JsonSerializerOptions _json = new()
@@ -42,15 +55,50 @@ public partial class SaveService : Node
 
     public void Bind(ISimulationFactory? factory) => _factory = factory;
 
-    public string SlotPath(string slot = DefaultSlot) =>
-        ProjectSettings.GlobalizePath("user://saves/" + slot + ".json");
+    /// <summary>槽位 id 只允许手动三档与自动档，避免把任意字符串拼进文件路径。</summary>
+    public static bool IsKnownSlot(string slot) =>
+        slot == "slot1" || slot == "slot2" || slot == "slot3" || slot == AutoSlot;
 
-    public bool HasSave(string slot = DefaultSlot) => File.Exists(SlotPath(slot));
+    /// <summary>0 基索引转槽位 id；仅用于三行手动槽位。</summary>
+    public static string SlotName(int index)
+    {
+        if (index < 0 || index >= SlotCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        return "slot" + (index + 1);
+    }
+
+    /// <summary>系统面板与飘字使用的中文槽位名。</summary>
+    public static string SlotLabel(string slot) => slot switch
+    {
+        "slot1" => "槽位 1",
+        "slot2" => "槽位 2",
+        "slot3" => "槽位 3",
+        AutoSlot => "自动存档",
+        _ => "未知槽位",
+    };
+
+    public string SlotPath(string slot = DefaultSlot)
+    {
+        if (!IsKnownSlot(slot))
+        {
+            throw new ArgumentException("未知存档槽位：" + slot, nameof(slot));
+        }
+
+        return ProjectSettings.GlobalizePath("user://saves/" + slot + ".json");
+    }
+
+    public bool HasSave(string slot = DefaultSlot) =>
+        IsKnownSlot(slot) && File.Exists(SlotPath(slot));
 
     /// <summary>读取槽位元数据；文件不存在或损坏时返回 null。</summary>
     public SaveFileInfo? ReadInfo(string slot = DefaultSlot)
     {
-        if (!TryReadHostFile(SlotPath(slot), out HostSaveFile? file, out _) || file is null)
+        if (!IsKnownSlot(slot)
+            || !TryReadHostFile(SlotPath(slot), out HostSaveFile? file, out _)
+            || file is null)
         {
             return null;
         }
@@ -64,28 +112,64 @@ public partial class SaveService : Node
         };
     }
 
-    /// <summary>系统面板显示用文案；只读宿主元数据，不解析模拟层存档。</summary>
+    /// <summary>
+    /// 系统面板显示用两行文案（保存时间 / 金币 + 游戏日期）；只读宿主元数据，
+    /// 不解析模拟层存档。空档与损坏档都给出可读状态，不抛异常。
+    /// </summary>
     public string DescribeSlot(string slot = DefaultSlot)
     {
-        string label = slot == DefaultSlot ? "槽位 1" : "槽位 " + slot;
+        if (!IsKnownSlot(slot))
+        {
+            return "未知槽位\n空档";
+        }
+
+        string label = SlotLabel(slot);
         string path = SlotPath(slot);
         if (!File.Exists(path))
         {
-            return label + "\n暂无存档";
+            return label + "\n空档";
         }
 
-        if (!TryReadHostFile(path, out HostSaveFile? file, out string error) || file is null)
+        if (!TryReadHostFile(path, out HostSaveFile? file, out _) || file is null)
         {
-            return label + "\n存档无法读取：" + error;
+            return label + "\n存档无法读取";
         }
 
         string savedAt = DateTimeOffset.FromUnixTimeMilliseconds(file.SavedAtUnixMs)
             .ToLocalTime()
-            .ToString("yyyy-MM-dd HH:mm");
-        return label
-            + "\n保存时间 " + savedAt
-            + "\ntick " + file.Tick + " · 金币 " + file.Gold
-            + "\n" + file.Date;
+            .ToString("MM-dd HH:mm");
+        return label + " · 保存时间 " + savedAt
+            + "\n金币 " + file.Gold + " · " + file.Date;
+    }
+
+    /// <summary>删除槽位文件；文件不存在或 IO 失败都返回 false，不抛异常。</summary>
+    public bool Delete(string slot, out string error)
+    {
+        error = string.Empty;
+        if (!IsKnownSlot(slot))
+        {
+            error = "未知存档槽位。";
+            return false;
+        }
+
+        string path = SlotPath(slot);
+        try
+        {
+            if (!File.Exists(path))
+            {
+                error = "存档文件不存在。";
+                return false;
+            }
+
+            File.Delete(path);
+            TryDelete(path + ".tmp");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            error = "删除存档失败：" + exception.Message;
+            return false;
+        }
     }
 
     /// <summary>保存当前实例到槽位；成功后返回槽位元数据。</summary>
@@ -97,6 +181,11 @@ public partial class SaveService : Node
     {
         info = new SaveFileInfo();
         error = string.Empty;
+        if (!IsKnownSlot(slot))
+        {
+            error = "未知存档槽位。";
+            return false;
+        }
 
         try
         {
@@ -148,6 +237,11 @@ public partial class SaveService : Node
         if (content is null)
         {
             throw new ArgumentNullException(nameof(content));
+        }
+
+        if (!IsKnownSlot(slot))
+        {
+            return Fail(SaveError.Malformed, "未知存档槽位。");
         }
 
         if (_factory is null)
