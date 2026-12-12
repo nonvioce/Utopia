@@ -62,6 +62,8 @@ public static class CommandErrorText
             CommandError.ConditionsNotMet => "开放条件还没满足",
             CommandError.AlreadyOpened => "这处场所已经开放",
             CommandError.AlreadyInvested => "已经入股，且不能追加",
+            CommandError.TourNotFound => "这个观光点还没发现",
+            CommandError.TourOnCooldown => "这个观光点还在冷却中",
             CommandError.ItemOutOfStock => "道具用完了",
             CommandError.ItemCapReached => result.Required > 0
                 ? $"已达上限，最多 {result.Required}"

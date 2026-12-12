@@ -189,6 +189,9 @@ public partial class Main : Node
         _simHost.ResearchPurchased += researchHandle => _hud.RefreshGrowth();
         _simHost.PlaceOpened += placeHandle => _hud.RefreshTown();
         _simHost.InvestmentPurchased += (investmentHandle, shares, cost) => _hud.RefreshTown();
+        _simHost.TourDiscovered += tourHandle => _hud.RefreshTours();
+        _simHost.TourExecuted += (tourHandle, score, gold, research, itemHandle, itemUnits) =>
+            _hud.RefreshTours();
         _simHost.BibleDiscovered += OnBibleDiscovered;
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;
@@ -261,6 +264,21 @@ public partial class Main : Node
         _hud.OpenPlaceRequested += placeId => _simHost.TryOpenPlace(placeId);
         _hud.BuyInvestmentRequested += investmentId =>
             _simHost.TryPurchaseInvestment(investmentId);
+        _hud.ToursRequested += () => _hud.OpenTours();
+        _hud.DiscoverToursRequested += () =>
+        {
+            if (_simHost.TryDiscoverTours())
+            {
+                _hud.RefreshTours();
+            }
+        };
+        _hud.ExecuteTourRequested += tourId =>
+        {
+            if (_simHost.TryExecuteTour(tourId))
+            {
+                _hud.RefreshTours();
+            }
+        };
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
         _hud.ItemUseRequested += itemId => _simHost.TryUseItem(itemId);
         _hud.ItemUseAtRequested += OnItemUseAtRequested;

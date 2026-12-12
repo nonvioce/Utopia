@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://scripts/UI/VehiclePanel.cs" id="16_vehicle"]
 [ext_resource type="Script" path="res://scripts/UI/GrowthPanel.cs" id="17_growth"]
 [ext_resource type="Script" path="res://scripts/UI/TownPanel.cs" id="18_town"]
+[ext_resource type="Script" path="res://scripts/UI/TourPanel.cs" id="19_tour"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -578,6 +579,60 @@ layout_mode = 2
 text = "投资"
 
 [node name="InvestmentList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownScroll/TownRows"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TourPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -380.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("19_tour")
+
+[node name="TourVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/TourPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TourTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "观光 · 已发现 0/0 · 已执行 0/0"
+
+[node name="TourGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="TourDiscoverButton" type="Button" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow"]
+custom_minimum_size = Vector2(170, 60)
+layout_mode = 2
+text = "发现观光点"
+
+[node name="TourCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+text = "关闭"
+
+[node name="TourScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="TourRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="TourList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourScroll/TourRows"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
@@ -1251,6 +1306,12 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "城镇"
+
+[node name="TourButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "观光"
 
 [node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)

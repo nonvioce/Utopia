@@ -132,6 +132,18 @@ public partial class SimHost : Node
         long cost);
 
     [Signal]
+    public delegate void TourDiscoveredEventHandler(int tourHandle);
+
+    [Signal]
+    public delegate void TourExecutedEventHandler(
+        int tourHandle,
+        int score,
+        long gold,
+        int researchPoints,
+        int itemHandle,
+        int itemUnits);
+
+    [Signal]
     public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
 
     [Signal]
@@ -307,6 +319,12 @@ public partial class SimHost : Node
 
     public bool TryBuyEquipment(int workerValue, string equipmentId) =>
         Run(new BuyEquipment(new EntityId(workerValue), equipmentId));
+
+    public bool TryDiscoverTours() => Run(new DiscoverTours());
+
+    public bool TryExecuteTour(string tourId) => Run(new ExecuteTour(tourId));
+
+    public bool CanExecuteTour(string tourId) => Can(new ExecuteTour(tourId));
 
     public void RequestSpeed(int speed)
     {
@@ -665,6 +683,39 @@ public partial class SimHost : Node
                             + " · " + investment.Shares + " 份");
                     break;
 
+                case Funfun.Sim.Events.TourDiscovered discovered:
+                    EmitSignal(SignalName.TourDiscovered, discovered.TourHandle);
+                    EmitSignal(SignalName.Notice, "发现观光点 " + TourName(discovered.TourHandle));
+                    break;
+
+                case Funfun.Sim.Events.TourExecuted tourExecuted:
+                {
+                    EmitSignal(
+                        SignalName.TourExecuted,
+                        tourExecuted.TourHandle,
+                        tourExecuted.Score,
+                        tourExecuted.Gold,
+                        tourExecuted.ResearchPoints,
+                        tourExecuted.ItemHandle,
+                        tourExecuted.ItemUnits);
+                    string extra = tourExecuted.ResearchPoints > 0
+                        ? " · 研究 +" + tourExecuted.ResearchPoints
+                        : string.Empty;
+                    if (tourExecuted.ItemHandle >= 0)
+                    {
+                        extra += " · " + ItemName(tourExecuted.ItemHandle)
+                            + " ×" + tourExecuted.ItemUnits;
+                    }
+
+                    EmitSignal(
+                        SignalName.Notice,
+                        "观光 " + TourName(tourExecuted.TourHandle)
+                            + " · 评分 " + tourExecuted.Score
+                            + GoldDeltaText(tourExecuted.Gold)
+                            + extra);
+                    break;
+                }
+
                 case Funfun.Sim.Events.RequestAppeared appeared:
                     EmitSignal(SignalName.RequestsChanged);
                     break;
@@ -801,6 +852,20 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Vehicles.Contains(vehicleHandle)
             ? _sim.Content.Vehicles[vehicleHandle].Name
             : "车辆";
+    }
+
+    private string TourName(int tourHandle)
+    {
+        return _sim is not null && _sim.Content.Tours.Contains(tourHandle)
+            ? _sim.Content.Tours[tourHandle].Name
+            : "观光点";
+    }
+
+    private string ItemName(int itemHandle)
+    {
+        return _sim is not null && _sim.Content.Items.Contains(itemHandle)
+            ? _sim.Content.Items[itemHandle].Name
+            : "道具";
     }
 
     /// <summary>升级事件只带实体 id；名称按实体的 VehicleHandle 回查内容表。</summary>
