@@ -75,6 +75,8 @@ public partial class Hud : Control
     private Label _dateLabel = null!;
     private Label _weatherLabel = null!;
     private Label _seasonLabel = null!;
+    private Control _weatherBox = null!;
+    private WeatherPanel _weatherPanel = null!;
     private Label _noticeLabel = null!;
     private Label _seedTitle = null!;
     private WeatherIcon _weatherIcon = null!;
@@ -147,6 +149,21 @@ public partial class Hud : Control
 
     public int ShopRowCount => _shopPanel.RowCount;
 
+    public bool WeatherDetailOpen => _weatherPanel.IsOpen;
+
+    public bool WeatherEntryClickable => _weatherBox.MouseFilter == MouseFilterEnum.Stop
+        && _seasonLabel.MouseFilter == MouseFilterEnum.Stop;
+
+    public string WeatherThisWeekText => _weatherPanel.ThisWeekText;
+
+    public string WeatherNextWeekText => _weatherPanel.NextWeekText;
+
+    public string WeatherSeasonText => _weatherPanel.SeasonText;
+
+    public int WeatherCropCount => _weatherPanel.CropCount;
+
+    public string WeatherCropText(int index) => _weatherPanel.CropTextAt(index);
+
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
@@ -155,6 +172,8 @@ public partial class Hud : Control
         _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherLabel");
         _weatherIcon = GetNode<WeatherIcon>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherIcon");
         _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonLabel");
+        _weatherBox = GetNode<Control>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox");
+        _weatherPanel = GetNode<WeatherPanel>("WeatherOverlay");
         _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
         _infoPanel = GetNode<InfoPanel>("SafeMargin/VBox/InfoSlot/InfoPanel");
         _shopPanel = GetNode<ShopPanel>("SafeMargin/VBox/InfoSlot/ShopPanel");
@@ -226,6 +245,7 @@ public partial class Hud : Control
             "SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton");
 
         ApplyTheme();
+        ReadyWeather();
         ReadySkills();
         _infoPanel.Visible = false;
         _infoPanel.ActionRequested += action => EmitSignal(SignalName.ActionRequested, action);
@@ -351,6 +371,30 @@ public partial class Hud : Control
         _closeButton.Pressed += CloseSystemPanel;
     }
 
+    /// <summary>顶栏天气/季节是浮层入口；图标与子标签不拦截鼠标。</summary>
+    private void ReadyWeather()
+    {
+        _weatherBox.MouseFilter = MouseFilterEnum.Stop;
+        _weatherLabel.MouseFilter = MouseFilterEnum.Ignore;
+        _seasonLabel.MouseFilter = MouseFilterEnum.Stop;
+        _weatherBox.GuiInput += OnWeatherEntryInput;
+        _seasonLabel.GuiInput += OnWeatherEntryInput;
+        _weatherPanel.ApplyStyles();
+        _weatherPanel.Visible = false;
+    }
+
+    private void OnWeatherEntryInput(InputEvent @event)
+    {
+        if ((@event is InputEventMouseButton mouse
+                && mouse.Pressed
+                && mouse.ButtonIndex == MouseButton.Left)
+            || (@event is InputEventScreenTouch touch && touch.Pressed))
+        {
+            _weatherPanel.Toggle();
+            AcceptEvent();
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (_noticeTimer <= 0f)
@@ -394,6 +438,7 @@ public partial class Hud : Control
         MarkLogsSeen();
         _warehouse.Bind(host);
         _warehouse.Refresh();
+        _weatherPanel.Bind(host);
         BindItems(host);
         BindBuild(host);
         BindWorkers(host);
@@ -466,6 +511,10 @@ public partial class Hud : Control
     {
         _dateLabel.Text = $"Y{year + 1} M{month + 1} W{week + 1} {hour:00}:{minute:00}";
         _seasonLabel.Text = SeasonName();
+        if (_weatherPanel.IsOpen)
+        {
+            _weatherPanel.Refresh();
+        }
     }
 
     public void SetWeather(int weatherHandle)
@@ -480,6 +529,10 @@ public partial class Hud : Control
         WeatherDef definition = _host.Simulation.Content.Weathers[weatherHandle];
         _weatherLabel.Text = "天气 " + definition.Name;
         _weatherIcon.SetWeather(definition.Id);
+        if (_weatherPanel.IsOpen)
+        {
+            _weatherPanel.Refresh();
+        }
     }
 
     public void SetSpeed(int speed)
@@ -780,6 +833,13 @@ public partial class Hud : Control
             return;
         }
 
+        // 天气/季节详情是顶栏浮层：Esc 只关它，不穿透到选中或暂停。
+        if (_weatherPanel.IsOpen && key.Keycode == Key.Escape)
+        {
+            CloseWeatherDetail();
+            return;
+        }
+
         // 剧情弹窗盖在系统面板之上：Esc 先关它。
         if (_storyPanel.IsOpen && key.Keycode == Key.Escape)
         {
@@ -950,6 +1010,13 @@ public partial class Hud : Control
     public void SellSelected(int units) => _warehouse.SellSelected(units);
 
     public int SelectedWarehouseStock() => _warehouse.SelectedStock();
+
+    public void OpenWeatherDetail() => _weatherPanel.Open();
+
+    public void CloseWeatherDetail() => _weatherPanel.Close();
+
+    /// <summary>smoke/demo 入口：走与顶栏点击相同的开合逻辑。</summary>
+    public void PressWeatherEntry() => _weatherPanel.Toggle();
 
     private void BuildSeedGrid()
     {

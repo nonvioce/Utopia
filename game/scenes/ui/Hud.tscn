@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://scripts/UI/TourPanel.cs" id="19_tour"]
 [ext_resource type="Script" path="res://scripts/UI/ContestPanel.cs" id="20_contest"]
 [ext_resource type="Script" path="res://scripts/UI/StoryPanel.cs" id="21_story"]
+[ext_resource type="Script" path="res://scripts/UI/WeatherPanel.cs" id="22_weather"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -1722,3 +1723,93 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "开始新游戏"
+
+[node name="WeatherOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 21
+script = ExtResource("22_weather")
+
+[node name="WeatherDim" type="ColorRect" parent="WeatherOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="WeatherPanel" type="PanelContainer" parent="WeatherOverlay"]
+custom_minimum_size = Vector2(760, 860)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -430.0
+offset_right = 380.0
+offset_bottom = 430.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_detail")
+
+[node name="WeatherVBox" type="VBoxContainer" parent="WeatherOverlay/WeatherPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderRow" type="HBoxContainer" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="WeatherTitle" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "天气 · 季节"
+vertical_alignment = 1
+
+[node name="WeatherCloseButton" type="Button" parent="WeatherOverlay/WeatherPanel/WeatherVBox/HeaderRow"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+
+[node name="WeatherThisWeek" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+text = "本周天气：--"
+autowrap_mode = 2
+
+[node name="WeatherNextWeek" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+text = "下周：--"
+autowrap_mode = 2
+
+[node name="WeatherSeason" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+text = "当前季节：--"
+
+[node name="WeatherCropsTitle" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+text = "当季可种作物"
+
+[node name="WeatherCropScroll" type="ScrollContainer" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="WeatherCropList" type="VBoxContainer" parent="WeatherOverlay/WeatherPanel/WeatherVBox/WeatherCropScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="WeatherHint" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
+layout_mode = 2
+text = "点击顶栏天气或季节可再次关闭"
+autowrap_mode = 2
