@@ -24,7 +24,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio|slots</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -269,19 +269,23 @@ public partial class Main
                     GD.PushWarning("[Funfun] system 演示保存失败：" + saveError);
                 }
 
-                _hud.SetLoadEnabled(_saveService.HasSave());
-                _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                _hud.OpenSystemPanel(_saveService.DescribeSlot(SaveService.AutoSlot));
+                RefreshSlotPanel();
                 return;
 
             case "settings-audio":
                 // 音量设置：打开系统面板，把三条滑条拉到不同百分比；
                 // 截图同帧可见主/音效/音乐滑条、百分比与系统菜单。
                 AdvanceToDaytime(sim);
-                _hud.SetLoadEnabled(_saveService.HasSave());
-                _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                _hud.OpenSystemPanel(_saveService.DescribeSlot(SaveService.AutoSlot));
+                RefreshSlotPanel();
                 _hud.SetAudioVolume(AudioService.MasterBus, 0.7f);
                 _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
                 _hud.SetAudioVolume(AudioService.MusicBus, 0.25f);
+                return;
+
+            case "slots":
+                RunSlotsDemo(sim);
                 return;
 
             case "gather":
@@ -728,7 +732,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots）");
                 return;
         }
     }
@@ -1156,7 +1160,19 @@ public partial class Main
             && storyButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
             && storyButton.GlobalPosition.Y + storyButton.Size.Y <= topBarBottom + 0.5f
             && storyButton.GlobalPosition.X + storyButton.Size.X <= viewport.X + 0.5f;
-        _hud.OpenSystemPanel("槽位 1\n保存时间 2026-01-01 09:00\ntick 0 · 金币 0\nY1 M1 W1 09:00");
+        // 槽位区用最长的合法文案量布局：保存时间 + 金币 + 游戏日期，避免空档文本太短造成假绿。
+        string[] slotSamples =
+        {
+            "槽位 1 · 保存时间 12-12 21:05\n金币 1200 · Y1 M1 W1 09:00",
+            "槽位 2 · 保存时间 12-12 21:06\n金币 1450 · Y1 M1 W1 10:00",
+            "槽位 3\n空档",
+        };
+        _hud.RefreshSlots(
+            slotSamples,
+            new[] { true, true, false },
+            "自动存档 · 保存时间 12-12 21:07\n金币 1700 · Y1 M1 W1 11:00",
+            true);
+        _hud.OpenSystemPanel("自动存档 · 保存时间 12-12 21:07\n金币 1700 · Y1 M1 W1 11:00");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Control systemPanel = _hud.GetNode<Control>("SystemOverlay/SystemPanel");
         Rect2 systemRect = systemPanel.GetGlobalRect();
@@ -1167,12 +1183,12 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板 14 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        // 系统面板菜单改成 3 列 12 按钮后，所有按钮矩形都必须仍在面板内。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
             "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "TourButton",
-            "ContestButton", "SaveButton", "LoadButton", "CloseButton",
+            "ContestButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
@@ -1188,7 +1204,7 @@ public partial class Main
                 && buttonRect.End.Y <= systemRect.End.Y + 0.5f;
         }
 
-        // 音量区：三条滑条与百分比标签必须落在系统面板内，不能被 14 个按钮挤出去。
+        // 音量区：三条滑条与百分比标签必须落在系统面板内，不能被槽位区与菜单挤出去。
         string[] audioControlNames =
         {
             "MasterSlider", "MasterValue", "SfxSlider", "SfxValue", "MusicSlider", "MusicValue",
@@ -1207,9 +1223,15 @@ public partial class Main
                 && controlRect.End.Y <= systemRect.End.Y + 0.5f;
         }
 
+        string slotLayoutDetail;
+        bool systemSlotsInside = MeasureSystemSlotLayout(
+            systemPanel,
+            systemRect,
+            out slotLayoutDetail);
         _hud.CloseSystemPanel();
+        bool resumePromptInside = await MeasureResumePromptLayoutAsync();
         if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
-            || !systemAudioInside)
+            || !systemAudioInside || !systemSlotsInside || !resumePromptInside)
         {
             ok = false;
         }
@@ -2345,6 +2367,9 @@ public partial class Main
             + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside
             + " system_audio_inside=" + systemAudioInside
+            + " system_slots_inside=" + systemSlotsInside
+            + " " + slotLayoutDetail
+            + " resume_prompt_inside=" + resumePromptInside
             + " shop_fits=" + shopFits
             + " shop_rect=" + shopRect.Position.X.ToString("0.0") + "," + shopRect.Position.Y.ToString("0.0")
             + " " + shopRect.Size.X.ToString("0.0") + "x" + shopRect.Size.Y.ToString("0.0")
@@ -2483,7 +2508,7 @@ public partial class Main
         sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
         sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
         sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
-        sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取");
+        sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取自动续开始新游戏删除档");
         sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
         sample.Append("加工配方组合配方炖菜蔬菜锅慢熬小时手续费");
         sample.Append("商店购买已养价入");

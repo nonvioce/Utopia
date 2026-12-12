@@ -91,6 +91,9 @@ public partial class Main : Node
             return;
         }
 
+        // 只有正常启动才自动存档/弹续档；截图与字体自检必须保持固定画面。
+        _autoSaveEnabled = _shotPath.Length == 0 && !_fontCheckRequested;
+
         // 截图 / 字体自检都必须喂固定画面，关掉真实时钟。
         _simHost.Realtime = _shotPath.Length == 0 && !_fontCheckRequested;
 
@@ -119,6 +122,9 @@ public partial class Main : Node
         {
             RunFontCheckAndQuit(sim);
         }
+
+        // 正常启动：自动档存在时先停时钟并弹续档提示；截图/自检不弹。
+        MaybeShowResumePrompt();
     }
 
     private void FitCamera()
@@ -135,6 +141,7 @@ public partial class Main : Node
 
     public override void _Process(double delta)
     {
+        UpdateAutoSaveClock(delta);
         if (_shotFramesLeft <= 0)
         {
             return;
@@ -380,8 +387,12 @@ public partial class Main : Node
         _hud.VehiclesRequested += () => _hud.OpenVehicles();
         _hud.BuyVehicleRequested += vehicleId => _simHost.TryBuyVehicle(vehicleId);
         _hud.UpgradeVehicleRequested += vehicleValue => _simHost.TryUpgradeVehicle(vehicleValue);
-        _hud.SaveRequested += OnSaveRequested;
-        _hud.LoadRequested += OnLoadRequested;
+        _hud.SaveSlotRequested += OnSaveSlotRequested;
+        _hud.LoadSlotRequested += OnLoadSlotRequested;
+        _hud.DeleteSlotRequested += OnDeleteSlotRequested;
+        _hud.AutoLoadRequested += OnAutoLoadRequested;
+        _hud.ResumeAutoSaveRequested += OnResumeAutoSaveRequested;
+        _hud.ResumeNewGameRequested += OnResumeNewGameRequested;
     }
 
     /// <summary>右键退出建造放置模式；手机端用面板里的「退出」按钮。</summary>
@@ -417,8 +428,8 @@ public partial class Main : Node
 
     private void OnSystemMenuRequested()
     {
-        _hud.SetLoadEnabled(_saveService.HasSave());
-        _hud.OpenSystemPanel(_saveService.DescribeSlot());
+        _hud.OpenSystemPanel(_saveService.DescribeSlot(SaveService.AutoSlot));
+        RefreshSlotPanel();
     }
 
     private void OnShopRequested() => _hud.OpenShop();
@@ -554,43 +565,6 @@ public partial class Main : Node
         _cameraRig.FocusOn(
             new Vector2((worker.GridX + 0.5f) * cell, (worker.GridY + 0.5f) * cell),
             3.6f);
-    }
-
-    private void OnSaveRequested()
-    {
-        if (_saveService.Save(_simHost.Simulation, out SaveFileInfo info, out string error))
-        {
-            _hud.SetSystemInfo(_saveService.DescribeSlot());
-            _hud.SetLoadEnabled(true);
-            _hud.ShowNotice("已保存 · tick " + info.Tick + " · " + info.Date);
-        }
-        else
-        {
-            _hud.ShowNotice("保存失败：" + error);
-        }
-    }
-
-    private void OnLoadRequested()
-    {
-        if (_content is null)
-        {
-            _hud.ShowNotice("读档失败：内容未就绪。");
-            return;
-        }
-
-        SimulationLoadResult result = _saveService.Load(
-            _content,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        if (!result.IsSuccess || result.Simulation is null)
-        {
-            _hud.ShowNotice("读档失败：" + result.Message);
-            return;
-        }
-
-        ApplyLoadedSimulation(result.Simulation);
-        _hud.SetSystemInfo(_saveService.DescribeSlot());
-        _hud.CloseSystemPanel();
-        _hud.ShowNotice("已读取存档 · tick " + result.Simulation.Tick);
     }
 
     /// <summary>

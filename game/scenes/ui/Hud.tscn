@@ -1381,13 +1381,126 @@ text = "系统"
 horizontal_alignment = 1
 
 [node name="SystemInfo" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
-custom_minimum_size = Vector2(0, 130)
+custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
-text = "槽位 1
-暂无存档"
+theme_override_font_sizes/font_size = 24
+text = "自动存档
+空档"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
+
+[node name="SaveTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
+layout_mode = 2
+text = "存档槽位"
+horizontal_alignment = 1
+
+[node name="SlotGrid" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="Slot1Info" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "槽位 1
+空档"
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Slot1Save" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+text = "保存"
+
+[node name="Slot1Load" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+disabled = true
+text = "读取"
+
+[node name="Slot1Delete" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="Slot2Info" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "槽位 2
+空档"
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Slot2Save" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+text = "保存"
+
+[node name="Slot2Load" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+disabled = true
+text = "读取"
+
+[node name="Slot2Delete" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="Slot3Info" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "槽位 3
+空档"
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Slot3Save" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+text = "保存"
+
+[node name="Slot3Load" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+disabled = true
+text = "读取"
+
+[node name="Slot3Delete" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
+custom_minimum_size = Vector2(88, 60)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="AutoRow" type="HBoxContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AutoInfo" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/AutoRow"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "自动存档
+空档"
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="AutoLoadButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/AutoRow"]
+custom_minimum_size = Vector2(150, 52)
+layout_mode = 2
+disabled = true
+text = "读自动档"
 
 [node name="AudioTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
@@ -1465,9 +1578,9 @@ vertical_alignment = 1
 
 [node name="SystemButtons" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 12
-columns = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 3
 
 [node name="ShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
@@ -1535,20 +1648,77 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "评鉴"
 
-[node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
-custom_minimum_size = Vector2(0, 76)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "保存"
-
-[node name="LoadButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
-custom_minimum_size = Vector2(0, 76)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "读取"
-
 [node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "关闭"
+
+[node name="ResumeOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Dim" type="ColorRect" parent="ResumeOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.6)
+
+[node name="ResumePanel" type="PanelContainer" parent="ResumeOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -220.0
+offset_right = 360.0
+offset_bottom = 220.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ResumeVBox" type="VBoxContainer" parent="ResumeOverlay/ResumePanel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ResumeTitle" type="Label" parent="ResumeOverlay/ResumePanel/ResumeVBox"]
+layout_mode = 2
+text = "发现自动存档"
+horizontal_alignment = 1
+
+[node name="ResumeInfo" type="Label" parent="ResumeOverlay/ResumePanel/ResumeVBox"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "自动存档
+空档"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="ResumeButtons" type="HBoxContainer" parent="ResumeOverlay/ResumePanel/ResumeVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ContinueButton" type="Button" parent="ResumeOverlay/ResumePanel/ResumeVBox/ResumeButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "继续自动存档"
+
+[node name="NewGameButton" type="Button" parent="ResumeOverlay/ResumePanel/ResumeVBox/ResumeButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "开始新游戏"
