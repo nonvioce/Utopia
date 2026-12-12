@@ -222,6 +222,8 @@ jobs:
           capture system --demo=system
           # 音量设置：系统面板主/音效/音乐三条滑条与百分比同帧可见。
           capture settings-audio --demo=settings-audio
+          # 多存档槽位：三档都写入不同 tick/金币/日期，系统面板同帧可见保存/读取/删除。
+          capture slots --demo=slots
           tail -n 120 "$log"
 
       # 假绿门禁：任何两张图 md5 相同，说明 --demo= 没生效或截图全是同一帧，
@@ -231,7 +233,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio; do
+          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -245,7 +247,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 40 screenshots are pairwise distinct"
+          echo "all 41 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
