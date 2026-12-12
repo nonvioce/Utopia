@@ -1,0 +1,234 @@
+using System.Threading.Tasks;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Funfun.Game.Audio;
+using Funfun.Game.Camera;
+using Funfun.Game.Input;
+using Funfun.Game.Sim;
+using Funfun.Game.UI;
+using Funfun.Game.World;
+using Godot;
+
+
+namespace Funfun.Game.App;
+
+public partial class Main
+{
+
+    private async void RunFontCheckAndQuit(ISimulation sim)
+    {
+        bool ok = true;
+        var report = new StringBuilder();
+        report.AppendLine("== fontcheck ==");
+
+        Theme? theme = ResourceCatalog.Instance.UiTheme;
+        Font? font = theme?.DefaultFont ?? ResourceCatalog.Instance.Font;
+        int fontSize = theme?.DefaultFontSize ?? 0;
+        report.AppendLine("font=" + (font?.ResourcePath ?? "<null>"));
+        report.AppendLine("font_size=" + fontSize);
+        if (font is null or not FontFile)
+        {
+            report.AppendLine("font_error=主题字体不是 FontFile");
+            ok = false;
+        }
+
+        var checkedChars = new HashSet<char>();
+        var missing = new List<string>();
+        if (font is not null)
+        {
+            if (fontSize < 28)
+            {
+                report.AppendLine("font_error=默认字号小于 28，竖屏可读性不达标");
+                ok = false;
+            }
+
+            foreach (char c in BuildFontCheckSample(sim))
+            {
+                if (char.IsWhiteSpace(c) || !checkedChars.Add(c))
+                {
+                    continue;
+                }
+
+                if (!font.HasChar(c))
+                {
+                    missing.Add("U+" + ((int)c).ToString("X4") + "'" + c + "'");
+                }
+            }
+        }
+
+        report.AppendLine("glyphs_checked=" + checkedChars.Count + " missing=" + missing.Count);
+        if (missing.Count > 0)
+        {
+            report.AppendLine("missing_chars=" + string.Join(" ", missing));
+            ok = false;
+        }
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        (float bandTop, float bandBottom) = _hud.GetSafeBand();
+        ok &= await CheckChromeAndWarehouseAsync(sim, report, viewport, bandTop, bandBottom);
+        ok &= await CheckInfoPanelsAsync(sim, report, viewport);
+        ok &= await CheckActionPanelsAsync(sim, report, viewport);
+        ok &= await CheckGrowthPanelsAsync(sim, report, viewport);
+        ok &= await CheckStoryAndPlotOpsAsync(sim, report, viewport);
+
+        _hud.OpenActions();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        float zoom = _cameraRig.CurrentZoom;
+        float coveredWidth = _world.WorldRect.Size.X * zoom;
+        float coveredHeight = _world.WorldRect.Size.Y * zoom;
+        // FitCamera 在 HUD 上下各留 8px 呼吸空间，验收用同一口径。
+        float availableHeight = viewport.Y - (bandTop + 8f) - (bandBottom + 8f);
+        // cover：宽高都必须铺满可视区，任何一边露出空底色都算失败。
+        bool cameraOk = zoom > 0f
+            && coveredWidth >= viewport.X - 1f
+            && coveredHeight >= availableHeight - 1f;
+        if (!cameraOk)
+        {
+            ok = false;
+        }
+        report.AppendLine(
+            "cameraZoom=" + zoom.ToString("0.###")
+            + " covered=" + coveredWidth.ToString("0.0") + "x" + coveredHeight.ToString("0.0"));
+        report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
+
+        GD.Print(report.ToString());
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+
+
+    private static string BuildFontCheckSample(ISimulation sim)
+    {
+        var sample = new StringBuilder();
+        sample.Append("金币天气速度继续暂停地块空地可播种撂荒选择作物后点播种阶段已成熟水分预计单位约金浇水收获卖");
+        sample.Append("卖出估值选中单价卖光仓库");
+        sample.Append("没有这个内容目标不存在参数不对不够还差这不是可耕种的地块这块地在撂荒已经有作物了工人正在这块地上作业");
+        sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");
+        sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
+        sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
+        sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取自动续开始新游戏删除档");
+        sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
+        sample.Append("加工配方组合配方炖菜蔬菜锅慢熬小时手续费");
+        sample.Append("商店购买已养价入");
+        sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
+        sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
+        sample.Append("成长执照研究树已解锁已完成覆盖作物建筑配方前置未满足已满足购买研究全局售价改良品种提高草莓栽培土壤学胡萝卜育种南瓜育种草莓执照商店执照加工执照");
+        sample.Append("城镇场所投资份额分红追加已满额未入股开放已开放条件农夫市集茶馆天文台面包坊债券粮仓基金磨坊股份建成任意栋完成研究");
+        sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");
+        sample.Append("图鉴已发现未发现？？？新图鉴");
+        sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
+        sample.Append("全部农场市场动物商店没有这类记录");
+        sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
+        sample.Append("建造铺路拆路拆除建筑退出占地放置点左上角草地道路选择建筑或道路");
+        sample.Append("土地待售已购清障障碍碎石堆购买北边乱石坡后山空地无障碍已清障先清理山石才能买地这块地已经买过了这块地没有山石这块地已经清障了要先买前面的地块");
+        sample.Append("买下");
+        sample.Append("这栋建筑还没解锁超出地图范围这块地不能占用已被占用这里没有建筑不是道路不是草地地图上没有道路");
+        sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
+        sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
+        sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("本周下周预告当季可种天气效果生长水分灾害周逐时日历未配置");
+        sample.Append("全部卖出数量数量选择");
+        sample.Append("顾客订单早餐店奶站收单价剩余天交付");
+        sample.Append("音量主音效音乐百分比");
+        sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
+        sample.Append("·×「」（）,./:;!?()：，。、；！？");
+
+        for (int i = 0; i < sim.Content.Crops.Count; i++)
+        {
+            sample.Append(sim.Content.Crops[i].Name);
+        }
+
+        for (int i = 0; i < sim.Content.Customers.Count; i++)
+        {
+            sample.Append(sim.Content.Customers[i].Name);
+        }
+
+        for (int i = 0; i < sim.Content.Weathers.Count; i++)
+        {
+            sample.Append(sim.Content.Weathers[i].Name);
+        }
+
+        for (int i = 0; i < sim.Content.Skills.Count; i++)
+        {
+            sample.Append(sim.Content.Skills[i].Name);
+            sample.Append(sim.Content.Skills[i].Description);
+        }
+
+        for (int i = 0; i < sim.Content.Licenses.Count; i++)
+        {
+            sample.Append(sim.Content.Licenses[i].Name);
+            sample.Append(sim.Content.Licenses[i].Description);
+        }
+
+        for (int i = 0; i < sim.Content.Research.Count; i++)
+        {
+            sample.Append(sim.Content.Research[i].Name);
+            sample.Append(sim.Content.Research[i].Description);
+        }
+
+        for (int i = 0; i < sim.Content.Places.Count; i++)
+        {
+            sample.Append(sim.Content.Places[i].Name);
+            sample.Append(sim.Content.Places[i].Description);
+            sample.Append(sim.Content.Places[i].TermExplain);
+        }
+
+        for (int i = 0; i < sim.Content.Investments.Count; i++)
+        {
+            sample.Append(sim.Content.Investments[i].Name);
+            sample.Append(sim.Content.Investments[i].Description);
+        }
+
+        return sample.ToString();
+    }
+
+    private void CaptureScreenshotAndQuit()
+    {
+        string? directory = Path.GetDirectoryName(_shotPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        Image? image = GetViewport().GetTexture().GetImage();
+        if (image is null || image.GetWidth() == 0 || image.GetHeight() == 0)
+        {
+            GD.PushError("[Funfun] 截图失败：viewport 没有可用图像");
+            GetTree().Quit(1);
+            return;
+        }
+
+        Error error = image.SavePng(_shotPath);
+        if (error != Error.Ok)
+        {
+            GD.PushError("[Funfun] 截图保存失败 " + _shotPath + "：" + error);
+            GetTree().Quit(1);
+            return;
+        }
+
+        GD.Print("[Funfun] 截图已保存：" + _shotPath + "（"
+            + image.GetWidth() + "×" + image.GetHeight() + "）");
+        GetTree().Quit(0);
+    }
+
+    private static bool HasUserArg(string arg)
+    {
+        foreach (string value in OS.GetCmdlineUserArgs())
+        {
+            if (value == arg)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

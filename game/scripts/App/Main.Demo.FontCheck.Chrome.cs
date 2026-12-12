@@ -1,0 +1,266 @@
+using System.Threading.Tasks;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Funfun.Game.Audio;
+using Funfun.Game.Camera;
+using Funfun.Game.Input;
+using Funfun.Game.Sim;
+using Funfun.Game.UI;
+using Funfun.Game.World;
+using Godot;
+
+
+namespace Funfun.Game.App;
+
+public partial class Main
+{
+
+    private async Task<bool> CheckChromeAndWarehouseAsync(ISimulation sim, StringBuilder report, Vector2 viewport, float bandTop, float bandBottom)
+    {
+        bool ok = true;
+        Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
+        Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
+        float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
+        float actionBarBottom = actionBar.GlobalPosition.Y + actionBar.Size.Y;
+        bool barsInside = topBar.GlobalPosition.Y >= -0.5f
+            && topBarBottom <= viewport.Y + 0.5f
+            && actionBar.GlobalPosition.Y >= -0.5f
+            && actionBarBottom <= viewport.Y + 0.5f
+            && actionBarBottom > actionBar.GlobalPosition.Y;
+        bool bandOk = bandTop >= 0f && bandBottom >= 0f && bandTop + bandBottom < viewport.Y;
+        // 底栏下沿必须留出呼吸区（SafeArea 兜底 56 + 32），贴屏幕边就会裁切。
+        // 这个检查同时守住截图里「按钮下沿被切」的回归。
+        const float BottomBarMinGap = 72f;
+        float bottomGap = viewport.Y - actionBarBottom;
+        bool bottomGapOk = bottomGap >= BottomBarMinGap;
+        if (!barsInside || !bandOk || !bottomGapOk)
+        {
+            ok = false;
+        }
+
+        // 白色 Logo 不能被顶栏裁切：标题必须完整落在顶栏内、也在屏幕内。
+        Control titleLabel = _hud.GetNode<Control>("SafeMargin/VBox/TopBar/TopVBox/TopRow/TitleLabel");
+        bool titleInside = titleLabel.GlobalPosition.X >= topBar.GlobalPosition.X - 0.5f
+            && titleLabel.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && titleLabel.GlobalPosition.X + titleLabel.Size.X <= viewport.X + 0.5f
+            && titleLabel.GlobalPosition.Y + titleLabel.Size.Y <= topBarBottom + 0.5f;
+        if (!titleInside)
+        {
+            ok = false;
+        }
+
+        // 雨幕层必须在 UI 层下面，否则雨丝会盖住按钮和文字。
+        var atmosphereLayer = GetNode<CanvasLayer>("Atmosphere");
+        var uiLayer = GetNode<CanvasLayer>("UI");
+        bool layersOk = atmosphereLayer.Layer < uiLayer.Layer;
+        if (!layersOk)
+        {
+            ok = false;
+        }
+
+        // 仓库面板：Header + 两行格子必须落在固定 258 高的 PanelBody 内；
+        // 第 37 批的数量滑条、1/10/全部 预设与卖出按钮不能被顶出底栏。
+        _hud.OpenWarehouse();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control panelBody = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
+        Control warehousePanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
+        Rect2 warehouseRect = warehousePanel.GetGlobalRect();
+        string[] quantityControls =
+        {
+            "QuantityValue", "QtyOneButton", "QtyTenButton", "QtyAllButton",
+            "QuantitySlider", "SellButton",
+        };
+        float panelBodyBottom = panelBody.GlobalPosition.Y + panelBody.Size.Y;
+        float warehouseBottom = warehousePanel.GlobalPosition.Y + warehousePanel.Size.Y;
+        bool warehouseFits = warehousePanel.Size.Y > 0f && warehouseBottom <= panelBodyBottom + 0.5f;
+        bool quantityControlsInside = true;
+        foreach (string controlName in quantityControls)
+        {
+            Control control = _hud.GetNode<Control>(
+                "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader/"
+                + controlName);
+            Rect2 rect = control.GetGlobalRect();
+            quantityControlsInside &= rect.Size.X > 0f
+                && rect.Size.Y > 0f
+                && rect.Position.X >= warehousePanel.GlobalPosition.X - 0.5f
+                && rect.Position.Y >= warehousePanel.GlobalPosition.Y - 0.5f
+                && rect.End.X <= warehousePanel.GlobalPosition.X + warehousePanel.Size.X + 0.5f
+                && rect.End.Y <= actionBarBottom + 0.5f;
+        }
+
+        _hud.SetWarehouseQuantity(2);
+        bool quantityUiOk = _hud.SelectedWarehouseQuantity == 2
+            && _hud.WarehouseQuantityText == "×2";
+        if (!warehouseFits || !quantityControlsInside || !quantityUiOk)
+        {
+            ok = false;
+        }
+
+        // 天气/季节浮层：面板、关闭按钮与三块文案必须完整落在竖屏内。
+        _hud.OpenWeatherDetail();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control weatherPanel = _hud.GetNode<Control>("WeatherOverlay/WeatherPanel");
+        Rect2 weatherRect = weatherPanel.GetGlobalRect();
+        bool weatherFits = _hud.WeatherDetailOpen
+            && weatherRect.Size.X > 0f
+            && weatherRect.Size.Y > 0f
+            && weatherRect.Position.X >= -0.5f
+            && weatherRect.Position.Y >= -0.5f
+            && weatherRect.End.X <= viewport.X + 0.5f
+            && weatherRect.End.Y <= viewport.Y + 0.5f;
+        string[] weatherControls =
+        {
+            "WeatherVBox/HeaderRow/WeatherCloseButton",
+            "WeatherVBox/WeatherThisWeek",
+            "WeatherVBox/WeatherNextWeek",
+            "WeatherVBox/WeatherSeason",
+            "WeatherVBox/WeatherCropsTitle",
+        };
+        bool weatherControlsInside = true;
+        foreach (string controlPath in weatherControls)
+        {
+            Control control = weatherPanel.GetNode<Control>(controlPath);
+            Rect2 rect = control.GetGlobalRect();
+            weatherControlsInside &= rect.Size.X > 0f
+                && rect.Size.Y > 0f
+                && rect.Position.X >= weatherRect.Position.X - 0.5f
+                && rect.Position.Y >= weatherRect.Position.Y - 0.5f
+                && rect.End.X <= weatherRect.End.X + 0.5f
+                && rect.End.Y <= weatherRect.End.Y + 0.5f;
+        }
+
+        _hud.CloseWeatherDetail();
+        bool weatherClosed = !_hud.WeatherDetailOpen;
+        if (!weatherFits || !weatherControlsInside || !weatherClosed)
+        {
+            ok = false;
+        }
+
+        // 顶栏新增的菜单按钮不能被挤出顶栏；系统面板打开后必须完整落在竖屏内。
+        Control menuButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
+        bool menuInside = menuButton.Size.X > 0f
+            && menuButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && menuButton.GlobalPosition.Y + menuButton.Size.Y <= topBarBottom + 0.5f;
+        Control storyButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton");
+        bool storyButtonInside = storyButton.Size.X > 0f
+            && storyButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && storyButton.GlobalPosition.Y + storyButton.Size.Y <= topBarBottom + 0.5f
+            && storyButton.GlobalPosition.X + storyButton.Size.X <= viewport.X + 0.5f;
+        // 槽位区用最长的合法文案量布局：保存时间 + 金币 + 游戏日期，避免空档文本太短造成假绿。
+        string[] slotSamples =
+        {
+            "槽位 1 · 保存时间 12-12 21:05\n金币 1200 · Y1 M1 W1 09:00",
+            "槽位 2 · 保存时间 12-12 21:06\n金币 1450 · Y1 M1 W1 10:00",
+            "槽位 3\n空档",
+        };
+        _hud.RefreshSlots(
+            slotSamples,
+            new[] { true, true, false },
+            "自动存档 · 保存时间 12-12 21:07\n金币 1700 · Y1 M1 W1 11:00",
+            true);
+        _hud.OpenSystemPanel("自动存档 · 保存时间 12-12 21:07\n金币 1700 · Y1 M1 W1 11:00");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control systemPanel = _hud.GetNode<Control>("SystemOverlay/SystemPanel");
+        Rect2 systemRect = systemPanel.GetGlobalRect();
+        bool systemInside = systemPanel.Visible
+            && systemRect.Size.X > 0f
+            && systemRect.Size.Y > 0f
+            && systemRect.Position.X >= -0.5f
+            && systemRect.Position.Y >= -0.5f
+            && systemRect.End.X <= viewport.X + 0.5f
+            && systemRect.End.Y <= viewport.Y + 0.5f;
+        // 系统面板菜单改成 3 列 12 按钮后，所有按钮矩形都必须仍在面板内。
+        string[] systemButtonNames =
+        {
+            "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
+            "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "TourButton",
+            "ContestButton", "CloseButton",
+        };
+        bool systemButtonsInside = true;
+        foreach (string buttonName in systemButtonNames)
+        {
+            Control button = _hud.GetNode<Control>(
+                "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/" + buttonName);
+            Rect2 buttonRect = button.GetGlobalRect();
+            systemButtonsInside &= buttonRect.Size.X > 0f
+                && buttonRect.Size.Y > 0f
+                && buttonRect.Position.X >= systemRect.Position.X - 0.5f
+                && buttonRect.Position.Y >= systemRect.Position.Y - 0.5f
+                && buttonRect.End.X <= systemRect.End.X + 0.5f
+                && buttonRect.End.Y <= systemRect.End.Y + 0.5f;
+        }
+
+        // 音量区：三条滑条与百分比标签必须落在系统面板内，不能被槽位区与菜单挤出去。
+        string[] audioControlNames =
+        {
+            "MasterSlider", "MasterValue", "SfxSlider", "SfxValue", "MusicSlider", "MusicValue",
+        };
+        bool systemAudioInside = _hud.AudioControlsReady;
+        foreach (string controlName in audioControlNames)
+        {
+            Control control = _hud.GetNode<Control>(
+                "SystemOverlay/SystemPanel/SystemVBox/AudioGrid/" + controlName);
+            Rect2 controlRect = control.GetGlobalRect();
+            systemAudioInside &= controlRect.Size.X > 0f
+                && controlRect.Size.Y > 0f
+                && controlRect.Position.X >= systemRect.Position.X - 0.5f
+                && controlRect.Position.Y >= systemRect.Position.Y - 0.5f
+                && controlRect.End.X <= systemRect.End.X + 0.5f
+                && controlRect.End.Y <= systemRect.End.Y + 0.5f;
+        }
+
+        string slotLayoutDetail;
+        bool systemSlotsInside = MeasureSystemSlotLayout(
+            systemPanel,
+            systemRect,
+            out slotLayoutDetail);
+        _hud.CloseSystemPanel();
+        bool resumePromptInside = await MeasureResumePromptLayoutAsync();
+        if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
+            || !systemAudioInside || !systemSlotsInside || !resumePromptInside)
+        {
+            ok = false;
+        }
+        report.AppendLine(
+            "viewport=" + viewport.X.ToString("0") + "x" + viewport.Y.ToString("0")
+            + " topBarBottom=" + topBarBottom.ToString("0.0")
+            + " actionBarBottom=" + actionBarBottom.ToString("0.0")
+            + " bandTop=" + bandTop.ToString("0.0")
+            + " bandBottom=" + bandBottom.ToString("0.0"));
+        report.AppendLine(
+            "bars_inside=" + barsInside + " band_ok=" + bandOk
+            + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
+            + " bottom_gap_ok=" + bottomGapOk
+            + " title_inside=" + titleInside + " layers_ok=" + layersOk
+            + " warehouse_fits=" + warehouseFits
+            + " warehouse_rect=" + warehouseRect.Position.X.ToString("0.0") + ","
+            + warehouseRect.Position.Y.ToString("0.0") + " "
+            + warehouseRect.Size.X.ToString("0.0") + "x" + warehouseRect.Size.Y.ToString("0.0")
+            + " warehouse_bottom=" + warehouseBottom.ToString("0.0")
+            + " panel_body_bottom=" + panelBodyBottom.ToString("0.0")
+            + " quantity_controls_inside=" + quantityControlsInside
+            + " menu_inside=" + menuInside + " story_button_inside=" + storyButtonInside
+            + " system_inside=" + systemInside
+            + " system_buttons_inside=" + systemButtonsInside
+            + " system_audio_inside=" + systemAudioInside
+            + " system_slots_inside=" + systemSlotsInside
+            + " " + slotLayoutDetail
+            + " resume_prompt_inside=" + resumePromptInside
+            + " weather_fits=" + weatherFits
+            + " weather_controls=" + weatherControlsInside
+            + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
+        return ok;
+    }
+}

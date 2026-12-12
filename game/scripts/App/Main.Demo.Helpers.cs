@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Funfun.Game.Audio;
+using Funfun.Game.Camera;
+using Funfun.Game.Input;
+using Funfun.Game.Sim;
+using Funfun.Game.UI;
+using Funfun.Game.World;
+using Godot;
+
+
+namespace Funfun.Game.App;
+
+public partial class Main
+{
+    private void AdvanceToDaytime(ISimulation sim)
+    {
+        int hour = sim.Date.Hour;
+        if (hour >= 6 && hour < 19)
+        {
+            return;
+        }
+
+        StepToHour(sim, 9);
+    }
+
+    /// <summary>
+    /// 截图用：按固定优先级挑一栋能放下的建筑进入放置模式。
+    /// 只调 Hud 的按钮入口，不直接摸世界节点，也不执行任何建造命令。
+    /// </summary>
+    private void EnterBuildPlacementDemo()
+    {
+        string[] candidates = { "shop", "granary", "coop", "house_a", "house_b", "workshop", "warehouse", "barn" };
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            _hud.PressBuildBuilding(candidates[i]);
+            if (_world.PlacementActive && _world.PlacementHighlightCount > 0)
+            {
+                return;
+            }
+        }
+
+        GD.PushWarning("[Funfun] build-place 演示没有找到可放建筑");
+    }
+
+    /// <summary>截图用：按内容表顺序找第一块当前 Validate 可买的土地，并返回槽位格。</summary>
+    private static bool TryFindBuyableLand(
+        ISimulation sim,
+        out string landId,
+        out int x,
+        out int y)
+    {
+        IContentTable<LandParcelDef> lands = sim.Content.LandParcels;
+        for (int handle = 0; handle < lands.Count; handle++)
+        {
+            LandParcelDef definition = lands[handle];
+            if (!sim.Validate(new BuyLand(definition.Id)).IsSuccess)
+            {
+                continue;
+            }
+
+            if (definition.PlotIndex < 0 || definition.PlotIndex >= sim.Content.Map.Plots.Count)
+            {
+                continue;
+            }
+
+            PlotSlotDef slot = sim.Content.Map.Plots[definition.PlotIndex];
+            landId = definition.Id;
+            x = slot.X;
+            y = slot.Y;
+            return true;
+        }
+
+        landId = string.Empty;
+        x = 0;
+        y = 0;
+        return false;
+    }
+
+    /// <summary>截图用：按内容表顺序找第一个 Validate 可雇的普通工人（优先占住房的人类）。</summary>
+    private static bool TryFindHireableWorker(ISimulation sim, out string workerId)
+    {
+        IContentTable<WorkerDef> workers = sim.Content.Workers;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int handle = 0; handle < workers.Count; handle++)
+            {
+                WorkerDef definition = workers[handle];
+                if ((pass == 0 && definition.IsRobot) || (pass == 1 && !definition.IsRobot))
+                {
+                    continue;
+                }
+
+                if (sim.Validate(new HireWorker(definition.Id)).IsSuccess)
+                {
+                    workerId = definition.Id;
+                    return true;
+                }
+            }
+        }
+
+        workerId = string.Empty;
+        return false;
+    }
+
+    /// <summary>截图用：按内容 id 找采集点实体，并返回格中心世界坐标。</summary>
+    private static bool TryFindGatheringEntity(
+        ISimulation sim,
+        string nodeId,
+        out int entityValue,
+        out Vector2 worldPosition)
+    {
+        if (sim.Content.GatheringNodes.TryGet(nodeId, out GatheringNodeDef? definition, out int handle)
+            && definition is not null
+            && sim.World.TryFind<GatherNode>(handle, out EntityId entity))
+        {
+            entityValue = entity.Value;
+            worldPosition = new Vector2(
+                (definition.X + 0.5f) * WorldRoot.CellSize,
+                (definition.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        entityValue = 0;
+        worldPosition = Vector2.Zero;
+        return false;
+    }
+
+    /// <summary>截图用：按实体 id 顺序找一块空地，返回格中心的世界坐标。</summary>
+    private static bool TryFindEmptyPlot(
+        ISimulation sim,
+        out int plotValue,
+        out Vector2 worldPosition)
+    {
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (sim.World.Has<Crop>(entity))
+            {
+                continue;
+            }
+
+            GridPosition at = sim.World.Get<GridPosition>(entity);
+            plotValue = entity.Value;
+            worldPosition = new Vector2(
+                (at.X + 0.5f) * WorldRoot.CellSize,
+                (at.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        plotValue = 0;
+        worldPosition = Vector2.Zero;
+        return false;
+    }
+
+    /// <summary>截图用：挑第一个「能设计划且能立即播种」的作物，避免截到不可种的计划。</summary>
+    private static string FindPlanCrop(ISimulation sim, int plotValue)
+    {
+        for (int handle = 0; handle < sim.Content.Crops.Count; handle++)
+        {
+            CropDef definition = sim.Content.Crops[handle];
+            if (definition.Plantable
+                && sim.Validate(new SetPlotPlan(new EntityId(plotValue), definition.Id, true)).IsSuccess
+                && sim.Validate(new PlantCrop(new EntityId(plotValue), definition.Id)).IsSuccess)
+            {
+                return definition.Id;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>截图用：按实体 id 找第一个在岗工人。</summary>
+    private static bool TryFirstWorker(ISimulation sim, out int workerValue)
+    {
+        int best = 0;
+        foreach (EntityId entity in sim.World.EntitiesWith<Worker>())
+        {
+            if (best == 0 || entity.Value < best)
+            {
+                best = entity.Value;
+            }
+        }
+
+        workerValue = best;
+        return best != 0;
+    }
+
+    /// <summary>截图用：找该工人当前 Validate 可买的第一个装备。</summary>
+    private static bool TryFindEquipmentFor(ISimulation sim, int workerValue, out string equipmentId)
+    {
+        IContentTable<EquipmentDef> equipment = sim.Content.Equipment;
+        for (int handle = 0; handle < equipment.Count; handle++)
+        {
+            EquipmentDef definition = equipment[handle];
+            if (sim.Validate(new BuyEquipment(new EntityId(workerValue), definition.Id)).IsSuccess)
+            {
+                equipmentId = definition.Id;
+                return true;
+            }
+        }
+
+        equipmentId = string.Empty;
+        return false;
+    }
+
+    /// <summary>按日历推进到目标小时（同小时不推进）。</summary>
+    private void StepToHour(ISimulation sim, int targetHour)
+    {
+        int hour = sim.Date.Hour;
+        int delta = ((targetHour - hour + 24) % 24) * sim.Calendar.TicksPerHour;
+        if (delta > 0)
+        {
+            _simHost.StepTicks(delta);
+        }
+    }
+
+    private static bool TryFindBuilding(
+        ISimulation sim,
+        string buildingId,
+        out int buildingValue,
+        out Vector2 worldPosition)
+    {
+        buildingValue = 0;
+        worldPosition = Vector2.Zero;
+        if (!sim.Content.Buildings.TryGetHandle(buildingId, out int handle))
+        {
+            return false;
+        }
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
+        {
+            Building building = sim.World.Get<Building>(entity);
+            if (building.BuildingHandle != handle)
+            {
+                continue;
+            }
+
+            BuildingDef definition = sim.Content.Buildings[handle];
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            buildingValue = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + definition.WidthCells * 0.5f) * WorldRoot.CellSize,
+                (grid.Y + definition.HeightCells * 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFindAnimal(
+        ISimulation sim,
+        string animalId,
+        out int animalValue,
+        out Vector2 worldPosition)
+    {
+        animalValue = 0;
+        worldPosition = Vector2.Zero;
+        if (!sim.Content.Animals.TryGetHandle(animalId, out int handle))
+        {
+            return false;
+        }
+
+        foreach (EntityId entity in sim.World.EntitiesWith<Animal, GridPosition>())
+        {
+            Animal animal = sim.World.Get<Animal>(entity);
+            if (animal.AnimalHandle != handle)
+            {
+                continue;
+            }
+
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            animalValue = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + 0.5f) * WorldRoot.CellSize,
+                (grid.Y + 1f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFindCropPlot(
+        ISimulation sim,
+        bool matureOnly,
+        out int plotId,
+        out Vector2 worldPosition)
+    {
+        plotId = 0;
+        worldPosition = Vector2.Zero;
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (!sim.World.TryGet(entity, out Crop crop) || (matureOnly && !crop.Mature))
+            {
+                continue;
+            }
+
+            GridPosition grid = sim.World.Get<GridPosition>(entity);
+            plotId = entity.Value;
+            worldPosition = new Vector2(
+                (grid.X + 0.5f) * WorldRoot.CellSize,
+                (grid.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 中文字形 + 竖屏布局自检。任何一项失败都以非 0 退出码结束，让 CI 直接红。
+    /// 只检查本项目 HUD/提示实际用到的字符，不做泛化的字体覆盖报告。
+    /// </summary>
+}

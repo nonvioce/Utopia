@@ -1,0 +1,498 @@
+using System.Threading.Tasks;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
+using Funfun.Game.Assets;
+using Funfun.Game.Audio;
+using Funfun.Game.Camera;
+using Funfun.Game.Input;
+using Funfun.Game.Sim;
+using Funfun.Game.UI;
+using Funfun.Game.World;
+using Godot;
+
+
+namespace Funfun.Game.App;
+
+public partial class Main
+{
+
+    private async Task<bool> CheckInfoPanelsAsync(ISimulation sim, StringBuilder report, Vector2 viewport)
+    {
+        bool ok = true;
+        Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
+        Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
+        float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
+        // 商店面板：与信息面板同一停靠位，底边不得压到操作栏；每行都来自 Content.Animals。
+        // OpenPanel 会滑入 0.15s，必须等落位后再量，否则量到的是动画中途。
+        _hud.OpenShop();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control shopPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/ShopPanel");
+        Rect2 shopRect = shopPanel.GetGlobalRect();
+        bool shopFits = shopPanel.Visible
+            && shopRect.Size.Y > 0f
+            && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.ShopRowCount == sim.Content.Animals.Count;
+        _hud.CloseShop();
+        if (!shopFits)
+        {
+            ok = false;
+        }
+
+        // 委托面板：与商店同一停靠位；委托行与需求行数必须与内容表一致，
+        // 每个需求行的进度与「交 1」按钮必须在行内、不压 header、按钮互不重叠。
+        _hud.OpenRequests();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control requestPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/RequestPanel");
+        Rect2 requestRect = requestPanel.GetGlobalRect();
+        Control requestRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/RequestScroll/RequestRows");
+        int expectedRequestCropRows = 0;
+        for (int i = 0; i < sim.Content.Requests.Count; i++)
+        {
+            expectedRequestCropRows += sim.Content.Requests[i].Requirements.Count;
+        }
+
+        bool requestCropRowsInside = true;
+        bool requestCropButtonsSeparated = true;
+        int requestCropRowsSeen = 0;
+        string requestCropDetail = string.Empty;
+        var requestHandInRects = new List<Rect2>();
+        foreach (Node requestNode in requestRows.GetChildren())
+        {
+            if (requestNode is not VBoxContainer box || box.GetChildCount() < 2)
+            {
+                continue;
+            }
+
+            Rect2 headerRect = ((Control)box.GetChild(0)).GetGlobalRect();
+            for (int i = 1; i < box.GetChildCount(); i++)
+            {
+                if (box.GetChild(i) is not HBoxContainer cropLine || cropLine.GetChildCount() != 2)
+                {
+                    requestCropRowsInside = false;
+                    continue;
+                }
+
+                requestCropRowsSeen++;
+                Rect2 lineRect = cropLine.GetGlobalRect();
+                var progress = (Control)cropLine.GetChild(0);
+                var handIn = (Control)cropLine.GetChild(1);
+                Rect2 progressRect = progress.GetGlobalRect();
+                Rect2 handInRect = handIn.GetGlobalRect();
+                bool inside = lineRect.Size.X > 0f
+                    && lineRect.Position.X >= requestRect.Position.X - 0.5f
+                    && lineRect.End.X <= requestRect.End.X + 0.5f
+                    && progressRect.Size.X > 0f && progressRect.Size.Y > 0f
+                    && handInRect.Size.X > 0f && handInRect.Size.Y > 0f
+                    && progressRect.Position.X >= lineRect.Position.X - 0.5f
+                    && progressRect.Position.Y >= lineRect.Position.Y - 0.5f
+                    && progressRect.End.X <= lineRect.End.X + 0.5f
+                    && progressRect.End.Y <= lineRect.End.Y + 0.5f
+                    && handInRect.Position.X >= lineRect.Position.X - 0.5f
+                    && handInRect.Position.Y >= lineRect.Position.Y - 0.5f
+                    && handInRect.End.X <= lineRect.End.X + 0.5f
+                    && handInRect.End.Y <= lineRect.End.Y + 0.5f
+                    && !lineRect.Intersects(headerRect);
+                if (!inside && requestCropDetail.Length == 0)
+                {
+                    requestCropDetail = "handIn@"
+                        + handInRect.Position.X.ToString("0.0") + ","
+                        + handInRect.Position.Y.ToString("0.0")
+                        + " line=" + lineRect.Size.X.ToString("0.0")
+                        + "x" + lineRect.Size.Y.ToString("0.0");
+                }
+
+                requestCropRowsInside &= inside;
+                for (int r = 0; r < requestHandInRects.Count; r++)
+                {
+                    requestCropButtonsSeparated &= !requestHandInRects[r].Intersects(handInRect);
+                }
+
+                requestHandInRects.Add(handInRect);
+            }
+        }
+
+        bool requestCropRowsOk = requestCropRowsInside
+            && requestCropButtonsSeparated
+            && requestCropRowsSeen == expectedRequestCropRows
+            && _hud.RequestCropRowCount == expectedRequestCropRows;
+        bool requestsFit = requestPanel.Visible
+            && requestRect.Size.Y > 0f
+            && requestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.RequestRowCount == sim.Content.Requests.Count
+            && requestCropRowsOk;
+        _hud.CloseRequests();
+        if (!requestsFit)
+        {
+            ok = false;
+        }
+
+        // 技能商店面板：与商店/委托同一停靠位，槽位数必须与 Rules.Skills.ShopSlotCount 一致。
+        _hud.OpenSkillShop();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control skillPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/SkillShopPanel");
+        Rect2 skillRect = skillPanel.GetGlobalRect();
+        int skillSlotCount = sim.Rules.Skills.ShopSlotCount;
+        bool skillsFit = skillPanel.Visible
+            && skillRect.Size.Y > 0f
+            && skillRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.SkillShopRowCount == skillSlotCount;
+        _hud.CloseSkillShop();
+        if (!skillsFit)
+        {
+            ok = false;
+        }
+
+        // 技能详情浮层：打开后必须完整落在竖屏内，且至少有一行内容（效果或空态）。
+        bool detailFits = false;
+        if (sim.Content.Skills.Count > 0)
+        {
+            _hud.OpenSkillDetail(sim.Content.Skills[0].Id);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Control detailPanel = _hud.GetNode<Control>("SkillDetailOverlay/SkillDetailPanel");
+            Rect2 detailRect = detailPanel.GetGlobalRect();
+            detailFits = _hud.SkillDetailOpen
+                && detailPanel.Visible
+                && detailRect.Size.X > 0f
+                && detailRect.Size.Y > 0f
+                && detailRect.Position.X >= -0.5f
+                && detailRect.Position.Y >= -0.5f
+                && detailRect.End.X <= viewport.X + 0.5f
+                && detailRect.End.Y <= viewport.Y + 0.5f
+                && _hud.SkillDetailEffectRows >= 1;
+            _hud.CloseSkillDetail();
+            detailFits &= !_hud.SkillDetailOpen;
+        }
+
+        if (!detailFits)
+        {
+            ok = false;
+        }
+
+        // 图鉴面板：与技能商店同一停靠位，行数必须与 Content.Bibles 一致。
+        _hud.OpenBible();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control biblePanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/BiblePanel");
+        Rect2 bibleRect = biblePanel.GetGlobalRect();
+        bool biblesFit = biblePanel.Visible
+            && bibleRect.Size.Y > 0f
+            && bibleRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.BibleRowCount == sim.Content.Bibles.Count;
+        _hud.CloseBible();
+        if (!biblesFit)
+        {
+            ok = false;
+        }
+
+        // 事件日志：与图鉴同一停靠位；行数取 min(20, 日志实体数)，
+        // 行矩形互不重叠、不越面板右边界；顶栏「日志」按钮不压暂停按钮。
+        _hud.OpenLog();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control logPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/LogPanel");
+        Rect2 logRect = logPanel.GetGlobalRect();
+        Control logRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/LogScroll/LogRows");
+        int expectedLogRows = Math.Min(20, sim.World.Count<EventLogEntry>());
+        bool logRowsOk = true;
+        var logRowRects = new List<Rect2>();
+        foreach (Node rowNode in logRows.GetChildren())
+        {
+            if (rowNode is not Control row)
+            {
+                logRowsOk = false;
+                continue;
+            }
+
+            Rect2 rowRect = row.GetGlobalRect();
+            logRowsOk &= rowRect.Size.X > 0f
+                && rowRect.Position.X >= logRect.Position.X - 0.5f
+                && rowRect.End.X <= logRect.End.X + 0.5f;
+            for (int r = 0; r < logRowRects.Count; r++)
+            {
+                logRowsOk &= !logRowRects[r].Intersects(rowRect);
+            }
+
+            logRowRects.Add(rowRect);
+        }
+
+        bool logFits = logPanel.Visible
+            && logRect.Size.Y > 0f
+            && logRect.Position.X >= -0.5f
+            && logRect.Position.Y >= topBarBottom - 0.5f
+            && logRect.End.X <= viewport.X + 0.5f
+            && logRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && _hud.LogRowCount == expectedLogRows
+            && logRowsOk;
+        int logRowsSeen = _hud.LogRowCount;
+
+        // 分类 tab：5 个按钮同一行、两两不相交、不越面板右边界、不低于标题栏底边。
+        Control logHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/HeaderRow");
+        Control logFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/FilterRow");
+        Rect2 logHeaderRect = logHeader.GetGlobalRect();
+        bool logFilterRowOk = _hud.LogFilterTabs == 5;
+        var logFilterRects = new List<Rect2>();
+        float logFilterY = 0f;
+        foreach (Node filterNode in logFilterRow.GetChildren())
+        {
+            if (filterNode is not Button filterButton)
+            {
+                logFilterRowOk = false;
+                continue;
+            }
+
+            Rect2 filterRect = filterButton.GetGlobalRect();
+            if (logFilterRects.Count == 0)
+            {
+                logFilterY = filterRect.Position.Y;
+            }
+
+            logFilterRowOk &= filterRect.Size.X > 0f
+                && filterRect.Size.Y > 0f
+                && Mathf.IsEqualApprox(filterRect.Position.Y, logFilterY)
+                && filterRect.Position.X >= logRect.Position.X - 0.5f
+                && filterRect.End.X <= logRect.End.X + 0.5f
+                && filterRect.Position.Y >= logHeaderRect.End.Y - 0.5f;
+            for (int r = 0; r < logFilterRects.Count; r++)
+            {
+                logFilterRowOk &= !logFilterRects[r].Intersects(filterRect);
+            }
+
+            logFilterRects.Add(filterRect);
+        }
+
+        logFilterRowOk &= logFilterRects.Count == 5;
+
+        // dev 新档预种 10 株，农场分类一定有记录，且每行仍以「第 N 天」开头。
+        _hud.SetLogFilter("farm");
+        bool logFarmOk = _hud.LogFilter == "farm" && _hud.LogRowCount >= 1;
+        foreach (Node rowNode in logRows.GetChildren())
+        {
+            logFarmOk &= rowNode is Label farmLabel
+                && farmLabel.Text.StartsWith("第 ", StringComparison.Ordinal);
+        }
+
+        _hud.SetLogFilter(string.Empty);
+        _hud.CloseLog();
+
+        Control logButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton");
+        Control pauseButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
+        Rect2 logButtonRect = logButton.GetGlobalRect();
+        Rect2 pauseButtonRect = pauseButton.GetGlobalRect();
+        bool logButtonInside = logButtonRect.Size.X > 0f
+            && logButtonRect.Size.Y > 0f
+            && logButtonRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
+            && logButtonRect.End.Y <= topBarBottom + 0.5f
+            && logButtonRect.Position.X >= -0.5f
+            && logButtonRect.End.X <= viewport.X + 0.5f
+            && !logButtonRect.Intersects(pauseButtonRect);
+
+        // 未读红点：先用一条真实命令产生日志让它可见，再断言完全落在「日志」按钮内。
+        _simHost.TryBuyItem("watering_can");
+        _hud.RefreshLogBadge();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control logBadge = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/LogButton/LogBadge");
+        Rect2 logBadgeRect = logBadge.GetGlobalRect();
+        bool logBadgeInside = logBadge.Visible
+            && logBadgeRect.Size.X > 0f
+            && logBadgeRect.Size.Y > 0f
+            && logBadgeRect.Position.X >= logButtonRect.Position.X - 0.5f
+            && logBadgeRect.Position.Y >= logButtonRect.Position.Y - 0.5f
+            && logBadgeRect.End.X <= logButtonRect.End.X + 0.5f
+            && logBadgeRect.End.Y <= logButtonRect.End.Y + 0.5f;
+        if (!logFits || !logButtonInside || !logFilterRowOk || !logFarmOk || !logBadgeInside)
+        {
+            ok = false;
+        }
+
+        // 道具面板：第 4 个 tab 与 6 行道具必须落在 258 高的 PanelBody 内；
+        // 每行的「买」「用」「用在此地块」不能越出面板且两两不重叠，
+        // 目标标签必须落在 ItemHeader 内且不压金币，4 个 tab 互不重叠。
+        if (TryFindCropPlot(sim, matureOnly: false, out int itemTargetPlot, out _))
+        {
+            _world.SelectPlot(itemTargetPlot);
+        }
+
+        _hud.OpenItems();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control panelBodyForItems = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
+        Control itemPanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel");
+        Control itemRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemScroll/ItemRows");
+        Rect2 itemRect = itemPanel.GetGlobalRect();
+        float panelBodyBottomForItems = panelBodyForItems.GlobalPosition.Y + panelBodyForItems.Size.Y;
+        bool itemsFit = itemPanel.Visible
+            && itemRect.Size.Y > 0f
+            && itemRect.End.Y <= panelBodyBottomForItems + 0.5f
+            && _hud.ItemRowCount == sim.Content.Items.Count;
+        bool itemButtonsInside = itemPanel.Visible;
+        bool itemButtonsSeparated = itemPanel.Visible;
+        int itemButtonsSeen = 0;
+        string itemButtonsDetail = string.Empty;
+        foreach (Node rowNode in itemRows.GetChildren())
+        {
+            int rowButtonCount = 0;
+            var rowButtonRects = new List<Rect2>(3);
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button button)
+                {
+                    continue;
+                }
+
+                itemButtonsSeen++;
+                rowButtonCount++;
+                Rect2 buttonRect = button.GetGlobalRect();
+                rowButtonRects.Add(buttonRect);
+                bool inside = buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= itemRect.Position.X - 0.5f
+                    && buttonRect.Position.Y >= itemRect.Position.Y - 0.5f
+                    && buttonRect.End.X <= itemRect.End.X + 0.5f
+                    && buttonRect.End.Y <= itemRect.End.Y + 0.5f;
+                if (!inside && itemButtonsDetail.Length == 0)
+                {
+                    itemButtonsDetail = button.Text + "@"
+                        + buttonRect.Position.X.ToString("0.0") + ","
+                        + buttonRect.Position.Y.ToString("0.0") + " "
+                        + buttonRect.Size.X.ToString("0.0") + "x"
+                        + buttonRect.Size.Y.ToString("0.0");
+                }
+
+                itemButtonsInside &= inside;
+            }
+
+            itemButtonsSeparated &= rowButtonCount == 3;
+            for (int a = 0; a < rowButtonRects.Count; a++)
+            {
+                for (int b = a + 1; b < rowButtonRects.Count; b++)
+                {
+                    itemButtonsSeparated &= !rowButtonRects[a].Intersects(rowButtonRects[b]);
+                }
+            }
+        }
+
+        Control itemHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader");
+        Control itemGold = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader/ItemGold");
+        Control itemTarget = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemHeader/ItemTarget");
+        Rect2 itemHeaderRect = itemHeader.GetGlobalRect();
+        Rect2 itemGoldRect = itemGold.GetGlobalRect();
+        Rect2 itemTargetRect = itemTarget.GetGlobalRect();
+        bool itemTargetInside = itemTargetRect.Size.X > 0f
+            && itemTargetRect.Size.Y > 0f
+            && itemTargetRect.Position.X >= itemHeaderRect.Position.X - 0.5f
+            && itemTargetRect.Position.Y >= itemHeaderRect.Position.Y - 0.5f
+            && itemTargetRect.End.X <= itemHeaderRect.End.X + 0.5f
+            && itemTargetRect.End.Y <= itemHeaderRect.End.Y + 0.5f;
+        bool itemTargetSeparated = !itemTargetRect.Intersects(itemGoldRect);
+
+        Control tabsRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/TabsRow");
+        Rect2 tabsRect = tabsRow.GetGlobalRect();
+        Control[] tabButtons =
+        {
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ActionTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/SeedTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/ItemTab"),
+            _hud.GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/BuildTab"),
+        };
+        bool tabsInside = true;
+        var tabRects = new Rect2[tabButtons.Length];
+        for (int i = 0; i < tabButtons.Length; i++)
+        {
+            tabRects[i] = tabButtons[i].GetGlobalRect();
+            tabsInside &= tabRects[i].Size.X > 0f
+                && tabRects[i].Size.Y > 0f
+                && tabRects[i].Position.X >= tabsRect.Position.X - 0.5f
+                && tabRects[i].Position.Y >= tabsRect.Position.Y - 0.5f
+                && tabRects[i].End.X <= tabsRect.End.X + 0.5f
+                && tabRects[i].End.Y <= tabsRect.End.Y + 0.5f;
+        }
+
+        for (int i = 0; i < tabRects.Length; i++)
+        {
+            for (int j = i + 1; j < tabRects.Length; j++)
+            {
+                tabsInside &= !tabRects[i].Intersects(tabRects[j]);
+            }
+        }
+        if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
+            || !itemTargetInside || !itemTargetSeparated || !tabsInside)
+        {
+            ok = false;
+        }
+
+        report.AppendLine(
+            "shop_fits=" + shopFits
+            + " shop_rect=" + shopRect.Position.X.ToString("0.0") + "," + shopRect.Position.Y.ToString("0.0")
+            + " " + shopRect.Size.X.ToString("0.0") + "x" + shopRect.Size.Y.ToString("0.0")
+            + " shop_bottom=" + shopRect.End.Y.ToString("0.0")
+            + " action_top=" + actionBar.GlobalPosition.Y.ToString("0.0")
+            + " shop_rows=" + _hud.ShopRowCount + "/" + sim.Content.Animals.Count
+            + " requests_fits=" + requestsFit
+            + " request_rect=" + requestRect.Position.X.ToString("0.0") + "," + requestRect.Position.Y.ToString("0.0")
+            + " " + requestRect.Size.X.ToString("0.0") + "x" + requestRect.Size.Y.ToString("0.0")
+            + " request_bottom=" + requestRect.End.Y.ToString("0.0")
+            + " request_rows=" + _hud.RequestRowCount + "/" + sim.Content.Requests.Count
+            + " request_crop_rows=" + requestCropRowsSeen + "/" + expectedRequestCropRows
+            + " request_crop_rows_ok=" + requestCropRowsOk
+            + " request_crop_detail=" + requestCropDetail
+            + " skills_fits=" + skillsFit
+            + " skill_rect=" + skillRect.Position.X.ToString("0.0") + "," + skillRect.Position.Y.ToString("0.0")
+            + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")
+            + " skill_bottom=" + skillRect.End.Y.ToString("0.0")
+            + " skill_rows=" + _hud.SkillShopRowCount + "/" + skillSlotCount
+            + " bibles_fits=" + biblesFit
+            + " bible_rect=" + bibleRect.Position.X.ToString("0.0") + "," + bibleRect.Position.Y.ToString("0.0")
+            + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
+            + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
+            + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
+            + " log_fits=" + logFits
+            + " log_rect=" + logRect.Position.X.ToString("0.0") + "," + logRect.Position.Y.ToString("0.0")
+            + " " + logRect.Size.X.ToString("0.0") + "x" + logRect.Size.Y.ToString("0.0")
+            + " log_bottom=" + logRect.End.Y.ToString("0.0")
+            + " log_rows=" + logRowsSeen + "/" + expectedLogRows
+            + " log_button_inside=" + logButtonInside
+            + " log_filter_tabs=" + _hud.LogFilterTabs + " log_filter_row_ok=" + logFilterRowOk
+            + " log_farm_ok=" + logFarmOk
+            + " log_badge_inside=" + logBadgeInside
+            + " log_badge_rect=" + logBadgeRect.Position.X.ToString("0.0") + ","
+            + logBadgeRect.Position.Y.ToString("0.0") + " "
+            + logBadgeRect.Size.X.ToString("0.0") + "x"
+            + logBadgeRect.Size.Y.ToString("0.0")
+            + " items_fits=" + itemsFit
+            + " item_rect=" + itemRect.Position.X.ToString("0.0") + "," + itemRect.Position.Y.ToString("0.0")
+            + " " + itemRect.Size.X.ToString("0.0") + "x" + itemRect.Size.Y.ToString("0.0")
+            + " item_bottom=" + itemRect.End.Y.ToString("0.0")
+            + " panel_body_bottom=" + panelBodyBottomForItems.ToString("0.0")
+            + " item_rows=" + _hud.ItemRowCount + "/" + sim.Content.Items.Count
+            + " item_buttons_inside=" + itemButtonsInside
+            + " item_buttons_separated=" + itemButtonsSeparated
+            + " item_buttons_seen=" + itemButtonsSeen
+            + " item_target_inside=" + itemTargetInside
+            + " item_target_separated=" + itemTargetSeparated
+            + " item_target=" + _hud.ItemTargetLabel
+            + " item_bad=" + itemButtonsDetail
+            + " tabs_inside=" + tabsInside
+            + " detail_fits=" + detailFits);
+        return ok;
+    }
+}
