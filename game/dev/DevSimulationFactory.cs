@@ -6,13 +6,20 @@ namespace Funfun.Game.DevSim;
 /// <summary>dev-only 入口：在内存里构造内容并创建假模拟实例。</summary>
 public sealed class DevSimulationFactory : ISimulationFactory
 {
+    private readonly bool _stress;
     private IContent _content;
+
+    /// <param name="stress">true = 30×30 压测内容；默认普通 dev 内容。</param>
+    public DevSimulationFactory(bool stress = false)
+    {
+        _stress = stress;
+    }
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
     public ContentLoadResult LoadContent(ContentLoadOptions options)
     {
-        _content = new DevContent();
+        _content = new DevContent(_stress);
         return new ContentLoadResult(_content, Array.Empty<ContentIssue>(), Array.Empty<string>());
     }
 
@@ -28,7 +35,7 @@ public sealed class DevSimulationFactory : ISimulationFactory
             throw new ArgumentNullException(nameof(options));
         }
 
-        DevContent dev = content as DevContent ?? new DevContent();
+        DevContent dev = content as DevContent ?? new DevContent(_stress);
         return new DevSimulation(dev, options.StartRealUnixMs);
     }
 
@@ -52,7 +59,7 @@ public sealed class DevSimulationFactory : ISimulationFactory
 
         try
         {
-            DevContent dev = content as DevContent ?? new DevContent();
+            DevContent dev = content as DevContent ?? new DevContent(_stress);
             var simulation = new DevSimulation(dev, realNowUnixMs);
             SaveError error = simulation.ApplySave(parsed.Body!, realNowUnixMs, out string message);
             if (error != SaveError.None)

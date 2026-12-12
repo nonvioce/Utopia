@@ -53,7 +53,14 @@ public sealed class DevContentTable<T> : IContentTable<T>
 public sealed class DevContent : IContent
 {
     public DevContent()
+        : this(stress: false)
     {
+    }
+
+    /// <param name="stress">true = 30×30 压测内容：64 地块、20 建筑、20 动物、10 工人。</param>
+    public DevContent(bool stress)
+    {
+        IsStress = stress;
         Crops = new DevContentTable<CropDef>(BuildCrops(), c => c.Id);
         Skills = new DevContentTable<SkillDef>(BuildSkills(), s => s.Id);
         Weathers = new DevContentTable<WeatherDef>(BuildWeathers(), w => w.Id);
@@ -67,9 +74,12 @@ public sealed class DevContent : IContent
         Items = new DevContentTable<ItemDef>(BuildItems(), i => i.Id);
         Lunches = Empty<LunchDef>();
         Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
-        GatheringNodes = new DevContentTable<GatheringNodeDef>(
-            BuildGatherNodes(), n => n.Id);
-        LandParcels = new DevContentTable<LandParcelDef>(BuildLandParcels(), l => l.Id);
+        GatheringNodes = stress
+            ? Empty<GatheringNodeDef>()
+            : new DevContentTable<GatheringNodeDef>(BuildGatherNodes(), n => n.Id);
+        LandParcels = stress
+            ? Empty<LandParcelDef>()
+            : new DevContentTable<LandParcelDef>(BuildLandParcels(), l => l.Id);
         Vehicles = new DevContentTable<VehicleDef>(BuildVehicles(), v => v.Id);
         Licenses = new DevContentTable<LicenseDef>(BuildLicenses(), l => l.Id);
         Research = new DevContentTable<ResearchDef>(BuildResearch(), r => r.Id);
@@ -104,13 +114,15 @@ public sealed class DevContent : IContent
             WaterSettleTicks = 72000,
         };
         Tuning = new TuningDef();
-        Map = BuildMap();
-        // 开局免费雇 3 人：2 名农夫占住房，1 台机器人不占住房、不吃午饭。
-        // 住房容量由开局两栋住宅的 Housing（2 + 1）决定，留好雇第 4 人的空间。
+        Map = stress ? BuildStressMap() : BuildMap();
+        // 普通档开局免费雇 3 人：2 名农夫占住房，1 台机器人不占住房、不吃午饭。
+        // 压测档直接给 10 人，验证工人视图与对象池在规模下的稳定性。
         NewGame = new NewGameDef
         {
             Gold = 500,
-            Workers = new[] { "farmer", "farmer", "robot" },
+            Workers = stress
+                ? new[] { "farmer", "farmer", "farmer_strong", "robot", "farmer", "farmer_strong", "robot", "farmer", "farmer_strong", "robot" }
+                : new[] { "farmer", "farmer", "robot" },
         };
         Tourism = new TourismDef();
         // 3 个槽位、1440 tick（dev 默认时间参数下一个月）自动刷新、手动刷新 80 金。
@@ -121,6 +133,9 @@ public sealed class DevContent : IContent
             RefreshCost = 80,
         };
     }
+
+    /// <summary>压测内容标记；DevSimulation 用它选择 64 作物 / 20 建筑 / 20 动物布局。</summary>
+    public bool IsStress { get; }
 
     public int SchemaVersion => 1;
 
@@ -1244,6 +1259,43 @@ public sealed class DevContent : IContent
             PlotIndex = 66,
             LargeBlockPercent = 20,
             Obstacle = false,
+        };
+    }
+
+    /// <summary>
+    /// 30×30 压测地图：左上 8×8 = 64 块初始耕地，下方两排摆 20 栋建筑，
+    /// 顶部 3 行放 20 只动物。无道路/水池，避免与压测实体抢格。
+    /// </summary>
+    private static MapDef BuildStressMap()
+    {
+        var plots = new List<PlotSlotDef>(64);
+        for (int y = 3; y <= 10; y++)
+        {
+            for (int x = 1; x <= 8; x++)
+            {
+                plots.Add(new PlotSlotDef(x, y, PlotUnlock.Initial));
+            }
+        }
+
+        return new MapDef
+        {
+            Width = 30,
+            Height = 30,
+            TilesPerCell = 2,
+            Plots = plots,
+            Blocks = Array.Empty<MapBlockDef>(),
+            WorkerSpawn = new GridPoint(1, 11),
+            BarnDoor = new GridPoint(10, 11),
+            Garages = new[]
+            {
+                new GridPoint(13, 28), new GridPoint(16, 28), new GridPoint(23, 28),
+            },
+            VisitorGate = new GridPoint(29, 29),
+            VisitorQueue = new[]
+            {
+                new GridPoint(28, 29), new GridPoint(27, 29), new GridPoint(26, 29),
+            },
+            InitialRoads = Array.Empty<GridPoint>(),
         };
     }
 

@@ -31,6 +31,35 @@ public sealed class DevSimulation : ISimulation
     private const int PenTop = 22;
     private const int PenBottom = 26;
 
+    // 压测布局：20 栋建筑全部避让 64 块耕地（x1..8 / y3..10）与顶部动物区。
+    // 坐标是占地左上角，占地尺寸仍由 DevContent.Buildings 决定，表现层不重算。
+    private static readonly (string Id, int X, int Y)[] StressBuildingLayout =
+    {
+        ("house_b", 10, 0), ("barn", 18, 0),
+        ("shop", 25, 0), ("shop", 25, 4), ("shop", 25, 8),
+        ("shop", 10, 8), ("shop", 14, 8), ("shop", 18, 8),
+        ("house_b", 1, 12), ("barn", 10, 12), ("house_a", 18, 12), ("workshop", 24, 12),
+        ("granary", 28, 12), ("granary", 28, 18), ("granary", 28, 24),
+        ("coop", 1, 20), ("warehouse", 5, 20), ("house_a", 10, 20),
+        ("house_b", 15, 20), ("workshop", 23, 20),
+    };
+
+    // 压测动物：顶部 3 行、x1..9；避开右侧建筑区（x>=10）。
+    private static readonly (string Id, int X, int Y)[] StressAnimalLayout =
+    {
+        ("chicken", 1, 0), ("chicken", 2, 0), ("chicken", 3, 0), ("chicken", 4, 0),
+        ("chicken", 5, 0), ("cow", 6, 0), ("chicken", 7, 0), ("chicken", 8, 0), ("cow", 9, 0),
+        ("chicken", 1, 1), ("chicken", 2, 1), ("cow", 3, 1), ("chicken", 4, 1),
+        ("chicken", 5, 1), ("cow", 6, 1), ("chicken", 7, 1),
+        ("chicken", 1, 2), ("chicken", 2, 2), ("cow", 3, 2), ("chicken", 4, 2),
+    };
+
+    // 压测工人沿 y=11 的空行走廊来回，避免穿建筑/耕地的视觉噪声。
+    private static readonly GridPoint[] StressWorkerPath =
+    {
+        new(1, 11), new(10, 11),
+    };
+
     private sealed class WorkerAgent
     {
         public EntityId Entity;
@@ -4180,51 +4209,83 @@ public sealed class DevSimulation : ISimulation
         BuildBibles();
         BuildGatherNodes();
 
-        // 开局预种 8 株，保证第一帧就有作物可见。
-        for (int i = 0; i < 8; i++)
+        if (_content.IsStress)
         {
-            int plotId = _plotIds[(i + 1) * 7 % _plotIds.Count];
-            if (_world.Has<Crop>(new EntityId(plotId)))
+            PlantStressCrops();
+        }
+        else
+        {
+            // 开局预种 8 株，保证第一帧就有作物可见。
+            for (int i = 0; i < 8; i++)
             {
-                continue;
+                int plotId = _plotIds[(i + 1) * 7 % _plotIds.Count];
+                if (_world.Has<Crop>(new EntityId(plotId)))
+                {
+                    continue;
+                }
+
+                int cropHandle = i % 4;
+                _world.Add(plotId, new Crop
+                {
+                    CropHandle = cropHandle,
+                    PlantedTick = _tick,
+                    Stage = i % 3,
+                    StageProgress = 0,
+                    Mature = false,
+                    Harvests = 0,
+                    Water = 50,
+                    WateredFromTick = _tick,
+                    WateredUntilTick = _tick + StageTicks,
+                    BonusPrice = 0,
+                    BonusQuantity = 0,
+                });
+                AppendLog(LogTrigger.CropPlanted, 1);
             }
 
-            int cropHandle = i % 4;
+            // 再补两株成熟作物，首帧就能看到收获态。
+            for (int i = 0; i < 2; i++)
+            {
+                int plotId = _plotIds[(i + 3) * 11 % _plotIds.Count];
+                if (_world.Has<Crop>(new EntityId(plotId)))
+                {
+                    continue;
+                }
+
+                _world.Add(plotId, new Crop
+                {
+                    CropHandle = (i + 2) % 4,
+                    PlantedTick = _tick,
+                    Stage = 3,
+                    StageProgress = RuleUnits.ProgressPerTick,
+                    Mature = true,
+                    Harvests = 0,
+                    Water = 70,
+                    WateredFromTick = _tick,
+                    WateredUntilTick = _tick + StageTicks,
+                    BonusPrice = 0,
+                    BonusQuantity = 0,
+                });
+                AppendLog(LogTrigger.CropPlanted, 1);
+            }
+        }
+    }
+
+    /// <summary>压测档：64 块地全部种上，四种作物按行轮换，最后一排为成熟态。</summary>
+    private void PlantStressCrops()
+    {
+        for (int i = 0; i < _plotIds.Count; i++)
+        {
+            int plotId = _plotIds[i];
+            bool mature = i % 8 == 7;
             _world.Add(plotId, new Crop
             {
-                CropHandle = cropHandle,
+                CropHandle = i % 4,
                 PlantedTick = _tick,
-                Stage = i % 3,
-                StageProgress = 0,
-                Mature = false,
+                Stage = mature ? 3 : i % 3,
+                StageProgress = mature ? RuleUnits.ProgressPerTick : 0,
+                Mature = mature,
                 Harvests = 0,
                 Water = 50,
-                WateredFromTick = _tick,
-                WateredUntilTick = _tick + StageTicks,
-                BonusPrice = 0,
-                BonusQuantity = 0,
-            });
-            AppendLog(LogTrigger.CropPlanted, 1);
-        }
-
-        // 再补两株成熟作物，首帧就能看到收获态。
-        for (int i = 0; i < 2; i++)
-        {
-            int plotId = _plotIds[(i + 3) * 11 % _plotIds.Count];
-            if (_world.Has<Crop>(new EntityId(plotId)))
-            {
-                continue;
-            }
-
-            _world.Add(plotId, new Crop
-            {
-                CropHandle = (i + 2) % 4,
-                PlantedTick = _tick,
-                Stage = 3,
-                StageProgress = RuleUnits.ProgressPerTick,
-                Mature = true,
-                Harvests = 0,
-                Water = 70,
                 WateredFromTick = _tick,
                 WateredUntilTick = _tick + StageTicks,
                 BonusPrice = 0,
@@ -4404,17 +4465,19 @@ public sealed class DevSimulation : ISimulation
     private void BuildBuildings()
     {
         // 右侧三排：x 是占地左上角，y 是占地顶行；具体占地见 DevContent.BuildBuildings。
-        (string Id, int X, int Y)[] layout =
-        {
-            ("house_a", 11, 1),
-            ("house_b", 16, 1),
-            ("granary", 24, 1),
-            ("coop", 11, 10),
-            ("barn", 15, 10),
-            ("shop", 22, 10),
-            ("warehouse", 11, 19),
-            ("workshop", 16, 19),
-        };
+        (string Id, int X, int Y)[] layout = _content.IsStress
+            ? StressBuildingLayout
+            : new[]
+            {
+                ("house_a", 11, 1),
+                ("house_b", 16, 1),
+                ("granary", 24, 1),
+                ("coop", 11, 10),
+                ("barn", 15, 10),
+                ("shop", 22, 10),
+                ("warehouse", 11, 19),
+                ("workshop", 16, 19),
+            };
 
         foreach ((string id, int x, int y) in layout)
         {
@@ -4434,15 +4497,18 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildAnimals()
     {
-        // 畜栏在左下草地 x=1..5 / y=22..26，围栏由表现层按动物包围盒绘制。
-        (string Id, int X, int Y)[] layout =
-        {
-            ("chicken", 2, 23),
-            ("chicken", 3, 23),
-            ("chicken", 4, 23),
-            ("cow", 2, 25),
-            ("cow", 4, 25),
-        };
+        // 普通档畜栏在左下草地 x=1..5 / y=22..26，围栏由表现层按动物包围盒绘制。
+        // 压测档 20 只动物全部放在顶部 3 行，验证动物节点的池化规模。
+        (string Id, int X, int Y)[] layout = _content.IsStress
+            ? StressAnimalLayout
+            : new[]
+            {
+                ("chicken", 2, 23),
+                ("chicken", 3, 23),
+                ("chicken", 4, 23),
+                ("cow", 2, 25),
+                ("cow", 4, 25),
+            };
 
         foreach ((string id, int x, int y) in layout)
         {
@@ -4578,7 +4644,9 @@ public sealed class DevSimulation : ISimulation
     /// <summary>按模板创建工人实体与 dev 巡逻 agent；开局工人沿用各自路线起点，新雇工人落在出生点。</summary>
     private EntityId SpawnWorker(WorkerDef def, int handle, bool initial, int pathIndex = -1)
     {
-        GridPoint[] path = WorkerPaths[(pathIndex >= 0 ? pathIndex : _workers.Count) % WorkerPaths.Length];
+        GridPoint[] path = _content.IsStress
+            ? StressWorkerPath
+            : WorkerPaths[(pathIndex >= 0 ? pathIndex : _workers.Count) % WorkerPaths.Length];
         GridPoint start = initial ? path[0] : _content.Map.WorkerSpawn;
         int staminaMax = def.Stamina > 0 ? def.Stamina : 100;
 
