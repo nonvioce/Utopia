@@ -41,6 +41,8 @@ public partial class Main : Node
     private int _shotFramesLeft = -1;
     private string _demoMode = string.Empty;
     private bool _fontCheckRequested;
+    private bool _stressMode;
+    private DebugHud _debugHud = null!;
     private long _lastAudioGold = long.MinValue;
 
     public override void _Ready()
@@ -56,8 +58,16 @@ public partial class Main : Node
         _atmosphere = GetNode<WorldAtmosphere>("Atmosphere/Overlay");
         _tint = GetNode<WorldTint>("WorldTint");
         _hud = GetNode<Hud>("UI/Hud");
+        _debugHud = GetNode<DebugHud>("UI/DebugHud");
 
-        if (!SimulationBootstrap.TryCreate(out IContent? content, out ISimulationFactory? factory, out ISimulation? sim, out string error))
+        // --stress 必须在装配模拟器前解析：它决定注入 30×30 压测内容。
+        _stressMode = HasUserArg("--stress");
+        if (!SimulationBootstrap.TryCreate(
+                _stressMode,
+                out IContent? content,
+                out ISimulationFactory? factory,
+                out ISimulation? sim,
+                out string error))
         {
             GD.PushError(error);
             GetTree().Quit(2);
@@ -68,7 +78,9 @@ public partial class Main : Node
         _factory = factory;
         _saveService.Bind(factory);
         _simHost.Bind(sim);
-        _world.Bind(sim, _simHost);
+        _world.Bind(sim, _simHost, _stressMode);
+        _debugHud.Bind(_simHost, _world);
+        _debugHud.SetEnabled(_stressMode);
         _atmosphere.Bind(sim);
         _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
@@ -87,12 +99,20 @@ public partial class Main : Node
 
         if (HasUserArg("--smoke"))
         {
-            RunSmoke(sim);
+            if (_stressMode)
+            {
+                RunStressSmoke(sim);
+            }
+            else
+            {
+                RunSmoke(sim);
+            }
+
             return;
         }
 
-        // 只有正常启动才自动存档/弹续档；截图与字体自检必须保持固定画面。
-        _autoSaveEnabled = _shotPath.Length == 0 && !_fontCheckRequested;
+        // 只有正常启动才自动存档/弹续档；截图、字体自检与压测必须保持固定画面。
+        _autoSaveEnabled = _shotPath.Length == 0 && !_fontCheckRequested && !_stressMode;
 
         // 截图 / 字体自检都必须喂固定画面，关掉真实时钟。
         _simHost.Realtime = _shotPath.Length == 0 && !_fontCheckRequested;
@@ -123,8 +143,11 @@ public partial class Main : Node
             RunFontCheckAndQuit(sim);
         }
 
-        // 正常启动：自动档存在时先停时钟并弹续档提示；截图/自检不弹。
-        MaybeShowResumePrompt();
+        // 正常启动：自动档存在时先停时钟并弹续档提示；截图/自检/压测不弹。
+        if (!_stressMode)
+        {
+            MaybeShowResumePrompt();
+        }
     }
 
     private void FitCamera()

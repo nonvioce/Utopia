@@ -750,9 +750,15 @@ public partial class Main
 
                 return;
 
+            case "stress":
+                // 压测画面：推进固定 tick 让工人/动物动起来，并打开调试 HUD。
+                _simHost.StepTicks(120);
+                _debugHud.SetEnabled(true);
+                return;
+
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots / stress）");
                 return;
         }
     }

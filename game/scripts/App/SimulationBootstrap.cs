@@ -15,13 +15,14 @@ namespace Funfun.Game.App;
 public static class SimulationBootstrap
 {
     public static bool TryCreate(
+        bool stress,
         [NotNullWhen(true)] out IContent? content,
         out ISimulationFactory? factory,
         [NotNullWhen(true)] out ISimulation? simulation,
         out string error)
     {
 #if DEBUG
-        var devFactory = new DevSimulationFactory();
+        var devFactory = new DevSimulationFactory(stress);
         ContentLoadResult loaded = devFactory.LoadContent(new ContentLoadOptions("dev://builtin"));
         if (!loaded.IsSuccess || loaded.Content is null)
         {
