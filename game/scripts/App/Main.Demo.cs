@@ -2616,7 +2616,7 @@ public partial class Main
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
         sample.Append("音量主音效音乐百分比");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
-        sample.Append("·×「」（）,./:;!?()");
+        sample.Append("·×「」（）,./:;!?()：，。、；！？");
 
         for (int i = 0; i < sim.Content.Crops.Count; i++)
         {

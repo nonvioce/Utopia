@@ -20,7 +20,7 @@ warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
 quantity: qty=3 text=×3 sold=3 ok=True
 weather: entry=True open=True close=True api=True
 weatherData: season=[当前季节：春（第 1 季）] week=[本周天气：晴（无周硬表，按日历逐时天气）
-生长 100% · 水分 +0] next=[下周（M2 W3）：0–18 时 晴 · 19–23 时 雨] crops=4/4 seasonOk=True weekOk=True nextOk=True cropsOk=True allOk=True
+生长 100% · 水分 +0] next=[下周（M2 W3）：0-18 时 晴 · 19-23 时 雨] crops=4/4 seasonOk=True weekOk=True nextOk=True cropsOk=True allOk=True
 buildingPick=True workshop=361 wideCell=354 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
 animalPick=True chicken=362 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
 plotSwitch=True

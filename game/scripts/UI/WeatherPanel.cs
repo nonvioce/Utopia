@@ -292,7 +292,7 @@ public partial class WeatherPanel : Control
                 text.Append(" · ");
             }
 
-            text.Append(start).Append('–').Append(index - 1).Append(" 时 ")
+            text.Append(start).Append('-').Append(index - 1).Append(" 时 ")
                 .Append(WeatherName(content, hourly[start]));
             start = index;
         }
