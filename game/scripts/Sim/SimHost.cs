@@ -144,6 +144,38 @@ public partial class SimHost : Node
         int itemUnits);
 
     [Signal]
+    public delegate void ContestOpenedEventHandler(int contestHandle);
+
+    [Signal]
+    public delegate void ContestEnteredEventHandler(int contestHandle, long fee);
+
+    [Signal]
+    public delegate void ContestJudgedEventHandler(
+        int contestHandle,
+        int score,
+        int quality,
+        int rank,
+        long prizeGold,
+        int rivalCount,
+        bool won);
+
+    [Signal]
+    public delegate void StoryAvailableEventHandler(int storyHandle);
+
+    [Signal]
+    public delegate void StoryChoiceMadeEventHandler(
+        int storyHandle,
+        int nodeIndex,
+        int choiceIndex,
+        long goldDelta,
+        int giftCropHandle,
+        int giftUnits,
+        int wateredPlots);
+
+    [Signal]
+    public delegate void StoryResolvedEventHandler(int storyHandle);
+
+    [Signal]
     public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
 
     [Signal]
@@ -325,6 +357,20 @@ public partial class SimHost : Node
     public bool TryExecuteTour(string tourId) => Run(new ExecuteTour(tourId));
 
     public bool CanExecuteTour(string tourId) => Can(new ExecuteTour(tourId));
+
+    public bool TryEnterContest(string contestId) => Run(new EnterContest(contestId));
+
+    public bool TrySubmitContest(string contestId) => Run(new SubmitContest(contestId));
+
+    public bool CanEnterContest(string contestId) => Can(new EnterContest(contestId));
+
+    public bool CanSubmitContest(string contestId) => Can(new SubmitContest(contestId));
+
+    public bool TryChooseStory(string storyId, int choiceIndex) =>
+        Run(new ChooseStory(storyId, choiceIndex));
+
+    public bool CanChooseStory(string storyId, int choiceIndex) =>
+        Can(new ChooseStory(storyId, choiceIndex));
 
     public void RequestSpeed(int speed)
     {
@@ -572,6 +618,28 @@ public partial class SimHost : Node
                     EmitSignal(SignalName.Notice, "买入 " + AnimalName(bought.AnimalHandle));
                     break;
 
+                case Funfun.Sim.Events.StoryAvailable story:
+                    EmitSignal(SignalName.StoryAvailable, story.StoryHandle);
+                    EmitSignal(SignalName.Notice, "新剧情 " + StoryName(story.StoryHandle));
+                    break;
+
+                case Funfun.Sim.Events.StoryChoiceMade choice:
+                    EmitSignal(
+                        SignalName.StoryChoiceMade,
+                        choice.StoryHandle,
+                        choice.NodeIndex,
+                        choice.ChoiceIndex,
+                        choice.Reward.GoldDelta,
+                        choice.Reward.GiftCropHandle,
+                        choice.Reward.GiftUnits,
+                        choice.Reward.WateredPlots);
+                    break;
+
+                case Funfun.Sim.Events.StoryResolved storyResolved:
+                    EmitSignal(SignalName.StoryResolved, storyResolved.StoryHandle);
+                    EmitSignal(SignalName.Notice, "剧情结束 " + StoryName(storyResolved.StoryHandle));
+                    break;
+
                 case Funfun.Sim.Events.BibleDiscovered bible:
                     EmitSignal(SignalName.BibleDiscovered, bible.BibleHandle, bible.FirstTime, bible.Count);
                     break;
@@ -716,6 +784,42 @@ public partial class SimHost : Node
                     break;
                 }
 
+                case Funfun.Sim.Events.ContestOpened contestOpened:
+                    EmitSignal(SignalName.ContestOpened, contestOpened.ContestHandle);
+                    EmitSignal(SignalName.Notice, "评鉴开放 " + ContestName(contestOpened.ContestHandle));
+                    break;
+
+                case Funfun.Sim.Events.ContestEntered contestEntered:
+                    EmitSignal(
+                        SignalName.ContestEntered,
+                        contestEntered.ContestHandle,
+                        contestEntered.Fee);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "报名 " + ContestName(contestEntered.ContestHandle)
+                            + " -" + contestEntered.Fee + " 金");
+                    break;
+
+                case Funfun.Sim.Events.ContestJudged contestJudged:
+                    EmitSignal(
+                        SignalName.ContestJudged,
+                        contestJudged.ContestHandle,
+                        contestJudged.Score,
+                        contestJudged.Quality,
+                        contestJudged.Rank,
+                        contestJudged.PrizeGold,
+                        contestJudged.RivalCount,
+                        contestJudged.Won);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "评鉴 " + ContestName(contestJudged.ContestHandle)
+                            + " · 得分 " + contestJudged.Score
+                            + " · 名次 " + contestJudged.Rank
+                            + (contestJudged.PrizeGold > 0
+                                ? " · 奖金 +" + contestJudged.PrizeGold + " 金"
+                                : contestJudged.Won ? " · 夺冠" : ""));
+                    break;
+
                 case Funfun.Sim.Events.RequestAppeared appeared:
                     EmitSignal(SignalName.RequestsChanged);
                     break;
@@ -859,6 +963,20 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Tours.Contains(tourHandle)
             ? _sim.Content.Tours[tourHandle].Name
             : "观光点";
+    }
+
+    private string ContestName(int contestHandle)
+    {
+        return _sim is not null && _sim.Content.Contests.Contains(contestHandle)
+            ? _sim.Content.Contests[contestHandle].Name
+            : "评鉴";
+    }
+
+    private string StoryName(int storyHandle)
+    {
+        return _sim is not null && _sim.Content.Stories.Contains(storyHandle)
+            ? _sim.Content.Stories[storyHandle].Title
+            : "剧情";
     }
 
     private string ItemName(int itemHandle)

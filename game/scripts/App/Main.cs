@@ -192,6 +192,19 @@ public partial class Main : Node
         _simHost.TourDiscovered += tourHandle => _hud.RefreshTours();
         _simHost.TourExecuted += (tourHandle, score, gold, research, itemHandle, itemUnits) =>
             _hud.RefreshTours();
+        _simHost.ContestOpened += contestHandle => _hud.RefreshContests();
+        _simHost.ContestEntered += (contestHandle, fee) => _hud.RefreshContests();
+        _simHost.ContestJudged += (contestHandle, score, quality, rank, prize, rivalCount, won) =>
+            _hud.RefreshContests();
+        _simHost.StoryAvailable += OnStoryAvailable;
+        _simHost.StoryChoiceMade += (storyHandle, nodeIndex, choiceIndex, gold, gift, units, watered) =>
+            _hud.RefreshStory();
+        _simHost.StoryResolved += storyHandle =>
+        {
+            // 选项执行完毕：先刷新，再关闭弹窗；当前节点仍可从「事件」入口回看。
+            _hud.RefreshStory();
+            _hud.CloseStory();
+        };
         _simHost.BibleDiscovered += OnBibleDiscovered;
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;
@@ -277,6 +290,28 @@ public partial class Main : Node
             if (_simHost.TryExecuteTour(tourId))
             {
                 _hud.RefreshTours();
+            }
+        };
+        _hud.ContestsRequested += () => _hud.OpenContests();
+        _hud.EnterContestRequested += contestId =>
+        {
+            if (_simHost.TryEnterContest(contestId))
+            {
+                _hud.RefreshContests();
+            }
+        };
+        _hud.SubmitContestRequested += contestId =>
+        {
+            if (_simHost.TrySubmitContest(contestId))
+            {
+                _hud.RefreshContests();
+            }
+        };
+        _hud.StoryChoiceRequested += (storyId, choiceIndex) =>
+        {
+            if (_simHost.TryChooseStory(storyId, choiceIndex))
+            {
+                _hud.RefreshStory();
             }
         };
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);
@@ -366,6 +401,15 @@ public partial class Main : Node
     }
 
     /// <summary>买道具成功：刷新面板与金币（GoldChanged），飘字文案由 Main 按内容名拼。</summary>
+    /// <summary>剧情上架：打开弹窗并聚焦这一条；面板自己只发选择意图，不执行命令。</summary>
+    private void OnStoryAvailable(int storyHandle)
+    {
+        if (_content is not null && _content.Stories.Contains(storyHandle))
+        {
+            _hud.OpenStory(_content.Stories[storyHandle].Id);
+        }
+    }
+
     private void OnItemBought(int itemHandle, int units)
     {
         _hud.RefreshItems();
