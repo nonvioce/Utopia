@@ -4614,6 +4614,9 @@ public partial class Main
             && audioAllOk
             && slotAllOk;
 
+        bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
+        ok = ok && commandCoverageOk;
+
         string report =
             "== smoke test ==\n"
             + "tick=" + sim.Tick + "\n"
@@ -5019,6 +5022,7 @@ public partial class Main
             + " reload=" + audioReloadOk
             + " sliders=" + audioSlidersOk
             + " allOk=" + audioAllOk + "\n"
+            + "commands: " + commandCoverageDetail + "\n"
             + slotReport
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 

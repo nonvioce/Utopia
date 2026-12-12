@@ -102,6 +102,7 @@ story: count=2 started=2 rows=2 initialOk=True panelOk=True failuresOk=True
 storyChoice: events=2/1 node=1 choice=0 goldDelta=120 gift=1x2 watered=0 nodeOk=True choiceOk=True lockedOk=True saveOk=True
 storyMonth: ok=True waterOk=True truncateOk=True allOk=True
 audio: buses=True(0/1/2) streams=True file=True saved=0.35/0.45/0.25 reload=True sliders=True allOk=True
+commands: water=True freeBuild=True roadAny=True feed=True upgrade=True license=True grantSkill=True discoverTours=True speed=True delayed=True appendLog=True allOk=True
 slots: rows=3 filled=3/3 info=True load=True delete=True ui=True auto=True clock=True prompt=True allOk=True
 slotDetail: s1=3963/1012017 s2=3983/1013017 s3=4003/1014017
 result=PASS

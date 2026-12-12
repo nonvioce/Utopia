@@ -542,6 +542,16 @@ public sealed class DevSimulation : ISimulation
                 SetGold(_gold + grant.Amount);
                 return check;
 
+            case GrantSkill grantSkill:
+                return GrantSkillNow(grantSkill);
+
+            case ScheduleDelayedEvent:
+                // dev 内容表没有延迟事件定义；这里保留契约失败码，等正式内容接入。
+                return CommandResult.Fail(CommandError.UnknownContent);
+
+            case AppendEventLog appendLog:
+                return AppendEventLogNow(appendLog);
+
             default:
                 return CommandResult.Fail(CommandError.InvalidArgument);
         }
@@ -751,6 +761,26 @@ public sealed class DevSimulation : ISimulation
 
             case FulfillDelivery:
                 return ValidateFulfillDelivery();
+
+            case GrantSkill grantSkill:
+                if (!_content.Skills.TryGetHandle(grantSkill.SkillId, out int grantSkillHandle))
+                {
+                    return CommandResult.Fail(CommandError.UnknownContent);
+                }
+
+                return IsSkillGranted(grantSkillHandle)
+                    ? CommandResult.Fail(CommandError.SkillAlreadyGranted)
+                    : CommandResult.Ok();
+
+            case ScheduleDelayedEvent delayed:
+                return _content.DelayedEvents.TryGetHandle(delayed.DelayedEventId, out _)
+                    ? CommandResult.Ok()
+                    : CommandResult.Fail(CommandError.UnknownContent);
+
+            case AppendEventLog appendLog:
+                return _content.EventLogs.TryGetHandle(appendLog.LogId, out _)
+                    ? CommandResult.Ok()
+                    : CommandResult.Fail(CommandError.UnknownContent);
 
             case PlaceBuilding place:
                 return ValidatePlaceBuilding(place.BuildingId, place.X, place.Y);
@@ -1538,6 +1568,18 @@ public sealed class DevSimulation : ISimulation
         }
 
         return CommandResult.Ok(-price, new EntityId(_skillOfferIds[slot]), slot);
+    }
+
+    /// <summary>系统/调试入口：直接授予技能，不经过货架、不扣费。</summary>
+    private CommandResult GrantSkillNow(GrantSkill grant)
+    {
+        _content.Skills.TryGet(grant.SkillId, out SkillDef _, out int handle);
+        _grantedTicks[handle] = _tick;
+        _grantOrder.Add(handle);
+        int entity = _world.Create();
+        _world.Add(entity, new SkillGrant { SkillHandle = handle, AcquiredTick = _tick });
+        Emit(new SkillGranted(_tick, ++_seq, handle, false, 0));
+        return CommandResult.Ok(entity: new EntityId(entity));
     }
 
     private CommandResult BuySkillFromShop(BuySkill buy)
@@ -5881,6 +5923,19 @@ public sealed class DevSimulation : ISimulation
             handle = _content.EventLogs[i].Trigger == trigger ? i : -1;
         }
 
+        AppendLogEntry(handle, value);
+    }
+
+    /// <summary>系统/调试入口：按日志模板 id 直接追加一条记录。</summary>
+    private CommandResult AppendEventLogNow(AppendEventLog append)
+    {
+        _content.EventLogs.TryGetHandle(append.LogId, out int handle);
+        AppendLogEntry(handle, append.Value);
+        return CommandResult.Ok();
+    }
+
+    private void AppendLogEntry(int handle, long value)
+    {
         if (handle < 0) return;
         _world.Add(_world.Create(), new EventLogEntry
         {
