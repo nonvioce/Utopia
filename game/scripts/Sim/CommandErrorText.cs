@@ -57,6 +57,8 @@ public static class CommandErrorText
             CommandError.InvalidSpeed => "这个速度档不可用",
             CommandError.SkillAlreadyGranted => "已经拥有这个技能",
             CommandError.SkillNotInShop => "技能不在当前货架上",
+            CommandError.AlreadyUnlocked => "已经解锁",
+            CommandError.PrerequisiteNotMet => "前置研究还没完成",
             CommandError.ItemOutOfStock => "道具用完了",
             CommandError.ItemCapReached => result.Required > 0
                 ? $"已达上限，最多 {result.Required}"

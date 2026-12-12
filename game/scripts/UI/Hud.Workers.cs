@@ -62,6 +62,7 @@ public partial class Hud
         CloseBible();
         CloseGathering();
         CloseVehicles();
+        CloseGrowth();
         CloseLog();
         _workerPanel.OpenPanel();
     }

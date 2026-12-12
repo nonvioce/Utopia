@@ -117,6 +117,12 @@ public partial class SimHost : Node
     public delegate void SkillShopRefreshedEventHandler(bool paid, long cost, int offers);
 
     [Signal]
+    public delegate void LicensePurchasedEventHandler(int licenseHandle);
+
+    [Signal]
+    public delegate void ResearchPurchasedEventHandler(int researchHandle);
+
+    [Signal]
     public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
 
     [Signal]
@@ -623,6 +629,16 @@ public partial class SimHost : Node
                             : "货架自动刷新");
                     break;
 
+                case Funfun.Sim.Events.LicensePurchased license:
+                    EmitSignal(SignalName.LicensePurchased, license.LicenseHandle);
+                    EmitSignal(SignalName.Notice, "买下执照 " + LicenseName(license.LicenseHandle));
+                    break;
+
+                case Funfun.Sim.Events.ResearchPurchased research:
+                    EmitSignal(SignalName.ResearchPurchased, research.ResearchHandle);
+                    EmitSignal(SignalName.Notice, "完成研究 " + ResearchName(research.ResearchHandle));
+                    break;
+
                 case Funfun.Sim.Events.RequestAppeared appeared:
                     EmitSignal(SignalName.RequestsChanged);
                     break;
@@ -724,6 +740,20 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Skills.Contains(skillHandle)
             ? _sim.Content.Skills[skillHandle].Name
             : "技能";
+    }
+
+    private string LicenseName(int licenseHandle)
+    {
+        return _sim is not null && _sim.Content.Licenses.Contains(licenseHandle)
+            ? _sim.Content.Licenses[licenseHandle].Name
+            : "执照";
+    }
+
+    private string ResearchName(int researchHandle)
+    {
+        return _sim is not null && _sim.Content.Research.Contains(researchHandle)
+            ? _sim.Content.Research[researchHandle].Name
+            : "研究";
     }
 
     private string VehicleName(int vehicleHandle)

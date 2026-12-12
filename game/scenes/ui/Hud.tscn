@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://scripts/UI/WorkerPanel.cs" id="14_workers"]
 [ext_resource type="Script" path="res://scripts/UI/GatherPanel.cs" id="15_gather"]
 [ext_resource type="Script" path="res://scripts/UI/VehiclePanel.cs" id="16_vehicle"]
+[ext_resource type="Script" path="res://scripts/UI/GrowthPanel.cs" id="17_growth"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -456,6 +457,67 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
+
+[node name="GrowthPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -380.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("17_growth")
+
+[node name="GrowthVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GrowthTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "成长 · 执照 0/0 · 研究 0/0"
+
+[node name="GrowthGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/HeaderRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="GrowthCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+text = "关闭"
+
+[node name="GrowthScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="GrowthRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="LicenseTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows"]
+layout_mode = 2
+text = "执照"
+
+[node name="LicenseList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ResearchTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows"]
+layout_mode = 2
+text = "研究树"
+
+[node name="ResearchList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows"]
+layout_mode = 2
+theme_override_constants/separation = 4
 
 [node name="RequestPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
 visible = false
@@ -1044,9 +1106,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -330.0
-offset_top = -370.0
+offset_top = -430.0
 offset_right = 330.0
-offset_bottom = 370.0
+offset_bottom = 430.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -1115,6 +1177,12 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "车库"
+
+[node name="GrowthButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "成长"
 
 [node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)

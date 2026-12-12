@@ -1,0 +1,70 @@
+using Funfun.Game.Sim;
+using Godot;
+
+namespace Funfun.Game.UI;
+
+/// <summary>Hud 的成长部分：系统菜单入口、面板开合与执照/研究购买意图转发。</summary>
+public partial class Hud
+{
+    private GrowthPanel _growthPanel = null!;
+    private Button _growthButton = null!;
+
+    [Signal]
+    public delegate void GrowthRequestedEventHandler();
+
+    [Signal]
+    public delegate void BuyLicenseRequestedEventHandler(string licenseId);
+
+    [Signal]
+    public delegate void BuyResearchRequestedEventHandler(string researchId);
+
+    public bool GrowthPanelOpen => _growthPanel.Visible;
+
+    public int LicenseRowCount => _growthPanel.LicenseRowCount;
+
+    public int ResearchRowCount => _growthPanel.ResearchRowCount;
+
+    public string LicenseRowText(string licenseId) => _growthPanel.LicenseRowText(licenseId);
+
+    public string ResearchRowText(string researchId) => _growthPanel.ResearchRowText(researchId);
+
+    public bool LicenseBuyEnabled(string licenseId) => _growthPanel.LicenseBuyEnabled(licenseId);
+
+    public bool ResearchBuyEnabled(string researchId) => _growthPanel.ResearchBuyEnabled(researchId);
+
+    public void PressLicenseBuy(string licenseId) => _growthPanel.PressLicenseBuy(licenseId);
+
+    public void PressResearchBuy(string researchId) => _growthPanel.PressResearchBuy(researchId);
+
+    public void BindGrowth(SimHost host) => _growthPanel.Bind(host);
+
+    public void ScrollGrowthToResearch() => _growthPanel.ScrollToResearch();
+
+    public void OpenGrowth()
+    {
+        CancelBuildMode();
+        CloseItems();
+        _infoPanel.Clear();
+        CloseShop();
+        CloseRequests();
+        CloseSkillShop();
+        CloseBible();
+        CloseWorkers();
+        CloseGathering();
+        CloseVehicles();
+        CloseLog();
+        SetMode(BottomMode.Action);
+        _growthPanel.OpenPanel();
+    }
+
+    public void CloseGrowth() => _growthPanel.ClosePanel();
+
+    public void RefreshGrowth() => _growthPanel.Refresh();
+
+    private void OnGrowthMenuPressed()
+    {
+        // 成长入口挂在系统面板里：先关模态层，再由 Main 打开成长面板。
+        CloseSystemPanel();
+        EmitSignal(SignalName.GrowthRequested);
+    }
+}

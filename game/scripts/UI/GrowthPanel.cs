@@ -1,0 +1,492 @@
+using System;
+using System.Collections.Generic;
+using Funfun.Game.Sim;
+using Funfun.Sim;
+using Funfun.Sim.Content;
+using Funfun.Sim.Rules;
+using Godot;
+
+namespace Funfun.Game.UI;
+
+/// <summary>
+/// 成长面板：上半区执照、下半区研究树。所有状态与可用性只读
+/// <c>Rules.Unlocks</c> 与 SimHost 的 Validate 包装；点按钮只发信号，
+/// 不直接执行命令、不把解锁判定复制到表现层。
+/// </summary>
+public partial class GrowthPanel : PanelContainer
+{
+    /// <summary>与工人 / 车库面板同一停靠位：固定高度，靠滚动容纳执照 + 研究。</summary>
+    public const float PanelHeight = 380f;
+
+    private const float SlideDistance = 28f;
+    private const float SlideSeconds = 0.15f;
+
+    [Signal]
+    public delegate void BuyLicenseRequestedEventHandler(string licenseId);
+
+    [Signal]
+    public delegate void BuyResearchRequestedEventHandler(string researchId);
+
+    [Signal]
+    public delegate void CloseRequestedEventHandler();
+
+    private sealed class Row
+    {
+        public string Id = string.Empty;
+        public bool Research;
+        public Label Info = null!;
+        public Button Action = null!;
+    }
+
+    private readonly List<Row> _licenseRows = new();
+    private readonly List<Row> _researchRows = new();
+    private Label _title = null!;
+    private Label _goldLabel = null!;
+    private Label _licenseTitle = null!;
+    private Label _researchTitle = null!;
+    private ScrollContainer _scroll = null!;
+    private VBoxContainer _licenseList = null!;
+    private VBoxContainer _researchList = null!;
+    private Button _closeButton = null!;
+    private Tween? _slideTween;
+    private bool _shown;
+    private SimHost? _host;
+    private long _gold;
+
+    public int LicenseRowCount => _licenseRows.Count;
+
+    public int ResearchRowCount => _researchRows.Count;
+
+    public override void _Ready()
+    {
+        _title = GetNode<Label>("GrowthVBox/HeaderRow/GrowthTitle");
+        _goldLabel = GetNode<Label>("GrowthVBox/HeaderRow/GrowthGoldLabel");
+        _closeButton = GetNode<Button>("GrowthVBox/HeaderRow/GrowthCloseButton");
+        _scroll = GetNode<ScrollContainer>("GrowthVBox/GrowthScroll");
+        _licenseTitle = GetNode<Label>("GrowthVBox/GrowthScroll/GrowthRows/LicenseTitle");
+        _licenseList = GetNode<VBoxContainer>("GrowthVBox/GrowthScroll/GrowthRows/LicenseList");
+        _researchTitle = GetNode<Label>("GrowthVBox/GrowthScroll/GrowthRows/ResearchTitle");
+        _researchList = GetNode<VBoxContainer>("GrowthVBox/GrowthScroll/GrowthRows/ResearchList");
+        Modulate = new Color(1f, 1f, 1f, 0f);
+        _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+    }
+
+    public void Bind(SimHost host)
+    {
+        _host = host;
+        BuildRows();
+        ApplyStyles();
+        Refresh();
+    }
+
+    public void SetGold(long gold)
+    {
+        _gold = gold;
+        _goldLabel.Text = "金币 " + gold;
+    }
+
+    /// <summary>重读规则与研究树；按钮可用性全部来自 Validate，不在面板里判金币。</summary>
+    public void Refresh()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        _goldLabel.Text = "金币 " + _gold;
+        ISimulation simulation = _host.Simulation;
+        IUnlockRules unlocks = simulation.Rules.Unlocks;
+        int licensesUnlocked = 0;
+        for (int i = 0; i < _licenseRows.Count; i++)
+        {
+            Row row = _licenseRows[i];
+            if (!simulation.Content.Licenses.TryGet(
+                    row.Id,
+                    out LicenseDef? definition,
+                    out int handle)
+                || definition is null)
+            {
+                row.Info.Text = "—";
+                row.Action.Disabled = true;
+                continue;
+            }
+
+            bool unlocked = unlocks.IsLicenseUnlocked(handle);
+            if (unlocked)
+            {
+                licensesUnlocked++;
+            }
+
+            row.Info.Text = definition.Name
+                + " · " + CoverageText(simulation.Content, definition)
+                + " · " + (unlocked ? "已解锁" : definition.Cost + " 金");
+            row.Action.Text = unlocked ? "已解锁" : "购买";
+            row.Action.Disabled = unlocked || !_host.CanBuyLicense(definition.Id);
+        }
+
+        int researchDone = 0;
+        for (int i = 0; i < _researchRows.Count; i++)
+        {
+            Row row = _researchRows[i];
+            if (!simulation.Content.Research.TryGet(
+                    row.Id,
+                    out ResearchDef? definition,
+                    out int handle)
+                || definition is null)
+            {
+                row.Info.Text = "—";
+                row.Action.Disabled = true;
+                continue;
+            }
+
+            bool done = unlocks.IsResearchUnlocked(handle);
+            bool prerequisiteMet = unlocks.IsResearchPrerequisiteMet(handle);
+            if (done)
+            {
+                researchDone++;
+            }
+
+            row.Info.Text = ResearchIndent(simulation.Content, handle)
+                + definition.Name
+                + " · " + PrerequisiteText(simulation.Content, definition, prerequisiteMet)
+                + " · " + EffectText(simulation.Content, definition)
+                + " · " + (done ? "已完成" : definition.Cost + " 金");
+            row.Action.Text = done ? "已完成" : "研究";
+            row.Action.Disabled = done || !_host.CanBuyResearch(definition.Id);
+        }
+
+        _title.Text = "成长 · 执照 " + licensesUnlocked + "/" + _licenseRows.Count
+            + " · 研究 " + researchDone + "/" + _researchRows.Count;
+    }
+
+    public string LicenseRowText(string licenseId) => FindRow(_licenseRows, licenseId)?.Info.Text ?? string.Empty;
+
+    public string ResearchRowText(string researchId) => FindRow(_researchRows, researchId)?.Info.Text ?? string.Empty;
+
+    public bool LicenseBuyEnabled(string licenseId) =>
+        FindRow(_licenseRows, licenseId)?.Action.Disabled == false;
+
+    public bool ResearchBuyEnabled(string researchId) =>
+        FindRow(_researchRows, researchId)?.Action.Disabled == false;
+
+    public void PressLicenseBuy(string licenseId)
+    {
+        if (FindRow(_licenseRows, licenseId) is not null)
+        {
+            EmitSignal(SignalName.BuyLicenseRequested, licenseId);
+        }
+    }
+
+    public void PressResearchBuy(string researchId)
+    {
+        if (FindRow(_researchRows, researchId) is not null)
+        {
+            EmitSignal(SignalName.BuyResearchRequested, researchId);
+        }
+    }
+
+    /// <summary>研究区滚到标题位置；截图模式用，不改变任何游戏状态。</summary>
+    public void ScrollToResearch()
+    {
+        _scroll.ScrollVertical = (int)_researchTitle.Position.Y;
+    }
+
+    /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
+    public void OpenPanel()
+    {
+        Refresh();
+        if (_shown)
+        {
+            return;
+        }
+
+        _shown = true;
+        Visible = true;
+        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+    }
+
+    public void ClosePanel()
+    {
+        if (!Visible || !_shown)
+        {
+            Visible = false;
+            return;
+        }
+
+        _shown = false;
+        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+    }
+
+    private void BuildRows()
+    {
+        ClearRows(_licenseList, _licenseRows);
+        ClearRows(_researchList, _researchRows);
+        if (_host is null)
+        {
+            return;
+        }
+
+        IContent content = _host.Simulation.Content;
+        for (int handle = 0; handle < content.Licenses.Count; handle++)
+        {
+            LicenseDef definition = content.Licenses[handle];
+            _licenseList.AddChild(MakeRow(definition.Id, research: false));
+        }
+
+        List<int> researchOrder = ResearchOrder(content);
+        for (int i = 0; i < researchOrder.Count; i++)
+        {
+            ResearchDef definition = content.Research[researchOrder[i]];
+            _researchList.AddChild(MakeRow(definition.Id, research: true));
+        }
+    }
+
+    private static void ClearRows(VBoxContainer list, List<Row> rows)
+    {
+        foreach (Node child in list.GetChildren())
+        {
+            list.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        rows.Clear();
+    }
+
+    private HBoxContainer MakeRow(string id, bool research)
+    {
+        var parent = new HBoxContainer { CustomMinimumSize = new Vector2(0, 54) };
+        parent.AddThemeConstantOverride("separation", 8);
+
+        var info = new Label
+        {
+            CustomMinimumSize = new Vector2(0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipText = true,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        var action = new Button { Text = "购买", CustomMinimumSize = new Vector2(112, 48) };
+        action.Pressed += () =>
+        {
+            if (research)
+            {
+                EmitSignal(SignalName.BuyResearchRequested, id);
+            }
+            else
+            {
+                EmitSignal(SignalName.BuyLicenseRequested, id);
+            }
+        };
+
+        parent.AddChild(info);
+        parent.AddChild(action);
+        if (research)
+        {
+            _researchRows.Add(new Row { Id = id, Research = true, Info = info, Action = action });
+        }
+        else
+        {
+            _licenseRows.Add(new Row { Id = id, Info = info, Action = action });
+        }
+
+        return parent;
+    }
+
+    /// <summary>按前置深度排序，浅层在前；同层按内容表句柄序。</summary>
+    private static List<int> ResearchOrder(IContent content)
+    {
+        var order = new List<int>();
+        var depths = new Dictionary<int, int>();
+        for (int handle = 0; handle < content.Research.Count; handle++)
+        {
+            depths[handle] = ResearchDepth(content, handle, 0);
+            order.Add(handle);
+        }
+
+        order.Sort((a, b) =>
+        {
+            int depth = depths[a].CompareTo(depths[b]);
+            return depth != 0 ? depth : a.CompareTo(b);
+        });
+        return order;
+    }
+
+    private static int ResearchDepth(IContent content, int handle, int guard)
+    {
+        if (guard > content.Research.Count)
+        {
+            return 0;
+        }
+
+        string requires = content.Research[handle].Requires;
+        if (string.IsNullOrEmpty(requires)
+            || !content.Research.TryGet(requires, out _, out int parent))
+        {
+            return 0;
+        }
+
+        return ResearchDepth(content, parent, guard + 1) + 1;
+    }
+
+    private static string ResearchIndent(IContent content, int handle)
+    {
+        int depth = ResearchDepth(content, handle, 0);
+        return depth <= 0 ? string.Empty : new string('·', depth) + " ";
+    }
+
+    private static string PrerequisiteText(IContent content, ResearchDef definition, bool met)
+    {
+        if (string.IsNullOrEmpty(definition.Requires))
+        {
+            return "无前置";
+        }
+
+        string name = content.Research.TryGet(definition.Requires, out ResearchDef? required, out _)
+            && required is not null
+            ? required.Name
+            : definition.Requires;
+        return "前置 " + name + (met ? " 已满足" : " 未满足");
+    }
+
+    private static string EffectText(IContent content, ResearchDef definition)
+    {
+        return definition.Effect switch
+        {
+            ResearchEffect.SellBp => "全局售价 " + Percent(definition.Value),
+            ResearchEffect.CropSellBp => CropName(content, definition.Target)
+                + "售价 " + Percent(definition.Value),
+            ResearchEffect.UnlockCrop => "解锁作物 " + CropName(content, definition.Target),
+            _ => definition.Effect.ToString(),
+        };
+    }
+
+    private static string Percent(int bp) =>
+        (bp / 100.0).ToString("+0.#;-0.#;0") + "%";
+
+    private static string CropName(IContent content, string cropId) =>
+        content.Crops.TryGet(cropId, out CropDef? definition, out _) && definition is not null
+            ? definition.Name
+            : cropId;
+
+    private static string CoverageText(IContent content, LicenseDef definition)
+    {
+        var names = new List<string>();
+        for (int i = 0; i < definition.Targets.Count; i++)
+        {
+            names.Add(TargetName(content, definition.Kind, definition.Targets[i]));
+        }
+
+        string label = definition.Kind switch
+        {
+            LicenseKind.Building => "覆盖建筑 ",
+            LicenseKind.Recipe => "覆盖配方 ",
+            _ => "覆盖作物 ",
+        };
+        return label + (names.Count == 0 ? "无" : string.Join("/", names));
+    }
+
+    private static string TargetName(IContent content, LicenseKind kind, string id)
+    {
+        switch (kind)
+        {
+            case LicenseKind.Crop:
+                return content.Crops.TryGet(id, out CropDef? crop, out _) && crop is not null
+                    ? crop.Name
+                    : id;
+
+            case LicenseKind.Building:
+                return content.Buildings.TryGet(id, out BuildingDef? building, out _)
+                    && building is not null
+                    ? building.Name
+                    : id;
+
+            case LicenseKind.Recipe:
+                if (content.FactoryRecipes.TryGet(id, out FactoryRecipeDef? factory, out _)
+                    && factory is not null)
+                {
+                    return factory.Name;
+                }
+
+                return content.CombinationRecipes.TryGet(
+                        id,
+                        out CombinationRecipeDef? combination,
+                        out _)
+                    && combination is not null
+                    ? combination.Name
+                    : id;
+
+            default:
+                return id;
+        }
+    }
+
+    private Row? FindRow(List<Row> rows, string id)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (string.Equals(rows[i].Id, id, StringComparison.Ordinal))
+            {
+                return rows[i];
+            }
+        }
+
+        return null;
+    }
+
+    private void ApplyStyles()
+    {
+        Color text = new(0.97f, 0.91f, 0.79f);
+        _title.AddThemeColorOverride("font_color", text);
+        _title.AddThemeFontSizeOverride("font_size", 28);
+        _goldLabel.AddThemeColorOverride("font_color", text);
+        _goldLabel.AddThemeFontSizeOverride("font_size", 24);
+        _licenseTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _licenseTitle.AddThemeFontSizeOverride("font_size", 22);
+        _researchTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _researchTitle.AddThemeFontSizeOverride("font_size", 22);
+        UiStyles.ApplyButtonStyle(_closeButton);
+        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+
+        StyleRows(_licenseRows, text);
+        StyleRows(_researchRows, text);
+    }
+
+    private static void StyleRows(List<Row> rows, Color text)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            rows[i].Info.AddThemeColorOverride("font_color", text);
+            rows[i].Info.AddThemeFontSizeOverride("font_size", 18);
+            UiStyles.ApplyCompactButtonStyle(rows[i].Action);
+        }
+    }
+
+    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
+    {
+        _slideTween?.Kill();
+        _slideTween = null;
+        Position = new Vector2(Position.X, fromY);
+        Modulate = new Color(1f, 1f, 1f, fromAlpha);
+
+        _slideTween = CreateTween();
+        _slideTween.SetParallel(true);
+        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
+        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
+    }
+
+    private void FinishSlide()
+    {
+        _slideTween = null;
+        if (_shown)
+        {
+            Position = new Vector2(Position.X, -PanelHeight);
+            Modulate = Colors.White;
+            return;
+        }
+
+        Visible = false;
+        Modulate = new Color(1f, 1f, 1f, 0f);
+    }
+}

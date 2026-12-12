@@ -212,12 +212,15 @@ public partial class Hud : Control
         _workerPanel = GetNode<WorkerPanel>("SafeMargin/VBox/InfoSlot/WorkerPanel");
         _gatherPanel = GetNode<GatherPanel>("SafeMargin/VBox/InfoSlot/GatherPanel");
         _vehiclePanel = GetNode<VehiclePanel>("SafeMargin/VBox/InfoSlot/VehiclePanel");
+        _growthPanel = GetNode<GrowthPanel>("SafeMargin/VBox/InfoSlot/GrowthPanel");
         _workerButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/WorkerButton");
         _gatherButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/GatherButton");
         _vehicleButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/VehicleButton");
+        _growthButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/GrowthButton");
 
         ApplyTheme();
         ReadySkills();
@@ -281,6 +284,13 @@ public partial class Hud : Control
         _vehiclePanel.UpgradeRequested += vehicleValue =>
             EmitSignal(SignalName.UpgradeVehicleRequested, vehicleValue);
         _vehiclePanel.CloseRequested += CloseVehicles;
+        _growthButton.Pressed += OnGrowthMenuPressed;
+        _growthPanel.Visible = false;
+        _growthPanel.BuyLicenseRequested += licenseId =>
+            EmitSignal(SignalName.BuyLicenseRequested, licenseId);
+        _growthPanel.BuyResearchRequested += researchId =>
+            EmitSignal(SignalName.BuyResearchRequested, researchId);
+        _growthPanel.CloseRequested += CloseGrowth;
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
@@ -363,6 +373,7 @@ public partial class Hud : Control
         BindWorkers(host);
         BindGather(host);
         BindVehicles(host);
+        BindGrowth(host);
         SetItemTarget(_selectedPlot);
         RefreshItems();
         BuildSeedGrid();
@@ -395,6 +406,11 @@ public partial class Hud : Control
         _workerPanel.SetGold(gold);
         _gatherPanel.SetGold(gold);
         _vehiclePanel.SetGold(gold);
+        _growthPanel.SetGold(gold);
+        if (_growthPanel.Visible)
+        {
+            _growthPanel.Refresh();
+        }
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -435,6 +451,7 @@ public partial class Hud : Control
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
+        _growthPanel.ClosePanel();
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
@@ -452,6 +469,7 @@ public partial class Hud : Control
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
+        _growthPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
@@ -469,6 +487,7 @@ public partial class Hud : Control
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
+        _growthPanel.ClosePanel();
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
@@ -593,6 +612,7 @@ public partial class Hud : Control
         CloseWorkers();
         CloseGathering();
         CloseVehicles();
+        CloseGrowth();
         CloseLog();
         _shopPanel.OpenPanel();
     }
@@ -620,6 +640,7 @@ public partial class Hud : Control
         CloseWorkers();
         CloseGathering();
         CloseVehicles();
+        CloseGrowth();
         CloseLog();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
@@ -649,6 +670,7 @@ public partial class Hud : Control
         CloseWorkers();
         CloseGathering();
         CloseVehicles();
+        CloseGrowth();
         CloseLog();
         ClearSelection();
     }
@@ -717,6 +739,12 @@ public partial class Hud : Control
             return;
         }
 
+        if (_growthPanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseGrowth();
+            return;
+        }
+
         if (_shopPanel.Visible && key.Keycode == Key.Escape)
         {
             CloseShop();
@@ -765,6 +793,7 @@ public partial class Hud : Control
         _logPanel.ClosePanel();
         CloseGathering();
         CloseVehicles();
+        CloseGrowth();
         _actionRow.Visible = mode == BottomMode.Action;
         _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;

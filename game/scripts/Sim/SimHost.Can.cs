@@ -46,6 +46,16 @@ public partial class SimHost
     public bool TryRefreshSkillShop() =>
         Run(new RefreshSkillShop());
 
+    public bool TryBuyLicense(string licenseId) =>
+        Run(new PurchaseLicense(licenseId));
+
+    public bool TryBuyResearch(string researchId) =>
+        Run(new PurchaseResearch(researchId));
+
+    public bool CanBuyLicense(string licenseId) => Can(new PurchaseLicense(licenseId));
+
+    public bool CanBuyResearch(string researchId) => Can(new PurchaseResearch(researchId));
+
     public bool TryAcceptRequest(string requestId) =>
         Run(new AcceptRequest(requestId));
 
