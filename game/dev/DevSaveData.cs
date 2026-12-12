@@ -57,6 +57,12 @@ public sealed class DevSaveBody
 
     public List<DevSkillSave> Skills { get; set; } = new();
 
+    /// <summary>已解锁执照 id；开局默认执照由内容表重新推导，不必重复写。</summary>
+    public List<string> Licenses { get; set; } = new();
+
+    /// <summary>已完成研究 id；旧档缺该字段时按全部未完成处理。</summary>
+    public List<string> Research { get; set; } = new();
+
     public DevSkillShopSave SkillShop { get; set; }
 
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();

@@ -109,6 +109,11 @@ public sealed class DevRules :
 
     public bool IsPlantable(int cropHandle, int seasonIndex)
     {
+        if (!Content.Crops.Contains(cropHandle) || !IsCropAllowed(cropHandle))
+        {
+            return false;
+        }
+
         CropDef def = Content.Crops[cropHandle];
         return def.Plantable && SeasonAllows(def, seasonIndex);
     }
@@ -118,7 +123,8 @@ public sealed class DevRules :
         if (!World.TryGet(plot, out Soil soil)
             || soil.Fallowed
             || World.Has<Crop>(plot)
-            || !Content.Crops.Contains(cropHandle))
+            || !Content.Crops.Contains(cropHandle)
+            || !IsCropAllowed(cropHandle))
         {
             return false;
         }
@@ -285,29 +291,156 @@ public sealed class DevRules :
 
     // —— IUnlockRules ——
 
-    public bool IsCropAllowed(int cropHandle) => Content.Crops.Contains(cropHandle);
+    /// <summary>
+    /// dev 口径：作物只要被某张 Crop 执照列进 Targets，就必须先解锁该执照；
+    /// 没有任何执照列它的作物不受执照限制。研究同理：
+    /// 显式 <see cref="CropDef.RequiresResearch"/> 必须完成；若有 UnlockCrop 研究指向它，
+    /// 至少完成其中一项。两条都满足才可种。
+    /// </summary>
+    public bool IsCropAllowed(int cropHandle)
+    {
+        if (!Content.Crops.Contains(cropHandle))
+        {
+            return false;
+        }
 
-    public bool IsBuildingAllowed(int buildingHandle) => Content.Buildings.Contains(buildingHandle);
+        CropDef def = Content.Crops[cropHandle];
+        return LicenseAllows(LicenseKind.Crop, def.Id) && ResearchAllowsCrop(def);
+    }
 
-    public bool IsRecipeAllowed(int recipeHandle) => Content.FactoryRecipes.Contains(recipeHandle);
+    public bool IsBuildingAllowed(int buildingHandle) =>
+        Content.Buildings.Contains(buildingHandle)
+        && LicenseAllows(LicenseKind.Building, Content.Buildings[buildingHandle].Id);
 
-    public bool IsCombinationAllowed(int recipeHandle) => Content.CombinationRecipes.Contains(recipeHandle);
+    public bool IsRecipeAllowed(int recipeHandle) =>
+        Content.FactoryRecipes.Contains(recipeHandle)
+        && LicenseAllows(LicenseKind.Recipe, Content.FactoryRecipes[recipeHandle].Id);
 
-    public bool IsLicenseUnlocked(int licenseHandle) => true;
+    public bool IsCombinationAllowed(int recipeHandle) =>
+        Content.CombinationRecipes.Contains(recipeHandle)
+        && LicenseAllows(LicenseKind.Recipe, Content.CombinationRecipes[recipeHandle].Id);
 
-    public bool IsResearchUnlocked(int researchHandle) => true;
+    public bool IsLicenseUnlocked(int licenseHandle) =>
+        Content.Licenses.Contains(licenseHandle)
+        && _owner.IsLicenseStateUnlocked(licenseHandle);
 
-    public bool IsResearchPrerequisiteMet(int researchHandle) => true;
+    public bool IsResearchUnlocked(int researchHandle) =>
+        Content.Research.Contains(researchHandle)
+        && _owner.IsResearchStateUnlocked(researchHandle);
+
+    public bool IsResearchPrerequisiteMet(int researchHandle)
+    {
+        if (!Content.Research.Contains(researchHandle))
+        {
+            return false;
+        }
+
+        string requires = Content.Research[researchHandle].Requires;
+        return string.IsNullOrEmpty(requires)
+            || (Content.Research.TryGet(requires, out _, out int required)
+                && IsResearchUnlocked(required));
+    }
 
     public bool IsPlaceOpened(int placeHandle) => false;
 
     public bool ArePlaceConditionsMet(int placeHandle) => false;
 
-    public int UnlockedLicenseCount() => 0;
+    public int UnlockedLicenseCount()
+    {
+        int count = 0;
+        for (int handle = 0; handle < Content.Licenses.Count; handle++)
+        {
+            if (IsLicenseUnlocked(handle))
+            {
+                count++;
+            }
+        }
 
-    public int UnlockedResearchCount() => 0;
+        return count;
+    }
+
+    public int UnlockedResearchCount()
+    {
+        int count = 0;
+        for (int handle = 0; handle < Content.Research.Count; handle++)
+        {
+            if (IsResearchUnlocked(handle))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
 
     public int OpenedPlaceCount() => 0;
+
+    /// <summary>
+    /// 执照覆盖：目标 id 没被任何同类别执照列出 → 不设门；被列出 → 任一执照已解锁即可。
+    /// </summary>
+    private bool LicenseAllows(LicenseKind kind, string targetId)
+    {
+        bool gated = false;
+        for (int handle = 0; handle < Content.Licenses.Count; handle++)
+        {
+            LicenseDef def = Content.Licenses[handle];
+            if (def.Kind != kind || !TargetsContains(def, targetId))
+            {
+                continue;
+            }
+
+            gated = true;
+            if (IsLicenseUnlocked(handle))
+            {
+                return true;
+            }
+        }
+
+        return !gated;
+    }
+
+    private static bool TargetsContains(LicenseDef def, string targetId)
+    {
+        for (int i = 0; i < def.Targets.Count; i++)
+        {
+            if (string.Equals(def.Targets[i], targetId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool ResearchAllowsCrop(CropDef def)
+    {
+        bool directOk = true;
+        if (!string.IsNullOrEmpty(def.RequiresResearch))
+        {
+            directOk = Content.Research.TryGet(def.RequiresResearch, out _, out int required)
+                && IsResearchUnlocked(required);
+        }
+
+        bool unlockGated = false;
+        bool unlockOk = false;
+        for (int handle = 0; handle < Content.Research.Count; handle++)
+        {
+            ResearchDef research = Content.Research[handle];
+            if (research.Effect != ResearchEffect.UnlockCrop
+                || !string.Equals(research.Target, def.Id, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            unlockGated = true;
+            if (IsResearchUnlocked(handle))
+            {
+                unlockOk = true;
+            }
+        }
+
+        return directOk && (!unlockGated || unlockOk);
+    }
 
     // —— ISkillRules ——
 

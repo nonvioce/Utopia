@@ -68,6 +68,8 @@ public sealed class DevSimulation : ISimulation
     private readonly Dictionary<(int X, int Y), int> _plotIdByCell = new();
     private readonly Dictionary<int, int> _landStateIds = new();
     private readonly Dictionary<int, int> _obstacleStateIds = new();
+    private readonly Dictionary<int, int> _licenseStateIds = new();
+    private readonly Dictionary<int, int> _researchStateIds = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
     // 道具持有数按内容表句柄存；实体 id 同步维护，0 持有即销毁 ItemStack 实体。
@@ -186,6 +188,16 @@ public sealed class DevSimulation : ISimulation
     internal bool IsSkillGranted(int skillHandle) => _grantedTicks.ContainsKey(skillHandle);
 
     internal IReadOnlyList<int> GrantedSkillHandles => _grantOrder;
+
+    internal bool IsLicenseStateUnlocked(int licenseHandle) =>
+        _licenseStateIds.TryGetValue(licenseHandle, out int licenseEntity)
+        && _world.TryGet(new EntityId(licenseEntity), out LicenseState license)
+        && license.Unlocked;
+
+    internal bool IsResearchStateUnlocked(int researchHandle) =>
+        _researchStateIds.TryGetValue(researchHandle, out int researchEntity)
+        && _world.TryGet(new EntityId(researchEntity), out ResearchState research)
+        && research.Unlocked;
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
@@ -360,6 +372,12 @@ public sealed class DevSimulation : ISimulation
             case RefreshSkillShop:
                 return RefreshSkillShopNow(paid: true);
 
+            case PurchaseLicense license:
+                return PurchaseLicenseNow(license);
+
+            case PurchaseResearch research:
+                return PurchaseResearchNow(research);
+
             case PlaceBuilding place:
                 return PlaceBuildingNow(place.BuildingId, place.X, place.Y);
 
@@ -440,7 +458,7 @@ public sealed class DevSimulation : ISimulation
         {
             case PlantCrop plant:
             {
-                if (!_content.Crops.TryGet(plant.CropId, out CropDef def, out _))
+                if (!_content.Crops.TryGet(plant.CropId, out CropDef def, out int cropHandle))
                 {
                     return CommandResult.Fail(CommandError.UnknownContent);
                 }
@@ -464,6 +482,11 @@ public sealed class DevSimulation : ISimulation
                 if (!def.Plantable)
                 {
                     return CommandResult.Fail(CommandError.CropNotPlantable, entity: plot);
+                }
+
+                if (!_rules.IsCropAllowed(cropHandle))
+                {
+                    return CommandResult.Fail(CommandError.CropLocked, entity: plot);
                 }
 
                 if (!SeasonAllows(def))
@@ -598,6 +621,12 @@ public sealed class DevSimulation : ISimulation
                         _content.SkillShop.RefreshCost - _gold)
                     : CommandResult.Ok(-_content.SkillShop.RefreshCost);
 
+            case PurchaseLicense license:
+                return ValidatePurchaseLicense(license);
+
+            case PurchaseResearch research:
+                return ValidatePurchaseResearch(research);
+
             case PlaceBuilding place:
                 return ValidatePlaceBuilding(place.BuildingId, place.X, place.Y);
 
@@ -729,9 +758,14 @@ public sealed class DevSimulation : ISimulation
 
     private CommandResult ValidateStartFactory(StartFactoryJob start)
     {
-        if (!_content.FactoryRecipes.TryGet(start.RecipeId, out FactoryRecipeDef recipe, out _))
+        if (!_content.FactoryRecipes.TryGet(start.RecipeId, out FactoryRecipeDef recipe, out int recipeHandle))
         {
             return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!_rules.IsRecipeAllowed(recipeHandle))
+        {
+            return CommandResult.Fail(CommandError.RecipeLocked);
         }
 
         if (!_content.Buildings.TryGetHandle(recipe.Building, out _))
@@ -1423,6 +1457,81 @@ public sealed class DevSimulation : ISimulation
         return CommandResult.Ok(-cost, default, offers);
     }
 
+    /// <summary>执照校验：内容 → 是否已解锁 → 金币。默认解锁的执照也走同一失败码。</summary>
+    private CommandResult ValidatePurchaseLicense(PurchaseLicense license)
+    {
+        if (!_content.Licenses.TryGet(license.LicenseId, out LicenseDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (_rules.IsLicenseUnlocked(handle))
+        {
+            return CommandResult.Fail(CommandError.AlreadyUnlocked);
+        }
+
+        if (_gold < def.Cost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, def.Cost - _gold);
+        }
+
+        return CommandResult.Ok(-def.Cost);
+    }
+
+    private CommandResult PurchaseLicenseNow(PurchaseLicense license)
+    {
+        _content.Licenses.TryGet(license.LicenseId, out LicenseDef def, out int handle);
+        int entity = _licenseStateIds.TryGetValue(handle, out int stateEntity) ? stateEntity : 0;
+        if (entity != 0)
+        {
+            _world.Set(entity, new LicenseState { LicenseHandle = handle, Unlocked = true });
+        }
+
+        SetGold(_gold - def.Cost);
+        Emit(new LicensePurchased(_tick, ++_seq, handle));
+        return CommandResult.Ok(-def.Cost, new EntityId(entity), handle);
+    }
+
+    /// <summary>研究校验：内容 → 已完成 → 前置未满足 → 金币；顺序与契约失败码一一对应。</summary>
+    private CommandResult ValidatePurchaseResearch(PurchaseResearch research)
+    {
+        if (!_content.Research.TryGet(research.ResearchId, out ResearchDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (_rules.IsResearchUnlocked(handle))
+        {
+            return CommandResult.Fail(CommandError.AlreadyUnlocked);
+        }
+
+        if (!_rules.IsResearchPrerequisiteMet(handle))
+        {
+            return CommandResult.Fail(CommandError.PrerequisiteNotMet);
+        }
+
+        if (_gold < def.Cost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, def.Cost - _gold);
+        }
+
+        return CommandResult.Ok(-def.Cost);
+    }
+
+    private CommandResult PurchaseResearchNow(PurchaseResearch research)
+    {
+        _content.Research.TryGet(research.ResearchId, out ResearchDef def, out int handle);
+        int entity = _researchStateIds.TryGetValue(handle, out int stateEntity) ? stateEntity : 0;
+        if (entity != 0)
+        {
+            _world.Set(entity, new ResearchState { ResearchHandle = handle, Unlocked = true });
+        }
+
+        SetGold(_gold - def.Cost);
+        Emit(new ResearchPurchased(_tick, ++_seq, handle));
+        return CommandResult.Ok(-def.Cost, new EntityId(entity), handle);
+    }
+
     /// <summary>自动刷新：跨过 NextRefreshTick 时重掷一次，不扣费。</summary>
     private void AdvanceSkillShop()
     {
@@ -1828,6 +1937,22 @@ public sealed class DevSimulation : ISimulation
             body.Requests.Add(saved);
         }
 
+        for (int handle = 0; handle < _content.Licenses.Count; handle++)
+        {
+            if (IsLicenseStateUnlocked(handle))
+            {
+                body.Licenses.Add(_content.Licenses[handle].Id);
+            }
+        }
+
+        for (int handle = 0; handle < _content.Research.Count; handle++)
+        {
+            if (IsResearchStateUnlocked(handle))
+            {
+                body.Research.Add(_content.Research[handle].Id);
+            }
+        }
+
         SkillShopState shop = ShopStateTyped;
         body.SkillShop = new DevSkillShopSave
         {
@@ -1937,6 +2062,8 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<ObstacleState>();
         DestroyAll<GatherNode>();
         DestroyAll<Vehicle>();
+        DestroyAll<LicenseState>();
+        DestroyAll<ResearchState>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -1949,10 +2076,38 @@ public sealed class DevSimulation : ISimulation
         _grantOrder.Clear();
         _grantedTicks.Clear();
         _bibleIds.Clear();
+        _licenseStateIds.Clear();
+        _researchStateIds.Clear();
 
         BuildBibles();
         // 土地状态先重建，再按存档恢复；已购土地要在恢复 Plots 之前回到 _plotIdByCell。
         BuildLandStates();
+        BuildProgressStates();
+        foreach (string licenseId in body.Licenses ?? new List<string>())
+        {
+            if (_content.Licenses.TryGetHandle(licenseId, out int licenseHandle)
+                && _licenseStateIds.TryGetValue(licenseHandle, out int licenseEntity))
+            {
+                _world.Set(licenseEntity, new LicenseState
+                {
+                    LicenseHandle = licenseHandle,
+                    Unlocked = true,
+                });
+            }
+        }
+
+        foreach (string researchId in body.Research ?? new List<string>())
+        {
+            if (_content.Research.TryGetHandle(researchId, out int researchHandle)
+                && _researchStateIds.TryGetValue(researchHandle, out int researchEntity))
+            {
+                _world.Set(researchEntity, new ResearchState
+                {
+                    ResearchHandle = researchHandle,
+                    Unlocked = true,
+                });
+            }
+        }
         foreach (DevBibleSave save in body.Bibles ?? new List<DevBibleSave>())
         {
             if (save.Count <= 0 || !_content.Bibles.TryGetHandle(save.Id, out int bibleHandle))
@@ -2589,6 +2744,24 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        foreach (string licenseId in body.Licenses ?? new List<string>())
+        {
+            if (!_content.Licenses.TryGetHandle(licenseId, out _))
+            {
+                message = "存档执照 " + licenseId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        foreach (string researchId in body.Research ?? new List<string>())
+        {
+            if (!_content.Research.TryGetHandle(researchId, out _))
+            {
+                message = "存档研究 " + researchId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
         for (int i = 0; i < (body.Bibles?.Count ?? 0); i++)
         {
             DevBibleSave bible = body.Bibles![i];
@@ -2697,6 +2870,7 @@ public sealed class DevSimulation : ISimulation
         }
 
         BuildLandStates();
+        BuildProgressStates();
 
         foreach (GridPoint road in _content.Map.InitialRoads)
         {
@@ -2813,6 +2987,37 @@ public sealed class DevSimulation : ISimulation
                 _world.Add(obstacle, new ObstacleState { LandHandle = handle, Cleared = false });
                 _obstacleStateIds[handle] = obstacle;
             }
+        }
+    }
+
+    /// <summary>
+    /// 每张执照 / 每项研究一个状态实体。执照按内容表的默认解锁标记初始化，
+    /// 研究一律从「未完成」开始；读档时先重建再覆盖。
+    /// </summary>
+    private void BuildProgressStates()
+    {
+        _licenseStateIds.Clear();
+        _researchStateIds.Clear();
+        for (int handle = 0; handle < _content.Licenses.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new LicenseState
+            {
+                LicenseHandle = handle,
+                Unlocked = _content.Licenses[handle].UnlockedByDefault,
+            });
+            _licenseStateIds[handle] = entity;
+        }
+
+        for (int handle = 0; handle < _content.Research.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new ResearchState
+            {
+                ResearchHandle = handle,
+                Unlocked = false,
+            });
+            _researchStateIds[handle] = entity;
         }
     }
 

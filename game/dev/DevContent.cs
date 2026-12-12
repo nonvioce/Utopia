@@ -46,7 +46,8 @@ public sealed class DevContentTable<T> : IContentTable<T>
 }
 
 /// <summary>
-/// dev-only 的最小内容集：4 种作物、2 种天气、10×10 地图与 8×8 地块。
+/// dev-only 的最小内容集：5 种可种作物、2 种天气、10×10 地图与 8×8 地块。
+/// 执照与研究只服务「成长面板 + 购买闭环」联调，不冒充正式数值。
 /// 其余表为空；数值只用于联调，不代表设计口径。
 /// </summary>
 public sealed class DevContent : IContent
@@ -70,8 +71,8 @@ public sealed class DevContent : IContent
             BuildGatherNodes(), n => n.Id);
         LandParcels = new DevContentTable<LandParcelDef>(BuildLandParcels(), l => l.Id);
         Vehicles = new DevContentTable<VehicleDef>(BuildVehicles(), v => v.Id);
-        Licenses = Empty<LicenseDef>();
-        Research = Empty<ResearchDef>();
+        Licenses = new DevContentTable<LicenseDef>(BuildLicenses(), l => l.Id);
+        Research = new DevContentTable<ResearchDef>(BuildResearch(), r => r.Id);
         Requests = new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
         Customers = Empty<CustomerDef>();
         Rivals = Empty<RivalDef>();
@@ -357,6 +358,8 @@ public sealed class DevContent : IContent
         yield return Crop("corn", "玉米", 2, 7, 55, 14);
         yield return Crop("pumpkin", "南瓜", 3, 8, 80, 18);
         yield return Crop("tomato", "番茄", 0, 6, 40, 10);
+        // 第 29 批：草莓只由「草莓执照」放开，用来验证 CropLocked → 购买执照后变可种。
+        yield return Crop("strawberry", "草莓", 0, 9, 95, 22);
         // 产物也走作物表（契约里 AnimalProduced / FactoryJobCompleted 用 CropHandle）。
         yield return Product("egg", "鸡蛋", 0, 0, 12);
         yield return Product("milk", "牛奶", 0, 1, 20);
@@ -408,6 +411,91 @@ public sealed class DevContent : IContent
             SpriteSheet = "res://assets/ui/icons.png",
             SpriteRow = row,
             StageFrames = new[] { column },
+        };
+    }
+
+    /// <summary>
+    /// 3 张执照：草莓执照是唯一锁住内容的执照；另外两张开局默认解锁，
+    /// 只用于让「覆盖建筑 / 配方」的展示行也有真实内容可查。
+    /// </summary>
+    private static IEnumerable<LicenseDef> BuildLicenses()
+    {
+        yield return new LicenseDef
+        {
+            Id = "strawberry_license",
+            Name = "草莓执照",
+            Description = "允许种植与销售草莓。",
+            Kind = LicenseKind.Crop,
+            Targets = new[] { "strawberry" },
+            Cost = 160,
+            UnlockedByDefault = false,
+        };
+        yield return new LicenseDef
+        {
+            Id = "market_license",
+            Name = "商店执照",
+            Description = "允许建造商店；开局默认解锁。",
+            Kind = LicenseKind.Building,
+            Targets = new[] { "shop" },
+            Cost = 220,
+            UnlockedByDefault = true,
+        };
+        yield return new LicenseDef
+        {
+            Id = "craft_license",
+            Name = "加工执照",
+            Description = "允许使用炖菜相关配方；开局默认解锁。",
+            Kind = LicenseKind.Recipe,
+            Targets = new[] { "stew_pot", "veggie_stew" },
+            Cost = 260,
+            UnlockedByDefault = true,
+        };
+    }
+
+    /// <summary>
+    /// 4 项研究组成 3 层树：土壤学 → 胡萝卜育种 → 南瓜育种，另有一条土壤学 → 草莓栽培。
+    /// 效果只做展示；dev 的售价公式尚未接入研究加成（与技能数值同口径）。
+    /// </summary>
+    private static IEnumerable<ResearchDef> BuildResearch()
+    {
+        yield return MakeResearch(
+            "soil_study", "土壤学", "研究土壤肥力，提升全局售价。",
+            cost: 100, requires: string.Empty,
+            effect: ResearchEffect.SellBp, target: string.Empty, value: 300);
+        yield return MakeResearch(
+            "carrot_breed", "胡萝卜育种", "改良胡萝卜品种，提高胡萝卜售价。",
+            cost: 180, requires: "soil_study",
+            effect: ResearchEffect.CropSellBp, target: "carrot", value: 500);
+        yield return MakeResearch(
+            "pumpkin_breed", "南瓜育种", "继续改良南瓜，提高南瓜售价。",
+            cost: 240, requires: "carrot_breed",
+            effect: ResearchEffect.CropSellBp, target: "pumpkin", value: 700);
+        yield return MakeResearch(
+            "strawberry_study", "草莓栽培", "研究草莓的栽培与保存，提高草莓售价。",
+            cost: 260, requires: "soil_study",
+            effect: ResearchEffect.CropSellBp, target: "strawberry", value: 600);
+    }
+
+    private static ResearchDef MakeResearch(
+        string id,
+        string name,
+        string description,
+        long cost,
+        string requires,
+        ResearchEffect effect,
+        string target,
+        int value)
+    {
+        return new ResearchDef
+        {
+            Id = id,
+            Name = name,
+            Description = description,
+            Cost = cost,
+            Requires = requires,
+            Effect = effect,
+            Target = target,
+            Value = value,
         };
     }
 
