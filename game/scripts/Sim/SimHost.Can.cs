@@ -1,0 +1,100 @@
+using Funfun.Sim;
+using Funfun.Sim.Commands;
+using Funfun.Sim.Ecs;
+
+namespace Funfun.Game.Sim;
+
+/// <summary>SimHost 的 Validate 包装：按钮/下拉可用性只看契约校验结果，不自行计算规则。</summary>
+public partial class SimHost
+{
+    public bool CanPlaceBuilding(string buildingId, int x, int y) =>
+        Can(new PlaceBuilding(buildingId, x, y));
+
+    public bool CanPlaceBuildingAtNextFree(string buildingId) =>
+        Can(new PlaceBuildingAtNextFree(buildingId));
+
+    public bool CanDemolishBuilding(int x, int y) => Can(new DemolishBuilding(x, y));
+
+    public bool CanPlaceRoad(int x, int y) => Can(new PlaceRoad(x, y));
+
+    public bool CanRemoveRoad(int x, int y) => Can(new RemoveRoad(x, y));
+
+    public bool CanPlaceRoadAny() => Can(new PlaceRoadAny());
+
+    public bool CanRemoveRoadAny() => Can(new RemoveRoadAny());
+
+    public bool CanBuyLand(string landId) => Can(new BuyLand(landId));
+
+    public bool CanClearObstacle(string landId) => Can(new ClearObstacle(landId));
+
+    public bool CanHireWorker(string workerId) => Can(new HireWorker(workerId));
+
+    public bool CanFireWorker(int workerValue) => Can(new FireWorker(new EntityId(workerValue)));
+
+    public bool CanBuyEquipment(int workerValue, string equipmentId) =>
+        Can(new BuyEquipment(new EntityId(workerValue), equipmentId));
+
+    /// <summary>只校验不执行：给 Main 翻译单地块使用的失败文案，避免先发通用拒绝提示。</summary>
+    public CommandResult ValidateUseItemAt(string itemId, int plotValue) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new UseItemAt(itemId, new EntityId(plotValue)));
+
+    public bool TryBuySkill(string skillId) =>
+        Run(new BuySkill(skillId));
+
+    public bool TryRefreshSkillShop() =>
+        Run(new RefreshSkillShop());
+
+    public bool TryAcceptRequest(string requestId) =>
+        Run(new AcceptRequest(requestId));
+
+    public bool TryDeliverRequestAll(string requestId) =>
+        Run(new DeliverRequestAll(requestId));
+
+    public bool TryDeliverRequest(string requestId, string cropId, int units) =>
+        Run(new DeliverRequest(requestId, cropId, units));
+
+    public bool CanAcceptRequest(string requestId) => Can(new AcceptRequest(requestId));
+
+    public bool CanDeliverRequestAll(string requestId) => Can(new DeliverRequestAll(requestId));
+
+    public bool CanDeliverRequest(string requestId, string cropId, int units) =>
+        Can(new DeliverRequest(requestId, cropId, units));
+
+    public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
+
+    public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
+
+    public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
+
+    public bool CanBuyItem(string itemId) => Can(new BuyItem(itemId));
+
+    public bool CanUseItem(string itemId) => Can(new UseItem(itemId));
+
+    public bool CanUseItemAt(string itemId, int plotValue) =>
+        Can(new UseItemAt(itemId, new EntityId(plotValue)));
+
+    public bool CanBuySkill(string skillId) => Can(new BuySkill(skillId));
+
+    public bool CanRefreshSkillShop() => Can(new RefreshSkillShop());
+
+    public bool CanPlant(int plotValue, string cropId) => Can(new PlantCrop(new EntityId(plotValue), cropId));
+
+    public bool CanWater(int plotValue) => Can(new WaterPlot(new EntityId(plotValue)));
+
+    public bool CanHarvest(int plotValue) => Can(new HarvestPlot(new EntityId(plotValue)));
+
+    public bool CanTillPlot(int plotValue) => Can(new TillPlot(new EntityId(plotValue)));
+
+    public bool CanFallowPlot(int plotValue) => Can(new FallowPlot(new EntityId(plotValue)));
+
+    public bool CanSetPlotPlan(int plotValue, string cropId, bool enabled) =>
+        Can(new SetPlotPlan(new EntityId(plotValue), cropId, enabled));
+
+    public bool CanSetPreferredWorker(int plotValue, int workerValue) =>
+        Can(new SetPreferredWorker(new EntityId(plotValue), new EntityId(workerValue)));
+
+    public bool CanSell(string cropId, int units) => Can(new SellCrop(cropId, units));
+
+}
