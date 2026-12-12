@@ -642,6 +642,7 @@ text = "卖 1"
 
 [node name="WarehousePanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 visible = false
+custom_minimum_size = Vector2(0, 258)
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -668,8 +669,14 @@ custom_minimum_size = Vector2(120, 56)
 layout_mode = 2
 text = "卖光"
 
-[node name="WarehouseGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
+[node name="WarehouseScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="WarehouseGrid" type="GridContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
 columns = 4

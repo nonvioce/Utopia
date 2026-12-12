@@ -30,7 +30,7 @@ public partial class WarehousePanel : VBoxContainer
         _title = GetNode<Label>("WarehouseHeader/WarehouseTitle");
         _sellOne = GetNode<Button>("WarehouseHeader/SellOneButton");
         _sellAll = GetNode<Button>("WarehouseHeader/SellAllButton");
-        _grid = GetNode<GridContainer>("WarehouseGrid");
+        _grid = GetNode<GridContainer>("WarehouseScroll/WarehouseGrid");
         _sellOne.Pressed += () => SellSelected(1);
         _sellAll.Pressed += () => SellSelected(SelectedStock());
     }
