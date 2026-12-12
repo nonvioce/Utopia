@@ -3342,6 +3342,154 @@ public partial class Main
             && investmentOnceOk
             && townSaveOk;
 
+        // —— 观光（第 31 批）——
+        // 前面的长链路可能花掉金币；这里补一笔，避免执行费断言依赖运行顺序。
+        live.Execute(new GrantGold(5000));
+        int tourRows = _hud.TourRowCount;
+        _hud.OpenTours();
+        bool tourPanelOk = _hud.ToursPanelOpen
+            && tourRows == live.Content.Tours.Count
+            && tourRows == 3;
+        live.Content.Tours.TryGet("farm_walk", out TourDef? farmWalkDef, out int farmWalkHandle);
+        live.Content.Tours.TryGet("barn_tasting", out TourDef? barnTourDef, out int barnTourHandle);
+        live.Content.Tours.TryGet("starlight", out _, out int starlightHandle);
+        bool tourInitialOk = farmWalkDef is not null
+            && barnTourDef is not null
+            && live.Rules.Tours.FoundCount() == 0
+            && !_hud.TourActionEnabled("farm_walk")
+            && _hud.TourDiscoverEnabled
+            && _hud.TourRowText("farm_walk").Contains("未发现", StringComparison.Ordinal)
+            && _hud.TourRowText("farm_walk").Contains("评分", StringComparison.Ordinal)
+            && _hud.TourRowText("farm_walk").Contains("建筑 3 栋", StringComparison.Ordinal)
+            && _hud.TourRowText("farm_walk").Contains(
+                farmWalkDef.ExecCost + " 金",
+                StringComparison.Ordinal)
+            && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
+
+        var discoveredTours = new List<int>();
+        void OnTourDiscovered(int tourHandle)
+        {
+            discoveredTours.Add(tourHandle);
+        }
+
+        _simHost.TourDiscovered += OnTourDiscovered;
+        _hud.PressTourDiscover();
+        _simHost.TourDiscovered -= OnTourDiscovered;
+        int foundTours = live.Rules.Tours.FoundCount();
+        bool tourDiscoverOk = foundTours == 2
+            && discoveredTours.Count == 2
+            && discoveredTours.Contains(farmWalkHandle)
+            && discoveredTours.Contains(barnTourHandle)
+            && _hud.TourActionEnabled("farm_walk")
+            && _hud.TourActionEnabled("barn_tasting")
+            && !_hud.TourActionEnabled("starlight")
+            && _hud.TourRowText("farm_walk").Contains("已发现", StringComparison.Ordinal)
+            && _hud.TourRowText("starlight").Contains("未发现", StringComparison.Ordinal)
+            && _hud.TourDiscoverEnabled;
+
+        bool tourFailuresOk = live.Validate(new ExecuteTour("no_such_tour")).Error
+                == CommandError.UnknownContent
+            && live.Validate(new ExecuteTour("starlight")).Error == CommandError.TourNotFound;
+
+        int farmScore = live.Rules.Tours.TourScore(farmWalkHandle);
+        int farmTourEvents = 0;
+        int farmEventScore = 0;
+        long farmEventGold = 0;
+        int farmEventResearch = 0;
+        int farmEventItem = 0;
+        int farmEventUnits = 0;
+        void OnFarmTourExecuted(
+            int tourHandle,
+            int score,
+            long gold,
+            int research,
+            int itemHandle,
+            int itemUnits)
+        {
+            if (tourHandle != farmWalkHandle)
+            {
+                return;
+            }
+
+            farmTourEvents++;
+            farmEventScore = score;
+            farmEventGold = gold;
+            farmEventResearch = research;
+            farmEventItem = itemHandle;
+            farmEventUnits = itemUnits;
+        }
+
+        long tourGoldBefore = GoldOf(live);
+        _simHost.TourExecuted += OnFarmTourExecuted;
+        _hud.PressTourExecute("farm_walk");
+        _simHost.TourExecuted -= OnFarmTourExecuted;
+        long tourGoldAfter = GoldOf(live);
+        long farmGoldDelta = tourGoldAfter - tourGoldBefore;
+        bool tourExecuteOk = farmWalkDef is not null
+            && farmTourEvents == 1
+            && farmEventScore == farmScore
+            && farmScore > 0
+            && farmEventResearch == 0
+            && farmEventItem == -1
+            && farmEventUnits == 0
+            && farmGoldDelta == farmEventGold
+            && farmGoldDelta >= farmWalkDef.MoneyMin - farmWalkDef.ExecCost
+            && farmGoldDelta <= farmWalkDef.MoneyMax - farmWalkDef.ExecCost
+            && live.Rules.Tours.FinishedCount() == 1
+            && live.Rules.Tours.IsTourOnCooldown(farmWalkHandle)
+            && !_hud.TourActionEnabled("farm_walk")
+            && _hud.TourRowText("farm_walk").Contains("冷却中", StringComparison.Ordinal)
+            && _hud.TourRowText("farm_walk").Contains(
+                "最佳 " + farmScore,
+                StringComparison.Ordinal)
+            && live.Validate(new ExecuteTour("farm_walk")).Error
+                == CommandError.TourOnCooldown;
+
+        bool tourSaveOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            SimulationLoadResult tourLoaded = _factory.Load(
+                _content,
+                live.Save(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (tourLoaded.IsSuccess && tourLoaded.Simulation is not null)
+            {
+                TourPhase farmPhase = TourPhase.Unfound;
+                int farmExec = 0;
+                int farmBest = 0;
+                int farmMonth = -1;
+                foreach (EntityId entity in tourLoaded.Simulation.World.EntitiesWith<TourState>())
+                {
+                    TourState state = tourLoaded.Simulation.World.Get<TourState>(entity);
+                    if (state.TourHandle == farmWalkHandle)
+                    {
+                        farmPhase = state.Phase;
+                        farmExec = state.ExecNum;
+                        farmBest = state.BestScore;
+                        farmMonth = state.LastExecMonth;
+                    }
+                }
+
+                tourSaveOk = farmPhase == TourPhase.Finished
+                    && farmExec == 1
+                    && farmBest == farmScore
+                    && farmMonth >= 0
+                    && tourLoaded.Simulation.Rules.Tours.FoundCount() == 2
+                    && tourLoaded.Simulation.Rules.Tours.FinishedCount() == 1
+                    && tourLoaded.Simulation.Rules.Tours.IsTourDiscovered(barnTourHandle)
+                    && !tourLoaded.Simulation.Rules.Tours.IsTourDiscovered(starlightHandle)
+                    && tourLoaded.Simulation.Rules.Tours.IsTourOnCooldown(farmWalkHandle);
+            }
+        }
+
+        _hud.CloseTours();
+        bool toursAllOk = tourPanelOk
+            && tourInitialOk
+            && tourDiscoverOk
+            && tourFailuresOk
+            && tourExecuteOk
+            && tourSaveOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -3429,7 +3577,8 @@ public partial class Main
             && gatherAllOk
             && vehicleAllOk
             && growthAllOk
-            && townAllOk;
+            && townAllOk
+            && toursAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -3756,6 +3905,16 @@ public partial class Main
             + " addOk=" + investmentAddOk
             + " onceOk=" + investmentOnceOk
             + " saveOk=" + townSaveOk + " allOk=" + townAllOk + "\n"
+            + "tours: rows=" + tourRows + "/" + live.Content.Tours.Count
+            + " found=" + foundTours + " events=" + discoveredTours.Count
+            + " panelOk=" + tourPanelOk + " initialOk=" + tourInitialOk
+            + " discoverOk=" + tourDiscoverOk + " failuresOk=" + tourFailuresOk + "\n"
+            + "tourExec: score=" + farmScore + "/" + farmEventScore
+            + " goldDelta=" + farmGoldDelta + "/" + farmEventGold
+            + " events=" + farmTourEvents
+            + " cooldown=" + live.Rules.Tours.IsTourOnCooldown(farmWalkHandle)
+            + " executeOk=" + tourExecuteOk + " saveOk=" + tourSaveOk
+            + " allOk=" + toursAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

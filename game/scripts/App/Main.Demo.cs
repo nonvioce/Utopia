@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -370,6 +370,25 @@ public partial class Main
                 _hud.ScrollTownToInvestments();
                 return;
 
+            case "tours":
+                // 观光：发现两处观光点后执行农场巡游；截图里同时有已发现行、
+                // 冷却行、未发现行与奖励飘字。
+                AdvanceToDaytime(sim);
+                _hud.OpenTours();
+                if (_hud.TourDiscoverEnabled)
+                {
+                    _hud.PressTourDiscover();
+                }
+
+                _hud.RefreshTours();
+                if (_hud.TourActionEnabled("farm_walk"))
+                {
+                    _hud.PressTourExecute("farm_walk");
+                }
+
+                _hud.RefreshTours();
+                return;
+
             case "craft":
                 // 加工/组合：打开建造 tab，加工配方与组合配方两段同帧可见；
                 // 点第一条可用加工配方，截图里能同时看到开工后的按钮禁用与配方明细。
@@ -661,7 +680,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -1094,12 +1113,12 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板 12 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        // 系统面板 13 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
-            "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "SaveButton",
-            "LoadButton", "CloseButton",
+            "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "TourButton",
+            "SaveButton", "LoadButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
@@ -1949,7 +1968,48 @@ public partial class Main
                 "月分红",
                 StringComparison.Ordinal);
         _hud.CloseTown();
-        if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk || !townPanelOk)
+
+        // 观光面板：行数必须等于内容表，行内按钮横向与纵向都不出面板，
+        // 评分、发现条件与状态文案有真实内容。
+        _hud.OpenTours();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control tourPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/TourPanel");
+        Control tourList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourScroll/TourRows/TourList");
+        Rect2 tourRect = tourPanel.GetGlobalRect();
+        int tourButtonsSeen = 0;
+        bool tourRowsInside = tourPanel.Visible
+            && tourRect.Size.Y > 0f
+            && tourRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && tourRect.Position.X >= -0.5f
+            && tourRect.End.X <= viewport.X + 0.5f;
+        foreach (Node rowNode in tourList.GetChildren())
+        {
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button tourButton)
+                {
+                    continue;
+                }
+
+                tourButtonsSeen++;
+                Rect2 buttonRect = tourButton.GetGlobalRect();
+                tourRowsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= tourRect.Position.X - 0.5f
+                    && buttonRect.End.X <= tourRect.End.X + 0.5f
+                    && buttonRect.Position.Y >= tourRect.Position.Y - 0.5f;
+            }
+        }
+
+        bool tourPanelOk = tourRowsInside
+            && _hud.TourRowCount == sim.Content.Tours.Count
+            && tourButtonsSeen == _hud.TourRowCount
+            && _hud.TourRowText("farm_walk").Contains("建筑 3 栋", StringComparison.Ordinal)
+            && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
+        _hud.CloseTours();
+        if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk || !townPanelOk
+            || !tourPanelOk)
         {
             ok = false;
         }
@@ -2158,6 +2218,13 @@ public partial class Main
             + " town_fits=" + townRowsInside
             + " town_buttons=" + townButtonsSeen
             + " town_ok=" + townPanelOk
+            + " tour_fits=" + tourRowsInside
+            + " tour_rect=" + tourRect.Position.X.ToString("0.0") + ","
+            + tourRect.Position.Y.ToString("0.0") + " "
+            + tourRect.Size.X.ToString("0.0") + "x" + tourRect.Size.Y.ToString("0.0")
+            + " tour_bottom=" + tourRect.End.Y.ToString("0.0")
+            + " tour_buttons=" + tourButtonsSeen
+            + " tour_ok=" + tourPanelOk
             + " plot_ops_fits=" + plotOpsFits
             + " plot_ops_rect=" + plotOpsRect.Position.X.ToString("0.0") + ","
             + plotOpsRect.Position.Y.ToString("0.0") + " "
