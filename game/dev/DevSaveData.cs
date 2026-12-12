@@ -78,6 +78,9 @@ public sealed class DevSaveBody
     /// <summary>已上架剧情；旧档缺该字段时按当前月份补上到期剧情。</summary>
     public List<DevStorySave> Stories { get; set; } = new();
 
+    /// <summary>当前顾客订单；旧档缺该字段时恢复为「没有订单」。</summary>
+    public DevDeliverySave Delivery { get; set; }
+
     public DevSkillShopSave SkillShop { get; set; }
 
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
@@ -166,6 +169,20 @@ public sealed class DevStorySave
     public int NodeIndex { get; set; }
 
     public int ChoiceIndex { get; set; } = -1;
+}
+
+/// <summary>顾客订单存档：按内容 id 保存，阶段与已付金币原样恢复。</summary>
+public sealed class DevDeliverySave
+{
+    public string CustomerId { get; set; } = string.Empty;
+
+    public long DayIndex { get; set; } = -1;
+
+    public int Phase { get; set; }
+
+    public int Required { get; set; }
+
+    public long PaidGold { get; set; }
 }
 
 /// <summary>投资存档：只写已入股的条目，份额与结清月份按运行时恢复。</summary>

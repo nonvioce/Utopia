@@ -105,6 +105,7 @@ public sealed class DevSimulation : ISimulation
     private int _weatherId;
     private int _weatherHandle = -1;
     private int _skillShopId;
+    private int _deliveryId;
     private int _nextVisitorIndex = 1;
     private long _nextVisitorSpawnTick = 240;
 
@@ -119,6 +120,8 @@ public sealed class DevSimulation : ISimulation
         _nextVisitorSpawnTick = _tick + 240;
         InitializeRequests();
         BuildWorld(content.NewGame.Gold);
+        // 新档先生成当天顾客订单；事件先入队列，等 SimHost 绑定后统一消费。
+        InitializeDelivery(announce: true);
         // 新档在构造期就把本月及更早月份上架的剧情放进世界；
         // StoryAvailable 先入事件队列，等 SimHost 绑定后统一消费。
         ActivateDueStories(announce: true);
@@ -443,6 +446,9 @@ public sealed class DevSimulation : ISimulation
             case ChooseStory story:
                 return ChooseStoryNow(story);
 
+            case FulfillDelivery delivery:
+                return FulfillDeliveryNow(delivery);
+
             case PlaceBuilding place:
                 return PlaceBuildingNow(place.BuildingId, place.X, place.Y);
 
@@ -713,6 +719,9 @@ public sealed class DevSimulation : ISimulation
 
             case ChooseStory story:
                 return ValidateChooseStory(story);
+
+            case FulfillDelivery:
+                return ValidateFulfillDelivery();
 
             case PlaceBuilding place:
                 return ValidatePlaceBuilding(place.BuildingId, place.X, place.Y);
@@ -2304,6 +2313,170 @@ public sealed class DevSimulation : ISimulation
         }
     }
 
+    // —— 顾客订单 ——
+
+    /// <summary>
+    /// 新档创建订单单例并生成第 0 天订单。读档缺 Delivery 字段时也走到这里，
+    /// 但 announce 为 false 且不自动补单：没有订单就保持 Phase=None，等下一个日边界。
+    /// </summary>
+    private void InitializeDelivery(bool announce)
+    {
+        _deliveryId = _world.Create();
+        _world.Add(_deliveryId, new DeliveryOrder
+        {
+            CustomerHandle = -1,
+            DayIndex = -1,
+            Phase = DeliveryPhase.None,
+            Required = 0,
+            PaidGold = 0,
+        });
+
+        if (announce)
+        {
+            CreateDailyDeliveryOrder(announce: true);
+        }
+    }
+
+    /// <summary>日边界：先让旧订单过期，再生成当天订单；已交付的旧单不发过期事件。</summary>
+    private void AdvanceDelivery()
+    {
+        long day = _calendar.DayIndex(_tick);
+        if (_world.TryGet(new EntityId(_deliveryId), out DeliveryOrder order)
+            && order.Phase == DeliveryPhase.Available)
+        {
+            int expireDays = Math.Max(1, _content.Tuning.Delivery.ExpireDays);
+            if (day - order.DayIndex >= expireDays)
+            {
+                order.Phase = DeliveryPhase.Expired;
+                _world.Set(_deliveryId, order);
+                Emit(new DeliveryOrderExpired(_tick, ++_seq, order.CustomerHandle));
+            }
+        }
+
+        CreateDailyDeliveryOrder(announce: true);
+    }
+
+    /// <summary>按「日序号 % 顾客数」轮换一位顾客下单；没有顾客或 OrdersPerDay ≤ 0 时清空订单。</summary>
+    private void CreateDailyDeliveryOrder(bool announce)
+    {
+        if (!_world.TryGet(new EntityId(_deliveryId), out DeliveryOrder order))
+        {
+            order = new DeliveryOrder
+            {
+                CustomerHandle = -1,
+                DayIndex = -1,
+                Phase = DeliveryPhase.None,
+                Required = 0,
+                PaidGold = 0,
+            };
+        }
+
+        int customerCount = _content.Customers.Count;
+        if (customerCount <= 0 || _content.Tuning.Delivery.OrdersPerDay <= 0)
+        {
+            order.CustomerHandle = -1;
+            order.DayIndex = -1;
+            order.Phase = DeliveryPhase.None;
+            order.Required = 0;
+            order.PaidGold = 0;
+            _world.Set(_deliveryId, order);
+            return;
+        }
+
+        long day = _calendar.DayIndex(_tick);
+        int customerHandle = (int)(day % customerCount);
+        CustomerDef customer = _content.Customers[customerHandle];
+        order.CustomerHandle = customerHandle;
+        order.DayIndex = day;
+        order.Phase = DeliveryPhase.Available;
+        order.Required = Math.Max(0, customer.Units);
+        order.PaidGold = 0;
+        _world.Set(_deliveryId, order);
+
+        if (announce)
+        {
+            int cropHandle = _content.Crops.TryGetHandle(customer.Crop, out int handle) ? handle : -1;
+            Emit(new DeliveryOrderCreated(
+                _tick,
+                ++_seq,
+                customerHandle,
+                cropHandle,
+                order.Required));
+        }
+    }
+
+    private CommandResult ValidateFulfillDelivery()
+    {
+        if (!_world.TryGet(new EntityId(_deliveryId), out DeliveryOrder order)
+            || order.CustomerHandle < 0
+            || !_content.Customers.Contains(order.CustomerHandle))
+        {
+            return CommandResult.Fail(CommandError.NoActiveOrder);
+        }
+
+        if (order.Phase == DeliveryPhase.Fulfilled)
+        {
+            return CommandResult.Fail(CommandError.OrderAlreadyFulfilled);
+        }
+
+        if (order.Phase != DeliveryPhase.Available)
+        {
+            return CommandResult.Fail(CommandError.NoActiveOrder);
+        }
+
+        CustomerDef customer = _content.Customers[order.CustomerHandle];
+        if (!_content.Crops.TryGetHandle(customer.Crop, out int cropHandle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        int required = Math.Max(0, order.Required);
+        int stock = StockOf(customer.Crop);
+        if (stock < required)
+        {
+            return CommandResult.Fail(CommandError.NotEnoughStock, required - stock);
+        }
+
+        long payout = _rules.Price.DeliveryPayout(order.CustomerHandle, cropHandle, required);
+        return CommandResult.Ok(payout, default, required);
+    }
+
+    /// <summary>一次性扣货并结算；收入只调 <see cref="IRules.Price"/> 的 DeliveryPayout。</summary>
+    private CommandResult FulfillDeliveryNow(FulfillDelivery fulfill)
+    {
+        // Validate 已保证订单可用；这里兜底防止直接 Execute 时越界。
+        if (!_world.TryGet(new EntityId(_deliveryId), out DeliveryOrder order)
+            || order.Phase != DeliveryPhase.Available
+            || order.CustomerHandle < 0
+            || !_content.Customers.Contains(order.CustomerHandle))
+        {
+            return CommandResult.Fail(CommandError.NoActiveOrder);
+        }
+
+        CustomerDef customer = _content.Customers[order.CustomerHandle];
+        if (!_content.Crops.TryGetHandle(customer.Crop, out int cropHandle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        int units = Math.Max(0, order.Required);
+        long payout = _rules.Price.DeliveryPayout(order.CustomerHandle, cropHandle, units);
+        AddToBarn(customer.Crop, -units);
+
+        order.Phase = DeliveryPhase.Fulfilled;
+        order.PaidGold = payout;
+        _world.Set(_deliveryId, order);
+        SetGold(_gold + payout);
+        Emit(new DeliveryOrderFulfilled(
+            _tick,
+            ++_seq,
+            order.CustomerHandle,
+            cropHandle,
+            units,
+            payout));
+        return CommandResult.Ok(payout, default, units);
+    }
+
     /// <summary>自动刷新：跨过 NextRefreshTick 时重掷一次，不扣费。</summary>
     private void AdvanceSkillShop()
     {
@@ -2803,6 +2976,20 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        if (_world.TryGet(new EntityId(_deliveryId), out DeliveryOrder delivery)
+            && delivery.CustomerHandle >= 0
+            && _content.Customers.Contains(delivery.CustomerHandle))
+        {
+            body.Delivery = new DevDeliverySave
+            {
+                CustomerId = _content.Customers[delivery.CustomerHandle].Id,
+                DayIndex = delivery.DayIndex,
+                Phase = (int)delivery.Phase,
+                Required = delivery.Required,
+                PaidGold = delivery.PaidGold,
+            };
+        }
+
         SkillShopState shop = ShopStateTyped;
         body.SkillShop = new DevSkillShopSave
         {
@@ -2919,6 +3106,7 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<TourState>();
         DestroyAll<ContestState>();
         DestroyAll<StoryState>();
+        DestroyAll<DeliveryOrder>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -2938,6 +3126,28 @@ public sealed class DevSimulation : ISimulation
         _tourStateIds.Clear();
         _contestStateIds.Clear();
         _storyStateIds.Clear();
+
+        // 订单单例：旧档缺 Delivery 字段时恢复为「没有订单」，等下一个日边界再补单。
+        _deliveryId = _world.Create();
+        var deliveryOrder = new DeliveryOrder
+        {
+            CustomerHandle = -1,
+            DayIndex = -1,
+            Phase = DeliveryPhase.None,
+            Required = 0,
+            PaidGold = 0,
+        };
+        if (body.Delivery is not null
+            && _content.Customers.TryGetHandle(body.Delivery.CustomerId, out int deliveryCustomer))
+        {
+            deliveryOrder.CustomerHandle = deliveryCustomer;
+            deliveryOrder.DayIndex = body.Delivery.DayIndex;
+            deliveryOrder.Phase = (DeliveryPhase)body.Delivery.Phase;
+            deliveryOrder.Required = Math.Max(0, body.Delivery.Required);
+            deliveryOrder.PaidGold = Math.Max(0, body.Delivery.PaidGold);
+        }
+
+        _world.Add(_deliveryId, deliveryOrder);
 
         BuildBibles();
         // 土地状态先重建，再按存档恢复；已购土地要在恢复 Plots 之前回到 _plotIdByCell。
@@ -3663,6 +3873,24 @@ public sealed class DevSimulation : ISimulation
                 || (story.Resolved && story.ChoiceIndex < 0))
             {
                 message = "存档剧情 " + story.Id + " 的节点或选项下标不合法。";
+                return SaveError.Malformed;
+            }
+        }
+
+        if (body.Delivery is not null)
+        {
+            if (!_content.Customers.TryGetHandle(body.Delivery.CustomerId, out _))
+            {
+                message = "存档顾客 " + body.Delivery.CustomerId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (body.Delivery.Phase is < (int)DeliveryPhase.None or > (int)DeliveryPhase.Expired
+                || body.Delivery.DayIndex < -1
+                || body.Delivery.Required < 0
+                || body.Delivery.PaidGold < 0)
+            {
+                message = "存档顾客订单的阶段或数值不合法。";
                 return SaveError.Malformed;
             }
         }
@@ -4479,6 +4707,7 @@ public sealed class DevSimulation : ISimulation
         {
             SetGold(_gold + 10);
             Emit(new DayStarted(_tick, ++_seq, _calendar.DayIndex(_tick)));
+            AdvanceDelivery();
         }
 
         if (_tick % Calendar.TicksPerHour == 0)

@@ -74,7 +74,7 @@ public sealed class DevContent : IContent
         Licenses = new DevContentTable<LicenseDef>(BuildLicenses(), l => l.Id);
         Research = new DevContentTable<ResearchDef>(BuildResearch(), r => r.Id);
         Requests = new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
-        Customers = Empty<CustomerDef>();
+        Customers = new DevContentTable<CustomerDef>(BuildCustomers(), c => c.Id);
         Rivals = Empty<RivalDef>();
         Contests = new DevContentTable<ContestDef>(BuildContests(), c => c.Id);
         RankingFarms = Empty<RankingFarmDef>();
@@ -688,6 +688,36 @@ public sealed class DevContent : IContent
                     GiftUnits = 2,
                 },
             },
+        };
+    }
+
+    /// <summary>
+    /// 2 位每天轮换的顾客：早餐店收鸡蛋、奶站收牛奶；数量都取 2，
+    /// 便于 smoke 用固定库存断言扣货与金币差额。数值只服务联调。
+    /// </summary>
+    private static IEnumerable<CustomerDef> BuildCustomers()
+    {
+        yield return new CustomerDef
+        {
+            Id = "egg_breakfast",
+            Name = "早餐店",
+            Crop = "egg",
+            Units = 2,
+            BonusBp = 1000,
+            Taste = TasteKind.Umami,
+            TastePremiumBp = 800,
+            Source = "dev",
+        };
+        yield return new CustomerDef
+        {
+            Id = "milk_stand",
+            Name = "奶站",
+            Crop = "milk",
+            Units = 2,
+            BonusBp = 800,
+            Taste = TasteKind.Sweet,
+            TastePremiumBp = 600,
+            Source = "dev",
         };
     }
 
