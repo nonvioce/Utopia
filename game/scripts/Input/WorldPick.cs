@@ -17,6 +17,12 @@ public enum WorldPickKind
 
     /// <summary>可耕种地块（单格）。</summary>
     Plot = 4,
+
+    /// <summary>采集点（单格）。</summary>
+    GatheringNode = 5,
+
+    /// <summary>车辆（单格）。</summary>
+    Vehicle = 6,
 }
 
 /// <summary>

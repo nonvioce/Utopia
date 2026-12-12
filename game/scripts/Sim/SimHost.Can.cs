@@ -68,6 +68,12 @@ public partial class SimHost
 
     public bool CanGather(string nodeId) => Can(new Gather(nodeId));
 
+    /// <summary>只校验不执行：采集面板据此区分季节关闭与冷却，不自行读日历判断。</summary>
+    public CommandResult ValidateGather(string nodeId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new Gather(nodeId));
+
     public bool CanBuyVehicle(string vehicleId) => Can(new BuyVehicle(vehicleId));
 
     public bool CanUpgradeVehicle(int vehicleValue) =>

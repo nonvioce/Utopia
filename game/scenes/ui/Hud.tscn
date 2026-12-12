@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -14,6 +14,8 @@
 [ext_resource type="Script" path="res://scripts/UI/SkillDetailPanel.cs" id="12_detail"]
 [ext_resource type="Script" path="res://scripts/UI/BuildPanel.cs" id="13_build"]
 [ext_resource type="Script" path="res://scripts/UI/WorkerPanel.cs" id="14_workers"]
+[ext_resource type="Script" path="res://scripts/UI/GatherPanel.cs" id="15_gather"]
+[ext_resource type="Script" path="res://scripts/UI/VehiclePanel.cs" id="16_vehicle"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -364,6 +366,96 @@ text = "在岗工人"
 [node name="WorkerList" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows"]
 layout_mode = 2
 theme_override_constants/separation = 4
+
+[node name="GatherPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -300.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("15_gather")
+
+[node name="GatherVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GatherTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "采集 · 可采 0/0"
+
+[node name="GatherGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="GatherCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+text = "关闭"
+
+[node name="GatherScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="GatherRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="VehiclePanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -300.0
+grow_horizontal = 2
+grow_vertical = 0
+clip_contents = true
+script = ExtResource("16_vehicle")
+
+[node name="VehicleVBox" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/VehiclePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="VehicleTitle" type="Label" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "车库 · 已购 0/0"
+
+[node name="VehicleGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox/HeaderRow"]
+layout_mode = 2
+text = "金币 0"
+
+[node name="VehicleCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 64)
+layout_mode = 2
+text = "关闭"
+
+[node name="VehicleScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="VehicleRows" type="VBoxContainer" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox/VehicleScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="RequestPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
 visible = false
@@ -976,42 +1068,68 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
 
-[node name="ShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="SystemButtons" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="ShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "商店"
 
-[node name="RequestButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="RequestButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "委托"
 
-[node name="SkillShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="SkillShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "技能"
 
-[node name="BibleButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="BibleButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "图鉴"
 
-[node name="WorkerButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="WorkerButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "工人"
 
-[node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="GatherButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
+text = "采集"
+
+[node name="VehicleButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "车库"
+
+[node name="SaveButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
 text = "保存"
 
-[node name="LoadButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="LoadButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "读取"
 
-[node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
+size_flags_horizontal = 3
 text = "关闭"

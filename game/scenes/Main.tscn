@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -20,6 +20,8 @@
 [ext_resource type="Script" path="res://scripts/App/SaveService.cs" id="15_save"]
 [ext_resource type="Script" path="res://scripts/World/BuildPlacementView.cs" id="16_placement"]
 [ext_resource type="Script" path="res://scripts/World/LandObstacleView.cs" id="17_land"]
+[ext_resource type="Script" path="res://scripts/World/GatheringNodeView.cs" id="18_gathering"]
+[ext_resource type="Script" path="res://scripts/World/VehicleLayerView.cs" id="19_vehicles"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -56,6 +58,12 @@ script = ExtResource("7b_workers")
 
 [node name="Visitors" type="Node" parent="World"]
 script = ExtResource("7c_visitors")
+
+[node name="GatheringNodes" type="Node" parent="World"]
+script = ExtResource("18_gathering")
+
+[node name="Vehicles" type="Node" parent="World"]
+script = ExtResource("19_vehicles")
 
 [node name="Decor" type="Node2D" parent="World"]
 script = ExtResource("8_decor")

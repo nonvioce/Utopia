@@ -174,6 +174,13 @@ public partial class Main : Node
             _hud.RefreshBuild();
         };
         _simHost.Combined += (recipeHandle, cropHandle, units, quality) => _hud.RefreshBuild();
+        _simHost.Gathered += (nodeHandle, cropHandle, units, gold) => _hud.RefreshGathering();
+        _simHost.VehicleBought += (vehicleValue, vehicleHandle) =>
+        {
+            _world.RefreshVehicles();
+            _hud.RefreshVehicles();
+        };
+        _simHost.VehicleUpgraded += (vehicleValue, level) => _hud.RefreshVehicles();
         _simHost.AnimalBought += OnAnimalBought;
         _simHost.RequestsChanged += _hud.RefreshRequests;
         _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
@@ -221,6 +228,8 @@ public partial class Main : Node
         _world.PlotSelected += OnPlotSelected;
         _world.BuildingSelected += OnBuildingSelected;
         _world.AnimalSelected += OnAnimalSelected;
+        _world.GatheringNodeSelected += OnGatheringNodeSelected;
+        _world.VehicleSelected += OnVehicleSelected;
         _hud.ActionRequested += OnActionRequested;
         _hud.TillPlotRequested += OnTillPlotRequested;
         _hud.FallowPlotRequested += OnFallowPlotRequested;
@@ -271,6 +280,17 @@ public partial class Main : Node
         _hud.BuyEquipmentRequested += (workerValue, equipmentId) =>
             _simHost.TryBuyEquipment(workerValue, equipmentId);
         _hud.WorkerLocateRequested += FocusWorker;
+        _hud.GatherRequested += () => _hud.OpenGathering();
+        _hud.GatherNodeRequested += nodeId =>
+        {
+            if (_simHost.TryGather(nodeId))
+            {
+                _hud.RefreshGathering();
+            }
+        };
+        _hud.VehiclesRequested += () => _hud.OpenVehicles();
+        _hud.BuyVehicleRequested += vehicleId => _simHost.TryBuyVehicle(vehicleId);
+        _hud.UpgradeVehicleRequested += vehicleValue => _simHost.TryUpgradeVehicle(vehicleValue);
         _hud.SaveRequested += OnSaveRequested;
         _hud.LoadRequested += OnLoadRequested;
     }
@@ -540,6 +560,14 @@ public partial class Main : Node
                 _world.SelectBuilding(entityId);
                 break;
 
+            case WorldPickKind.GatheringNode:
+                _world.SelectGatheringNode(entityId);
+                break;
+
+            case WorldPickKind.Vehicle:
+                _world.SelectVehicle(entityId);
+                break;
+
             case WorldPickKind.Plot:
                 _world.SelectPlot(entityId);
                 break;
@@ -590,6 +618,32 @@ public partial class Main : Node
         }
     }
 
+    /// <summary>点中采集点：打开采集面板并让相机把该格带进可视带；不自动采集。</summary>
+    private void OnGatheringNodeSelected(int entityId)
+    {
+        if (entityId == 0)
+        {
+            _hud.ClearSelection();
+            return;
+        }
+
+        _hud.OpenGathering();
+        RevealSelection();
+    }
+
+    /// <summary>点中车辆：打开车库面板并让相机把该格带进可视带；不自动购买/升级。</summary>
+    private void OnVehicleSelected(int entityId)
+    {
+        if (entityId == 0)
+        {
+            _hud.ClearSelection();
+            return;
+        }
+
+        _hud.OpenVehicles();
+        RevealSelection();
+    }
+
     /// <summary>
     /// 选中物让位：底部信息面板固定停靠，相机只沿 Y 轻推，
     /// 保证建筑/动物/地块完整落在顶栏与面板之间的可视带内。
@@ -612,6 +666,21 @@ public partial class Main : Node
     private bool TryGetSelectedWorldRect(out Rect2 rect)
     {
         float cell = WorldRoot.CellSize;
+        if (_world.SelectedGathering != 0
+            && _world.TryGetGatheringCell(_world.SelectedGathering, out int gx, out int gy))
+        {
+            // 树木贴图约两格高，矩形向上多留一格。
+            rect = new Rect2(gx * cell, (gy - 1) * cell, cell, cell * 2f);
+            return true;
+        }
+
+        if (_world.SelectedVehicle != 0
+            && _world.TryGetVehicleCell(_world.SelectedVehicle, out int vx, out int vy))
+        {
+            rect = new Rect2(vx * cell, vy * cell, cell, cell);
+            return true;
+        }
+
         if (_world.SelectedBuilding != 0)
         {
             BuildingInfo building = _world.GetBuildingInfo(_world.SelectedBuilding);

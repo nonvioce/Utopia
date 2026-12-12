@@ -176,13 +176,20 @@ public partial class Hud : Control
         _systemOverlay = GetNode<Control>("SystemOverlay");
         _systemTitle = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemTitle");
         _systemInfo = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemInfo");
-        _shopButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/ShopButton");
-        _requestButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/RequestButton");
-        _skillShopButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/SkillShopButton");
-        _bibleButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/BibleButton");
-        _saveButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/SaveButton");
-        _loadButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/LoadButton");
-        _closeButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/CloseButton");
+        _shopButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/ShopButton");
+        _requestButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/RequestButton");
+        _skillShopButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/SkillShopButton");
+        _bibleButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/BibleButton");
+        _saveButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/SaveButton");
+        _loadButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/LoadButton");
+        _closeButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/CloseButton");
         _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
         _warehouse = GetNode<WarehousePanel>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
         _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel");
@@ -203,7 +210,14 @@ public partial class Hud : Control
         _buildPanel = GetNode<BuildPanel>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel");
         _workerPanel = GetNode<WorkerPanel>("SafeMargin/VBox/InfoSlot/WorkerPanel");
-        _workerButton = GetNode<Button>("SystemOverlay/SystemPanel/SystemVBox/WorkerButton");
+        _gatherPanel = GetNode<GatherPanel>("SafeMargin/VBox/InfoSlot/GatherPanel");
+        _vehiclePanel = GetNode<VehiclePanel>("SafeMargin/VBox/InfoSlot/VehiclePanel");
+        _workerButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/WorkerButton");
+        _gatherButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/GatherButton");
+        _vehicleButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/VehicleButton");
 
         ApplyTheme();
         ReadySkills();
@@ -255,6 +269,18 @@ public partial class Hud : Control
         _workerPanel.LocateRequested += workerId => EmitSignal(SignalName.WorkerLocateRequested, workerId);
         _workerPanel.CloseRequested += CloseWorkers;
         _workerButton.Pressed += OnWorkerMenuPressed;
+        _gatherButton.Pressed += OnGatherMenuPressed;
+        _vehicleButton.Pressed += OnVehicleMenuPressed;
+        _gatherPanel.Visible = false;
+        _gatherPanel.GatherRequested += nodeId =>
+            EmitSignal(SignalName.GatherNodeRequested, nodeId);
+        _gatherPanel.CloseRequested += CloseGathering;
+        _vehiclePanel.Visible = false;
+        _vehiclePanel.BuyRequested += vehicleId =>
+            EmitSignal(SignalName.BuyVehicleRequested, vehicleId);
+        _vehiclePanel.UpgradeRequested += vehicleValue =>
+            EmitSignal(SignalName.UpgradeVehicleRequested, vehicleValue);
+        _vehiclePanel.CloseRequested += CloseVehicles;
         _systemOverlay.Visible = false;
 
         _tabGroup.AllowUnpress = false;
@@ -335,6 +361,8 @@ public partial class Hud : Control
         BindItems(host);
         BindBuild(host);
         BindWorkers(host);
+        BindGather(host);
+        BindVehicles(host);
         SetItemTarget(_selectedPlot);
         RefreshItems();
         BuildSeedGrid();
@@ -365,6 +393,8 @@ public partial class Hud : Control
         _itemPanel.SetGold(gold);
         _buildPanel.SetGold(gold);
         _workerPanel.SetGold(gold);
+        _gatherPanel.SetGold(gold);
+        _vehiclePanel.SetGold(gold);
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -534,6 +564,16 @@ public partial class Hud : Control
         {
             RefreshWorkers();
         }
+
+        if (_gatherPanel.Visible && tick % 20 == 0)
+        {
+            RefreshGathering();
+        }
+
+        if (_vehiclePanel.Visible && tick % 20 == 0)
+        {
+            RefreshVehicles();
+        }
     }
 
     public void OpenWarehouse() => SetMode(BottomMode.Warehouse);
@@ -551,6 +591,8 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         CloseWorkers();
+        CloseGathering();
+        CloseVehicles();
         CloseLog();
         _shopPanel.OpenPanel();
     }
@@ -576,6 +618,8 @@ public partial class Hud : Control
         CloseSkillShop();
         CloseBible();
         CloseWorkers();
+        CloseGathering();
+        CloseVehicles();
         CloseLog();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
@@ -603,6 +647,8 @@ public partial class Hud : Control
         CloseSkillShop();
         CloseBible();
         CloseWorkers();
+        CloseGathering();
+        CloseVehicles();
         CloseLog();
         ClearSelection();
     }
@@ -659,6 +705,18 @@ public partial class Hud : Control
             return;
         }
 
+        if (_gatherPanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseGathering();
+            return;
+        }
+
+        if (_vehiclePanel.Visible && key.Keycode == Key.Escape)
+        {
+            CloseVehicles();
+            return;
+        }
+
         if (_shopPanel.Visible && key.Keycode == Key.Escape)
         {
             CloseShop();
@@ -705,6 +763,8 @@ public partial class Hud : Control
         _skillShopPanel.ClosePanel();
         _biblePanel.ClosePanel();
         _logPanel.ClosePanel();
+        CloseGathering();
+        CloseVehicles();
         _actionRow.Visible = mode == BottomMode.Action;
         _warehouse.Visible = mode == BottomMode.Warehouse;
         _seedPanel.Visible = mode == BottomMode.Seed;

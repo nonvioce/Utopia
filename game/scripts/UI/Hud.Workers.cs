@@ -60,6 +60,8 @@ public partial class Hud
         CloseRequests();
         CloseSkillShop();
         CloseBible();
+        CloseGathering();
+        CloseVehicles();
         CloseLog();
         _workerPanel.OpenPanel();
     }

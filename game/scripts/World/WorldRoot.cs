@@ -24,6 +24,12 @@ public partial class WorldRoot : Node2D
     [Signal]
     public delegate void AnimalSelectedEventHandler(int animalId);
 
+    [Signal]
+    public delegate void GatheringNodeSelectedEventHandler(int entityId);
+
+    [Signal]
+    public delegate void VehicleSelectedEventHandler(int entityId);
+
     private readonly Dictionary<(int X, int Y), int> _cellToPlot = new();
     private TerrainView _terrain = null!;
     private PlotLayerView _plots = null!;
@@ -33,6 +39,8 @@ public partial class WorldRoot : Node2D
     private AnimalLayerView _animals = null!;
     private WorkerLayerView _workers = null!;
     private VisitorLayerView _visitors = null!;
+    private GatheringNodeView _gatheringNodes = null!;
+    private VehicleLayerView _vehicles = null!;
     private DecorView _decor = null!;
     private LandObstacleView _landObstacles = null!;
     private BuildPlacementView _placement = null!;
@@ -42,6 +50,8 @@ public partial class WorldRoot : Node2D
     private int _selected;
     private int _selectedBuilding;
     private int _selectedAnimal;
+    private int _selectedGathering;
+    private int _selectedVehicle;
 
     public int PlotCount => _plots?.Count ?? 0;
 
@@ -69,6 +79,10 @@ public partial class WorldRoot : Node2D
 
     public int VisitorCount => _visitors?.Count ?? 0;
 
+    public int GatheringNodeCount => _gatheringNodes?.Count ?? 0;
+
+    public int VehicleCount => _vehicles?.Count ?? 0;
+
     public bool PlacementActive => _placement?.Active ?? false;
 
     public BuildPlacementKind PlacementKind => _placement?.Kind ?? BuildPlacementKind.None;
@@ -88,6 +102,10 @@ public partial class WorldRoot : Node2D
 
     public int SelectedAnimal => _selectedAnimal;
 
+    public int SelectedGathering => _selectedGathering;
+
+    public int SelectedVehicle => _selectedVehicle;
+
     public Rect2 WorldRect => _map is null
         ? new Rect2(0, 0, 0, 0)
         : new Rect2(0, 0, _map.Width * CellSize, _map.Height * CellSize);
@@ -103,6 +121,8 @@ public partial class WorldRoot : Node2D
         _animals = GetNode<AnimalLayerView>("Animals");
         _workers = GetNode<WorkerLayerView>("Workers");
         _visitors = GetNode<VisitorLayerView>("Visitors");
+        _gatheringNodes = GetNode<GatheringNodeView>("GatheringNodes");
+        _vehicles = GetNode<VehicleLayerView>("Vehicles");
         _decor = GetNode<DecorView>("Decor");
         _landObstacles = GetNode<LandObstacleView>("LandObstacles");
         _placement = GetNode<BuildPlacementView>("Placement");
@@ -119,6 +139,8 @@ public partial class WorldRoot : Node2D
         _animals.Bind(sim, CellSize, _actors);
         _workers.Bind(sim, CellSize, _actors);
         _visitors.Bind(sim, CellSize, _actors);
+        _gatheringNodes.Bind(sim, CellSize, _actors);
+        _vehicles.Bind(sim, CellSize, _actors);
         _decor.Bind(sim, _map, CellSize);
         _landObstacles.Bind(sim, CellSize);
         _placement.Bind(sim, _map, CellSize);
@@ -141,6 +163,41 @@ public partial class WorldRoot : Node2D
     /// <summary>工人实体增减后按当前实体集合补/回收 actor 节点。</summary>
     public void RefreshWorkers() => _workers?.Refresh();
 
+    /// <summary>买车后按当前 Vehicle 实体补节点；采集点静态，内容不变不重建。</summary>
+    public void RefreshVehicles() => _vehicles?.Refresh();
+
+    /// <summary>采集点/车辆的逻辑格，供 Main 计算相机揭示矩形；只读内容与组件。</summary>
+    public bool TryGetGatheringCell(int entityId, out int x, out int y)
+    {
+        x = 0;
+        y = 0;
+        if (_sim is null
+            || !_sim.World.TryGet(new EntityId(entityId), out GatherNode node)
+            || !_sim.Content.GatheringNodes.Contains(node.NodeHandle))
+        {
+            return false;
+        }
+
+        GatheringNodeDef definition = _sim.Content.GatheringNodes[node.NodeHandle];
+        x = definition.X;
+        y = definition.Y;
+        return true;
+    }
+
+    public bool TryGetVehicleCell(int entityId, out int x, out int y)
+    {
+        x = 0;
+        y = 0;
+        if (_sim is null || !_sim.World.TryGet(new EntityId(entityId), out Vehicle vehicle))
+        {
+            return false;
+        }
+
+        x = vehicle.GridX;
+        y = vehicle.GridY;
+        return true;
+    }
+
     /// <summary>昼夜/天气决定的阴影浓度，由 Main 从 WorldTint 转发；重建世界后重新套用。</summary>
     public void SetShadowStrength(float strength)
     {
@@ -154,6 +211,8 @@ public partial class WorldRoot : Node2D
         _animals?.SetShadowStrength(_shadowStrength);
         _workers?.SetShadowStrength(_shadowStrength);
         _visitors?.SetShadowStrength(_shadowStrength);
+        _gatheringNodes?.SetShadowStrength(_shadowStrength);
+        _vehicles?.SetShadowStrength(_shadowStrength);
         _decor?.SetShadowStrength(_shadowStrength);
     }
 
@@ -170,6 +229,8 @@ public partial class WorldRoot : Node2D
         _selected = 0;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
+        _selectedGathering = 0;
+        _selectedVehicle = 0;
         _cellToPlot.Clear();
         _plots.Clear();
         _crops.Clear();
@@ -177,6 +238,8 @@ public partial class WorldRoot : Node2D
         _animals.Clear();
         _workers.Clear();
         _visitors.Clear();
+        _gatheringNodes.Clear();
+        _vehicles.Clear();
         Bind(sim, host);
     }
 
@@ -192,6 +255,29 @@ public partial class WorldRoot : Node2D
         }
 
         // 小体积实体优先：它们只占一格，却被多格建筑/地块覆盖时应该先被点到。
+        IReadOnlyList<EntityId> gathering = _sim.World.EntitiesWith<GatherNode>();
+        for (int i = 0; i < gathering.Count; i++)
+        {
+            GatherNode node = _sim.World.Get<GatherNode>(gathering[i]);
+            if (_sim.Content.GatheringNodes.Contains(node.NodeHandle)
+                && _sim.Content.GatheringNodes[node.NodeHandle] is GatheringNodeDef definition
+                && definition.X == x
+                && definition.Y == y)
+            {
+                return new WorldPick(gathering[i].Value, WorldPickKind.GatheringNode);
+            }
+        }
+
+        IReadOnlyList<EntityId> vehicles = _sim.World.EntitiesWith<Vehicle>();
+        for (int i = 0; i < vehicles.Count; i++)
+        {
+            Vehicle vehicle = _sim.World.Get<Vehicle>(vehicles[i]);
+            if (vehicle.GridX == x && vehicle.GridY == y)
+            {
+                return new WorldPick(vehicles[i].Value, WorldPickKind.Vehicle);
+            }
+        }
+
         IReadOnlyList<EntityId> animals = _sim.World.EntitiesWith<Animal, GridPosition>();
         for (int i = 0; i < animals.Count; i++)
         {
@@ -252,6 +338,14 @@ public partial class WorldRoot : Node2D
                 SelectBuilding(pick.EntityId);
                 break;
 
+            case WorldPickKind.GatheringNode:
+                SelectGatheringNode(pick.EntityId);
+                break;
+
+            case WorldPickKind.Vehicle:
+                SelectVehicle(pick.EntityId);
+                break;
+
             case WorldPickKind.Plot:
                 SelectPlot(pick.EntityId);
                 break;
@@ -267,8 +361,12 @@ public partial class WorldRoot : Node2D
         _selected = plotId;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
+        _selectedGathering = 0;
+        _selectedVehicle = 0;
         _buildings.Select(0);
         _animals.Select(0);
+        _gatheringNodes.Select(0);
+        _vehicles.Select(0);
         _plots.Select(plotId);
         EmitSignal(SignalName.PlotSelected, plotId);
     }
@@ -278,9 +376,13 @@ public partial class WorldRoot : Node2D
     {
         _selected = 0;
         _selectedAnimal = 0;
+        _selectedGathering = 0;
+        _selectedVehicle = 0;
         _selectedBuilding = buildingId;
         _plots.ClearSelection();
         _animals.Select(0);
+        _gatheringNodes.Select(0);
+        _vehicles.Select(0);
         _buildings.Select(buildingId);
         EmitSignal(SignalName.BuildingSelected, buildingId);
     }
@@ -291,8 +393,12 @@ public partial class WorldRoot : Node2D
         _selected = 0;
         _selectedBuilding = 0;
         _selectedAnimal = animalId;
+        _selectedGathering = 0;
+        _selectedVehicle = 0;
         _plots.ClearSelection();
         _buildings.Select(0);
+        _gatheringNodes.Select(0);
+        _vehicles.Select(0);
         _animals.Select(animalId);
         EmitSignal(SignalName.AnimalSelected, animalId);
     }
@@ -302,10 +408,46 @@ public partial class WorldRoot : Node2D
         _selected = 0;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
+        _selectedGathering = 0;
+        _selectedVehicle = 0;
         _plots.ClearSelection();
         _buildings.Select(0);
         _animals.Select(0);
+        _gatheringNodes.Select(0);
+        _vehicles.Select(0);
         EmitSignal(SignalName.PlotSelected, 0);
+    }
+
+    /// <summary>选中采集点：取消地块/建筑/动物选中，并把实体 id 发给 Main 开面板。</summary>
+    public void SelectGatheringNode(int entityId)
+    {
+        _selected = 0;
+        _selectedBuilding = 0;
+        _selectedAnimal = 0;
+        _selectedVehicle = 0;
+        _selectedGathering = entityId;
+        _plots.ClearSelection();
+        _buildings.Select(0);
+        _animals.Select(0);
+        _vehicles.Select(0);
+        _gatheringNodes.Select(entityId);
+        EmitSignal(SignalName.GatheringNodeSelected, entityId);
+    }
+
+    /// <summary>选中车辆：取消其它选中，并把实体 id 发给 Main 开车库面板。</summary>
+    public void SelectVehicle(int entityId)
+    {
+        _selected = 0;
+        _selectedBuilding = 0;
+        _selectedAnimal = 0;
+        _selectedGathering = 0;
+        _selectedVehicle = entityId;
+        _plots.ClearSelection();
+        _buildings.Select(0);
+        _animals.Select(0);
+        _gatheringNodes.Select(0);
+        _vehicles.Select(entityId);
+        EmitSignal(SignalName.VehicleSelected, entityId);
     }
 
     public void RefreshPlot(int plotId)
@@ -391,6 +533,7 @@ public partial class WorldRoot : Node2D
         _animals.OnTicked(tick);
         _workers.OnTicked(tick);
         _visitors.OnTicked(tick);
+        _vehicles.OnTicked(tick);
         if (tick % 20 == 0)
         {
             _plots.RefreshSelected();

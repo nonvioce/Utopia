@@ -973,17 +973,17 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板新增第 7 个按钮后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        // 系统面板 10 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
-            "SaveButton", "LoadButton", "CloseButton",
+            "GatherButton", "VehicleButton", "SaveButton", "LoadButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
         {
             Control button = _hud.GetNode<Control>(
-                "SystemOverlay/SystemPanel/SystemVBox/" + buttonName);
+                "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/" + buttonName);
             Rect2 buttonRect = button.GetGlobalRect();
             systemButtonsInside &= buttonRect.Size.X > 0f
                 && buttonRect.Size.Y > 0f
@@ -1646,6 +1646,93 @@ public partial class Main
             && _hud.WorkerRowCount == sim.Rules.Workers.WorkerCount()
             && workerButtonsInside;
         _hud.CloseWorkers();
+
+        // 采集/车库面板：与工人面板同一停靠位；行数与内容表一致，每行 1 个按钮且不出面板。
+        _hud.OpenGathering();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control gatherPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/GatherPanel");
+        Control gatherRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherScroll/GatherRows");
+        Rect2 gatherRect = gatherPanel.GetGlobalRect();
+        int gatherRowsSeen = 0;
+        bool gatherRowsInside = gatherPanel.Visible
+            && gatherRect.Size.Y > 0f
+            && gatherRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && gatherRect.Position.X >= -0.5f
+            && gatherRect.End.X <= viewport.X + 0.5f;
+        foreach (Node rowNode in gatherRows.GetChildren())
+        {
+            gatherRowsSeen++;
+            int rowButtons = 0;
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button gatherButton)
+                {
+                    continue;
+                }
+
+                rowButtons++;
+                Rect2 buttonRect = gatherButton.GetGlobalRect();
+                gatherRowsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= gatherRect.Position.X - 0.5f
+                    && buttonRect.End.X <= gatherRect.End.X + 0.5f
+                    && buttonRect.Position.Y >= gatherRect.Position.Y - 0.5f
+                    && buttonRect.End.Y <= gatherRect.End.Y + 0.5f;
+            }
+
+            gatherRowsInside &= rowButtons == 1;
+        }
+
+        bool gatherPanelOk = gatherRowsInside
+            && gatherRowsSeen == _hud.GatherRowCount
+            && _hud.GatherRowCount == sim.Content.GatheringNodes.Count;
+        _hud.CloseGathering();
+
+        _hud.OpenVehicles();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control vehiclePanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/VehiclePanel");
+        Control vehicleRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox/VehicleScroll/VehicleRows");
+        Rect2 vehicleRect = vehiclePanel.GetGlobalRect();
+        int vehicleRowsSeen = 0;
+        bool vehicleRowsInside = vehiclePanel.Visible
+            && vehicleRect.Size.Y > 0f
+            && vehicleRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && vehicleRect.Position.X >= -0.5f
+            && vehicleRect.End.X <= viewport.X + 0.5f;
+        foreach (Node rowNode in vehicleRows.GetChildren())
+        {
+            vehicleRowsSeen++;
+            int rowButtons = 0;
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button vehicleButton)
+                {
+                    continue;
+                }
+
+                rowButtons++;
+                Rect2 buttonRect = vehicleButton.GetGlobalRect();
+                vehicleRowsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= vehicleRect.Position.X - 0.5f
+                    && buttonRect.End.X <= vehicleRect.End.X + 0.5f
+                    && buttonRect.Position.Y >= vehicleRect.Position.Y - 0.5f
+                    && buttonRect.End.Y <= vehicleRect.End.Y + 0.5f;
+            }
+
+            vehicleRowsInside &= rowButtons == 1;
+        }
+
+        bool vehiclePanelOk = vehicleRowsInside
+            && vehicleRowsSeen == _hud.VehicleRowCount
+            && _hud.VehicleRowCount == sim.Content.Vehicles.Count;
+        _hud.CloseVehicles();
+        if (!gatherPanelOk || !vehiclePanelOk)
+        {
+            ok = false;
+        }
 
         // 地块进阶操作：复耕/撂荒/种植计划/指定工人四个控件必须落在信息面板内，不能压底栏。
         bool plotOpsFits = false;
