@@ -3490,6 +3490,585 @@ public partial class Main
             && tourExecuteOk
             && tourSaveOk;
 
+        // —— 评鉴（第 32 批）——
+        // 鸡蛋开局 4 枚（品质 2），动物会继续产蛋；两场蛋类评鉴各取 2 枚。
+        int contestRows = _hud.ContestRowCount;
+        _hud.OpenContests();
+        bool contestPanelOk = _hud.ContestsPanelOpen
+            && contestRows == live.Content.Contests.Count
+            && contestRows == 3;
+        live.Content.Contests.TryGet("egg_show", out ContestDef? eggShowDef, out int eggShowHandle);
+        live.Content.Contests.TryGet("egg_expo", out ContestDef? eggExpoDef, out int eggExpoHandle);
+        live.Content.Contests.TryGet("berry_show", out ContestDef? berryDef, out int berryShowHandle);
+        live.Content.Crops.TryGetHandle("egg", out int eggHandle);
+        bool contestInitialOk = eggShowDef is not null
+            && eggExpoDef is not null
+            && berryDef is not null
+            && live.Rules.Contests.IsOpen(eggShowHandle)
+            && !live.Rules.Contests.IsEntered(eggShowHandle)
+            && !live.Rules.Contests.IsJudged(eggShowHandle)
+            && _hud.ContestEnterEnabled("egg_show")
+            && !_hud.ContestSubmitEnabled("egg_show")
+            && _hud.ContestRowText("egg_show").Contains("鸡蛋×2", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains("头名 220 金", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal)
+            && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal);
+
+        bool contestFailuresOk = live.Validate(new EnterContest("no_such_contest")).Error
+                == CommandError.UnknownContent
+            && live.Validate(new SubmitContest("egg_show")).Error == CommandError.NotEntered;
+
+        int eggEnterEvents = 0;
+        long eggEnterFee = 0;
+        void OnEggEntered(int contestHandle, long fee)
+        {
+            if (contestHandle == eggShowHandle)
+            {
+                eggEnterEvents++;
+                eggEnterFee = fee;
+            }
+        }
+
+        long contestGoldBeforeEnter = GoldOf(live);
+        _simHost.ContestEntered += OnEggEntered;
+        _hud.PressContestEnter("egg_show");
+        _simHost.ContestEntered -= OnEggEntered;
+        long contestGoldAfterEnter = GoldOf(live);
+        bool contestEnterOk = eggShowDef is not null
+            && eggEnterEvents == 1
+            && eggEnterFee == eggShowDef.EntryFee
+            && contestGoldBeforeEnter - contestGoldAfterEnter == eggShowDef.EntryFee
+            && live.Rules.Contests.IsEntered(eggShowHandle)
+            && !live.Rules.Contests.IsJudged(eggShowHandle)
+            && _hud.ContestSubmitEnabled("egg_show")
+            && _hud.ContestRowText("egg_show").Contains("已报名", StringComparison.Ordinal)
+            && live.Validate(new EnterContest("egg_show")).Error == CommandError.ContestNotOpen;
+
+        int eggJudgeEvents = 0;
+        int eggJudgeScore = 0;
+        int eggJudgeQuality = -1;
+        int eggJudgeRank = 0;
+        long eggJudgePrize = 0;
+        int eggJudgeRivals = 0;
+        bool eggJudgeWon = false;
+        void OnEggJudged(
+            int contestHandle,
+            int score,
+            int quality,
+            int rank,
+            long prizeGold,
+            int rivalCount,
+            bool won)
+        {
+            if (contestHandle != eggShowHandle)
+            {
+                return;
+            }
+
+            eggJudgeEvents++;
+            eggJudgeScore = score;
+            eggJudgeQuality = quality;
+            eggJudgeRank = rank;
+            eggJudgePrize = prizeGold;
+            eggJudgeRivals = rivalCount;
+            eggJudgeWon = won;
+        }
+
+        int eggStockBefore = live.Rules.Inventory.CountUnits(eggHandle);
+        long contestGoldBeforeSubmit = GoldOf(live);
+        _simHost.ContestJudged += OnEggJudged;
+        _hud.PressContestSubmit("egg_show");
+        _simHost.ContestJudged -= OnEggJudged;
+        int eggStockAfter = live.Rules.Inventory.CountUnits(eggHandle);
+        long contestGoldAfterSubmit = GoldOf(live);
+        long monthIndex = live.Calendar.MonthIndex(live.Tick);
+        bool contestSubmitOk = eggShowDef is not null
+            && eggJudgeEvents == 1
+            && eggJudgeScore > 0
+            && eggJudgeQuality == 2
+            && eggJudgeRank == 1
+            && eggJudgeRivals == eggShowDef.RivalCount
+            && eggJudgePrize == eggShowDef.PrizeGold
+            && eggJudgeWon
+            && eggStockAfter == eggStockBefore - eggShowDef.RequiredUnits
+            && contestGoldAfterSubmit - contestGoldBeforeSubmit == eggJudgePrize
+            && live.Rules.Contests.IsJudged(eggShowHandle)
+            && !_hud.ContestSubmitEnabled("egg_show")
+            && !_hud.ContestEnterEnabled("egg_show")
+            && _hud.ContestRowText("egg_show").Contains("已评", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains(
+                "得分 " + eggJudgeScore,
+                StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains("名次 1/3", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains("奖金 220 金", StringComparison.Ordinal)
+            && live.Validate(new SubmitContest("egg_show")).Error == CommandError.AlreadyJudged
+            && live.Rules.Contests.RankOf(eggShowHandle, (int)monthIndex, eggJudgeScore)
+                == eggJudgeRank
+            && live.Rules.Contests.RivalScore(eggShowHandle, (int)monthIndex, 0) < eggJudgeScore;
+
+        // 第二场：对手底分远高于玩家，名次 > 1 且无奖金；用来锁住 1..N 的 N 侧。
+        int expoJudgeEvents = 0;
+        int expoJudgeRank = 0;
+        long expoJudgePrize = -1;
+        int expoJudgeRivals = 0;
+        bool expoJudgeWon = true;
+        void OnExpoJudged(
+            int contestHandle,
+            int score,
+            int quality,
+            int rank,
+            long prizeGold,
+            int rivalCount,
+            bool won)
+        {
+            if (contestHandle != eggExpoHandle)
+            {
+                return;
+            }
+
+            expoJudgeEvents++;
+            expoJudgeRank = rank;
+            expoJudgePrize = prizeGold;
+            expoJudgeRivals = rivalCount;
+            expoJudgeWon = won;
+        }
+
+        int expoStockBefore = live.Rules.Inventory.CountUnits(eggHandle);
+        _simHost.ContestJudged += OnExpoJudged;
+        _hud.PressContestEnter("egg_expo");
+        _hud.PressContestSubmit("egg_expo");
+        _simHost.ContestJudged -= OnExpoJudged;
+        int expoStockAfter = live.Rules.Inventory.CountUnits(eggHandle);
+        bool contestLoseOk = eggExpoDef is not null
+            && expoJudgeEvents == 1
+            && expoJudgeRank >= 2
+            && expoJudgeRank <= expoJudgeRivals + 1
+            && expoJudgeRank == 4
+            && expoJudgePrize == 0
+            && !expoJudgeWon
+            && expoStockAfter == expoStockBefore - eggExpoDef.RequiredUnits
+            && _hud.ContestRowText("egg_expo").Contains("名次 4/4", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_expo").Contains("奖金 0 金", StringComparison.Ordinal);
+
+        // 第三场：草莓库存 0，报名后可提交按钮仍禁用，Validate 明确返回缺口。
+        live.Content.Crops.TryGetHandle("strawberry", out int berryCropHandle);
+        int berryStock = live.Rules.Inventory.CountUnits(berryCropHandle);
+        _hud.PressContestEnter("berry_show");
+        CommandResult berrySubmit = live.Validate(new SubmitContest("berry_show"));
+        bool contestProduceOk = berryDef is not null
+            && live.Rules.Contests.IsEntered(berryShowHandle)
+            && !_hud.ContestSubmitEnabled("berry_show")
+            && _hud.ContestRowText("berry_show").Contains("已报名", StringComparison.Ordinal)
+            && berrySubmit.Error == CommandError.NotEnoughProduce
+            && berrySubmit.Required == berryDef.RequiredUnits - berryStock
+            && berryStock == 0;
+
+        bool contestSaveOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            SimulationLoadResult contestLoaded = _factory.Load(
+                _content,
+                live.Save(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (contestLoaded.IsSuccess && contestLoaded.Simulation is not null)
+            {
+                ISimulation loaded = contestLoaded.Simulation;
+                ContestState eggLoaded = default;
+                ContestState expoLoaded = default;
+                ContestState berryLoaded = default;
+                foreach (EntityId entity in loaded.World.EntitiesWith<ContestState>())
+                {
+                    ContestState state = loaded.World.Get<ContestState>(entity);
+                    if (state.ContestHandle == eggShowHandle)
+                    {
+                        eggLoaded = state;
+                    }
+                    else if (state.ContestHandle == eggExpoHandle)
+                    {
+                        expoLoaded = state;
+                    }
+                    else if (state.ContestHandle == berryShowHandle)
+                    {
+                        berryLoaded = state;
+                    }
+                }
+
+                contestSaveOk = eggLoaded.Phase == ContestPhase.Judged
+                    && eggLoaded.Score == eggJudgeScore
+                    && eggLoaded.Rank == 1
+                    && eggLoaded.PrizeGold == eggJudgePrize
+                    && eggLoaded.Won
+                    && expoLoaded.Phase == ContestPhase.Judged
+                    && expoLoaded.Rank == 4
+                    && expoLoaded.PrizeGold == 0
+                    && !expoLoaded.Won
+                    && berryLoaded.Phase == ContestPhase.Entered
+                    && loaded.Rules.Contests.IsJudged(eggShowHandle)
+                    && loaded.Rules.Contests.IsEntered(berryShowHandle)
+                    && loaded.Rules.Price.ContestBonus(eggHandle) == 3
+                    && loaded.Rules.Contests.CropPopularBonus(eggHandle) == 3;
+            }
+        }
+
+        bool contestMonthOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            ISimulation monthSim = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            monthSim.Execute(new EnterContest("egg_show"));
+            monthSim.Execute(new SubmitContest("egg_show"));
+            monthSim.DrainEvents();
+            long toNextMonth = monthSim.Calendar.TicksPerMonth
+                - monthSim.Tick % monthSim.Calendar.TicksPerMonth;
+            monthSim.Step((int)toNextMonth);
+            bool openedEgg = false;
+            int openedCount = 0;
+            IReadOnlyList<ISimEvent> monthEvents = monthSim.DrainEvents();
+            for (int i = 0; i < monthEvents.Count; i++)
+            {
+                if (monthEvents[i] is Funfun.Sim.Events.ContestOpened opened)
+                {
+                    openedCount++;
+                    openedEgg |= opened.ContestHandle == eggShowHandle;
+                }
+            }
+
+            ContestState monthEgg = default;
+            foreach (EntityId entity in monthSim.World.EntitiesWith<ContestState>())
+            {
+                ContestState state = monthSim.World.Get<ContestState>(entity);
+                if (state.ContestHandle == eggShowHandle)
+                {
+                    monthEgg = state;
+                }
+            }
+
+            contestMonthOk = openedEgg
+                && openedCount == _content.Contests.Count
+                && monthEgg.Phase == ContestPhase.Open
+                && monthEgg.Score == 0
+                && monthEgg.Rank == 0
+                && monthEgg.PrizeGold == 0
+                && monthEgg.Won
+                && monthSim.Rules.Contests.IsOpen(eggShowHandle)
+                && !monthSim.Rules.Contests.IsJudged(eggShowHandle);
+        }
+
+        _hud.CloseContests();
+        bool contestsAllOk = contestPanelOk
+            && contestInitialOk
+            && contestFailuresOk
+            && contestEnterOk
+            && contestSubmitOk
+            && contestLoseOk
+            && contestProduceOk
+            && contestSaveOk
+            && contestMonthOk;
+
+        // —— 剧情（第 33 批）——
+        int storyContentCount = live.Content.Stories.Count;
+        live.Content.Stories.TryGet("festival_invite", out StoryDef? festivalDef, out int festivalHandle);
+        live.Content.Stories.TryGet("star_letter", out StoryDef? starDef, out int starHandle);
+        bool storyContentOk = storyContentCount == 2
+            && festivalDef is not null
+            && starDef is not null
+            && festivalDef.Nodes.Count == 1
+            && festivalDef.Choices.Count == 2
+            && !string.IsNullOrEmpty(festivalDef.Body);
+
+        int startedStories = 0;
+        StoryState festivalState = default;
+        bool festivalActive = false;
+        foreach (EntityId entity in live.World.EntitiesWith<StoryState>())
+        {
+            StoryState state = live.World.Get<StoryState>(entity);
+            startedStories++;
+            if (state.StoryHandle == festivalHandle)
+            {
+                festivalState = state;
+                festivalActive = true;
+            }
+        }
+
+        bool storyInitialOk = festivalActive
+            && !festivalState.Resolved
+            && festivalState.NodeIndex == 0
+            && festivalState.ChoiceIndex == -1
+            && startedStories >= 1;
+
+        _hud.OpenStories();
+        bool storyPanelOk = _hud.StoryPanelOpen
+            && _hud.StoryRowCount == startedStories
+            && _hud.StoryRowText("festival_invite").Contains("丰收节邀请", StringComparison.Ordinal)
+            && _hud.StoryRowText("festival_invite").Contains("村长托人", StringComparison.Ordinal)
+            && _hud.StoryChoiceCount("festival_invite") == 2
+            && _hud.StoryChoiceEnabled("festival_invite", 0)
+            && _hud.StoryChoiceEnabled("festival_invite", 1);
+        bool storyFailuresOk = live.Validate(new ChooseStory("no_such_story", 0)).Error
+                == CommandError.UnknownContent
+            && live.Validate(new ChooseStory("festival_invite", -1)).Error
+                == CommandError.InvalidChoice
+            && live.Validate(new ChooseStory("festival_invite", 9)).Error
+                == CommandError.InvalidChoice;
+
+        int storyChoiceEvents = 0;
+        int storyResolvedEvents = 0;
+        int storyLastNode = -1;
+        int storyLastChoice = -1;
+        long storyLastGold = 0;
+        int storyGiftHandle = -1;
+        int storyGiftUnits = 0;
+        int storyWateredPlots = 0;
+        void OnStoryChoiceMade(
+            int storyHandle,
+            int nodeIndex,
+            int choiceIndex,
+            long goldDelta,
+            int giftCropHandle,
+            int giftUnits,
+            int wateredPlots)
+        {
+            if (storyHandle != festivalHandle)
+            {
+                return;
+            }
+
+            storyChoiceEvents++;
+            storyLastNode = nodeIndex;
+            storyLastChoice = choiceIndex;
+            storyLastGold = goldDelta;
+            storyGiftHandle = giftCropHandle;
+            storyGiftUnits = giftUnits;
+            storyWateredPlots = wateredPlots;
+        }
+
+        void OnStoryResolved(int storyHandle)
+        {
+            if (storyHandle == festivalHandle)
+            {
+                storyResolvedEvents++;
+            }
+        }
+
+        live.Content.Crops.TryGetHandle("carrot", out int storyCarrotHandle);
+        int carrotBeforeGift = live.Rules.Inventory.CountUnits(storyCarrotHandle);
+        long storyGoldBefore = GoldOf(live);
+        _simHost.StoryChoiceMade += OnStoryChoiceMade;
+        _simHost.StoryResolved += OnStoryResolved;
+        _hud.PressStoryChoice("festival_invite", 0);
+        bool storyNodeOk = festivalActive
+            && live.Validate(new ChooseStory("festival_invite", 0)).IsSuccess
+            && _hud.StoryRowText("festival_invite").Contains("集市上忙到傍晚", StringComparison.Ordinal)
+            && _hud.StoryRowText("festival_invite").Contains("进行中", StringComparison.Ordinal)
+            && _hud.StoryChoiceCount("festival_invite") == 2;
+        _hud.PressStoryChoice("festival_invite", 0);
+        _simHost.StoryChoiceMade -= OnStoryChoiceMade;
+        _simHost.StoryResolved -= OnStoryResolved;
+        int carrotAfterGift = live.Rules.Inventory.CountUnits(storyCarrotHandle);
+        long storyGoldAfter = GoldOf(live);
+
+        StoryState festivalAfter = default;
+        foreach (EntityId entity in live.World.EntitiesWith<StoryState>())
+        {
+            StoryState state = live.World.Get<StoryState>(entity);
+            if (state.StoryHandle == festivalHandle)
+            {
+                festivalAfter = state;
+            }
+        }
+
+        bool storyChoiceOk = storyNodeOk
+            && storyChoiceEvents == 2
+            && storyResolvedEvents == 1
+            && storyLastNode == 1
+            && storyLastChoice == 0
+            && storyLastGold == 120
+            && storyGiftHandle == storyCarrotHandle
+            && storyGiftUnits == 2
+            && storyGoldAfter - storyGoldBefore == 120
+            && carrotAfterGift - carrotBeforeGift == 2
+            && festivalAfter.Resolved
+            && festivalAfter.NodeIndex == 1
+            && festivalAfter.ChoiceIndex == 0
+            && _hud.StoryRowText("festival_invite").Contains("已结束", StringComparison.Ordinal)
+            && !_hud.StoryChoiceEnabled("festival_invite", 0)
+            && live.Validate(new ChooseStory("festival_invite", 0)).Error
+                == CommandError.StoryResolved;
+        int choiceEventsBeforeLockedPress = storyChoiceEvents;
+        _hud.PressStoryChoice("festival_invite", 0);
+        bool storyLockedOk = storyChoiceEvents == choiceEventsBeforeLockedPress;
+
+        bool storySaveOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            SimulationLoadResult storyLoaded = _factory.Load(
+                _content,
+                live.Save(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (storyLoaded.IsSuccess && storyLoaded.Simulation is not null)
+            {
+                StoryState loadedFestival = default;
+                bool loadedFestivalFound = false;
+                int loadedStories = 0;
+                foreach (EntityId entity in storyLoaded.Simulation.World.EntitiesWith<StoryState>())
+                {
+                    StoryState state = storyLoaded.Simulation.World.Get<StoryState>(entity);
+                    loadedStories++;
+                    if (state.StoryHandle == festivalHandle)
+                    {
+                        loadedFestival = state;
+                        loadedFestivalFound = true;
+                    }
+                }
+
+                storySaveOk = loadedFestivalFound
+                    && loadedStories == startedStories
+                    && loadedFestival.Resolved
+                    && loadedFestival.NodeIndex == 1
+                    && loadedFestival.ChoiceIndex == 0;
+            }
+        }
+
+        bool storyMonthOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            ISimulation monthStory = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            bool starBefore = false;
+            foreach (EntityId entity in monthStory.World.EntitiesWith<StoryState>())
+            {
+                if (monthStory.World.Get<StoryState>(entity).StoryHandle == starHandle)
+                {
+                    starBefore = true;
+                }
+            }
+
+            CommandError notYet = monthStory.Validate(new ChooseStory("star_letter", 0)).Error;
+            monthStory.DrainEvents();
+            long toNextMonth = monthStory.Calendar.TicksPerMonth
+                - monthStory.Tick % monthStory.Calendar.TicksPerMonth;
+            monthStory.Step((int)toNextMonth);
+            int starAvailableEvents = 0;
+            IReadOnlyList<ISimEvent> monthStoryEvents = monthStory.DrainEvents();
+            for (int i = 0; i < monthStoryEvents.Count; i++)
+            {
+                if (monthStoryEvents[i] is Funfun.Sim.Events.StoryAvailable available
+                    && available.StoryHandle == starHandle)
+                {
+                    starAvailableEvents++;
+                }
+            }
+
+            StoryState starState = default;
+            bool starAfter = false;
+            foreach (EntityId entity in monthStory.World.EntitiesWith<StoryState>())
+            {
+                StoryState state = monthStory.World.Get<StoryState>(entity);
+                if (state.StoryHandle == starHandle)
+                {
+                    starState = state;
+                    starAfter = true;
+                }
+            }
+
+            storyMonthOk = !starBefore
+                && notYet == CommandError.StoryNotAvailable
+                && starAvailableEvents == 1
+                && starAfter
+                && !starState.Resolved
+                && starState.NodeIndex == 0
+                && monthStory.Validate(new ChooseStory("star_letter", 0)).IsSuccess;
+        }
+
+        bool storyWaterOk = false;
+        bool storyTruncateOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            ISimulation waterStory = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            waterStory.DrainEvents();
+            int cropsBeforeWater = waterStory.World.Count<Crop>();
+            CommandResult waterResult = waterStory.Execute(new ChooseStory("festival_invite", 1));
+            Funfun.Sim.Events.RewardSummary waterReward = default;
+            bool waterResolved = false;
+            IReadOnlyList<ISimEvent> waterEvents = waterStory.DrainEvents();
+            for (int i = 0; i < waterEvents.Count; i++)
+            {
+                if (waterEvents[i] is Funfun.Sim.Events.StoryChoiceMade made)
+                {
+                    waterReward = made.Reward;
+                }
+                else if (waterEvents[i] is Funfun.Sim.Events.StoryResolved)
+                {
+                    waterResolved = true;
+                }
+            }
+
+            bool allWatered = cropsBeforeWater > 0;
+            foreach (EntityId entity in waterStory.World.EntitiesWith<Crop>())
+            {
+                Crop crop = waterStory.World.Get<Crop>(entity);
+                allWatered &= crop.Water == waterStory.Content.Constants.WaterMax
+                    && crop.DryTicks == 0
+                    && crop.FloodTicks == 0;
+            }
+
+            storyWaterOk = waterResult.IsSuccess
+                && waterResult.GoldDelta == 30
+                && waterResult.Amount == 1
+                && waterResolved
+                && waterReward.GoldDelta == 30
+                && waterReward.WateredPlots == cropsBeforeWater
+                && allWatered;
+
+            ISimulation truncateStory = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            truncateStory.DrainEvents();
+            long startGold = GoldOf(truncateStory);
+            truncateStory.Execute(new GrantGold(-(startGold - 40)));
+            truncateStory.Execute(new ChooseStory("festival_invite", 0));
+            long beforeChoice = GoldOf(truncateStory);
+            CommandResult truncateResult = truncateStory.Execute(new ChooseStory("festival_invite", 1));
+            Funfun.Sim.Events.RewardSummary truncateReward = default;
+            bool truncateResolved = false;
+            IReadOnlyList<ISimEvent> truncateEvents = truncateStory.DrainEvents();
+            for (int i = 0; i < truncateEvents.Count; i++)
+            {
+                if (truncateEvents[i] is Funfun.Sim.Events.StoryChoiceMade made)
+                {
+                    truncateReward = made.Reward;
+                }
+                else if (truncateEvents[i] is Funfun.Sim.Events.StoryResolved)
+                {
+                    truncateResolved = true;
+                }
+            }
+
+            storyTruncateOk = beforeChoice == 40
+                && truncateResult.IsSuccess
+                && truncateResult.GoldDelta == -40
+                && truncateResult.Amount == 1
+                && truncateResolved
+                && truncateReward.GoldDelta == -40
+                && GoldOf(truncateStory) == 0;
+        }
+
+        _hud.CloseStory();
+        bool storiesAllOk = storyContentOk
+            && storyInitialOk
+            && storyPanelOk
+            && storyFailuresOk
+            && storyChoiceOk
+            && storyLockedOk
+            && storySaveOk
+            && storyMonthOk
+            && storyWaterOk
+            && storyTruncateOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -3578,7 +4157,9 @@ public partial class Main
             && vehicleAllOk
             && growthAllOk
             && townAllOk
-            && toursAllOk;
+            && toursAllOk
+            && contestsAllOk
+            && storiesAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -3915,6 +4496,37 @@ public partial class Main
             + " cooldown=" + live.Rules.Tours.IsTourOnCooldown(farmWalkHandle)
             + " executeOk=" + tourExecuteOk + " saveOk=" + tourSaveOk
             + " allOk=" + toursAllOk + "\n"
+            + "contests: rows=" + contestRows + "/" + live.Content.Contests.Count
+            + " panelOk=" + contestPanelOk + " initialOk=" + contestInitialOk
+            + " failuresOk=" + contestFailuresOk + " enterOk=" + contestEnterOk + "\n"
+            + "contestSubmit: score=" + eggJudgeScore + " quality=" + eggJudgeQuality
+            + " rank=" + eggJudgeRank + "/" + (eggJudgeRivals + 1)
+            + " prize=" + eggJudgePrize + " events=" + eggJudgeEvents
+            + " stock=" + eggStockBefore + "->" + eggStockAfter
+            + " submitOk=" + contestSubmitOk + "\n"
+            + "contestLose: rank=" + expoJudgeRank + "/" + (expoJudgeRivals + 1)
+            + " prize=" + expoJudgePrize + " won=" + expoJudgeWon
+            + " loseOk=" + contestLoseOk + "\n"
+            + "contestProduce: berryEntered=" + live.Rules.Contests.IsEntered(berryShowHandle)
+            + " error=" + berrySubmit.Error + " required=" + berrySubmit.Required
+            + " produceOk=" + contestProduceOk
+            + " saveOk=" + contestSaveOk + " monthOk=" + contestMonthOk
+            + " allOk=" + contestsAllOk + "\n"
+            + "story: count=" + storyContentCount
+            + " started=" + startedStories
+            + " rows=" + _hud.StoryRowCount
+            + " initialOk=" + storyInitialOk + " panelOk=" + storyPanelOk
+            + " failuresOk=" + storyFailuresOk + "\n"
+            + "storyChoice: events=" + storyChoiceEvents + "/" + storyResolvedEvents
+            + " node=" + storyLastNode + " choice=" + storyLastChoice
+            + " goldDelta=" + storyLastGold
+            + " gift=" + storyGiftHandle + "x" + storyGiftUnits
+            + " watered=" + storyWateredPlots
+            + " nodeOk=" + storyNodeOk + " choiceOk=" + storyChoiceOk
+            + " lockedOk=" + storyLockedOk + " saveOk=" + storySaveOk + "\n"
+            + "storyMonth: ok=" + storyMonthOk
+            + " waterOk=" + storyWaterOk + " truncateOk=" + storyTruncateOk
+            + " allOk=" + storiesAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -389,6 +389,35 @@ public partial class Main
                 _hud.RefreshTours();
                 return;
 
+            case "contest":
+                // 评鉴：报名并提交鲜蛋品鉴（夺冠），再报名草莓品鉴；
+                // 截图同帧可见「已评」「开放」「已报名」三种行与奖金飘字。
+                AdvanceToDaytime(sim);
+                _hud.OpenContests();
+                if (_hud.ContestEnterEnabled("egg_show"))
+                {
+                    _hud.PressContestEnter("egg_show");
+                }
+
+                if (_hud.ContestSubmitEnabled("egg_show"))
+                {
+                    _hud.PressContestSubmit("egg_show");
+                }
+
+                if (_hud.ContestEnterEnabled("berry_show"))
+                {
+                    _hud.PressContestEnter("berry_show");
+                }
+
+                _hud.RefreshContests();
+                return;
+
+            case "story":
+                // 剧情：打开事件弹窗，截图里同时有标题、正文与选项按钮。
+                AdvanceToDaytime(sim);
+                _hud.OpenStories();
+                return;
+
             case "craft":
                 // 加工/组合：打开建造 tab，加工配方与组合配方两段同帧可见；
                 // 点第一条可用加工配方，截图里能同时看到开工后的按钮禁用与配方明细。
@@ -680,7 +709,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -1102,6 +1131,12 @@ public partial class Main
         bool menuInside = menuButton.Size.X > 0f
             && menuButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
             && menuButton.GlobalPosition.Y + menuButton.Size.Y <= topBarBottom + 0.5f;
+        Control storyButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton");
+        bool storyButtonInside = storyButton.Size.X > 0f
+            && storyButton.GlobalPosition.Y >= topBar.GlobalPosition.Y - 0.5f
+            && storyButton.GlobalPosition.Y + storyButton.Size.Y <= topBarBottom + 0.5f
+            && storyButton.GlobalPosition.X + storyButton.Size.X <= viewport.X + 0.5f;
         _hud.OpenSystemPanel("槽位 1\n保存时间 2026-01-01 09:00\ntick 0 · 金币 0\nY1 M1 W1 09:00");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Control systemPanel = _hud.GetNode<Control>("SystemOverlay/SystemPanel");
@@ -1113,12 +1148,12 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板 13 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        // 系统面板 14 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
             "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "TourButton",
-            "SaveButton", "LoadButton", "CloseButton",
+            "ContestButton", "SaveButton", "LoadButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
@@ -1135,7 +1170,7 @@ public partial class Main
         }
 
         _hud.CloseSystemPanel();
-        if (!menuInside || !systemInside || !systemButtonsInside)
+        if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside)
         {
             ok = false;
         }
@@ -2008,8 +2043,114 @@ public partial class Main
             && _hud.TourRowText("farm_walk").Contains("建筑 3 栋", StringComparison.Ordinal)
             && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
         _hud.CloseTours();
+
+        // 评鉴面板：3 行赛事、每行 2 个按钮，行/按钮都不出面板；
+        // 文案里同时有参赛作物与数量、报名费与头名奖金。
+        _hud.OpenContests();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control contestPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/ContestPanel");
+        Control contestList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/ContestScroll/ContestRows/ContestList");
+        Rect2 contestRect = contestPanel.GetGlobalRect();
+        int contestButtonsSeen = 0;
+        bool contestRowsInside = contestPanel.Visible
+            && contestRect.Size.Y > 0f
+            && contestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && contestRect.Position.X >= -0.5f
+            && contestRect.End.X <= viewport.X + 0.5f;
+        foreach (Node rowNode in contestList.GetChildren())
+        {
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not HBoxContainer actions)
+                {
+                    continue;
+                }
+
+                foreach (Node actionNode in actions.GetChildren())
+                {
+                    if (actionNode is not Button contestButton)
+                    {
+                        continue;
+                    }
+
+                    contestButtonsSeen++;
+                    Rect2 buttonRect = contestButton.GetGlobalRect();
+                    contestRowsInside &= buttonRect.Size.X > 0f
+                        && buttonRect.Size.Y > 0f
+                        && buttonRect.Position.X >= contestRect.Position.X - 0.5f
+                        && buttonRect.End.X <= contestRect.End.X + 0.5f
+                        && buttonRect.Position.Y >= contestRect.Position.Y - 0.5f
+                        && buttonRect.End.Y <= contestRect.End.Y + 0.5f;
+                }
+            }
+        }
+
+        bool contestPanelOk = contestRowsInside
+            && _hud.ContestRowCount == sim.Content.Contests.Count
+            && _hud.ContestRowCount == 3
+            && contestButtonsSeen == _hud.ContestRowCount * 2
+            && _hud.ContestRowText("egg_show").Contains("鸡蛋×2", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains("头名 220 金", StringComparison.Ordinal)
+            && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal)
+            && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
+        _hud.CloseContests();
+
+        // 剧情弹窗：标题、正文与选项都落在竖屏内；选项按钮不出面板。
+        _hud.OpenStories();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control storyOverlay = _hud.GetNode<Control>("StoryOverlay");
+        Control storyPanel = _hud.GetNode<Control>("StoryOverlay/StoryPanel");
+        Control storyRows = _hud.GetNode<Control>(
+            "StoryOverlay/StoryPanel/StoryVBox/StoryScroll/StoryRows");
+        Rect2 storyRect = storyPanel.GetGlobalRect();
+        int storyButtonsSeen = 0;
+        bool storyRowsInside = storyOverlay.Visible
+            && storyRect.Size.X > 0f
+            && storyRect.Size.Y > 0f
+            && storyRect.Position.X >= -0.5f
+            && storyRect.Position.Y >= -0.5f
+            && storyRect.End.X <= viewport.X + 0.5f
+            && storyRect.End.Y <= viewport.Y + 0.5f;
+        foreach (Node card in storyRows.GetChildren())
+        {
+            foreach (Node child in card.GetChildren())
+            {
+                if (child is not VBoxContainer choices)
+                {
+                    continue;
+                }
+
+                foreach (Node choiceNode in choices.GetChildren())
+                {
+                    if (choiceNode is not Button storyChoiceButton)
+                    {
+                        continue;
+                    }
+
+                    storyButtonsSeen++;
+                    Rect2 buttonRect = storyChoiceButton.GetGlobalRect();
+                    storyRowsInside &= buttonRect.Size.X > 0f
+                        && buttonRect.Size.Y > 0f
+                        && buttonRect.Position.X >= storyRect.Position.X - 0.5f
+                        && buttonRect.End.X <= storyRect.End.X + 0.5f
+                        && buttonRect.Position.Y >= storyRect.Position.Y - 0.5f
+                        && buttonRect.End.Y <= storyRect.End.Y + 0.5f;
+                }
+            }
+        }
+
+        bool storyPanelOk = storyRowsInside
+            && _hud.StoryRowCount >= 1
+            && _hud.StoryRowText("festival_invite").Contains(
+                "丰收节邀请",
+                StringComparison.Ordinal)
+            && _hud.StoryChoiceCount("festival_invite") == 2
+            && storyButtonsSeen == 2;
+        _hud.CloseStory();
+
         if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk || !townPanelOk
-            || !tourPanelOk)
+            || !tourPanelOk || !contestPanelOk || !storyPanelOk)
         {
             ok = false;
         }
@@ -2129,7 +2270,8 @@ public partial class Main
             + " warehouse_bottom=" + warehouseBottom.ToString("0.0")
             + " panel_body_bottom=" + panelBodyBottom.ToString("0.0")
             + " sell_buttons_inside=" + sellButtonsInside
-            + " menu_inside=" + menuInside + " system_inside=" + systemInside
+            + " menu_inside=" + menuInside + " story_button_inside=" + storyButtonInside
+            + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside
             + " shop_fits=" + shopFits
             + " shop_rect=" + shopRect.Position.X.ToString("0.0") + "," + shopRect.Position.Y.ToString("0.0")
@@ -2225,6 +2367,21 @@ public partial class Main
             + " tour_bottom=" + tourRect.End.Y.ToString("0.0")
             + " tour_buttons=" + tourButtonsSeen
             + " tour_ok=" + tourPanelOk
+            + " contest_fits=" + contestRowsInside
+            + " contest_rect=" + contestRect.Position.X.ToString("0.0") + ","
+            + contestRect.Position.Y.ToString("0.0") + " "
+            + contestRect.Size.X.ToString("0.0") + "x" + contestRect.Size.Y.ToString("0.0")
+            + " contest_bottom=" + contestRect.End.Y.ToString("0.0")
+            + " contest_rows=" + _hud.ContestRowCount
+            + " contest_buttons=" + contestButtonsSeen
+            + " contest_ok=" + contestPanelOk
+            + " story_fits=" + storyRowsInside
+            + " story_rect=" + storyRect.Position.X.ToString("0.0") + ","
+            + storyRect.Position.Y.ToString("0.0") + " "
+            + storyRect.Size.X.ToString("0.0") + "x" + storyRect.Size.Y.ToString("0.0")
+            + " story_rows=" + _hud.StoryRowCount
+            + " story_buttons=" + storyButtonsSeen
+            + " story_ok=" + storyPanelOk
             + " plot_ops_fits=" + plotOpsFits
             + " plot_ops_rect=" + plotOpsRect.Position.X.ToString("0.0") + ","
             + plotOpsRect.Position.Y.ToString("0.0") + " "

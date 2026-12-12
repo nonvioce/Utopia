@@ -14,11 +14,11 @@ animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=14
+noticesAdded=3 queue=19
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
-buildingPick=True workshop=358 wideCell=351 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
-animalPick=True chicken=359 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
+buildingPick=True workshop=361 wideCell=354 panel=True factoryProgress=0.25 factoryOk=True noticeOk=True buttonOk=True
+animalPick=True chicken=362 panel=True feed=True feedButtonOk=True hungry=3->0 cycles=0->1
 plotSwitch=True
 saveRoundTrip=True fileRoundTrip=True badSaveRejected=True rebindOk=True
 saveDetail: tick=2110/2110 gold=774/774 stock=55/55 crops=10/10 animals=5/5 workers=3/3 visitors=1/1 jobs=1/1 catchUp=0 rebind=True actors=21/21 plots=64/64
@@ -42,7 +42,7 @@ items: count=6 kinds=15 contentOk=True defsOk=True kindsOk=True initialOk=True
 itemsBuy: before=1 goldDelta=-60 amount=2 events=1 units=2 buyOk=True unknownOk=True
 itemsCap: capOk=True required=5 poorOk=True
 itemsUse: noCropOk=True noCropStockOk=True waterOk=True workOk=True workStockOk=True outOfStockOk=True
-itemsAt: empty=True badTarget=True water=True isolated=True work=True workIsolated=True outOfStock=True hud=True A=10 B=17 empty=4 bad=697
+itemsAt: empty=True badTarget=True water=True isolated=True work=True workIsolated=True outOfStock=True hud=True A=10 B=17 empty=4 bad=706
 itemsSave: saveOk=True rowsOk=True rows=6/6 itemsOk=True
 log: initial=10 seqOk=True dayOk=True harvest=11 value=7 sell=12 income=55 value=55 harvestOk=True sellOk=True
 logCap: count=50/50 capOk=True saveOk=True
@@ -64,7 +64,7 @@ workersInvalid: hireUnknown=UnknownContent housingFull=HousingFull equipUnknown=
 plotOps: plot=4 infoEmpty=False soil=True fallowed=False probeFallow=None probeTill=PlotNotFallowed panelOpen=True till=False fallow=True panelOk=True planItems=6/6 workerItems=4 candidates=5
 plotFallow: events=1 gold=998591->998591 again=PlotFallowed plantBlocked=PlotFallowed ok=True
 plotTill: events=1 cost=20 gold=998591->998571 again=PlotNotFallowed notAPlot=NotAPlot ok=True
-plotPlan: crop=carrot seedCost=8 planted=1 gold=998571->998573 worker=723 planOk=True workerOk=True
+plotPlan: crop=carrot seedCost=8 planted=1 gold=998571->998573 worker=732 planOk=True workerOk=True
 plotPlanInvalid: unknown=UnknownContent nonWorker=NotAWorker invalidOk=True saveOk=True allOk=True
 craft: factoryRows=2/2 combineRows=1/1 panelOk=True textOk=True
 craftFactory: id=stew_pot input=14->12 output=0->1 jobs=0->1->0 events=1/1 locked=RecipeLocked startOk=True doneOk=True
@@ -75,7 +75,7 @@ gatherOne: events=1 units=1 gold=2 apple=1->2 ok=True
 gatherEmpty: again=NodeNotReady regrowTicks=240 ok=True regrowOk=True
 gatherSeason: season=0 closed=True check=SeasonClosed unknown=UnknownContent ok=True invalidOk=True
 vehicle: rows=2/2 panelOk=True textOk=True
-vehicleBuy: events=1 value=838 world=0->1 capacity=4 again=AlreadyOwned ok=True
+vehicleBuy: events=1 value=847 world=0->1 capacity=4 again=AlreadyOwned ok=True
 vehicleUpgrade: events=1 level=2 cost=120 capacity=4->7 unknown=UnknownContent ok=True invalidOk=True
 gatherVehicleSave: saveOk=True allOk=True
 growth: licenseRows=3/3 researchRows=4/4 panelOk=True textOk=True
@@ -84,7 +84,14 @@ research: prereq=PrerequisiteNotMet prereqOk=True soilEvents=1 carrotEvents=1 go
 growthSave: saveOk=True allOk=True
 town: placeRows=3/3 investmentRows=3/3 panelOk=True textOk=True conditionsOk=True
 place: id=farmers_market cost=300 events=1 gold=1007827->1007527 opened=True openOk=True alreadyOk=True blocked=ConditionsNotMet
-invest: id=bakery_bond events=2 shares=2 cost=325 expectedSecond=325 costOk=True goldDelta=-4415 next=390 buyOk=True addOk=True onceOk=True saveOk=True allOk=True
+invest: id=bakery_bond events=2 shares=2 cost=325 expectedSecond=325 costOk=True goldDelta=-4710 next=390 buyOk=True addOk=True onceOk=True saveOk=True allOk=True
 tours: rows=3/3 found=2 events=2 panelOk=True initialOk=True discoverOk=True failuresOk=True
 tourExec: score=146/146 goldDelta=40/40 events=1 cooldown=True executeOk=True saveOk=True allOk=True
+contests: rows=3/3 panelOk=True initialOk=True failuresOk=True enterOk=True
+contestSubmit: score=104 quality=2 rank=1/3 prize=220 events=1 stock=82->80 submitOk=True
+contestLose: rank=4/4 prize=0 won=False loseOk=True
+contestProduce: berryEntered=True error=NotEnoughProduce required=2 produceOk=True saveOk=True monthOk=True allOk=True
+story: count=2 started=2 rows=2 initialOk=True panelOk=True failuresOk=True
+storyChoice: events=2/1 node=1 choice=0 goldDelta=120 gift=1x2 watered=0 nodeOk=True choiceOk=True lockedOk=True saveOk=True
+storyMonth: ok=True waterOk=True truncateOk=True allOk=True
 result=PASS

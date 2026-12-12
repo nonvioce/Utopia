@@ -185,6 +185,10 @@ jobs:
           capture invest --demo=invest
           # 观光：发现两处观光点并执行农场巡游；已发现/冷却中/未发现行与奖励飘字同帧可见。
           capture tours --demo=tours
+          # 评鉴：提交鲜蛋品鉴后夺冠，再报名草莓品鉴；已评/开放/已报名三行与奖金飘字同帧可见。
+          capture contest --demo=contest
+          # 剧情：打开事件弹窗；标题、正文与选项按钮同帧可见。
+          capture story --demo=story
           # 建筑面板：选中多格建筑并开工，画面里同时有选中框、进度条和「开工」按钮。
           capture building --demo=building
           # 动物面板：推进到鸡饥饿，画面里同时有「喂食」按钮与饥饿状态。
@@ -223,7 +227,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
+          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -237,7 +241,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 36 screenshots are pairwise distinct"
+          echo "all 38 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
