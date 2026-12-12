@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -186,6 +186,43 @@ public partial class Main
                     if (newWorkerId != 0)
                     {
                         _hud.PressWorkerPortrait(newWorkerId);
+                    }
+                }
+
+                return;
+
+            case "plot-plan":
+                // 地块进阶：选一块空地 → 设种植计划 + 指定工人 → 等工人按计划播种，
+                // 截图里同时能看到复耕/撂荒按钮、计划作物与指定工人下拉。
+                AdvanceToDaytime(sim);
+                if (TryFindEmptyPlot(sim, out int planPlot, out Vector2 planPosition))
+                {
+                    _world.SelectPlot(planPlot);
+                    _hud.ShowPlot(_world.GetPlotInfo(planPlot));
+                    string planCrop = FindPlanCrop(sim, planPlot);
+                    if (planCrop.Length > 0)
+                    {
+                        _hud.SelectPlotPlan(planCrop);
+                    }
+
+                    if (TryFirstWorker(sim, out int planWorker))
+                    {
+                        _hud.SelectPreferredWorker(planWorker);
+                    }
+
+                    for (int step = 0; step < 180
+                        && !sim.World.Has<Crop>(new EntityId(planPlot)); step++)
+                    {
+                        _simHost.StepTicks(1);
+                    }
+
+                    _world.SelectPlot(planPlot);
+                    _cameraRig.FocusOn(planPosition, 3.6f);
+                    RevealSelection(instant: true);
+                    _hud.ShowPlot(_world.GetPlotInfo(planPlot));
+                    if (!sim.World.Has<Crop>(new EntityId(planPlot)))
+                    {
+                        GD.PushWarning("[Funfun] plot-plan 演示没有等到工人播种");
                     }
                 }
 
@@ -509,7 +546,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -606,6 +643,65 @@ public partial class Main
 
         workerId = string.Empty;
         return false;
+    }
+
+    /// <summary>截图用：按实体 id 顺序找一块空地，返回格中心的世界坐标。</summary>
+    private static bool TryFindEmptyPlot(
+        ISimulation sim,
+        out int plotValue,
+        out Vector2 worldPosition)
+    {
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (sim.World.Has<Crop>(entity))
+            {
+                continue;
+            }
+
+            GridPosition at = sim.World.Get<GridPosition>(entity);
+            plotValue = entity.Value;
+            worldPosition = new Vector2(
+                (at.X + 0.5f) * WorldRoot.CellSize,
+                (at.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        plotValue = 0;
+        worldPosition = Vector2.Zero;
+        return false;
+    }
+
+    /// <summary>截图用：挑第一个「能设计划且能立即播种」的作物，避免截到不可种的计划。</summary>
+    private static string FindPlanCrop(ISimulation sim, int plotValue)
+    {
+        for (int handle = 0; handle < sim.Content.Crops.Count; handle++)
+        {
+            CropDef definition = sim.Content.Crops[handle];
+            if (definition.Plantable
+                && sim.Validate(new SetPlotPlan(new EntityId(plotValue), definition.Id, true)).IsSuccess
+                && sim.Validate(new PlantCrop(new EntityId(plotValue), definition.Id)).IsSuccess)
+            {
+                return definition.Id;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>截图用：按实体 id 找第一个在岗工人。</summary>
+    private static bool TryFirstWorker(ISimulation sim, out int workerValue)
+    {
+        int best = 0;
+        foreach (EntityId entity in sim.World.EntitiesWith<Worker>())
+        {
+            if (best == 0 || entity.Value < best)
+            {
+                best = entity.Value;
+            }
+        }
+
+        workerValue = best;
+        return best != 0;
     }
 
     /// <summary>截图用：找该工人当前 Validate 可买的第一个装备。</summary>
@@ -1463,6 +1559,63 @@ public partial class Main
             && workerButtonsInside;
         _hud.CloseWorkers();
 
+        // 地块进阶操作：复耕/撂荒/种植计划/指定工人四个控件必须落在信息面板内，不能压底栏。
+        bool plotOpsFits = false;
+        bool plotOpsControlsInside = false;
+        int plotPlanItemsSeen = 0;
+        int plotWorkerItemsSeen = 0;
+        int expectedPlotPlanItems = 1;
+        for (int handle = 0; handle < sim.Content.Crops.Count; handle++)
+        {
+            if (sim.Content.Crops[handle].Plantable)
+            {
+                expectedPlotPlanItems++;
+            }
+        }
+
+        Rect2 plotOpsRect = default;
+        if (TryFindEmptyPlot(sim, out int fontPlot, out _))
+        {
+            _world.SelectPlot(fontPlot);
+            _hud.ShowPlot(_world.GetPlotInfo(fontPlot));
+            await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+            Control infoPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/InfoPanel");
+            plotOpsRect = infoPanel.GetGlobalRect();
+            bool infoFits = infoPanel.Visible
+                && plotOpsRect.Size.Y > 0f
+                && plotOpsRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+                && plotOpsRect.Position.X >= -0.5f
+                && plotOpsRect.End.X <= viewport.X + 0.5f;
+            string[] plotControls =
+            {
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotButtonRow/TillButton",
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotButtonRow/FallowButton",
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotOptionRow/PlanOption",
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotOptionRow/WorkerOption",
+            };
+            bool controlsInside = true;
+            foreach (string controlPath in plotControls)
+            {
+                Control control = _hud.GetNode<Control>(controlPath);
+                Rect2 rect = control.GetGlobalRect();
+                controlsInside &= rect.Size.X > 0f
+                    && rect.Size.Y > 0f
+                    && rect.Position.X >= plotOpsRect.Position.X - 0.5f
+                    && rect.Position.Y >= plotOpsRect.Position.Y - 0.5f
+                    && rect.End.X <= plotOpsRect.End.X + 0.5f
+                    && rect.End.Y <= plotOpsRect.End.Y + 0.5f;
+            }
+
+            plotPlanItemsSeen = _hud.PlotPlanItemCount;
+            plotWorkerItemsSeen = _hud.PlotWorkerItemCount;
+            bool itemsOk = plotPlanItemsSeen == expectedPlotPlanItems
+                && plotWorkerItemsSeen == sim.Rules.Workers.WorkerCount() + 1;
+            plotOpsControlsInside = controlsInside;
+            plotOpsFits = infoFits && controlsInside && itemsOk;
+        }
+
+        _hud.ClearSelection();
+
         // --demo=build-place 的同一链路：点建筑 → 世界层按 Validate 逐格算高亮 → 退出。
         EnterBuildPlacementDemo();
         bool buildHighlightOk = _world.PlacementActive
@@ -1480,7 +1633,7 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
-            || !buildPanelOk || !landPanelOk || !workerPanelOk)
+            || !buildPanelOk || !landPanelOk || !workerPanelOk || !plotOpsFits)
         {
             ok = false;
         }
@@ -1589,6 +1742,14 @@ public partial class Main
             + " worker_rows=" + workerRowsSeen + "/" + sim.Rules.Workers.WorkerCount()
             + " worker_buttons_inside=" + workerButtonsInside
             + " worker_ok=" + workerPanelOk
+            + " plot_ops_fits=" + plotOpsFits
+            + " plot_ops_rect=" + plotOpsRect.Position.X.ToString("0.0") + ","
+            + plotOpsRect.Position.Y.ToString("0.0") + " "
+            + plotOpsRect.Size.X.ToString("0.0") + "x" + plotOpsRect.Size.Y.ToString("0.0")
+            + " plot_ops_bottom=" + plotOpsRect.End.Y.ToString("0.0")
+            + " plot_ops_controls_inside=" + plotOpsControlsInside
+            + " plot_plan_items=" + plotPlanItemsSeen + "/" + expectedPlotPlanItems
+            + " plot_worker_items=" + plotWorkerItemsSeen
             + " build_highlight=" + buildHighlightCount
             + " build_highlight_ok=" + buildHighlightOk
             + " detail_fits=" + detailFits

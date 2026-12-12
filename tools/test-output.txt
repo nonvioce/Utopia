@@ -61,4 +61,9 @@ workers: rows=3 hireRows=3/3 panelOk=True hire=farmer cost=120 count=3->4 world=
 workersEquip: id=cart cost=140 bonusBp=3000 gold=998731->998591 events=1 label=手推车 equipOk=True saveOk=True
 workersFire: count=4->3 world=4->3 housing=3->2 events=1 fireOk=True
 workersInvalid: hireUnknown=UnknownContent housingFull=HousingFull equipUnknown=UnknownContent equipAgain=AlreadyEquipped fireNonWorker=NotAWorker equipNonWorker=NotAWorker invalidOk=True allOk=True
+plotOps: plot=4 infoEmpty=False soil=True fallowed=False probeFallow=None probeTill=PlotNotFallowed panelOpen=True till=False fallow=True panelOk=True planItems=5/5 workerItems=4 candidates=4
+plotFallow: events=1 gold=998591->998591 again=PlotFallowed plantBlocked=PlotFallowed ok=True
+plotTill: events=1 cost=20 gold=998591->998571 again=PlotNotFallowed notAPlot=NotAPlot ok=True
+plotPlan: crop=carrot seedCost=8 planted=1 gold=998571->998573 worker=685 planOk=True workerOk=True
+plotPlanInvalid: unknown=UnknownContent nonWorker=NotAWorker invalidOk=True saveOk=True allOk=True
 result=PASS

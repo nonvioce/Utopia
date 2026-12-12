@@ -2284,6 +2284,257 @@ public partial class Main
             && workerInvalidOk
             && workerSaveOk;
 
+        // —— 第 26 批：复耕 / 撂荒 / 种植计划 / 指定工人 ——
+        ISimulation plotSim = _simHost.Simulation;
+        int plotOpsPlot = FindEmptyPlotValue(plotSim);
+        bool plotOpsPanelOk = false;
+        bool plotFallowOk = false;
+        bool plotTillOk = false;
+        bool plotPlanOk = false;
+        bool plotWorkerOk = false;
+        bool plotSaveOk = false;
+        bool plotOpsInvalidOk = false;
+        int plotFallowEvents = 0;
+        int plotTillEvents = 0;
+        int plotPlanPlantedEvents = 0;
+        long plotGoldBeforeFallow = 0;
+        long plotGoldAfterFallow = 0;
+        long plotGoldAfterTill = 0;
+        long plotGoldBeforePlan = 0;
+        long plotGoldAfterPlan = 0;
+        long plotTickBeforePlan = 0;
+        long plotTickAfterPlan = 0;
+        long plotTillCost = plotSim.Content.Constants.TillCost;
+        long plotSeedCost = 0;
+        string plotPlanCropId = string.Empty;
+        int plotPlanCropHandle = -1;
+        int plotPreferredWorkerId = 0;
+        int plotPlanItemCount = 0;
+        int plotWorkerItemCount = 0;
+        int plotExpectedPlanItems = 1;
+        for (int handle = 0; handle < plotSim.Content.Crops.Count; handle++)
+        {
+            if (plotSim.Content.Crops[handle].Plantable)
+            {
+                plotExpectedPlanItems++;
+            }
+        }
+
+        CommandResult plotFallowAgain = CommandResult.Fail(CommandError.None);
+        CommandResult plotTillAgain = CommandResult.Fail(CommandError.None);
+        CommandResult plotPlantFallowed = CommandResult.Fail(CommandError.None);
+        CommandResult plotTillNotAPlot = CommandResult.Fail(CommandError.None);
+        CommandResult plotPlanUnknown = CommandResult.Fail(CommandError.None);
+        CommandResult plotWorkerNonWorker = CommandResult.Fail(CommandError.None);
+        int plotPlanCropCandidates = 0;
+        int plotWorkersBeforePlan = 0;
+        bool plotPanelOpen = false;
+        bool plotInfoEmpty = true;
+        bool plotTillFlag = false;
+        bool plotFallowFlag = false;
+        bool plotHasSoil = false;
+        bool plotProbeFallowed = false;
+        CommandResult plotProbeFallow = CommandResult.Fail(CommandError.None);
+        CommandResult plotProbeTill = CommandResult.Fail(CommandError.None);
+
+        if (plotOpsPlot != 0)
+        {
+            for (int handle = 0; handle < plotSim.Content.Crops.Count; handle++)
+            {
+                CropDef definition = plotSim.Content.Crops[handle];
+                if (!definition.Plantable)
+                {
+                    continue;
+                }
+
+                plotPlanCropCandidates++;
+                if (plotPlanCropId.Length == 0
+                    && plotSim.Validate(new SetPlotPlan(new EntityId(plotOpsPlot), definition.Id, true)).IsSuccess
+                    && plotSim.Validate(new PlantCrop(new EntityId(plotOpsPlot), definition.Id)).IsSuccess)
+                {
+                    plotPlanCropId = definition.Id;
+                    plotPlanCropHandle = handle;
+                    plotSeedCost = definition.SeedCost;
+                }
+            }
+
+            plotHasSoil = plotSim.World.TryGet(new EntityId(plotOpsPlot), out Soil probeSoil);
+            plotProbeFallowed = plotHasSoil && probeSoil.Fallowed;
+            plotProbeFallow = plotSim.Validate(new FallowPlot(new EntityId(plotOpsPlot)));
+            plotProbeTill = plotSim.Validate(new TillPlot(new EntityId(plotOpsPlot)));
+            _world.SelectPlot(plotOpsPlot);
+            plotInfoEmpty = _world.GetPlotInfo(plotOpsPlot).IsEmpty;
+            _hud.ShowPlot(_world.GetPlotInfo(plotOpsPlot));
+            plotPanelOpen = _hud.PlotPanelOpen;
+            plotTillFlag = _hud.PlotTillEnabled;
+            plotFallowFlag = _hud.PlotFallowEnabled;
+            plotPlanItemCount = _hud.PlotPlanItemCount;
+            plotWorkerItemCount = _hud.PlotWorkerItemCount;
+            plotOpsPanelOk = _hud.PlotPanelOpen
+                && !_hud.PlotTillEnabled
+                && _hud.PlotFallowEnabled
+                && _hud.PlotPlanOpsEnabled
+                && _hud.PlotWorkerOpsEnabled
+                && plotPlanItemCount == plotExpectedPlanItems
+                && plotWorkerItemCount == plotSim.Rules.Workers.WorkerCount() + 1;
+
+            plotGoldBeforeFallow = GoldOf(plotSim);
+            void OnPlotFallowed(int plotId) => plotFallowEvents++;
+            _simHost.PlotFallowed += OnPlotFallowed;
+            _hud.PressFallowPlot();
+            _simHost.PlotFallowed -= OnPlotFallowed;
+            plotGoldAfterFallow = GoldOf(plotSim);
+            bool fallowed = plotSim.World.TryGet(new EntityId(plotOpsPlot), out Soil fallowSoil)
+                && fallowSoil.Fallowed;
+            plotFallowAgain = plotSim.Validate(new FallowPlot(new EntityId(plotOpsPlot)));
+            plotPlantFallowed = plotSim.Validate(new PlantCrop(new EntityId(plotOpsPlot), plotPlanCropId));
+            plotFallowOk = fallowed
+                && plotFallowEvents == 1
+                && plotGoldAfterFallow == plotGoldBeforeFallow
+                && !_hud.PlotFallowEnabled
+                && _hud.PlotTillEnabled
+                && plotFallowAgain.Error == CommandError.PlotFallowed
+                && plotPlantFallowed.Error == CommandError.PlotFallowed;
+
+            void OnPlotTilled(int plotId) => plotTillEvents++;
+            _simHost.PlotTilled += OnPlotTilled;
+            _hud.PressTillPlot();
+            _simHost.PlotTilled -= OnPlotTilled;
+            plotGoldAfterTill = GoldOf(plotSim);
+            bool tilled = plotSim.World.TryGet(new EntityId(plotOpsPlot), out Soil tillSoil)
+                && !tillSoil.Fallowed;
+            plotTillAgain = plotSim.Validate(new TillPlot(new EntityId(plotOpsPlot)));
+            plotTillNotAPlot = plotSim.Validate(new TillPlot(new EntityId(999999)));
+            plotTillOk = tilled
+                && plotTillEvents == 1
+                && plotGoldBeforeFallow - plotGoldAfterTill == plotTillCost
+                && _hud.PlotTillEnabled == false
+                && _hud.PlotFallowEnabled
+                && plotTillAgain.Error == CommandError.PlotNotFallowed
+                && plotTillNotAPlot.Error == CommandError.NotAPlot;
+
+            if (plotPlanCropId.Length > 0)
+            {
+                int firstWorker = 0;
+                var workerValues = new List<int>();
+                foreach (EntityId entity in plotSim.World.EntitiesWith<Worker>())
+                {
+                    workerValues.Add(entity.Value);
+                }
+
+                workerValues.Sort();
+                if (workerValues.Count > 0)
+                {
+                    firstWorker = workerValues[0];
+                }
+
+                plotWorkersBeforePlan = workerValues.Count;
+                plotGoldBeforePlan = GoldOf(plotSim);
+                plotTickBeforePlan = plotSim.Tick;
+
+                void OnPlanPlanted(int plotId, int cropHandle)
+                {
+                    if (plotId == plotOpsPlot && cropHandle == plotPlanCropHandle)
+                    {
+                        plotPlanPlantedEvents++;
+                    }
+                }
+
+                _hud.SelectPlotPlan(plotPlanCropId);
+                if (firstWorker != 0)
+                {
+                    _hud.SelectPreferredWorker(firstWorker);
+                    plotPreferredWorkerId = firstWorker;
+                }
+
+                bool planWritten = plotSim.World.TryGet(new EntityId(plotOpsPlot), out PlotPlan plan)
+                    && plan.Enabled
+                    && plan.CropHandle == plotPlanCropHandle
+                    && (firstWorker == 0 || plan.PreferredWorker.Value == firstWorker);
+
+                _simHost.CropPlanted += OnPlanPlanted;
+                for (int step = 0; step < 180; step++)
+                {
+                    if (plotSim.World.Has<Crop>(new EntityId(plotOpsPlot)))
+                    {
+                        break;
+                    }
+
+                    _simHost.StepTicks(1);
+                }
+
+                _simHost.CropPlanted -= OnPlanPlanted;
+                plotGoldAfterPlan = GoldOf(plotSim);
+                plotTickAfterPlan = plotSim.Tick;
+                long crossedDays = (plotTickAfterPlan / plotSim.Calendar.TicksPerDay)
+                    - (plotTickBeforePlan / plotSim.Calendar.TicksPerDay);
+                bool sowed = plotSim.World.TryGet(new EntityId(plotOpsPlot), out Crop plannedCrop)
+                    && plannedCrop.CropHandle == plotPlanCropHandle;
+                bool byWorker = false;
+                if (sowed && firstWorker != 0)
+                {
+                    foreach (EntityId entity in plotSim.World.EntitiesWith<Worker>())
+                    {
+                        if (entity.Value == firstWorker
+                            && plotSim.World.TryGet(entity, out Worker sowedWorker)
+                            && sowedWorker.Plot.Value == plotOpsPlot
+                            && sowedWorker.Task == WorkKind.Sow)
+                        {
+                            byWorker = true;
+                        }
+                    }
+                }
+
+                plotPlanOk = planWritten
+                    && sowed
+                    && byWorker
+                    && plotPlanPlantedEvents == 1
+                    // dev 每跨一天发 10 金；把跨日收入扣掉后，金币差必须正好是种子费。
+                    && plotGoldBeforePlan - plotGoldAfterPlan == plotSeedCost - crossedDays * 10
+                    && plotSim.World.TryGet(new EntityId(plotOpsPlot), out PlotPlan stillPlan)
+                    && stillPlan.Enabled;
+                plotWorkerOk = firstWorker != 0
+                    && plotSim.World.TryGet(new EntityId(plotOpsPlot), out PlotPlan workerPlan)
+                    && workerPlan.PreferredWorker.Value == firstWorker
+                    && plotSim.World.Has<Worker>(workerPlan.PreferredWorker)
+                    && _hud.PlotWorkerItemCount == plotWorkersBeforePlan + 1;
+
+                if (_factory is not null && _content is not null)
+                {
+                    SimulationLoadResult plotLoaded = _factory.Load(
+                        _content,
+                        plotSim.Save(),
+                        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    if (plotLoaded.IsSuccess && plotLoaded.Simulation is not null)
+                    {
+                        plotSaveOk = plotLoaded.Simulation.World.TryGet(
+                                new EntityId(plotOpsPlot),
+                                out PlotPlan loadedPlan)
+                            && loadedPlan.Enabled
+                            && loadedPlan.CropHandle == plotPlanCropHandle
+                            && !loadedPlan.PreferredWorker.IsNone
+                            && plotLoaded.Simulation.World.Has<Worker>(loadedPlan.PreferredWorker);
+                    }
+                }
+            }
+
+            plotPlanUnknown = plotSim.Validate(
+                new SetPlotPlan(new EntityId(plotOpsPlot), "no_such_crop", true));
+            plotWorkerNonWorker = plotSim.Validate(
+                new SetPreferredWorker(new EntityId(plotOpsPlot), new EntityId(plotOpsPlot)));
+            plotOpsInvalidOk = plotPlanUnknown.Error == CommandError.UnknownContent
+                && plotWorkerNonWorker.Error == CommandError.NotAWorker;
+        }
+
+        bool plotOpsAllOk = plotOpsPlot != 0
+            && plotOpsPanelOk
+            && plotFallowOk
+            && plotTillOk
+            && plotPlanOk
+            && plotWorkerOk
+            && plotSaveOk
+            && plotOpsInvalidOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -2365,7 +2616,8 @@ public partial class Main
             && logOk
             && buildAllOk
             && landAllOk
-            && workerAllOk;
+            && workerAllOk
+            && plotOpsAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -2571,6 +2823,37 @@ public partial class Main
             + " equipNonWorker=" + workerEquipNonWorker.Error
             + " invalidOk=" + workerInvalidOk
             + " allOk=" + workerAllOk + "\n"
+            + "plotOps: plot=" + plotOpsPlot
+            + " infoEmpty=" + plotInfoEmpty
+            + " soil=" + plotHasSoil + " fallowed=" + plotProbeFallowed
+            + " probeFallow=" + plotProbeFallow.Error + " probeTill=" + plotProbeTill.Error
+            + " panelOpen=" + plotPanelOpen
+            + " till=" + plotTillFlag + " fallow=" + plotFallowFlag
+            + " panelOk=" + plotOpsPanelOk
+            + " planItems=" + plotPlanItemCount + "/" + plotExpectedPlanItems
+            + " workerItems=" + plotWorkerItemCount
+            + " candidates=" + plotPlanCropCandidates + "\n"
+            + "plotFallow: events=" + plotFallowEvents
+            + " gold=" + plotGoldBeforeFallow + "->" + plotGoldAfterFallow
+            + " again=" + plotFallowAgain.Error
+            + " plantBlocked=" + plotPlantFallowed.Error
+            + " ok=" + plotFallowOk + "\n"
+            + "plotTill: events=" + plotTillEvents
+            + " cost=" + plotTillCost
+            + " gold=" + plotGoldAfterFallow + "->" + plotGoldAfterTill
+            + " again=" + plotTillAgain.Error
+            + " notAPlot=" + plotTillNotAPlot.Error
+            + " ok=" + plotTillOk + "\n"
+            + "plotPlan: crop=" + plotPlanCropId + " seedCost=" + plotSeedCost
+            + " planted=" + plotPlanPlantedEvents
+            + " gold=" + plotGoldBeforePlan + "->" + plotGoldAfterPlan
+            + " worker=" + plotPreferredWorkerId
+            + " planOk=" + plotPlanOk + " workerOk=" + plotWorkerOk + "\n"
+            + "plotPlanInvalid: unknown=" + plotPlanUnknown.Error
+            + " nonWorker=" + plotWorkerNonWorker.Error
+            + " invalidOk=" + plotOpsInvalidOk
+            + " saveOk=" + plotSaveOk
+            + " allOk=" + plotOpsAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
