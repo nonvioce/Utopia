@@ -62,6 +62,11 @@ jobs:
       - name: Headless smoke
         run: godot --headless --path game -- --smoke
 
+      # 压测：30×30 地图、64 作物、20 建筑、20 动物、10 工人，逐 tick 跑 600 次；
+      # 断言视图节点不增长、单次刷新世界查询 <= 64。
+      - name: Headless stress smoke
+        run: godot --headless --path game -- --smoke --stress
+
       # PR 门禁也检查中文字形与竖屏布局，别等 master 截图才发现「囗」。
       - name: Font and layout check (headless)
         run: godot --headless --path game -- --fontcheck
@@ -71,7 +76,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-report
-          path: tools/test-output.txt
+          path: |
+            tools/test-output.txt
+            tools/stress-output.txt
           if-no-files-found: warn
           retention-days: 14
 
@@ -228,6 +235,9 @@ jobs:
           capture settings-audio --demo=settings-audio
           # 多存档槽位：三档都写入不同 tick/金币/日期，系统面板同帧可见保存/读取/删除。
           capture slots --demo=slots
+          # 压测：30×30 地图、64 作物、20 建筑、20 动物、10 工人，调试 HUD 同帧显示
+          # FPS / 节点数 / 视图世界查询。--stress 必须同时传，否则会退回普通 28×30 地图。
+          capture stress --demo=stress --stress
           tail -n 120 "$log"
 
       # 假绿门禁：任何两张图 md5 相同，说明 --demo= 没生效或截图全是同一帧，
@@ -237,7 +247,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse quantity weather sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots; do
+          for name in main selected warehouse quantity weather sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots stress; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"

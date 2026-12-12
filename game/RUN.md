@@ -137,7 +137,34 @@ python3 -I tools/godot.py --headless --path game -- --fontcheck
    并走一遍「点建筑 → 可放格高亮 > 0 → 退出」。
 6. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
 
-### 4.2 截图模式（需显示环境，CI 用）
+### 4.2 压测与对象池（headless）
+
+```bash
+# 30×30 地图、64 作物、20 建筑、20 动物、10 工人；逐 tick 跑 600 次
+python3 -I tools/godot.py --headless --path game -- --smoke --stress
+```
+
+`--stress` 让 `SimulationBootstrap` 注入 dev 压测内容（普通启动加 `--stress` 会直接进
+压测世界并打开调试 HUD）。`--smoke --stress` 会：
+
+1. 断言地图 30×30、地块/作物 64、建筑 20、动物 20、工人 10。
+2. 预热 60 tick 后记录世界视图节点数（地形 + 地块 + 作物精灵 + actor + 装饰）。
+3. 再逐 tick 推进 540 次（`StepTicks(1)`），每 tick 都走一遍 `WorldRoot.OnTicked`。
+4. 断言视图节点数在起点/中点/终点一致、actor/地块/作物精灵节点不增长。
+5. 断言单次刷新的世界查询峰值 ≤ 64，并打印均值；覆盖写 `tools/stress-output.txt`。
+
+本机实测输出：
+
+```text
+stress: map=30x30 plots=64 crops=64 buildings=20 animals=20 workers=10 contentOk=True
+stressNodes: start=181 mid=181 end=181 actors=52->52 plotNodes=64 cropNodes=64 stable=True
+stressPools: buildings=20 animals=20 workers=10 activeCrops=64 plotNodes=64 ok=True
+stressQueries: cap=64 firstPeak=34 secondPeak=34 firstAvg=4.2 secondAvg=4.1 samples=270/270 ok=True
+stressTick: tick=735 ok=True
+result=PASS
+```
+
+### 4.3 截图模式（需显示环境，CI 用）
 
 ```bash
 # 主界面
@@ -184,6 +211,10 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/animal.png" --de
 
 # 夜晚 + 雨天（推进到 20:00，dev 日历此时为雨天）
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/nightrain.png" --demo=nightrain
+
+# 压测：30×30 地图 + 64 作物/20 建筑/20 动物/10 工人，右上调试 HUD 显示
+# FPS、节点数、视图世界查询；--stress 必须一起传。
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/stress.png" --demo=stress --stress
 ```
 
 `--shot=` 等 30 帧后保存 viewport PNG 并以退出码 0 结束；`--demo=` 只驱动表现层
