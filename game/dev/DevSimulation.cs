@@ -2424,6 +2424,7 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<ResearchState>();
         DestroyAll<PlaceState>();
         DestroyAll<InvestmentState>();
+        DestroyAll<TourState>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -2440,6 +2441,7 @@ public sealed class DevSimulation : ISimulation
         _researchStateIds.Clear();
         _placeStateIds.Clear();
         _investmentStateIds.Clear();
+        _tourStateIds.Clear();
 
         BuildBibles();
         // 土地状态先重建，再按存档恢复；已购土地要在恢复 Plots 之前回到 _plotIdByCell。
