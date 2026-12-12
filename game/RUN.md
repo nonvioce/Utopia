@@ -166,62 +166,86 @@ result=PASS
 
 ### 4.3 截图模式（需显示环境，CI 用）
 
+统一入口（Debug 构建；`--demo=` 只驱动表现层，不重算规则）：
+
 ```bash
-# 主界面
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/main.png"
-
-# 选中一块地
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/selected.png" --demo=select
-
-# 仓库面板（默认选中第一个有库存的作物，显示估值/单价/卖货按钮）
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/warehouse.png" --demo=warehouse
-
-# 仓库数量选择：选中胡萝卜并把滑条设为 10，显示 1/10/全部 与「卖出」
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/quantity.png" --demo=quantity
-
-# 天气/季节详情：本周天气、下周预告与当季可种作物
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/weather.png" --demo=weather
-
-# 仓库卖光番茄：截图包含「卖出 N 单位」提示、库存归零与金币变化
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/sold.png" --demo=sold
-
-# 建造面板：8 栋建筑按 id 序，含名称/占地/造价与铺路/拆路/拆除入口
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build.png" --demo=build
-
-# 建造放置：面板 + 地图上绿色可放格高亮（逐格 Validate，不执行命令）
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/build-place.png" --demo=build-place
-
-# 土地：建造面板土地区（已购置灰/待售/清障），买下第一块后地图出现新地块
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/land.png" --demo=land
-
-# 加工/组合：建造 tab 的加工配方与组合配方列表，点一条加工配方开工
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/craft.png" --demo=craft
-
-# 工人：菜单入口打开工人面板，雇 1 人、买 1 件装备并把相机定位到新工人
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/workers.png" --demo=workers
-
-# 种子选择面板
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/seeds.png" --demo=seeds
-
-# 建筑面板：选中加工坊并开工，显示多格选中框、进度条与「开工」按钮
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/building.png" --demo=building
-
-# 动物面板：推进到鸡饥饿，显示选中椭圆、饥饿状态与「喂食」按钮
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/animal.png" --demo=animal
-
-# 夜晚 + 雨天（推进到 20:00，dev 日历此时为雨天）
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/nightrain.png" --demo=nightrain
-
-# 压测：30×30 地图 + 64 作物/20 建筑/20 动物/10 工人，右上调试 HUD 显示
-# FPS、节点数、视图世界查询；--stress 必须一起传。
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/stress.png" --demo=stress --stress
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--demo=<demo>] [--stress]
 ```
+
+| 截图名 | `--demo` | 画面证据 |
+|---|---|---|
+| `main` | —（默认启动） | 首屏农场、顶栏/底栏、相机铺满 |
+| `selected` | `select` | 选中地块、黄色高亮与信息条 |
+| `mature` | `mature` | 600 tick 后成熟作物、选中框与信息条 |
+| `warehouse` | `warehouse` | 仓库估值/单价/卖货按钮 |
+| `quantity` | `quantity` | 1/10/全部、滑条与「卖出」 |
+| `weather` | `weather` | 本周/下周/当季作物浮层 |
+| `sold` | `sold` | 卖光提示、库存归零与金币变化 |
+| `seeds` | `seeds` | 种子选择面板 |
+| `items` | `items` | 6 条道具、持有数与单价 |
+| `item-used` | `item-used` | 全田使用道具与飘字 |
+| `item-plot` | `item-plot` | 单地块使用与目标 #N |
+| `build` | `build` | 8 栋建筑、造价与铺路/拆除入口 |
+| `build-place` | `build-place` | 地图绿色可放格高亮 |
+| `land` | `land` | 土地区待售/已购/清障 |
+| `craft` | `craft` | 加工与组合配方、开工状态 |
+| `gather` | `gather` | 可采/冷却/季节关闭与采集飘字 |
+| `vehicle` | `vehicle` | 手推车购买与 2 级载重 |
+| `workers` | `workers` | 雇佣/装备/在岗工人与相机定位 |
+| `plot-plan` | `plot-plan` | 复耕/撂荒/种植计划/指定工人 |
+| `license` | `license` | 草莓执照购买后解锁 |
+| `research` | `research` | 研究树前置禁用与可研究行 |
+| `place` | `place` | 场所开放条件/已开放 |
+| `invest` | `invest` | 投资份额/分红/追加 |
+| `tours` | `tours` | 发现/冷却/未发现与奖励飘字 |
+| `contest` | `contest` | 已评/开放/已报名与奖金 |
+| `story` | `story` | 剧情标题/正文/选项弹窗 |
+| `order` | `order` | 顶栏顾客订单条与「交付」 |
+| `building` | `building` | 多格建筑选中框、进度条与开工 |
+| `animal` | `animal` | 鸡饥饿状态与「喂食」 |
+| `shop` | `shop` | 动物商店价目与已养数 |
+| `bought` | `bought` | 买动物后的计数/金币/飘字 |
+| `requests` | `requests` | 两条可接委托 |
+| `request-delivered` | `request-delivered` | 一键交付后的完成状态 |
+| `request-partial` | `request-partial` | 只交 3/6 的部分进度 |
+| `skills` | `skills` | 技能商店 3 槽位 |
+| `skill-bought` | `skill-bought` | 买下后「已售」与扣费 |
+| `skill-detail` | `skill-detail` | 技能详情浮层与逐条效果 |
+| `bibles` | `bibles` | 图鉴 1/7 与「？？？」 |
+| `bible-discovered` | `bible-discovered` | 第二次收获 2/7 与新图鉴飘字 |
+| `log` | `log` | 收获/卖货两条日志 |
+| `log-filter` | `log-filter` | 5 个分类 tab 与市场筛选 |
+| `log-unread` | `log-unread` | 顶栏「日志」未读红点 |
+| `nightrain` | `nightrain` | 20:00 夜晚 + 雨天色调 |
+| `system` | `system` | 系统面板槽位时间与 tick |
+| `settings-audio` | `settings-audio` | 主/音效/音乐三条音量滑条 |
+| `slots` | `slots` | 三档存档保存/读取/删除 |
+| `stress` | `stress` + `--stress` | 30×30 压测世界与调试 HUD |
+
+`tools/check_demo_coverage.py` 会断言上表与 `Main.Demo.cs` 的 `case` 一一对应；
+CI 的 `screenshots` job 逐张产出并做 md5 两两去重，任何一张缺失或重复都会红。
 
 `--shot=` 等 30 帧后保存 viewport PNG 并以退出码 0 结束；`--demo=` 只驱动表现层
 （选中地块、打开面板、推进 tick 到夜晚/雨天），不重算规则。dev 新档是 09:00 白天，
 正常运行时会有 1.2 秒相机推近开场；截图模式与 `--fontcheck` 不播开场，保证画面稳定。
 截图模式必须用 Debug 构建（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，
 `--headless --shot` 走 dummy renderer 拿不到纹理，真实截图由 CI 的 `screenshots` job 产出。
+
+### 4.4 全量覆盖检查（本地 / CI）
+
+```bash
+# 52 条契约命令是否都在 Main.Smoke* 里有执行或校验路径
+python3 -I tools/check_command_coverage.py
+
+# 每个 --demo 是否都有 CI 截图，截图清单与去重门禁是否同步
+python3 -I tools/check_demo_coverage.py
+```
+
+两条脚本都是纯标准库、只读源码；CI 的 `build` job 在 `--fontcheck` 之后执行。
+`--smoke` 末尾新增 `commands:` 行，汇总本轮补齐的 12 条命令断言（WaterPlot、
+PlaceBuildingAtNextFree、PlaceRoadAny、RemoveRoadAny、FeedAnimals、UpgradeVehicle、
+PurchaseLicense、GrantSkill、DiscoverTours、SetSpeed、ScheduleDelayedEvent、
+AppendEventLog）。
 
 ## 5. Debug / Release 行为差异
 
