@@ -56,6 +56,10 @@ public sealed class ResourceCatalog
         FarmingIcons = Load("res://assets/ui/farming_icons.png");
         Font = GD.Load<Font>("res://assets/fonts/FusionPixel-12px-zh_hans.woff2");
         UiTheme = GD.Load<Theme>("res://assets/ui/FunfunTheme.tres");
+        ClickSound = LoadAudio("res://assets/audio/click.wav");
+        HarvestSound = LoadAudio("res://assets/audio/harvest.wav");
+        CoinSound = LoadAudio("res://assets/audio/coin.wav");
+        FailSound = LoadAudio("res://assets/audio/fail.wav");
     }
 
     public Texture2D Grass { get; }
@@ -125,6 +129,15 @@ public sealed class ResourceCatalog
 
     /// <summary>全局 UI 主题：默认字体固定为随仓库分发的 FusionPixel 中文像素字体。</summary>
     public Theme UiTheme { get; }
+
+    /// <summary>Kenney RPG Audio（CC0）四条短音效；资源路径只在这里出现。</summary>
+    public AudioStream ClickSound { get; }
+
+    public AudioStream HarvestSound { get; }
+
+    public AudioStream CoinSound { get; }
+
+    public AudioStream FailSound { get; }
 
     public AtlasTexture Region(Texture2D atlas, int column, int row, int size = 16)
     {
@@ -483,4 +496,6 @@ public sealed class ResourceCatalog
         _cache[path] = texture;
         return texture;
     }
+
+    private static AudioStream LoadAudio(string path) => GD.Load<AudioStream>(path);
 }

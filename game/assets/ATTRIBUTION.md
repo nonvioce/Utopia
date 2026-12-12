@@ -1,6 +1,6 @@
 # 素材归属
 
-本目录只包含本项目当前需要的 Cute_Fantasy 系列素材子集，来源为仓库外
+本目录只包含本项目当前需要的 Cute_Fantasy / Kenney 素材子集，来源为仓库外
 `素材/` 目录中的压缩包，由 `tools/extract_assets.py` 解包/裁切生成。
 
 ## Cute Fantasy
@@ -27,6 +27,17 @@
 - 来源：https://kenmi-art.itch.io/cute-fantasy-rpg
 - 许可：同上（随 Cute Fantasy 系列发布）。
 - 用途：种子选择面板的作物图标（`ui/farming_icons.png`）。
+
+## Kenney · RPG Audio
+
+- 作者：Kenney Vleugels（Kenney.nl）
+- 包名：RPG Audio
+- 来源：https://kenney.nl/assets/rpg-audio
+- 许可：Creative Commons Zero（CC0，https://creativecommons.org/publicdomain/zero/1.0/）。
+  可用于个人或商业项目；署名非强制，本项目仍在此标注作者与来源。
+- 用途：UI 点击、收获、金币、失败四条短音效；原始包为 52 个 ogg，
+  只提取本批需要的 4 个，见下表。Godot 4.7.2 arm64 headless 的 ogg 导入会崩溃，
+  因此用 ffmpeg 转成 44.1kHz / 单声道 / PCM16 wav 后随仓库分发。
 
 ## Fusion Pixel Font（中文字体）
 
@@ -75,6 +86,10 @@
 | `ui/font.ttf` | `Cute_Fantasy_UI/Fonts/CuteFantasy-5x9.ttf` |
 | `fonts/FusionPixel-12px-zh_hans.woff2` | 归档项目 `Funfun/assets/fonts/`（Fusion Pixel 12px zh_hans） |
 | `fonts/FusionPixel-OFL.txt` | 同上（SIL OFL 1.1 许可文本） |
+| `audio/click.wav` | `Kenney_RPG_Audio_CC0/Audio/metalClick.ogg`（转 PCM16 wav） |
+| `audio/harvest.wav` | `Kenney_RPG_Audio_CC0/Audio/knifeSlice.ogg`（转 PCM16 wav） |
+| `audio/coin.wav` | `Kenney_RPG_Audio_CC0/Audio/handleCoins.ogg`（转 PCM16 wav） |
+| `audio/fail.wav` | `Kenney_RPG_Audio_CC0/Audio/doorClose_2.ogg`（转 PCM16 wav） |
 
 ## 第 8 批动画资源
 

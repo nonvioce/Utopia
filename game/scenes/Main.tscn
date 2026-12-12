@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scripts/World/LandObstacleView.cs" id="17_land"]
 [ext_resource type="Script" path="res://scripts/World/GatheringNodeView.cs" id="18_gathering"]
 [ext_resource type="Script" path="res://scripts/World/VehicleLayerView.cs" id="19_vehicles"]
+[ext_resource type="Script" path="res://scripts/Audio/AudioService.cs" id="20_audio"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -31,6 +32,25 @@ script = ExtResource("2_sim")
 
 [node name="SaveService" type="Node" parent="."]
 script = ExtResource("15_save")
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("20_audio")
+
+[node name="Click" type="AudioStreamPlayer" parent="Audio"]
+bus = &"SFX"
+
+[node name="Harvest" type="AudioStreamPlayer" parent="Audio"]
+bus = &"SFX"
+
+[node name="Coin" type="AudioStreamPlayer" parent="Audio"]
+bus = &"SFX"
+
+[node name="Fail" type="AudioStreamPlayer" parent="Audio"]
+bus = &"SFX"
+
+[node name="SaveTimer" type="Timer" parent="Audio"]
+wait_time = 0.35
+one_shot = true
 
 [node name="World" type="Node2D" parent="."]
 script = ExtResource("3_world")

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Extract the minimal Cute_Fantasy asset set used by the presentation layer.
+"""Extract the minimal Cute_Fantasy / Kenney asset set used by the presentation layer.
 
 Usage:
     python3 tools/extract_assets.py <素材目录> <game/assets 目录>
 
-Only image files are read; nothing from the archives is executed.
+Only image and audio files are read; nothing from the archives is executed.
+Audio is transcoded with ffmpeg (ogg -> mono 44.1kHz PCM16 wav) because the
+Godot 4.7.2 arm64 headless ogg importer crashes on this host.
 """
 from __future__ import annotations
 
 import io
 import os
+import subprocess
 import sys
 import zipfile
 
@@ -18,6 +21,7 @@ from PIL import Image
 CUTE = "Cute_Fantasy.zip"
 UI = "Cute_Fantasy_UI.zip"
 ICONS_FARMING = "Cute_Fantasy_Icons_Farming.zip"
+RPG_AUDIO = "Kenney_RPG_Audio_CC0.zip"
 
 # target relative path -> (archive, member)
 FILES = {
@@ -55,6 +59,13 @@ FILES = {
     "ui/farming_icons.png": (ICONS_FARMING, "Cute_Fantasy_Icons_Farming/16x16/Farming_all_16x16.png"),
     "ui/premade.png": (UI, "Cute_Fantasy_UI/UI/UI_Premade.png"),
     "ui/font.ttf": (UI, "Cute_Fantasy_UI/Fonts/CuteFantasy-5x9.ttf"),
+    # Kenney · RPG Audio（CC0）；语义名由 AudioService 使用。
+    # Godot 4.7.2 的 ogg 导入在本机 arm64 headless 下会崩溃，统一转成
+    # 44.1kHz / 单声道 / PCM16 wav，源文件仍是包内 ogg。
+    "audio/click.wav": (RPG_AUDIO, "Audio/metalClick.ogg"),
+    "audio/harvest.wav": (RPG_AUDIO, "Audio/knifeSlice.ogg"),
+    "audio/coin.wav": (RPG_AUDIO, "Audio/handleCoins.ogg"),
+    "audio/fail.wav": (RPG_AUDIO, "Audio/doorClose_2.ogg"),
 }
 
 # UI_Premade.png (512x256): the plain bottom bar, used as a 9-slice panel.
@@ -73,13 +84,29 @@ def main() -> int:
         CUTE: zipfile.ZipFile(os.path.join(src, CUTE)),
         UI: zipfile.ZipFile(os.path.join(src, UI)),
         ICONS_FARMING: zipfile.ZipFile(os.path.join(src, ICONS_FARMING)),
+        RPG_AUDIO: zipfile.ZipFile(os.path.join(src, RPG_AUDIO)),
     }
     for rel, (archive, member) in FILES.items():
         out = os.path.join(dst, rel)
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out, "wb") as fh:
-            fh.write(archives[archive].read(member))
-        print("extracted", rel)
+        data = archives[archive].read(member)
+        if rel.endswith(".wav"):
+            # 用 ffmpeg 从内存里的 ogg 转 wav；不写中间文件，也不执行包内脚本。
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-loglevel", "error",
+                    "-f", "ogg", "-i", "pipe:0",
+                    "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
+                    out,
+                ],
+                input=data,
+                check=True,
+            )
+            print("converted", rel, "<-", member)
+        else:
+            with open(out, "wb") as fh:
+                fh.write(data)
+            print("extracted", rel)
 
     panel = Image.open(io.BytesIO(archives[UI].read("Cute_Fantasy_UI/UI/UI_Premade.png")))
     panel.crop(PANEL_REGION).save(os.path.join(dst, "ui/panel.png"))
