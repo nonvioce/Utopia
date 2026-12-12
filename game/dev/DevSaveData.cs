@@ -69,6 +69,9 @@ public sealed class DevSaveBody
     /// <summary>已入股投资；旧档缺该字段时按全部未入股处理。</summary>
     public List<DevInvestmentSave> Investments { get; set; } = new();
 
+    /// <summary>已发现观光点；旧档缺该字段时按全部未发现处理。</summary>
+    public List<DevTourSave> Tours { get; set; } = new();
+
     public DevSkillShopSave SkillShop { get; set; }
 
     public List<DevSkillOfferSave> SkillOffers { get; set; } = new();
@@ -107,6 +110,20 @@ public sealed class DevSkillSave
     public string Id { get; set; } = string.Empty;
 
     public long AcquiredTick { get; set; }
+}
+
+/// <summary>观光点存档：只写已发现的条目，阶段 / 次数 / 最佳评分 / 最近执行月一并恢复。</summary>
+public sealed class DevTourSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public int Phase { get; set; } = 1;
+
+    public int ExecNum { get; set; }
+
+    public int BestScore { get; set; }
+
+    public int LastExecMonth { get; set; } = -1;
 }
 
 /// <summary>投资存档：只写已入股的条目，份额与结清月份按运行时恢复。</summary>

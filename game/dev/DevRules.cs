@@ -749,18 +749,102 @@ public sealed class DevRules :
 
     // —— ITourRules ——
 
-    public int TourScore(int tourHandle) => 0;
+    /// <summary>
+    /// 按当前局面评分：评分基数 + 吸引力 + 人气 + 建筑贡献 + 角色满足度贡献，
+    /// 每一项按 <see cref="TourTuning.ComponentCap"/> 截断，最后按评分上限截断。
+    /// dev 没有角色与生效组合，角色项恒 0，组合项不接；正式口径由模拟层负责。
+    /// </summary>
+    public int TourScore(int tourHandle)
+    {
+        if (!Content.Tours.Contains(tourHandle))
+        {
+            return 0;
+        }
 
-    public int TourAppeal() => 0;
+        TourDef def = Content.Tours[tourHandle];
+        TourTuning tuning = Content.Tuning.Tour;
+        int score = def.ScoreBase;
+        score += Math.Min(tuning.ComponentCap, Math.Max(0, def.Appeal));
+        score += Math.Min(tuning.ComponentCap, Math.Max(0, def.Popular));
+        score += Math.Min(
+            tuning.ComponentCap,
+            World.Count<Building>() * tuning.RebuildBuildingScore);
+        score += Math.Min(
+            tuning.ComponentCap,
+            AverageCharacterSatisfaction() / Math.Max(1, tuning.RebuildCharacterDivisor));
+        return Math.Clamp(score, 0, tuning.ScoreCap);
+    }
 
-    public bool IsTourDiscovered(int tourHandle) => false;
+    /// <summary>已发现观光点的吸引力合计；未发现的点不计入。</summary>
+    public int TourAppeal()
+    {
+        int total = 0;
+        for (int handle = 0; handle < Content.Tours.Count; handle++)
+        {
+            if (IsTourDiscovered(handle))
+            {
+                total += Math.Max(0, Content.Tours[handle].Appeal);
+            }
+        }
 
-    public bool IsTourOnCooldown(int tourHandle) => false;
+        return total;
+    }
 
-    public int FoundCount() => 0;
+    public bool IsTourDiscovered(int tourHandle) =>
+        Content.Tours.Contains(tourHandle)
+        && _owner.TourStateOf(tourHandle).Phase != TourPhase.Unfound;
 
-    public int FinishedCount() => 0;
+    /// <summary>从未执行过不冷却；冷却月数按绝对月序号比较，跨年不会回绕。</summary>
+    public bool IsTourOnCooldown(int tourHandle)
+    {
+        if (!Content.Tours.Contains(tourHandle))
+        {
+            return false;
+        }
 
+        TourDef def = Content.Tours[tourHandle];
+        TourState state = _owner.TourStateOf(tourHandle);
+        if (state.Phase == TourPhase.Unfound
+            || state.LastExecMonth < 0
+            || def.CooldownMonths <= 0)
+        {
+            return false;
+        }
+
+        long monthIndex = _owner.Calendar.MonthIndex(Tick);
+        return monthIndex < (long)state.LastExecMonth + def.CooldownMonths;
+    }
+
+    public int FoundCount()
+    {
+        int count = 0;
+        for (int handle = 0; handle < Content.Tours.Count; handle++)
+        {
+            if (IsTourDiscovered(handle))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public int FinishedCount()
+    {
+        int count = 0;
+        for (int handle = 0; handle < Content.Tours.Count; handle++)
+        {
+            if (Content.Tours.Contains(handle)
+                && _owner.TourStateOf(handle).Phase == TourPhase.Finished)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>dev 没有角色内容，平均满足度固定为 0。</summary>
     public int AverageCharacterSatisfaction() => 0;
 
     // —— IContestRules ——

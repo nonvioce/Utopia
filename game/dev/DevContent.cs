@@ -87,7 +87,7 @@ public sealed class DevContent : IContent
         Bibles = new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
         Investments = new DevContentTable<InvestmentDef>(BuildInvestments(), i => i.Id);
         Places = new DevContentTable<PlaceDef>(BuildPlaces(), p => p.Id);
-        Tours = Empty<TourDef>();
+        Tours = new DevContentTable<TourDef>(BuildTours(), t => t.Id);
         Characters = Empty<CharacterDef>();
         ChipModels = Empty<ChipModelDef>();
         ChipItems = Empty<ChipItemDef>();
@@ -537,6 +537,69 @@ public sealed class DevContent : IContent
             Effect = PlaceEffect.TourAppeal,
             EffectValue = 6,
             TermExplain = "完成研究 南瓜育种",
+        };
+    }
+
+    /// <summary>
+    /// 3 处观光点：农场巡游只需建筑数量，谷仓品鉴要求番茄库存，星光露营要求草莓。
+    /// 开局能发现前两处；草莓要买执照后才会种下，留给截图与 smoke 一行「未发现」。
+    /// 评分与掉落数值只服务联调，不代表正式口径。
+    /// </summary>
+    private static IEnumerable<TourDef> BuildTours()
+    {
+        yield return new TourDef
+        {
+            Id = "barn_tasting",
+            Name = "谷仓品鉴",
+            Num = 8,
+            ScoreBase = 120,
+            Appeal = 6,
+            Popular = 4,
+            ExecCost = 30,
+            CooldownMonths = 1,
+            MinBuildings = 3,
+            DiscoverCrop = "tomato",
+            MoneyMin = 60,
+            MoneyMax = 90,
+            RatioItem = 50,
+            DropItems = new[] { new TourDropDef(100, "fertilizer") },
+        };
+        yield return new TourDef
+        {
+            Id = "farm_walk",
+            Name = "农场巡游",
+            Num = 6,
+            ScoreBase = 100,
+            Appeal = 4,
+            Popular = 2,
+            ExecCost = 20,
+            CooldownMonths = 1,
+            MinBuildings = 3,
+            MoneyMin = 40,
+            MoneyMax = 70,
+        };
+        yield return new TourDef
+        {
+            Id = "starlight",
+            Name = "星光露营",
+            Num = 12,
+            ScoreBase = 140,
+            Appeal = 8,
+            Popular = 6,
+            ExecCost = 45,
+            CooldownMonths = 2,
+            DiscoverCrop = "strawberry",
+            MoneyMin = 80,
+            MoneyMax = 120,
+            ResearchMin = 1,
+            ResearchMax = 2,
+            RatioResearchPoint = 40,
+            RatioItem = 70,
+            DropItems = new[]
+            {
+                new TourDropDef(60, "compost"),
+                new TourDropDef(100, "grow_spray"),
+            },
         };
     }
 

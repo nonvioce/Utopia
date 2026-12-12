@@ -72,6 +72,7 @@ public sealed class DevSimulation : ISimulation
     private readonly Dictionary<int, int> _researchStateIds = new();
     private readonly Dictionary<int, int> _placeStateIds = new();
     private readonly Dictionary<int, int> _investmentStateIds = new();
+    private readonly Dictionary<int, int> _tourStateIds = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
     // 道具持有数按内容表句柄存；实体 id 同步维护，0 持有即销毁 ItemStack 实体。
@@ -213,6 +214,13 @@ public sealed class DevSimulation : ISimulation
         && _world.TryGet(new EntityId(investmentEntity), out InvestmentState investment)
             ? investment.ExecCount
             : 0;
+
+    /// <summary>观光点状态；没有状态实体时按未发现处理。</summary>
+    internal TourState TourStateOf(int tourHandle) =>
+        _tourStateIds.TryGetValue(tourHandle, out int tourEntity)
+        && _world.TryGet(new EntityId(tourEntity), out TourState tour)
+            ? tour
+            : default;
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
 
@@ -398,6 +406,12 @@ public sealed class DevSimulation : ISimulation
 
             case PurchaseInvestment investment:
                 return PurchaseInvestmentNow(investment);
+
+            case DiscoverTours:
+                return DiscoverToursNow();
+
+            case ExecuteTour tour:
+                return ExecuteTourNow(tour);
 
             case PlaceBuilding place:
                 return PlaceBuildingNow(place.BuildingId, place.X, place.Y);
@@ -653,6 +667,13 @@ public sealed class DevSimulation : ISimulation
 
             case PurchaseInvestment investment:
                 return ValidatePurchaseInvestment(investment);
+
+            case DiscoverTours:
+                // 发现没有失败码：条件不满足时只是新发现 0 处。
+                return CommandResult.Ok();
+
+            case ExecuteTour tour:
+                return ValidateExecuteTour(tour);
 
             case PlaceBuilding place:
                 return ValidatePlaceBuilding(place.BuildingId, place.X, place.Y);
@@ -1658,6 +1679,174 @@ public sealed class DevSimulation : ISimulation
         return CommandResult.Ok(-cost, new EntityId(entity), shares);
     }
 
+    /// <summary>
+    /// 发现条件：建筑总数（工地不计）、指定已建成建筑、仓库指定作物三项全部满足。
+    /// 表现层不复制这套判定，只调用 <see cref="DiscoverTours"/>。
+    /// </summary>
+    private bool TourDiscoverable(TourDef def)
+    {
+        if (def.MinBuildings > 0 && _world.Count<Building>() < def.MinBuildings)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(def.DiscoverBuilding)
+            && !TryFindBuilding(def.DiscoverBuilding, out _, out _))
+        {
+            return false;
+        }
+
+        return string.IsNullOrEmpty(def.DiscoverCrop) || StockOf(def.DiscoverCrop) > 0;
+    }
+
+    private CommandResult DiscoverToursNow()
+    {
+        int found = 0;
+        for (int handle = 0; handle < _content.Tours.Count; handle++)
+        {
+            TourState state = TourStateOf(handle);
+            if (state.Phase != TourPhase.Unfound || !TourDiscoverable(_content.Tours[handle]))
+            {
+                continue;
+            }
+
+            SetTourState(handle, new TourState
+            {
+                TourHandle = handle,
+                Phase = TourPhase.Found,
+                ExecNum = state.ExecNum,
+                BestScore = state.BestScore,
+                LastExecMonth = state.LastExecMonth,
+            });
+            Emit(new TourDiscovered(_tick, ++_seq, handle));
+            found++;
+        }
+
+        return CommandResult.Ok(amount: found);
+    }
+
+    /// <summary>观光校验：内容 → 已发现 → 冷却 → 金币，与契约失败码一一对应。</summary>
+    private CommandResult ValidateExecuteTour(ExecuteTour tour)
+    {
+        if (!_content.Tours.TryGet(tour.TourId, out TourDef def, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        TourState state = TourStateOf(handle);
+        if (state.Phase == TourPhase.Unfound)
+        {
+            return CommandResult.Fail(CommandError.TourNotFound);
+        }
+
+        if (_rules.Tours.IsTourOnCooldown(handle))
+        {
+            return CommandResult.Fail(CommandError.TourOnCooldown);
+        }
+
+        if (_gold < def.ExecCost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, def.ExecCost - _gold);
+        }
+
+        return CommandResult.Ok(-def.ExecCost);
+    }
+
+    private CommandResult ExecuteTourNow(ExecuteTour tour)
+    {
+        _content.Tours.TryGet(tour.TourId, out TourDef def, out int handle);
+        int entity = _tourStateIds.TryGetValue(handle, out int stateEntity) ? stateEntity : 0;
+        TourState state = TourStateOf(handle);
+        int score = _rules.Tours.TourScore(handle);
+
+        // 金币、研究点与道具都用同一颗确定性种子：同一局面与执行次数必得同一结果。
+        ulong rng = TourRollSeed(handle, state.ExecNum);
+        long moneyLow = Math.Max(0, def.MoneyMin);
+        long moneyHigh = Math.Max(moneyLow, def.MoneyMax);
+        long money = moneyLow + (long)(NextRandom(ref rng) % (ulong)(moneyHigh - moneyLow + 1));
+
+        int research = 0;
+        if (def.RatioResearchPoint > 0
+            && (int)(NextRandom(ref rng) % 100UL) < def.RatioResearchPoint)
+        {
+            int researchLow = Math.Max(0, def.ResearchMin);
+            int researchHigh = Math.Max(researchLow, def.ResearchMax);
+            research = researchLow
+                + (int)(NextRandom(ref rng) % (ulong)(researchHigh - researchLow + 1));
+        }
+
+        int itemHandle = -1;
+        int itemUnits = 0;
+        if (def.RatioItem > 0
+            && def.DropItems.Count > 0
+            && (int)(NextRandom(ref rng) % 100UL) < def.RatioItem)
+        {
+            int rollRange = Math.Max(1, _content.Tuning.Tour.DropRollRange);
+            int roll = (int)(NextRandom(ref rng) % (ulong)rollRange);
+            int cumulative = 0;
+            for (int i = 0; i < def.DropItems.Count; i++)
+            {
+                TourDropDef drop = def.DropItems[i];
+                cumulative += Math.Max(0, drop.ThresholdPercent);
+                if (roll < cumulative
+                    && _content.Items.TryGetHandle(drop.ItemId, out int droppedHandle))
+                {
+                    itemHandle = droppedHandle;
+                    itemUnits = 1;
+                    break;
+                }
+            }
+        }
+
+        long goldDelta = money + research - def.ExecCost;
+        int monthIndex = (int)_calendar.MonthIndex(_tick);
+        if (entity != 0)
+        {
+            _world.Set(entity, new TourState
+            {
+                TourHandle = handle,
+                Phase = TourPhase.Finished,
+                ExecNum = state.ExecNum + 1,
+                BestScore = Math.Max(state.BestScore, score),
+                LastExecMonth = monthIndex,
+            });
+        }
+
+        SetGold(_gold + goldDelta);
+        if (itemHandle >= 0)
+        {
+            SetItemUnits(itemHandle, ItemUnitsOf(itemHandle) + itemUnits);
+        }
+
+        Emit(new TourExecuted(
+            _tick,
+            ++_seq,
+            handle,
+            score,
+            goldDelta,
+            research,
+            itemHandle,
+            itemUnits));
+        return CommandResult.Ok(goldDelta, new EntityId(entity), score);
+    }
+
+    private void SetTourState(int handle, TourState state)
+    {
+        if (_tourStateIds.TryGetValue(handle, out int entity))
+        {
+            _world.Set(entity, state);
+        }
+    }
+
+    /// <summary>SplitMix64 种子：tick、句柄、已执行次数三者混合，不依赖 System.Random。</summary>
+    private ulong TourRollSeed(int handle, int execNum)
+    {
+        ulong seed = (ulong)(handle + 1) * 0x9E3779B97F4A7C15UL;
+        seed ^= (ulong)(execNum + 1) * 0xBF58476D1CE4E5B9UL;
+        seed ^= (ulong)(_tick + 1) * 0x94D049BB133111EBUL;
+        return seed == 0 ? 1UL : seed;
+    }
+
     /// <summary>自动刷新：跨过 NextRefreshTick 时重掷一次，不扣费。</summary>
     private void AdvanceSkillShop()
     {
@@ -2104,6 +2293,24 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        for (int handle = 0; handle < _content.Tours.Count; handle++)
+        {
+            TourState state = TourStateOf(handle);
+            if (state.Phase == TourPhase.Unfound)
+            {
+                continue;
+            }
+
+            body.Tours.Add(new DevTourSave
+            {
+                Id = _content.Tours[handle].Id,
+                Phase = (int)state.Phase,
+                ExecNum = state.ExecNum,
+                BestScore = state.BestScore,
+                LastExecMonth = state.LastExecMonth,
+            });
+        }
+
         SkillShopState shop = ShopStateTyped;
         body.SkillShop = new DevSkillShopSave
         {
@@ -2292,6 +2499,26 @@ public sealed class DevSimulation : ISimulation
                 Invested = true,
                 ExecCount = save.Shares,
                 LastPaidMonth = save.LastPaidMonth,
+            });
+        }
+
+        foreach (DevTourSave save in body.Tours ?? new List<DevTourSave>())
+        {
+            if (!_content.Tours.TryGetHandle(save.Id, out int tourHandle)
+                || !_tourStateIds.TryGetValue(tourHandle, out int tourEntity))
+            {
+                continue;
+            }
+
+            _world.Set(tourEntity, new TourState
+            {
+                TourHandle = tourHandle,
+                Phase = save.Phase == (int)TourPhase.Finished
+                    ? TourPhase.Finished
+                    : TourPhase.Found,
+                ExecNum = Math.Max(0, save.ExecNum),
+                BestScore = Math.Max(0, save.BestScore),
+                LastExecMonth = save.LastExecMonth,
             });
         }
 
@@ -2824,6 +3051,30 @@ public sealed class DevSimulation : ISimulation
             }
         }
 
+        foreach (DevTourSave tour in body.Tours ?? new List<DevTourSave>())
+        {
+            if (!_content.Tours.TryGetHandle(tour.Id, out _))
+            {
+                message = "存档观光点 " + tour.Id + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if ((tour.Phase != (int)TourPhase.Found && tour.Phase != (int)TourPhase.Finished)
+                || tour.ExecNum < 0
+                || tour.BestScore < 0
+                || tour.LastExecMonth < -1)
+            {
+                message = "存档观光点 " + tour.Id + " 的阶段或计数不合法。";
+                return SaveError.Malformed;
+            }
+
+            if (tour.Phase == (int)TourPhase.Finished && tour.ExecNum <= 0)
+            {
+                message = "存档观光点 " + tour.Id + " 已完成但执行次数为 0。";
+                return SaveError.Malformed;
+            }
+        }
+
         for (int i = 0; i < body.Tiles.Count; i++)
         {
             if (body.Tiles[i].Kind is < 0 or > 3)
@@ -3211,6 +3462,7 @@ public sealed class DevSimulation : ISimulation
         _researchStateIds.Clear();
         _placeStateIds.Clear();
         _investmentStateIds.Clear();
+        _tourStateIds.Clear();
         for (int handle = 0; handle < _content.Licenses.Count; handle++)
         {
             int entity = _world.Create();
@@ -3255,6 +3507,20 @@ public sealed class DevSimulation : ISimulation
                 LastPaidMonth = -1,
             });
             _investmentStateIds[handle] = entity;
+        }
+
+        for (int handle = 0; handle < _content.Tours.Count; handle++)
+        {
+            int entity = _world.Create();
+            _world.Add(entity, new TourState
+            {
+                TourHandle = handle,
+                Phase = TourPhase.Unfound,
+                ExecNum = 0,
+                BestScore = 0,
+                LastExecMonth = -1,
+            });
+            _tourStateIds[handle] = entity;
         }
     }
 
