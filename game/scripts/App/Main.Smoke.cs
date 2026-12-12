@@ -2992,6 +2992,167 @@ public partial class Main
             && vehicleInvalidOk
             && gatherSaveOk;
 
+        // —— 执照 / 研究（第 29 批）——
+        // 先补金币，避免前面的长链路把余额花光导致购买断言依赖运行顺序。
+        live.Execute(new GrantGold(5000));
+        int licenseRows = _hud.LicenseRowCount;
+        int researchRows = _hud.ResearchRowCount;
+        _hud.OpenGrowth();
+        bool growthPanelOk = _hud.GrowthPanelOpen
+            && licenseRows == live.Content.Licenses.Count
+            && researchRows == live.Content.Research.Count
+            && licenseRows == 3
+            && researchRows == 4;
+        live.Content.Crops.TryGet("strawberry", out CropDef? strawberryDef, out int strawberryHandle);
+        live.Content.Licenses.TryGet(
+            "strawberry_license",
+            out LicenseDef? strawberryLicense,
+            out int strawberryLicenseHandle);
+        bool growthTextOk = strawberryDef is not null
+            && strawberryLicense is not null
+            && _hud.LicenseRowText("strawberry_license").Contains(
+                strawberryLicense.Name,
+                StringComparison.Ordinal)
+            && _hud.LicenseRowText("strawberry_license").Contains(
+                "覆盖作物 " + strawberryDef.Name,
+                StringComparison.Ordinal)
+            && _hud.LicenseRowText("strawberry_license").Contains(
+                strawberryLicense.Cost + " 金",
+                StringComparison.Ordinal);
+
+        int licensePlot = FindEmptyPlotValue(live);
+        CommandResult strawberryLocked = licensePlot != 0
+            ? live.Validate(new PlantCrop(new EntityId(licensePlot), "strawberry"))
+            : CommandResult.Fail(CommandError.NotAPlot);
+        bool licenseLockedOk = strawberryDef is not null
+            && strawberryLicense is not null
+            && strawberryHandle >= 0
+            && licensePlot != 0
+            && strawberryLocked.Error == CommandError.CropLocked
+            && _hud.LicenseBuyEnabled("strawberry_license");
+
+        long licenseGoldBefore = GoldOf(live);
+        int licenseEvents = 0;
+        int licenseEventHandle = -1;
+        void OnLicensePurchased(int licenseHandle)
+        {
+            if (licenseHandle == strawberryLicenseHandle)
+            {
+                licenseEvents++;
+                licenseEventHandle = licenseHandle;
+            }
+        }
+
+        _simHost.LicensePurchased += OnLicensePurchased;
+        _hud.PressLicenseBuy("strawberry_license");
+        _simHost.LicensePurchased -= OnLicensePurchased;
+        long licenseGoldAfterBuy = GoldOf(live);
+        bool licenseUnlocked = strawberryLicense is not null
+            && live.Rules.Unlocks.IsLicenseUnlocked(strawberryLicenseHandle);
+        CommandResult strawberryPlantAfter = licensePlot != 0 && licenseUnlocked
+            ? live.Validate(new PlantCrop(new EntityId(licensePlot), "strawberry"))
+            : CommandResult.Fail(CommandError.CropLocked);
+        bool strawberryPlanted = licensePlot != 0
+            && strawberryPlantAfter.IsSuccess
+            && live.Execute(new PlantCrop(new EntityId(licensePlot), "strawberry")).IsSuccess;
+        bool licenseBuyOk = strawberryLicense is not null
+            && licenseEvents == 1
+            && licenseEventHandle == strawberryLicenseHandle
+            && licenseGoldBefore - licenseGoldAfterBuy == strawberryLicense.Cost
+            && licenseUnlocked
+            && strawberryPlanted
+            && !_hud.LicenseBuyEnabled("strawberry_license")
+            && _hud.LicenseRowText("strawberry_license").Contains(
+                "已解锁",
+                StringComparison.Ordinal);
+
+        CommandResult researchPrerequisiteBlocked =
+            live.Validate(new PurchaseResearch("carrot_breed"));
+        bool researchPrerequisiteOk = researchPrerequisiteBlocked.Error
+                == CommandError.PrerequisiteNotMet
+            && !_hud.ResearchBuyEnabled("carrot_breed")
+            && _hud.ResearchRowText("carrot_breed").Contains(
+                "前置 土壤学 未满足",
+                StringComparison.Ordinal)
+            && _hud.ResearchBuyEnabled("soil_study");
+
+        long researchGoldBefore = GoldOf(live);
+        int soilEvents = 0;
+        void OnSoilPurchased(int researchHandle)
+        {
+            if (live.Content.Research.TryGet("soil_study", out _, out int soilStudyHandle)
+                && researchHandle == soilStudyHandle)
+            {
+                soilEvents++;
+            }
+        }
+
+        _simHost.ResearchPurchased += OnSoilPurchased;
+        _hud.PressResearchBuy("soil_study");
+        _simHost.ResearchPurchased -= OnSoilPurchased;
+        live.Content.Research.TryGet("soil_study", out ResearchDef? soilDefinition, out int soilHandle);
+        bool soilUnlocked = live.Rules.Unlocks.IsResearchUnlocked(soilHandle);
+        int carrotResearchEvents = 0;
+        void OnCarrotResearchPurchased(int researchHandle)
+        {
+            if (live.Content.Research.TryGet("carrot_breed", out _, out int carrotHandle)
+                && researchHandle == carrotHandle)
+            {
+                carrotResearchEvents++;
+            }
+        }
+
+        _simHost.ResearchPurchased += OnCarrotResearchPurchased;
+        _hud.PressResearchBuy("carrot_breed");
+        _simHost.ResearchPurchased -= OnCarrotResearchPurchased;
+        live.Content.Research.TryGet(
+            "carrot_breed",
+            out ResearchDef? carrotDefinition,
+            out int carrotResearchHandle);
+        long researchGoldAfterBuy = GoldOf(live);
+        bool carrotUnlocked = live.Rules.Unlocks.IsResearchUnlocked(carrotResearchHandle);
+        bool researchBuyOk = soilDefinition is not null
+            && carrotDefinition is not null
+            && soilEvents == 1
+            && soilUnlocked
+            && carrotResearchEvents == 1
+            && carrotUnlocked
+            && _hud.ResearchRowText("soil_study").Contains("已完成", StringComparison.Ordinal)
+            && _hud.ResearchRowText("carrot_breed").Contains("已完成", StringComparison.Ordinal);
+
+        bool growthSaveOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            SimulationLoadResult growthLoaded = _factory.Load(
+                _content,
+                live.Save(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (growthLoaded.IsSuccess && growthLoaded.Simulation is not null)
+            {
+                growthSaveOk = growthLoaded.Simulation.Content.Licenses.TryGetHandle(
+                        "strawberry_license",
+                        out int loadedLicense)
+                    && growthLoaded.Simulation.Rules.Unlocks.IsLicenseUnlocked(loadedLicense)
+                    && growthLoaded.Simulation.Content.Research.TryGetHandle(
+                        "soil_study",
+                        out int loadedSoil)
+                    && growthLoaded.Simulation.Rules.Unlocks.IsResearchUnlocked(loadedSoil)
+                    && growthLoaded.Simulation.Content.Research.TryGetHandle(
+                        "carrot_breed",
+                        out int loadedCarrot)
+                    && growthLoaded.Simulation.Rules.Unlocks.IsResearchUnlocked(loadedCarrot);
+            }
+        }
+
+        _hud.CloseGrowth();
+        bool growthAllOk = growthPanelOk
+            && growthTextOk
+            && licenseLockedOk
+            && licenseBuyOk
+            && researchPrerequisiteOk
+            && researchBuyOk
+            && growthSaveOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -3077,7 +3238,8 @@ public partial class Main
             && plotOpsAllOk
             && craftAllOk
             && gatherAllOk
-            && vehicleAllOk;
+            && vehicleAllOk
+            && growthAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -3364,6 +3526,24 @@ public partial class Main
             + " ok=" + vehicleUpgradeOk + " invalidOk=" + vehicleInvalidOk + "\n"
             + "gatherVehicleSave: saveOk=" + gatherSaveOk
             + " allOk=" + (gatherAllOk && vehicleAllOk) + "\n"
+            + "growth: licenseRows=" + licenseRows + "/" + live.Content.Licenses.Count
+            + " researchRows=" + researchRows + "/" + live.Content.Research.Count
+            + " panelOk=" + growthPanelOk + " textOk=" + growthTextOk + "\n"
+            + "license: id=strawberry_license cost="
+            + (strawberryLicense is not null ? strawberryLicense.Cost : -1)
+            + " locked=" + strawberryLocked.Error
+            + " events=" + licenseEvents
+            + " gold=" + licenseGoldBefore + "->" + licenseGoldAfterBuy
+            + " unlocked=" + licenseUnlocked + " planted=" + strawberryPlanted
+            + " lockedOk=" + licenseLockedOk + " buyOk=" + licenseBuyOk + "\n"
+            + "research: prereq=" + researchPrerequisiteBlocked.Error
+            + " prereqOk=" + researchPrerequisiteOk
+            + " soilEvents=" + soilEvents + " carrotEvents=" + carrotResearchEvents
+            + " gold=" + researchGoldBefore + "->" + researchGoldAfterBuy
+            + " soil=" + soilUnlocked + " carrot=" + carrotUnlocked
+            + " buyOk=" + researchBuyOk + "\n"
+            + "growthSave: saveOk=" + growthSaveOk
+            + " allOk=" + growthAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

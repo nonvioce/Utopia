@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -320,6 +320,27 @@ public partial class Main
                 }
 
                 _hud.RefreshVehicles();
+                return;
+
+            case "license":
+                // 成长-执照：买下草莓执照，面板里同时能看到已解锁行与另外两张默认执照。
+                AdvanceToDaytime(sim);
+                _hud.OpenGrowth();
+                if (_hud.LicenseBuyEnabled("strawberry_license"))
+                {
+                    _hud.PressLicenseBuy("strawberry_license");
+                }
+
+                _hud.RefreshGrowth();
+                return;
+
+            case "research":
+                // 成长-研究：不购买，滚到研究树；截图里同时有可研究的土壤学与
+                // 因前置未满足而禁用的胡萝卜育种。
+                AdvanceToDaytime(sim);
+                _hud.OpenGrowth();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                _hud.ScrollGrowthToResearch();
                 return;
 
             case "craft":
@@ -1046,11 +1067,12 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板 10 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
+        // 系统面板 11 个按钮改成 2 列网格后，所有按钮矩形都必须仍在面板内，不能被挤出去。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
-            "GatherButton", "VehicleButton", "SaveButton", "LoadButton", "CloseButton",
+            "GatherButton", "VehicleButton", "GrowthButton", "SaveButton", "LoadButton",
+            "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
@@ -1802,7 +1824,55 @@ public partial class Main
             && vehicleRowsSeen == _hud.VehicleRowCount
             && _hud.VehicleRowCount == sim.Content.Vehicles.Count;
         _hud.CloseVehicles();
-        if (!gatherPanelOk || !vehiclePanelOk)
+
+        // 成长面板：执照 + 研究树都放在滚动区里；行数必须等于内容表，
+        // 行内按钮横向与纵向都不出面板，研究区有真实前置链。
+        _hud.OpenGrowth();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control growthPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/GrowthPanel");
+        Control growthLicenseList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows/LicenseList");
+        Control growthResearchList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows/ResearchList");
+        Rect2 growthRect = growthPanel.GetGlobalRect();
+        int growthButtonsSeen = 0;
+        bool growthRowsInside = growthPanel.Visible
+            && growthRect.Size.Y > 0f
+            && growthRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && growthRect.Position.X >= -0.5f
+            && growthRect.End.X <= viewport.X + 0.5f;
+        foreach (Control growthList in new[] { growthLicenseList, growthResearchList })
+        {
+            foreach (Node rowNode in growthList.GetChildren())
+            {
+                foreach (Node child in rowNode.GetChildren())
+                {
+                    if (child is not Button growthButton)
+                    {
+                        continue;
+                    }
+
+                    growthButtonsSeen++;
+                    Rect2 buttonRect = growthButton.GetGlobalRect();
+                    // 纵向超出面板的是滚动区里的后续行，只校验横向；
+                    // 按钮不能跑到面板上沿之外。
+                    growthRowsInside &= buttonRect.Size.X > 0f
+                        && buttonRect.Size.Y > 0f
+                        && buttonRect.Position.X >= growthRect.Position.X - 0.5f
+                        && buttonRect.End.X <= growthRect.End.X + 0.5f
+                        && buttonRect.Position.Y >= growthRect.Position.Y - 0.5f;
+                }
+            }
+        }
+
+        bool growthPanelOk = growthRowsInside
+            && _hud.LicenseRowCount == sim.Content.Licenses.Count
+            && _hud.ResearchRowCount == sim.Content.Research.Count
+            && growthButtonsSeen == _hud.LicenseRowCount + _hud.ResearchRowCount
+            && _hud.LicenseRowText("strawberry_license").Contains("草莓", StringComparison.Ordinal)
+            && _hud.ResearchRowText("carrot_breed").Contains("前置", StringComparison.Ordinal);
+        _hud.CloseGrowth();
+        if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk)
         {
             ok = false;
         }
@@ -1881,7 +1951,8 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
-            || !buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk || !plotOpsFits)
+            || !buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
+            || !growthPanelOk || !plotOpsFits)
         {
             ok = false;
         }
@@ -2000,6 +2071,13 @@ public partial class Main
             + " worker_rows=" + workerRowsSeen + "/" + sim.Rules.Workers.WorkerCount()
             + " worker_buttons_inside=" + workerButtonsInside
             + " worker_ok=" + workerPanelOk
+            + " growth_fits=" + growthRowsInside
+            + " growth_rect=" + growthRect.Position.X.ToString("0.0") + ","
+            + growthRect.Position.Y.ToString("0.0") + " "
+            + growthRect.Size.X.ToString("0.0") + "x" + growthRect.Size.Y.ToString("0.0")
+            + " growth_bottom=" + growthRect.End.Y.ToString("0.0")
+            + " growth_buttons=" + growthButtonsSeen
+            + " growth_ok=" + growthPanelOk
             + " plot_ops_fits=" + plotOpsFits
             + " plot_ops_rect=" + plotOpsRect.Position.X.ToString("0.0") + ","
             + plotOpsRect.Position.Y.ToString("0.0") + " "
@@ -2033,6 +2111,7 @@ public partial class Main
         sample.Append("商店购买已养价入");
         sample.Append("委托接单交付已完成已过期缺货待接单进度剩月农场早餐丰收集市奖励期限");
         sample.Append("技能稀有传说普通已售刷新下次自动天买到获得货架勤快之手好收成绿拇指市场嗅觉省种能手黄金季节");
+        sample.Append("成长执照研究树已解锁已完成覆盖作物建筑配方前置未满足已满足购买研究全局售价改良品种提高草莓栽培土壤学胡萝卜育种南瓜育种草莓执照商店执照加工执照");
         sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");
         sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
@@ -2062,6 +2141,18 @@ public partial class Main
         {
             sample.Append(sim.Content.Skills[i].Name);
             sample.Append(sim.Content.Skills[i].Description);
+        }
+
+        for (int i = 0; i < sim.Content.Licenses.Count; i++)
+        {
+            sample.Append(sim.Content.Licenses[i].Name);
+            sample.Append(sim.Content.Licenses[i].Description);
+        }
+
+        for (int i = 0; i < sim.Content.Research.Count; i++)
+        {
+            sample.Append(sim.Content.Research[i].Name);
+            sample.Append(sim.Content.Research[i].Description);
         }
 
         return sample.ToString();
