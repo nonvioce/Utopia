@@ -115,7 +115,10 @@ public sealed class DevRules :
 
     public bool CanPlant(EntityId plot, int cropHandle)
     {
-        if (!World.TryGet(plot, out Soil _) || World.Has<Crop>(plot) || !Content.Crops.Contains(cropHandle))
+        if (!World.TryGet(plot, out Soil soil)
+            || soil.Fallowed
+            || World.Has<Crop>(plot)
+            || !Content.Crops.Contains(cropHandle))
         {
             return false;
         }

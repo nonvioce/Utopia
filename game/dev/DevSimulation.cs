@@ -292,6 +292,18 @@ public sealed class DevSimulation : ISimulation
             case HarvestPlot harvest:
                 return Harvest(harvest);
 
+            case TillPlot till:
+                return Till(till);
+
+            case FallowPlot fallow:
+                return Fallow(fallow);
+
+            case SetPlotPlan plan:
+                return SetPlan(plan);
+
+            case SetPreferredWorker preferred:
+                return SetPreferredWorker(preferred);
+
             case SellCrop sell:
                 return Sell(sell);
 
@@ -422,9 +434,14 @@ public sealed class DevSimulation : ISimulation
                 }
 
                 EntityId plot = plant.Plot;
-                if (!_world.TryGet(plot, out Soil _))
+                if (!_world.TryGet(plot, out Soil plantSoil))
                 {
                     return CommandResult.Fail(CommandError.NotAPlot, entity: plot);
+                }
+
+                if (plantSoil.Fallowed)
+                {
+                    return CommandResult.Fail(CommandError.PlotFallowed, entity: plot);
                 }
 
                 if (_world.Has<Crop>(plot))
@@ -480,6 +497,18 @@ public sealed class DevSimulation : ISimulation
                 }
 
                 return CommandResult.Ok(entity: harvest.Plot, amount: _content.Crops[crop.CropHandle].YieldUnits);
+
+            case TillPlot till:
+                return ValidateTill(till);
+
+            case FallowPlot fallow:
+                return ValidateFallow(fallow);
+
+            case SetPlotPlan plan:
+                return ValidateSetPlan(plan);
+
+            case SetPreferredWorker preferred:
+                return ValidateSetPreferredWorker(preferred);
 
             case SellCrop sell:
                 if (!_content.Crops.TryGet(sell.CropId, out CropDef sellDef, out _))
@@ -1441,6 +1470,24 @@ public sealed class DevSimulation : ISimulation
                 TilledTick = soil.TilledTick,
             };
 
+            if (_world.TryGet(entity, out PlotPlan plan))
+            {
+                if (plan.Enabled && plan.CropHandle >= 0 && _content.Crops.Contains(plan.CropHandle))
+                {
+                    plot.PlanCropId = _content.Crops[plan.CropHandle].Id;
+                    plot.PlanEnabled = true;
+                }
+
+                for (int i = 0; i < _workers.Count; i++)
+                {
+                    if (_workers[i].Entity == plan.PreferredWorker)
+                    {
+                        plot.PreferredWorkerIndex = i;
+                        break;
+                    }
+                }
+            }
+
             if (_world.TryGet(entity, out Crop crop))
             {
                 plot.Crop = new DevCropSave
@@ -1937,6 +1984,23 @@ public sealed class DevSimulation : ISimulation
                 TilledTick = plot.TilledTick,
             });
 
+            int planCrop = -1;
+            if (plot.PlanEnabled)
+            {
+                _content.Crops.TryGetHandle(plot.PlanCropId, out planCrop);
+            }
+
+            bool planValid = plot.PlanEnabled && planCrop >= 0;
+            if (planValid || plot.PreferredWorkerIndex >= 0)
+            {
+                _world.Set(plotId, new PlotPlan
+                {
+                    CropHandle = planValid ? planCrop : -1,
+                    Enabled = planValid,
+                    PreferredWorker = EntityId.None,
+                });
+            }
+
             if (plot.Crop is null)
             {
                 continue;
@@ -2079,6 +2143,30 @@ public sealed class DevSimulation : ISimulation
             _workers.Add(agent);
         }
 
+        // 地块的指定工人按 Workers 列表下标存档；工人实体在本次读档里重建，这里再回填。
+        for (int i = 0; i < body.Plots.Count; i++)
+        {
+            DevPlotSave savedPlot = body.Plots[i];
+            if (savedPlot.PreferredWorkerIndex < 0 || savedPlot.PreferredWorkerIndex >= _workers.Count)
+            {
+                continue;
+            }
+
+            if (!_plotIdByCell.TryGetValue((savedPlot.X, savedPlot.Y), out int plotId))
+            {
+                continue;
+            }
+
+            var plotEntity = new EntityId(plotId);
+            if (!_world.TryGet(plotEntity, out PlotPlan plan))
+            {
+                plan = default;
+            }
+
+            plan.PreferredWorker = _workers[savedPlot.PreferredWorkerIndex].Entity;
+            _world.Set(plotEntity, plan);
+        }
+
         foreach (DevVisitorSave visitor in body.Visitors)
         {
             int goodsHandle = -1;
@@ -2174,6 +2262,18 @@ public sealed class DevSimulation : ISimulation
             {
                 message = "存档作物 " + plot.Crop.CropId + " 不在当前内容表里。";
                 return SaveError.IncompatibleContent;
+            }
+
+            if (plot.PlanEnabled && !_content.Crops.TryGetHandle(plot.PlanCropId, out _))
+            {
+                message = "存档种植计划作物 " + plot.PlanCropId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+
+            if (plot.PreferredWorkerIndex < -1 || plot.PreferredWorkerIndex >= body.Workers.Count)
+            {
+                message = "存档指定工人下标越界。";
+                return SaveError.Malformed;
             }
         }
 
@@ -2996,13 +3096,15 @@ public sealed class DevSimulation : ISimulation
             {
                 if (agent.TicksInPhase >= 60)
                 {
+                    WorkKind finished = worker.Task == WorkKind.None ? WorkKind.Grow : worker.Task;
                     agent.Phase = "move";
                     agent.TicksInPhase = 0;
                     worker.Activity = WorkerActivity.Moving;
                     worker.Task = WorkKind.None;
+                    EntityId finishedPlot = worker.Plot;
                     worker.Plot = EntityId.None;
                     _world.Set(agent.Entity, worker);
-                    Emit(new WorkerTaskCompleted(_tick, ++_seq, agent.Entity, _plotIds.Count > 0 ? new EntityId(_plotIds[i % _plotIds.Count]) : EntityId.None, WorkKind.Grow));
+                    Emit(new WorkerTaskCompleted(_tick, ++_seq, agent.Entity, finishedPlot, finished));
                 }
 
                 continue;
@@ -3016,6 +3118,12 @@ public sealed class DevSimulation : ISimulation
                 worker.Activity = WorkerActivity.Resting;
                 _world.Set(agent.Entity, worker);
                 Emit(new WorkerAteLunch(_tick, ++_seq, agent.Entity, 0, 20, 1, 1, 5));
+                continue;
+            }
+
+            // 种植计划：工人找活时优先执行启用的计划；指定了 PreferredWorker 的地块只由该工人播种。
+            if (TrySowPlannedPlot(agent, worker))
+            {
                 continue;
             }
 
@@ -3045,6 +3153,70 @@ public sealed class DevSimulation : ISimulation
                 Emit(new WorkerTaskStarted(_tick, ++_seq, agent.Entity, worker.Plot, WorkKind.Grow));
             }
         }
+    }
+
+    /// <summary>
+    /// dev 工人按种植计划播种：只挑「计划启用、空地、未撂荒、指定工人匹配、季节允许、金币够」的地块。
+    /// 是否可种仍走 <see cref="Rules.ICropRules.CanPlant"/>，种下后按作物表扣种子费并发 CropPlanted(ByWorker)。
+    /// </summary>
+    private bool TrySowPlannedPlot(WorkerAgent agent, Worker worker)
+    {
+        for (int i = 0; i < _plotIds.Count; i++)
+        {
+            var plot = new EntityId(_plotIds[i]);
+            if (!_world.TryGet(plot, out PlotPlan plan)
+                || !plan.Enabled
+                || plan.CropHandle < 0
+                || !_content.Crops.Contains(plan.CropHandle))
+            {
+                continue;
+            }
+
+            if (!plan.PreferredWorker.IsNone && plan.PreferredWorker != agent.Entity)
+            {
+                continue;
+            }
+
+            if (!_rules.Crops.CanPlant(plot, plan.CropHandle))
+            {
+                continue;
+            }
+
+            CropDef def = _content.Crops[plan.CropHandle];
+            if (_gold < def.SeedCost)
+            {
+                continue;
+            }
+
+            SetGold(_gold - def.SeedCost);
+            _world.Add(plot, new Crop
+            {
+                CropHandle = plan.CropHandle,
+                PlantedTick = _tick,
+                Stage = 0,
+                StageProgress = 0,
+                Mature = false,
+                Harvests = 0,
+                Water = _content.Constants.InitialWater,
+                WateredFromTick = _tick,
+                WateredUntilTick = _tick + _content.Constants.WaterWindowTicks,
+                BonusPrice = 0,
+                BonusQuantity = 0,
+            });
+            Emit(new CropPlanted(_tick, ++_seq, plot, plan.CropHandle, true));
+            AppendLog(LogTrigger.CropPlanted, 1);
+
+            worker.Activity = WorkerActivity.Working;
+            worker.Plot = plot;
+            worker.Task = WorkKind.Sow;
+            _world.Set(agent.Entity, worker);
+            agent.Phase = "working";
+            agent.TicksInPhase = 0;
+            Emit(new WorkerTaskStarted(_tick, ++_seq, agent.Entity, plot, WorkKind.Sow));
+            return true;
+        }
+
+        return false;
     }
 
     private void AdvanceVisitors()
@@ -3654,6 +3826,135 @@ public sealed class DevSimulation : ISimulation
         Emit(new EventLogAppended(_tick, ++_seq, handle, value));
     }
 
+    private CommandResult ValidateTill(TillPlot till)
+    {
+        if (!_world.TryGet(till.Plot, out Soil soil))
+        {
+            return CommandResult.Fail(CommandError.NotAPlot, entity: till.Plot);
+        }
+
+        if (!soil.Fallowed)
+        {
+            return CommandResult.Fail(CommandError.PlotNotFallowed, entity: till.Plot);
+        }
+
+        long cost = _content.Constants.TillCost;
+        return _gold < cost
+            ? CommandResult.Fail(CommandError.InsufficientGold, cost - _gold, entity: till.Plot)
+            : CommandResult.Ok(-cost, till.Plot);
+    }
+
+    private CommandResult Till(TillPlot till)
+    {
+        _world.TryGet(till.Plot, out Soil soil);
+        long cost = _content.Constants.TillCost;
+        soil.Fallowed = false;
+        soil.TilledTick = _tick;
+        _world.Set(till.Plot, soil);
+        SetGold(_gold - cost);
+        Emit(new PlotTilled(_tick, ++_seq, till.Plot));
+        return CommandResult.Ok(-cost, till.Plot);
+    }
+
+    private CommandResult ValidateFallow(FallowPlot fallow)
+    {
+        if (!_world.TryGet(fallow.Plot, out Soil soil))
+        {
+            return CommandResult.Fail(CommandError.NotAPlot, entity: fallow.Plot);
+        }
+
+        if (soil.Fallowed)
+        {
+            return CommandResult.Fail(CommandError.PlotFallowed, entity: fallow.Plot);
+        }
+
+        if (_world.Has<Crop>(fallow.Plot))
+        {
+            return CommandResult.Fail(CommandError.PlotOccupied, entity: fallow.Plot);
+        }
+
+        if (_world.TryGet(fallow.Plot, out FieldWork work) && !work.Worker.IsNone)
+        {
+            return CommandResult.Fail(CommandError.PlotClaimed, entity: fallow.Plot);
+        }
+
+        return CommandResult.Ok(entity: fallow.Plot);
+    }
+
+    private CommandResult Fallow(FallowPlot fallow)
+    {
+        _world.TryGet(fallow.Plot, out Soil soil);
+        soil.Fallowed = true;
+        _world.Set(fallow.Plot, soil);
+        Emit(new PlotFallowed(_tick, ++_seq, fallow.Plot));
+        return CommandResult.Ok(entity: fallow.Plot);
+    }
+
+    private CommandResult ValidateSetPlan(SetPlotPlan plan)
+    {
+        if (!_world.TryGet(plan.Plot, out Soil _))
+        {
+            return CommandResult.Fail(CommandError.NotAPlot, entity: plan.Plot);
+        }
+
+        if (plan.Enabled && !_content.Crops.TryGet(plan.CropId, out _, out _))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent, entity: plan.Plot);
+        }
+
+        return CommandResult.Ok(entity: plan.Plot);
+    }
+
+    private CommandResult SetPlan(SetPlotPlan command)
+    {
+        if (!_world.TryGet(command.Plot, out PlotPlan plan))
+        {
+            plan = default;
+        }
+
+        if (command.Enabled)
+        {
+            _content.Crops.TryGet(command.CropId, out _, out int handle);
+            plan.CropHandle = handle;
+            plan.Enabled = true;
+        }
+        else
+        {
+            plan.CropHandle = -1;
+            plan.Enabled = false;
+        }
+
+        _world.Set(command.Plot, plan);
+        return CommandResult.Ok(entity: command.Plot);
+    }
+
+    private CommandResult ValidateSetPreferredWorker(SetPreferredWorker preferred)
+    {
+        if (!_world.TryGet(preferred.Plot, out Soil _))
+        {
+            return CommandResult.Fail(CommandError.NotAPlot, entity: preferred.Plot);
+        }
+
+        if (!preferred.Worker.IsNone && !_world.Has<Worker>(preferred.Worker))
+        {
+            return CommandResult.Fail(CommandError.NotAWorker, entity: preferred.Worker);
+        }
+
+        return CommandResult.Ok(entity: preferred.Plot);
+    }
+
+    private CommandResult SetPreferredWorker(SetPreferredWorker command)
+    {
+        if (!_world.TryGet(command.Plot, out PlotPlan plan))
+        {
+            plan = default;
+        }
+
+        plan.PreferredWorker = command.Worker;
+        _world.Set(command.Plot, plan);
+        return CommandResult.Ok(entity: command.Plot);
+    }
+
     private CommandResult Harvest(HarvestPlot harvest)
     {
         _world.TryGet(harvest.Plot, out Crop crop);
@@ -3796,6 +4097,17 @@ public sealed class DevSimulation : ISimulation
             if (_workers[i].Entity == fire.Worker)
             {
                 _workers.RemoveAt(i);
+            }
+        }
+
+        // 工人离职后清掉地块上的指定工人引用，避免 UI 长期显示一个不存在的 id。
+        for (int i = 0; i < _plotIds.Count; i++)
+        {
+            var plot = new EntityId(_plotIds[i]);
+            if (_world.TryGet(plot, out PlotPlan plan) && plan.PreferredWorker == fire.Worker)
+            {
+                plan.PreferredWorker = EntityId.None;
+                _world.Set(plot, plan);
             }
         }
 

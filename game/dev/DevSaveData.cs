@@ -185,6 +185,15 @@ public sealed class DevPlotSave
 
     public long TilledTick { get; set; }
 
+    /// <summary>种植计划作物 id；未启用计划时为空。</summary>
+    public string PlanCropId { get; set; } = string.Empty;
+
+    /// <summary>种植计划是否启用。</summary>
+    public bool PlanEnabled { get; set; }
+
+    /// <summary>指定工人在存档 Workers 列表里的下标；-1 表示不限定。</summary>
+    public int PreferredWorkerIndex { get; set; } = -1;
+
     public DevCropSave Crop { get; set; }
 }
 
