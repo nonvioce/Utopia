@@ -1011,6 +1011,20 @@ public partial class Hud : Control
 
     public int SelectedWarehouseStock() => _warehouse.SelectedStock();
 
+    public int SelectedWarehouseQuantity => _warehouse.SelectedQuantity;
+
+    public string WarehouseQuantityText => _warehouse.QuantityText;
+
+    public void SetWarehouseQuantity(int units) => _warehouse.SetQuantity(units);
+
+    public void PressWarehouseSell() => _warehouse.PressSell();
+
+    public void PressWarehouseQuantityOne() => _warehouse.PressQuantityOne();
+
+    public void PressWarehouseQuantityTen() => _warehouse.PressQuantityTen();
+
+    public void PressWarehouseQuantityAll() => _warehouse.PressQuantityAll();
+
     public void OpenWeatherDetail() => _weatherPanel.Open();
 
     public void CloseWeatherDetail() => _weatherPanel.Close();

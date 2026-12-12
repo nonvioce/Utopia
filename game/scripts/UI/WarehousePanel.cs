@@ -17,22 +17,37 @@ public partial class WarehousePanel : VBoxContainer
 
     private readonly Dictionary<string, Button> _buttons = new();
     private Label _title = null!;
-    private Button _sellOne = null!;
-    private Button _sellAll = null!;
+    private Label _quantityValue = null!;
+    private Button _qtyOne = null!;
+    private Button _qtyTen = null!;
+    private Button _qtyAll = null!;
+    private Button _sell = null!;
+    private HSlider _slider = null!;
     private GridContainer _grid = null!;
     private SimHost? _host;
     private string _cropId = string.Empty;
 
     public string SelectedCropId => _cropId;
 
+    public int SelectedQuantity => (int)_slider.Value;
+
+    public string QuantityText => _quantityValue.Text;
+
     public override void _Ready()
     {
         _title = GetNode<Label>("WarehouseHeader/WarehouseTitle");
-        _sellOne = GetNode<Button>("WarehouseHeader/SellOneButton");
-        _sellAll = GetNode<Button>("WarehouseHeader/SellAllButton");
+        _quantityValue = GetNode<Label>("WarehouseHeader/QuantityValue");
+        _qtyOne = GetNode<Button>("WarehouseHeader/QtyOneButton");
+        _qtyTen = GetNode<Button>("WarehouseHeader/QtyTenButton");
+        _qtyAll = GetNode<Button>("WarehouseHeader/QtyAllButton");
+        _slider = GetNode<HSlider>("WarehouseHeader/QuantitySlider");
+        _sell = GetNode<Button>("WarehouseHeader/SellButton");
         _grid = GetNode<GridContainer>("WarehouseScroll/WarehouseGrid");
-        _sellOne.Pressed += () => SellSelected(1);
-        _sellAll.Pressed += () => SellSelected(SelectedStock());
+        _qtyOne.Pressed += () => SetQuantity(1);
+        _qtyTen.Pressed += () => SetQuantity(10);
+        _qtyAll.Pressed += () => SetQuantity(SelectedStock());
+        _slider.ValueChanged += _ => OnQuantityChanged();
+        _sell.Pressed += SellChosen;
     }
 
     public void Bind(SimHost host) => _host = host;
@@ -42,12 +57,18 @@ public partial class WarehousePanel : VBoxContainer
     {
         _title.AddThemeFontSizeOverride("font_size", 24);
         _title.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
-        // 估值 + 作物 + 单价挤在一行：裁切，避免撑高底栏或盖住卖货按钮。
+        // 估值 + 作物 + 单价挤在一行：裁切，避免撑高底栏或盖住数量控件。
         _title.ClipText = true;
-        _sellOne.AddThemeFontSizeOverride("font_size", 26);
-        _sellAll.AddThemeFontSizeOverride("font_size", 26);
-        UiStyles.ApplyButtonStyle(_sellOne);
-        UiStyles.ApplyButtonStyle(_sellAll);
+        _quantityValue.AddThemeFontSizeOverride("font_size", 24);
+        _quantityValue.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        _qtyOne.AddThemeFontSizeOverride("font_size", 22);
+        _qtyTen.AddThemeFontSizeOverride("font_size", 22);
+        _qtyAll.AddThemeFontSizeOverride("font_size", 22);
+        _sell.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyButtonStyle(_qtyOne);
+        UiStyles.ApplyButtonStyle(_qtyTen);
+        UiStyles.ApplyButtonStyle(_qtyAll);
+        UiStyles.ApplyButtonStyle(_sell);
     }
 
     /// <summary>重新读取库存并刷新格子；选中项尽量保留。</summary>
@@ -91,6 +112,7 @@ public partial class WarehousePanel : VBoxContainer
 
         SyncPress();
         UpdateHeader();
+        SyncQuantity();
         UpdateButtons();
     }
 
@@ -105,6 +127,7 @@ public partial class WarehousePanel : VBoxContainer
         _cropId = cropId;
         SyncPress();
         UpdateHeader();
+        SyncQuantity();
         UpdateButtons();
     }
 
@@ -118,6 +141,24 @@ public partial class WarehousePanel : VBoxContainer
 
         EmitSignal(SignalName.SellRequested, _cropId, units);
     }
+
+    /// <summary>按滑条当前数量卖出；单位数再按库存上限钳一次。</summary>
+    public void SellChosen() => SellSelected(SelectedQuantity);
+
+    /// <summary>设置数量并钳到 1..当前库存；库存为 0 时保持 1 但卖出按钮禁用。</summary>
+    public void SetQuantity(int units)
+    {
+        int max = Mathf.Max(1, SelectedStock());
+        _slider.Value = Mathf.Clamp(units, 1, max);
+    }
+
+    public void PressSell() => _sell.EmitSignal(Button.SignalName.Pressed);
+
+    public void PressQuantityOne() => _qtyOne.EmitSignal(Button.SignalName.Pressed);
+
+    public void PressQuantityTen() => _qtyTen.EmitSignal(Button.SignalName.Pressed);
+
+    public void PressQuantityAll() => _qtyAll.EmitSignal(Button.SignalName.Pressed);
 
     public int SelectedStock()
     {
@@ -166,12 +207,38 @@ public partial class WarehousePanel : VBoxContainer
         _title.Text = text;
     }
 
+    private void SyncQuantity()
+    {
+        int stock = SelectedStock();
+        int max = Mathf.Max(1, stock);
+        _slider.MinValue = 1;
+        _slider.MaxValue = max;
+        _slider.Value = Mathf.Clamp((int)_slider.Value, 1, max);
+        _slider.Editable = stock > 0;
+        OnQuantityChanged();
+    }
+
+    private void OnQuantityChanged()
+    {
+        int quantity = Mathf.Max(1, SelectedQuantity);
+        _quantityValue.Text = "×" + quantity;
+        UpdateButtons();
+    }
+
     private void UpdateButtons()
     {
-        int units = SelectedStock();
-        bool hasSelection = units > 0 && TryGetCrop(out _, out _);
-        _sellOne.Disabled = !hasSelection || !_host!.CanSell(_cropId, 1);
-        _sellAll.Disabled = !hasSelection || !_host!.CanSell(_cropId, units);
+        if (_host is null)
+        {
+            return;
+        }
+
+        int stock = SelectedStock();
+        int quantity = Mathf.Max(1, SelectedQuantity);
+        bool hasSelection = stock > 0 && TryGetCrop(out _, out _);
+        _sell.Disabled = !hasSelection || !_host!.CanSell(_cropId, Mathf.Min(quantity, stock));
+        _qtyOne.Disabled = stock <= 0;
+        _qtyTen.Disabled = stock <= 0;
+        _qtyAll.Disabled = stock <= 0;
     }
 
     private Button MakeCell(CropDef definition, int units, ButtonGroup group)
