@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -270,6 +270,56 @@ public partial class Main
 
                 _hud.SetLoadEnabled(_saveService.HasSave());
                 _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                return;
+
+            case "gather":
+                // 采集：打开面板，把老橡树采到冷却，再选中它聚焦相机。
+                // 同帧应同时看到可采（碎石坡）、冷却（老橡树）、季节关闭（红叶林）三种状态。
+                AdvanceToDaytime(sim);
+                _hud.OpenGathering();
+                for (int i = 0; i < 8 && _hud.GatherEnabled("oak_grove"); i++)
+                {
+                    _hud.PressGather("oak_grove");
+                }
+
+                if (TryFindGatheringEntity(sim, "oak_grove", out int gatherEntity, out Vector2 gatherPosition))
+                {
+                    _cameraRig.FocusOn(gatherPosition, 3.6f);
+                    _world.SelectGatheringNode(gatherEntity);
+                    RevealSelection(instant: true);
+                }
+
+                _hud.RefreshGathering();
+                return;
+
+            case "vehicle":
+                // 车库：买一辆手推车并升到 2 级，再选中车库里的车聚焦相机。
+                AdvanceToDaytime(sim);
+                _hud.OpenVehicles();
+                if (_hud.VehicleBuyEnabled("handcart"))
+                {
+                    _hud.PressBuyVehicle("handcart");
+                }
+
+                if (_hud.VehicleUpgradeEnabled("handcart"))
+                {
+                    _hud.PressUpgradeVehicle("handcart");
+                }
+
+                int boughtVehicle = _hud.OwnedVehicleValue("handcart");
+                if (boughtVehicle != 0
+                    && sim.World.TryGet(new EntityId(boughtVehicle), out Vehicle vehicle))
+                {
+                    _cameraRig.FocusOn(
+                        new Vector2(
+                            (vehicle.GridX + 0.5f) * WorldRoot.CellSize,
+                            (vehicle.GridY + 0.5f) * WorldRoot.CellSize),
+                        3.6f);
+                    _world.SelectVehicle(boughtVehicle);
+                    RevealSelection(instant: true);
+                }
+
+                _hud.RefreshVehicles();
                 return;
 
             case "craft":
@@ -659,6 +709,29 @@ public partial class Main
         }
 
         workerId = string.Empty;
+        return false;
+    }
+
+    /// <summary>截图用：按内容 id 找采集点实体，并返回格中心世界坐标。</summary>
+    private static bool TryFindGatheringEntity(
+        ISimulation sim,
+        string nodeId,
+        out int entityValue,
+        out Vector2 worldPosition)
+    {
+        if (sim.Content.GatheringNodes.TryGet(nodeId, out GatheringNodeDef? definition, out int handle)
+            && definition is not null
+            && sim.World.TryFind<GatherNode>(handle, out EntityId entity))
+        {
+            entityValue = entity.Value;
+            worldPosition = new Vector2(
+                (definition.X + 0.5f) * WorldRoot.CellSize,
+                (definition.Y + 0.5f) * WorldRoot.CellSize);
+            return true;
+        }
+
+        entityValue = 0;
+        worldPosition = Vector2.Zero;
         return false;
     }
 
