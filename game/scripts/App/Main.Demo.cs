@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -148,6 +148,44 @@ public partial class Main
                         _world.SelectPlot(plotValue);
                         _cameraRig.FocusOn(position, 3.6f);
                         RevealSelection(instant: true);
+                    }
+                }
+
+                return;
+
+            case "workers":
+                // 工人面板：上半区可雇模板，下半区在岗工人。雇 1 人、买 1 件装备、
+                // 再点头像把相机定位到新工人，截图同时证明列表/装备/定位链路。
+                AdvanceToDaytime(sim);
+                _hud.OpenWorkers();
+                if (TryFindHireableWorker(sim, out string hireWorkerId))
+                {
+                    var before = new HashSet<int>();
+                    foreach (EntityId entity in sim.World.EntitiesWith<Worker>())
+                    {
+                        before.Add(entity.Value);
+                    }
+
+                    _hud.PressWorkerHire(hireWorkerId);
+
+                    int newWorkerId = 0;
+                    foreach (EntityId entity in sim.World.EntitiesWith<Worker>())
+                    {
+                        if (!before.Contains(entity.Value))
+                        {
+                            newWorkerId = entity.Value;
+                        }
+                    }
+
+                    if (newWorkerId != 0
+                        && TryFindEquipmentFor(sim, newWorkerId, out string equipmentId))
+                    {
+                        _hud.PressWorkerEquip(newWorkerId, equipmentId);
+                    }
+
+                    if (newWorkerId != 0)
+                    {
+                        _hud.PressWorkerPortrait(newWorkerId);
                     }
                 }
 
@@ -471,7 +509,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -541,6 +579,50 @@ public partial class Main
         landId = string.Empty;
         x = 0;
         y = 0;
+        return false;
+    }
+
+    /// <summary>截图用：按内容表顺序找第一个 Validate 可雇的普通工人（优先占住房的人类）。</summary>
+    private static bool TryFindHireableWorker(ISimulation sim, out string workerId)
+    {
+        IContentTable<WorkerDef> workers = sim.Content.Workers;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int handle = 0; handle < workers.Count; handle++)
+            {
+                WorkerDef definition = workers[handle];
+                if ((pass == 0 && definition.IsRobot) || (pass == 1 && !definition.IsRobot))
+                {
+                    continue;
+                }
+
+                if (sim.Validate(new HireWorker(definition.Id)).IsSuccess)
+                {
+                    workerId = definition.Id;
+                    return true;
+                }
+            }
+        }
+
+        workerId = string.Empty;
+        return false;
+    }
+
+    /// <summary>截图用：找该工人当前 Validate 可买的第一个装备。</summary>
+    private static bool TryFindEquipmentFor(ISimulation sim, int workerValue, out string equipmentId)
+    {
+        IContentTable<EquipmentDef> equipment = sim.Content.Equipment;
+        for (int handle = 0; handle < equipment.Count; handle++)
+        {
+            EquipmentDef definition = equipment[handle];
+            if (sim.Validate(new BuyEquipment(new EntityId(workerValue), definition.Id)).IsSuccess)
+            {
+                equipmentId = definition.Id;
+                return true;
+            }
+        }
+
+        equipmentId = string.Empty;
         return false;
     }
 
@@ -780,7 +862,7 @@ public partial class Main
         // 系统面板新增第 7 个按钮后，所有按钮矩形都必须仍在面板内，不能被挤出去。
         string[] systemButtonNames =
         {
-            "ShopButton", "RequestButton", "SkillShopButton", "BibleButton",
+            "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
             "SaveButton", "LoadButton", "CloseButton",
         };
         bool systemButtonsInside = true;
@@ -1315,6 +1397,72 @@ public partial class Main
             && _hud.LandRowCount == sim.Content.LandParcels.Count
             && landRowsInside;
 
+        // 工人面板：与商店同一停靠位；雇佣行 = 模板数，在岗行 = 工人数，行内按钮不出面板。
+        _hud.OpenWorkers();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        Control workerPanel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/WorkerPanel");
+        Control hireList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows/HireList");
+        Control workerList = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll/WorkerRows/WorkerList");
+        Rect2 workerRect = workerPanel.GetGlobalRect();
+        bool workerPanelFits = workerPanel.Visible
+            && workerRect.Size.Y > 0f
+            && workerRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && workerRect.Position.X >= -0.5f
+            && workerRect.End.X <= viewport.X + 0.5f;
+        int workerHireRowsSeen = 0;
+        bool workerButtonsInside = true;
+        foreach (Node rowNode in hireList.GetChildren())
+        {
+            workerHireRowsSeen++;
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button hireButton)
+                {
+                    continue;
+                }
+
+                Rect2 buttonRect = hireButton.GetGlobalRect();
+                workerButtonsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= workerRect.Position.X - 0.5f
+                    && buttonRect.End.X <= workerRect.End.X + 0.5f;
+            }
+        }
+
+        int workerRowsSeen = 0;
+        foreach (Node rowNode in workerList.GetChildren())
+        {
+            workerRowsSeen++;
+            int rowButtons = 0;
+            foreach (Node child in rowNode.GetChildren())
+            {
+                if (child is not Button rowButton)
+                {
+                    continue;
+                }
+
+                rowButtons++;
+                Rect2 buttonRect = rowButton.GetGlobalRect();
+                workerButtonsInside &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= workerRect.Position.X - 0.5f
+                    && buttonRect.End.X <= workerRect.End.X + 0.5f;
+            }
+
+            workerButtonsInside &= rowButtons == 3;
+        }
+
+        bool workerPanelOk = workerPanelFits
+            && workerHireRowsSeen == _hud.WorkerHireRowCount
+            && _hud.WorkerHireRowCount == sim.Content.Workers.Count
+            && workerRowsSeen == _hud.WorkerRowCount
+            && _hud.WorkerRowCount == sim.Rules.Workers.WorkerCount()
+            && workerButtonsInside;
+        _hud.CloseWorkers();
+
         // --demo=build-place 的同一链路：点建筑 → 世界层按 Validate 逐格算高亮 → 退出。
         EnterBuildPlacementDemo();
         bool buildHighlightOk = _world.PlacementActive
@@ -1332,7 +1480,7 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
-            || !buildPanelOk || !landPanelOk)
+            || !buildPanelOk || !landPanelOk || !workerPanelOk)
         {
             ok = false;
         }
@@ -1432,6 +1580,15 @@ public partial class Main
             + " land_rows=" + landRowsSeen + "/" + sim.Content.LandParcels.Count
             + " land_buttons_inside=" + landRowsInside
             + " land_ok=" + landPanelOk
+            + " worker_fits=" + workerPanelFits
+            + " worker_rect=" + workerRect.Position.X.ToString("0.0") + ","
+            + workerRect.Position.Y.ToString("0.0") + " "
+            + workerRect.Size.X.ToString("0.0") + "x" + workerRect.Size.Y.ToString("0.0")
+            + " worker_bottom=" + workerRect.End.Y.ToString("0.0")
+            + " worker_hire_rows=" + workerHireRowsSeen + "/" + sim.Content.Workers.Count
+            + " worker_rows=" + workerRowsSeen + "/" + sim.Rules.Workers.WorkerCount()
+            + " worker_buttons_inside=" + workerButtonsInside
+            + " worker_ok=" + workerPanelOk
             + " build_highlight=" + buildHighlightCount
             + " build_highlight_ok=" + buildHighlightOk
             + " detail_fits=" + detailFits

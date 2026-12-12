@@ -2073,6 +2073,217 @@ public partial class Main
             && landInvalidOk
             && landSaveOk;
 
+        // —— 第 25 批：工人雇佣 / 解雇 / 装备（面板信号 → Validate → Execute → 节点增量）——
+        bool workerPanelOk = false;
+        bool workerHireOk = false;
+        bool workerEquipOk = false;
+        bool workerFireOk = false;
+        bool workerInvalidOk = false;
+        bool workerSaveOk = false;
+        int workerRows = 0;
+        int workerHireRows = 0;
+        int workerCountBefore = 0;
+        int workerCountAfterHire = 0;
+        int workerCountAfterFire = 0;
+        int worldWorkersBefore = 0;
+        int worldWorkersAfterHire = 0;
+        int worldWorkersAfterFire = 0;
+        int housingBefore = 0;
+        int housingAfterHire = 0;
+        int housingAfterFire = 0;
+        long workerGoldBefore = 0;
+        long workerGoldAfterHire = 0;
+        long workerGoldAfterEquip = 0;
+        long workerHireCost = 0;
+        long workerEquipCost = 0;
+        int workerHiredEvents = 0;
+        int workerEquipEvents = 0;
+        int workerFiredEvents = 0;
+        int hiredWorkerId = 0;
+        int hiredWorkerHandle = -1;
+        int workerEquipHandle = -1;
+        int workerEquipBonus = 0;
+        string workerHireId = string.Empty;
+        string workerEquipId = string.Empty;
+        string workerRowName = string.Empty;
+        string workerRowStatus = string.Empty;
+        string workerRowEquip = string.Empty;
+        CommandResult workerHireUnknown = CommandResult.Fail(CommandError.UnknownContent);
+        CommandResult workerFireNonWorker = CommandResult.Fail(CommandError.NotAWorker);
+        CommandResult workerEquipNonWorker = CommandResult.Fail(CommandError.NotAWorker);
+        CommandResult workerEquipUnknown = CommandResult.Fail(CommandError.UnknownContent);
+        CommandResult workerEquipAgain = CommandResult.Fail(CommandError.AlreadyEquipped);
+        CommandResult workerHousingFull = CommandResult.Fail(CommandError.HousingFull);
+
+        ISimulation workerSim = _simHost.Simulation;
+        _hud.OpenWorkers();
+        workerRows = _hud.WorkerRowCount;
+        workerHireRows = _hud.WorkerHireRowCount;
+        workerPanelOk = _hud.WorkerPanelOpen
+            && workerHireRows == workerSim.Content.Workers.Count
+            && workerRows == workerSim.Rules.Workers.WorkerCount();
+
+        for (int handle = 0; handle < workerSim.Content.Workers.Count && workerHireId.Length == 0; handle++)
+        {
+            WorkerDef definition = workerSim.Content.Workers[handle];
+            if (definition.IsRobot)
+            {
+                continue;
+            }
+
+            if (workerSim.Validate(new HireWorker(definition.Id)).IsSuccess
+                && _hud.WorkerHireEnabled(definition.Id))
+            {
+                workerHireId = definition.Id;
+                hiredWorkerHandle = handle;
+            }
+        }
+
+        if (workerHireId.Length > 0)
+        {
+            WorkerDef definition = workerSim.Content.Workers[hiredWorkerHandle];
+            workerHireCost = definition.HireCost;
+            workerCountBefore = workerSim.World.Count<Worker>();
+            worldWorkersBefore = _world.WorkerCount;
+            housingBefore = workerSim.Rules.Workers.HousingUsed();
+            workerGoldBefore = GoldOf(workerSim);
+            var workerIdsBefore = new HashSet<int>();
+            foreach (EntityId entity in workerSim.World.EntitiesWith<Worker>())
+            {
+                workerIdsBefore.Add(entity.Value);
+            }
+
+            void OnWorkerHired(int workerId, int workerHandle) => workerHiredEvents++;
+            _simHost.WorkerHired += OnWorkerHired;
+            _hud.PressWorkerHire(workerHireId);
+            _simHost.WorkerHired -= OnWorkerHired;
+
+            workerCountAfterHire = workerSim.World.Count<Worker>();
+            worldWorkersAfterHire = _world.WorkerCount;
+            housingAfterHire = workerSim.Rules.Workers.HousingUsed();
+            workerGoldAfterHire = GoldOf(workerSim);
+
+            foreach (EntityId entity in workerSim.World.EntitiesWith<Worker>())
+            {
+                if (!workerIdsBefore.Contains(entity.Value))
+                {
+                    hiredWorkerId = entity.Value;
+                }
+            }
+
+            workerRowName = _hud.WorkerRowName(hiredWorkerId);
+            workerRowStatus = _hud.WorkerRowStatus(hiredWorkerId);
+            workerHireOk = hiredWorkerId != 0
+                && workerHiredEvents == 1
+                && workerCountAfterHire == workerCountBefore + 1
+                && worldWorkersAfterHire == worldWorkersBefore + 1
+                && housingAfterHire == housingBefore + 1
+                && workerGoldBefore - workerGoldAfterHire == workerHireCost
+                && workerRowName.Contains(definition.Name)
+                && workerRowStatus.Length > 0
+                && _hud.WorkerRowCount == workerCountAfterHire;
+
+            for (int handle = 0; handle < workerSim.Content.Equipment.Count && workerEquipId.Length == 0; handle++)
+            {
+                EquipmentDef equipment = workerSim.Content.Equipment[handle];
+                if (workerSim.Validate(new BuyEquipment(
+                        new EntityId(hiredWorkerId),
+                        equipment.Id)).IsSuccess)
+                {
+                    workerEquipId = equipment.Id;
+                    workerEquipHandle = handle;
+                    workerEquipCost = equipment.Cost;
+                    workerEquipBonus = equipment.WorkBonusBp;
+                }
+            }
+
+            if (workerEquipId.Length > 0)
+            {
+                workerHousingFull = workerSim.Validate(new HireWorker(workerHireId));
+                workerHireUnknown = workerSim.Validate(new HireWorker("no_such_worker"));
+                workerEquipUnknown = workerSim.Validate(new BuyEquipment(
+                    new EntityId(hiredWorkerId), "no_such_equipment"));
+
+                int nonWorkerPlot = FindEmptyPlotValue(workerSim);
+                workerFireNonWorker = workerSim.Validate(new FireWorker(new EntityId(nonWorkerPlot)));
+                workerEquipNonWorker = workerSim.Validate(new BuyEquipment(
+                    new EntityId(nonWorkerPlot), workerEquipId));
+
+                void OnWorkerEquip(int workerId, int equipmentHandle) => workerEquipEvents++;
+                _simHost.WorkerEquipmentBought += OnWorkerEquip;
+                _hud.PressWorkerEquip(hiredWorkerId, workerEquipId);
+                _simHost.WorkerEquipmentBought -= OnWorkerEquip;
+
+                workerGoldAfterEquip = GoldOf(workerSim);
+                bool equipped = workerSim.World.TryGet(new EntityId(hiredWorkerId), out Worker equippedWorker)
+                    && equippedWorker.EquipmentHandle == workerEquipHandle
+                    && equippedWorker.WorkBonusBp == workerEquipBonus;
+                workerRowEquip = _hud.WorkerRowEquipment(hiredWorkerId);
+                workerEquipOk = equipped
+                    && workerEquipEvents == 1
+                    && workerGoldAfterHire - workerGoldAfterEquip == workerEquipCost
+                    && workerRowEquip.Length > 0
+                    && workerRowEquip != "无装备";
+
+                workerEquipAgain = workerSim.Validate(new BuyEquipment(
+                    new EntityId(hiredWorkerId), workerEquipId));
+
+                if (_factory is not null && _content is not null)
+                {
+                    SimulationLoadResult workerLoaded = _factory.Load(
+                        _content,
+                        workerSim.Save(),
+                        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    if (workerLoaded.IsSuccess && workerLoaded.Simulation is not null)
+                    {
+                        ISimulation loaded = workerLoaded.Simulation;
+                        bool loadedEquip = false;
+                        foreach (EntityId entity in loaded.World.EntitiesWith<Worker>())
+                        {
+                            Worker saved = loaded.World.Get<Worker>(entity);
+                            if (saved.EquipmentHandle == workerEquipHandle
+                                && saved.WorkBonusBp == workerEquipBonus)
+                            {
+                                loadedEquip = true;
+                            }
+                        }
+
+                        workerSaveOk = loaded.World.Count<Worker>() == workerCountAfterHire
+                            && loadedEquip;
+                    }
+                }
+
+                void OnWorkerFired(int workerId, int workerHandle) => workerFiredEvents++;
+                _simHost.WorkerFired += OnWorkerFired;
+                _hud.PressWorkerFire(hiredWorkerId);
+                _simHost.WorkerFired -= OnWorkerFired;
+
+                workerCountAfterFire = workerSim.World.Count<Worker>();
+                worldWorkersAfterFire = _world.WorkerCount;
+                housingAfterFire = workerSim.Rules.Workers.HousingUsed();
+                workerFireOk = workerFiredEvents == 1
+                    && !workerSim.World.Has<Worker>(new EntityId(hiredWorkerId))
+                    && workerCountAfterFire == workerCountBefore
+                    && worldWorkersAfterFire == worldWorkersBefore
+                    && housingAfterFire == housingBefore
+                    && _hud.WorkerRowCount == workerCountAfterFire;
+            }
+
+            workerInvalidOk = workerHireUnknown.Error == CommandError.UnknownContent
+                && workerHousingFull.Error == CommandError.HousingFull
+                && workerEquipUnknown.Error == CommandError.UnknownContent
+                && workerEquipAgain.Error == CommandError.AlreadyEquipped
+                && workerFireNonWorker.Error == CommandError.NotAWorker
+                && workerEquipNonWorker.Error == CommandError.NotAWorker;
+        }
+
+        bool workerAllOk = workerPanelOk
+            && workerHireOk
+            && workerEquipOk
+            && workerFireOk
+            && workerInvalidOk
+            && workerSaveOk;
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -2153,7 +2364,8 @@ public partial class Main
             && itemsOk
             && logOk
             && buildAllOk
-            && landAllOk;
+            && landAllOk
+            && workerAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -2329,6 +2541,36 @@ public partial class Main
             + " obstacleInTheWay=" + landObstacleBlockedOk
             + " saveOk=" + landSaveOk
             + " allOk=" + landAllOk + "\n"
+            + "workers: rows=" + workerRows + " hireRows=" + workerHireRows
+            + "/" + workerSim.Content.Workers.Count
+            + " panelOk=" + workerPanelOk
+            + " hire=" + workerHireId + " cost=" + workerHireCost
+            + " count=" + workerCountBefore + "->" + workerCountAfterHire
+            + " world=" + worldWorkersBefore + "->" + worldWorkersAfterHire
+            + " housing=" + housingBefore + "->" + housingAfterHire
+            + " gold=" + workerGoldBefore + "->" + workerGoldAfterHire
+            + " events=" + workerHiredEvents
+            + " row=" + workerRowName + "/" + workerRowStatus
+            + " hireOk=" + workerHireOk + "\n"
+            + "workersEquip: id=" + workerEquipId + " cost=" + workerEquipCost
+            + " bonusBp=" + workerEquipBonus
+            + " gold=" + workerGoldAfterHire + "->" + workerGoldAfterEquip
+            + " events=" + workerEquipEvents
+            + " label=" + workerRowEquip
+            + " equipOk=" + workerEquipOk + " saveOk=" + workerSaveOk + "\n"
+            + "workersFire: count=" + workerCountAfterHire + "->" + workerCountAfterFire
+            + " world=" + worldWorkersAfterHire + "->" + worldWorkersAfterFire
+            + " housing=" + housingAfterHire + "->" + housingAfterFire
+            + " events=" + workerFiredEvents
+            + " fireOk=" + workerFireOk + "\n"
+            + "workersInvalid: hireUnknown=" + workerHireUnknown.Error
+            + " housingFull=" + workerHousingFull.Error
+            + " equipUnknown=" + workerEquipUnknown.Error
+            + " equipAgain=" + workerEquipAgain.Error
+            + " fireNonWorker=" + workerFireNonWorker.Error
+            + " equipNonWorker=" + workerEquipNonWorker.Error
+            + " invalidOk=" + workerInvalidOk
+            + " allOk=" + workerAllOk + "\n"
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);

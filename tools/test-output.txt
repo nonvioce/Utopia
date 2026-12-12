@@ -57,4 +57,8 @@ buildInvalid: noBuilding=NoBuildingAtCell noRoad=NotARoad ok=True allOk=True
 land: rows=3/3 panelOk=True buy=land_01_north cost=120 plots=64->65 nodes=64->65 gold=999011->998891 buyOk=True
 landClear: id=land_02_rocky cost=40 gold=998891->998851 obstacles=1->0 clearOk=True
 landInvalid: alreadyPurchased=AlreadyPurchased alreadyCleared=AlreadyCleared noObstacle=NoObstacle previous=True obstacleInTheWay=True saveOk=True allOk=True
+workers: rows=3 hireRows=3/3 panelOk=True hire=farmer cost=120 count=3->4 world=3->4 housing=2->3 gold=998851->998731 events=1 row=农夫 · 空闲 · 力量 100 · 无装备/空闲 hireOk=True
+workersEquip: id=cart cost=140 bonusBp=3000 gold=998731->998591 events=1 label=手推车 equipOk=True saveOk=True
+workersFire: count=4->3 world=4->3 housing=3->2 events=1 fireOk=True
+workersInvalid: hireUnknown=UnknownContent housingFull=HousingFull equipUnknown=UnknownContent equipAgain=AlreadyEquipped fireNonWorker=NotAWorker equipNonWorker=NotAWorker invalidOk=True allOk=True
 result=PASS
