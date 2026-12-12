@@ -205,6 +205,10 @@ public partial class Main : Node
             _hud.RefreshStory();
             _hud.CloseStory();
         };
+        _simHost.DeliveryOrderCreated += (customerHandle, cropHandle, units) => _hud.RefreshOrder();
+        _simHost.DeliveryOrderExpired += customerHandle => _hud.RefreshOrder();
+        _simHost.DeliveryOrderFulfilled += (customerHandle, cropHandle, units, gold) =>
+            _hud.RefreshOrder();
         _simHost.BibleDiscovered += OnBibleDiscovered;
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;
@@ -312,6 +316,13 @@ public partial class Main : Node
             if (_simHost.TryChooseStory(storyId, choiceIndex))
             {
                 _hud.RefreshStory();
+            }
+        };
+        _hud.DeliveryRequested += () =>
+        {
+            if (_simHost.TryFulfillDelivery())
+            {
+                _hud.RefreshOrder();
             }
         };
         _hud.ItemBuyRequested += itemId => _simHost.TryBuyItem(itemId);

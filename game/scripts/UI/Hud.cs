@@ -170,6 +170,7 @@ public partial class Hud : Control
         _skillShopPanel = GetNode<SkillShopPanel>("SafeMargin/VBox/InfoSlot/SkillShopPanel");
         _biblePanel = GetNode<BiblePanel>("SafeMargin/VBox/InfoSlot/BiblePanel");
         ReadyLog();
+        ReadyOrder();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
@@ -428,6 +429,7 @@ public partial class Hud : Control
             host.Simulation.Date.Hour,
             host.Simulation.Date.Minute);
         UpdateButtons();
+        RefreshOrder();
     }
 
     public void SetGold(long gold)
@@ -599,6 +601,8 @@ public partial class Hud : Control
         }
 
         UpdateButtons();
+        // 订单条每 10 tick 对账一次：跨天后的剩余天数与过期状态要跟着走。
+        RefreshOrder();
         _infoPanel.OnTicked();
 
         if (_shopPanel.Visible)
@@ -1122,7 +1126,7 @@ public partial class Hud : Control
         Color text = new(0.97f, 0.91f, 0.79f);
         foreach (Label label in new[]
         {
-            _goldLabel, _dateLabel, _weatherLabel, _seasonLabel,
+            _goldLabel, _dateLabel, _weatherLabel, _seasonLabel, _orderLabel,
             _seedTitle, _systemTitle, _systemInfo,
         })
         {
@@ -1131,6 +1135,8 @@ public partial class Hud : Control
 
         _systemTitle.AddThemeFontSizeOverride("font_size", 36);
         _systemInfo.AddThemeFontSizeOverride("font_size", 28);
+        _orderLabel.AddThemeFontSizeOverride("font_size", 26);
+        _orderButton.AddThemeFontSizeOverride("font_size", 26);
 
         _noticeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
         _noticeLabel.AddThemeFontSizeOverride("font_size", 38);
@@ -1159,7 +1165,7 @@ public partial class Hud : Control
         foreach (Button button in new[]
         {
             _speedButton, _pauseButton, _logButton, _storyButton, _menuButton, _plantButton, _waterButton, _harvestButton,
-            _sellButton, _currentSeedButton, _actionTab, _warehouseTab, _seedTab, _itemTab, _buildTab,
+            _sellButton, _currentSeedButton, _orderButton, _actionTab, _warehouseTab, _seedTab, _itemTab, _buildTab,
             _shopButton, _requestButton, _skillShopButton, _bibleButton, _workerButton,
             _saveButton, _loadButton, _closeButton,
         })

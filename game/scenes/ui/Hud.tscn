@@ -179,6 +179,23 @@ text = "春季"
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="OrderBar" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OrderLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "订单"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="OrderButton" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar"]
+custom_minimum_size = Vector2(140, 64)
+layout_mode = 2
+text = "交付"
+
 [node name="NoticeLabel" type="Label" parent="SafeMargin/VBox"]
 layout_mode = 2
 text = ""

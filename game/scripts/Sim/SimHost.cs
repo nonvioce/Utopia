@@ -176,6 +176,19 @@ public partial class SimHost : Node
     public delegate void StoryResolvedEventHandler(int storyHandle);
 
     [Signal]
+    public delegate void DeliveryOrderCreatedEventHandler(int customerHandle, int cropHandle, int units);
+
+    [Signal]
+    public delegate void DeliveryOrderExpiredEventHandler(int customerHandle);
+
+    [Signal]
+    public delegate void DeliveryOrderFulfilledEventHandler(
+        int customerHandle,
+        int cropHandle,
+        int units,
+        long gold);
+
+    [Signal]
     public delegate void BibleDiscoveredEventHandler(int bibleHandle, bool firstTime, int count);
 
     [Signal]
@@ -371,6 +384,10 @@ public partial class SimHost : Node
 
     public bool CanChooseStory(string storyId, int choiceIndex) =>
         Can(new ChooseStory(storyId, choiceIndex));
+
+    public bool TryFulfillDelivery() => Run(new FulfillDelivery());
+
+    public bool CanFulfillDelivery() => Can(new FulfillDelivery());
 
     public void RequestSpeed(int speed)
     {
@@ -638,6 +655,33 @@ public partial class SimHost : Node
                 case Funfun.Sim.Events.StoryResolved storyResolved:
                     EmitSignal(SignalName.StoryResolved, storyResolved.StoryHandle);
                     EmitSignal(SignalName.Notice, "剧情结束 " + StoryName(storyResolved.StoryHandle));
+                    break;
+
+                case Funfun.Sim.Events.DeliveryOrderCreated deliveryCreated:
+                    EmitSignal(
+                        SignalName.DeliveryOrderCreated,
+                        deliveryCreated.CustomerHandle,
+                        deliveryCreated.CropHandle,
+                        deliveryCreated.Units);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "顾客订单：" + CustomerName(deliveryCreated.CustomerHandle) + " 要 "
+                        + CropName(deliveryCreated.CropHandle) + "×" + deliveryCreated.Units);
+                    break;
+
+                case Funfun.Sim.Events.DeliveryOrderExpired deliveryExpired:
+                    EmitSignal(SignalName.DeliveryOrderExpired, deliveryExpired.CustomerHandle);
+                    EmitSignal(SignalName.Notice, "顾客订单过期");
+                    break;
+
+                case Funfun.Sim.Events.DeliveryOrderFulfilled deliveryFulfilled:
+                    EmitSignal(
+                        SignalName.DeliveryOrderFulfilled,
+                        deliveryFulfilled.CustomerHandle,
+                        deliveryFulfilled.CropHandle,
+                        deliveryFulfilled.Units,
+                        deliveryFulfilled.Gold);
+                    EmitSignal(SignalName.Notice, "订单交付 +" + deliveryFulfilled.Gold + " 金");
                     break;
 
                 case Funfun.Sim.Events.BibleDiscovered bible:
@@ -977,6 +1021,13 @@ public partial class SimHost : Node
         return _sim is not null && _sim.Content.Stories.Contains(storyHandle)
             ? _sim.Content.Stories[storyHandle].Title
             : "剧情";
+    }
+
+    private string CustomerName(int customerHandle)
+    {
+        return _sim is not null && _sim.Content.Customers.Contains(customerHandle)
+            ? _sim.Content.Customers[customerHandle].Name
+            : "顾客";
     }
 
     private string ItemName(int itemHandle)
