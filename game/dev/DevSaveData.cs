@@ -31,6 +31,9 @@ public sealed class DevSaveBody
 
     public List<DevPlotSave> Plots { get; set; } = new();
 
+    /// <summary>待售土地的购买/清障状态；旧档缺该字段时按全部未购、未清障处理。</summary>
+    public List<DevLandSave> Lands { get; set; } = new();
+
     public List<DevAnimalSave> Animals { get; set; } = new();
 
     public List<DevBarnSave> Barn { get; set; } = new();
@@ -157,6 +160,15 @@ public sealed class DevBuildingSave
     public int X { get; set; }
 
     public int Y { get; set; }
+}
+
+public sealed class DevLandSave
+{
+    public string Id { get; set; } = string.Empty;
+
+    public bool Purchased { get; set; }
+
+    public bool ObstacleCleared { get; set; }
 }
 
 public sealed class DevPlotSave

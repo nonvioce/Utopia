@@ -66,6 +66,8 @@ public sealed class DevSimulation : ISimulation
     private readonly List<ISimEvent> _events = new();
     private readonly List<int> _plotIds = new();
     private readonly Dictionary<(int X, int Y), int> _plotIdByCell = new();
+    private readonly Dictionary<int, int> _landStateIds = new();
+    private readonly Dictionary<int, int> _obstacleStateIds = new();
     private readonly Dictionary<string, int> _barn = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _barnSlotIds = new(StringComparer.Ordinal);
     // 道具持有数按内容表句柄存；实体 id 同步维护，0 持有即销毁 ItemStack 实体。
@@ -379,6 +381,12 @@ public sealed class DevSimulation : ISimulation
             case DiscoverBibleEntry discover:
                 return DiscoverBible(discover);
 
+            case BuyLand buy:
+                return BuyLandNow(buy);
+
+            case ClearObstacle clear:
+                return ClearObstacleNow(clear);
+
             case GrantGold grant:
                 SetGold(_gold + grant.Amount);
                 return check;
@@ -589,6 +597,12 @@ public sealed class DevSimulation : ISimulation
                 return discover.Count <= 0
                     ? CommandResult.Fail(CommandError.InvalidArgument)
                     : CommandResult.Ok();
+
+            case BuyLand buy:
+                return ValidateBuyLand(buy);
+
+            case ClearObstacle clear:
+                return ValidateClearObstacle(clear);
 
             case GrantGold grant:
                 return grant.Amount == 0
@@ -1339,6 +1353,16 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        for (int handle = 0; handle < _content.LandParcels.Count; handle++)
+        {
+            body.Lands.Add(new DevLandSave
+            {
+                Id = _content.LandParcels[handle].Id,
+                Purchased = IsLandPurchased(handle),
+                ObstacleCleared = IsObstacleCleared(handle),
+            });
+        }
+
         foreach (int plotId in _plotIds)
         {
             var entity = new EntityId(plotId);
@@ -1683,6 +1707,8 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<SkillOffer>();
         DestroyAll<BibleEntry>();
         DestroyAll<EventLogEntry>();
+        DestroyAll<LandParcelState>();
+        DestroyAll<ObstacleState>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -1697,6 +1723,8 @@ public sealed class DevSimulation : ISimulation
         _bibleIds.Clear();
 
         BuildBibles();
+        // 土地状态先重建，再按存档恢复；已购土地要在恢复 Plots 之前回到 _plotIdByCell。
+        BuildLandStates();
         foreach (DevBibleSave save in body.Bibles ?? new List<DevBibleSave>())
         {
             if (save.Count <= 0 || !_content.Bibles.TryGetHandle(save.Id, out int bibleHandle))
@@ -1796,6 +1824,32 @@ public sealed class DevSimulation : ISimulation
                 Sold = sold,
             });
             _skillOfferIds.Add(entity);
+        }
+
+        // 已购土地先补回 Soil 实体，后面按 Plots 覆盖作物/肥力时才能找到格子。
+        foreach (DevLandSave land in body.Lands ?? new List<DevLandSave>())
+        {
+            if (!_content.LandParcels.TryGetHandle(land.Id, out int handle))
+            {
+                continue;
+            }
+
+            LandParcelDef definition = _content.LandParcels[handle];
+            if (land.Purchased)
+            {
+                if (TryGetPlotSlot(definition, out PlotSlotDef slot)
+                    && !_plotIdByCell.ContainsKey((slot.X, slot.Y)))
+                {
+                    CreatePlotAt(slot.X, slot.Y, definition.LargeBlockPercent);
+                }
+
+                SetLandPurchased(handle);
+            }
+
+            if (land.ObstacleCleared)
+            {
+                SetObstacleCleared(handle);
+            }
         }
 
         // 地块实体保持稳定 id：先全部回到空地，再按存档覆盖。
@@ -2049,7 +2103,8 @@ public sealed class DevSimulation : ISimulation
         for (int i = 0; i < body.Plots.Count; i++)
         {
             DevPlotSave plot = body.Plots[i];
-            if (!_plotIdByCell.ContainsKey((plot.X, plot.Y)))
+            if (!_plotIdByCell.ContainsKey((plot.X, plot.Y))
+                && _rules.Map.PlotSlotIndex(plot.X, plot.Y) < 0)
             {
                 message = "存档地块 (" + plot.X + "," + plot.Y + ") 不在当前地图里。";
                 return SaveError.IncompatibleContent;
@@ -2058,6 +2113,15 @@ public sealed class DevSimulation : ISimulation
             if (plot.Crop is not null && !_content.Crops.TryGetHandle(plot.Crop.CropId, out _))
             {
                 message = "存档作物 " + plot.Crop.CropId + " 不在当前内容表里。";
+                return SaveError.IncompatibleContent;
+            }
+        }
+
+        foreach (DevLandSave land in body.Lands ?? new List<DevLandSave>())
+        {
+            if (!_content.LandParcels.TryGetHandle(land.Id, out _))
+            {
+                message = "存档土地 " + land.Id + " 不在当前内容表里。";
                 return SaveError.IncompatibleContent;
             }
         }
@@ -2291,14 +2355,16 @@ public sealed class DevSimulation : ISimulation
         _clockId = _world.Create();
         _world.Add(_clockId, new SimClock { Tick = _tick, EventSeq = 0 });
 
+        // 只有 Initial 槽位开局就是耕地；Purchase 槽位在 BuyLand 成功时才创建 Soil。
         foreach (PlotSlotDef slot in _content.Map.Plots)
         {
-            int id = _world.Create();
-            _world.Add(id, new Soil { Fallowed = false, FertilityBp = 10000, TilledTick = 0 });
-            _world.Add(id, new GridPosition { X = slot.X, Y = slot.Y });
-            _plotIds.Add(id);
-            _plotIdByCell[(slot.X, slot.Y)] = id;
+            if (slot.Unlock == PlotUnlock.Initial)
+            {
+                CreatePlotAt(slot.X, slot.Y, largeBlockPercent: 0);
+            }
         }
+
+        BuildLandStates();
 
         foreach (GridPoint road in _content.Map.InitialRoads)
         {
@@ -2376,6 +2442,70 @@ public sealed class DevSimulation : ISimulation
                 BonusQuantity = 0,
             });
             AppendLog(LogTrigger.CropPlanted, 1);
+        }
+    }
+
+    /// <summary>创建一块可耕地并登记到 id / 格坐标索引；初始地与买地共用。</summary>
+    private EntityId CreatePlotAt(int x, int y, int largeBlockPercent)
+    {
+        int id = _world.Create();
+        _world.Add(id, new Soil
+        {
+            Fallowed = false,
+            FertilityBp = _content.Tuning.Land.FertilityBp,
+            LargeBlockPercent = largeBlockPercent,
+            TilledTick = 0,
+        });
+        _world.Add(id, new GridPosition { X = x, Y = y });
+        _plotIds.Add(id);
+        _plotIdByCell[(x, y)] = id;
+        return new EntityId(id);
+    }
+
+    /// <summary>每块待售土地一个 LandParcelState；有山石的土地再挂一个 ObstacleState。</summary>
+    private void BuildLandStates()
+    {
+        _landStateIds.Clear();
+        _obstacleStateIds.Clear();
+        for (int handle = 0; handle < _content.LandParcels.Count; handle++)
+        {
+            LandParcelDef definition = _content.LandParcels[handle];
+            int state = _world.Create();
+            _world.Add(state, new LandParcelState { LandHandle = handle, Purchased = false });
+            _landStateIds[handle] = state;
+
+            if (definition.Obstacle)
+            {
+                int obstacle = _world.Create();
+                _world.Add(obstacle, new ObstacleState { LandHandle = handle, Cleared = false });
+                _obstacleStateIds[handle] = obstacle;
+            }
+        }
+    }
+
+    private bool IsLandPurchased(int handle) =>
+        _landStateIds.TryGetValue(handle, out int entity)
+        && _world.TryGet(new EntityId(entity), out LandParcelState state)
+        && state.Purchased;
+
+    private bool IsObstacleCleared(int handle) =>
+        _obstacleStateIds.TryGetValue(handle, out int entity)
+        && _world.TryGet(new EntityId(entity), out ObstacleState state)
+        && state.Cleared;
+
+    private void SetLandPurchased(int handle)
+    {
+        if (_landStateIds.TryGetValue(handle, out int entity))
+        {
+            _world.Set(entity, new LandParcelState { LandHandle = handle, Purchased = true });
+        }
+    }
+
+    private void SetObstacleCleared(int handle)
+    {
+        if (_obstacleStateIds.TryGetValue(handle, out int entity))
+        {
+            _world.Set(entity, new ObstacleState { LandHandle = handle, Cleared = true });
         }
     }
 
@@ -3479,6 +3609,142 @@ public sealed class DevSimulation : ISimulation
 
     // —— 第 23 批：建造 / 拆除 / 道路（dev 最小实现，规则数值只走内容表）——
 
+    /// <summary>
+    /// 买地判定顺序与契约失败码一致：内容 → 已购 → 山石 → 前置地块 → 槽位/占位 → 金币。
+    /// 前置关系由地图 Purchase 槽位的下标顺序隐式表达（先买前面的地块）。
+    /// </summary>
+    private CommandResult ValidateBuyLand(BuyLand buy)
+    {
+        if (!_content.LandParcels.TryGet(buy.LandId, out LandParcelDef definition, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (IsLandPurchased(handle))
+        {
+            return CommandResult.Fail(CommandError.AlreadyPurchased);
+        }
+
+        if (definition.Obstacle && !IsObstacleCleared(handle))
+        {
+            return CommandResult.Fail(CommandError.ObstacleInTheWay);
+        }
+
+        if (!TryGetPlotSlot(definition, out PlotSlotDef slot) || slot.Unlock != PlotUnlock.Purchase)
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!IsPreviousLandPurchased(handle))
+        {
+            return CommandResult.Fail(CommandError.PreviousPlotMissing);
+        }
+
+        if (IsCellOccupiedForLand(slot.X, slot.Y))
+        {
+            return CommandResult.Fail(CommandError.CellOccupied);
+        }
+
+        return _gold < definition.Cost
+            ? CommandResult.Fail(CommandError.InsufficientGold, definition.Cost - _gold)
+            : CommandResult.Ok(-definition.Cost);
+    }
+
+    private CommandResult ValidateClearObstacle(ClearObstacle clear)
+    {
+        if (!_content.LandParcels.TryGet(clear.LandId, out LandParcelDef definition, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!definition.Obstacle)
+        {
+            return CommandResult.Fail(CommandError.NoObstacle);
+        }
+
+        if (IsObstacleCleared(handle))
+        {
+            return CommandResult.Fail(CommandError.AlreadyCleared);
+        }
+
+        return _gold < definition.ClearCost
+            ? CommandResult.Fail(CommandError.InsufficientGold, definition.ClearCost - _gold)
+            : CommandResult.Ok(-definition.ClearCost);
+    }
+
+    private CommandResult BuyLandNow(BuyLand buy)
+    {
+        _content.LandParcels.TryGet(buy.LandId, out LandParcelDef definition, out int handle);
+        TryGetPlotSlot(definition, out PlotSlotDef slot);
+        EntityId plot = CreatePlotAt(slot.X, slot.Y, definition.LargeBlockPercent);
+        SetLandPurchased(handle);
+        SetGold(_gold - definition.Cost);
+        Emit(new LandPurchased(_tick, ++_seq, handle, plot));
+        return CommandResult.Ok(-definition.Cost, plot);
+    }
+
+    private CommandResult ClearObstacleNow(ClearObstacle clear)
+    {
+        _content.LandParcels.TryGet(clear.LandId, out LandParcelDef definition, out int handle);
+        SetObstacleCleared(handle);
+        SetGold(_gold - definition.ClearCost);
+        Emit(new ObstacleCleared(_tick, ++_seq, handle));
+        return CommandResult.Ok(-definition.ClearCost);
+    }
+
+    private bool TryGetPlotSlot(LandParcelDef definition, out PlotSlotDef slot)
+    {
+        if (definition.PlotIndex >= 0 && definition.PlotIndex < _content.Map.Plots.Count)
+        {
+            slot = _content.Map.Plots[definition.PlotIndex];
+            return true;
+        }
+
+        slot = default!;
+        return false;
+    }
+
+    /// <summary>前置地块 = 地图里排在本次槽位前一个 Purchase 槽位对应的土地。</summary>
+    private bool IsPreviousLandPurchased(int handle)
+    {
+        LandParcelDef definition = _content.LandParcels[handle];
+        int previousSlot = -1;
+        for (int i = 0; i < _content.Map.Plots.Count; i++)
+        {
+            PlotSlotDef slot = _content.Map.Plots[i];
+            if (slot.Unlock == PlotUnlock.Purchase
+                && i < definition.PlotIndex
+                && i > previousSlot)
+            {
+                previousSlot = i;
+            }
+        }
+
+        if (previousSlot < 0)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _content.LandParcels.Count; i++)
+        {
+            if (_content.LandParcels[i].PlotIndex == previousSlot)
+            {
+                return IsLandPurchased(i);
+            }
+        }
+
+        // 前一个 Purchase 槽位没有对应土地内容：视为前置地块缺失。
+        return false;
+    }
+
+    private bool IsCellOccupiedForLand(int x, int y)
+    {
+        return IsBuildingFootprintCell(x, y)
+            || _plotIdByCell.ContainsKey((x, y))
+            || (TryGetTileAt(x, y, out _, out Tile tile)
+                && (tile.Kind == TileKind.Road || tile.Kind == TileKind.Water));
+    }
+
     private CommandResult ValidatePlaceBuilding(string buildingId, int x, int y)
     {
         if (!_content.Buildings.TryGet(buildingId, out BuildingDef def, out int handle))
@@ -3533,10 +3799,13 @@ public sealed class DevSimulation : ISimulation
         return CommandResult.Ok();
     }
 
-    /// <summary>保留格：地块槽位与水面；建筑/工地/道路算占用，不算保留。</summary>
+    /// <summary>
+    /// 保留格：地块槽位（含尚未购买的 Purchase 槽位）与水面；
+    /// 建筑/工地/道路算占用，不算保留。
+    /// </summary>
     private bool IsReservedCell(int x, int y)
     {
-        if (_plotIdByCell.ContainsKey((x, y)))
+        if (_rules.Map.PlotSlotIndex(x, y) >= 0)
         {
             return true;
         }

@@ -66,7 +66,7 @@ public sealed class DevContent : IContent
         Lunches = Empty<LunchDef>();
         Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
         GatheringNodes = Empty<GatheringNodeDef>();
-        LandParcels = Empty<LandParcelDef>();
+        LandParcels = new DevContentTable<LandParcelDef>(BuildLandParcels(), l => l.Id);
         Vehicles = Empty<VehicleDef>();
         Licenses = Empty<LicenseDef>();
         Research = Empty<ResearchDef>();
@@ -593,11 +593,52 @@ public sealed class DevContent : IContent
         };
     }
 
+    /// <summary>
+    /// 3 块待售土地，对应 BuildMap 追加的 64–66 号 Purchase 槽位。
+    /// id 前缀保证内容表按 id 排序后仍与购买顺序一致；第二块带山石。
+    /// </summary>
+    private static IEnumerable<LandParcelDef> BuildLandParcels()
+    {
+        yield return new LandParcelDef
+        {
+            Id = "land_01_north",
+            Name = "北边空地",
+            Description = "紧挨着现有耕地，买下就能播种。",
+            Cost = 120,
+            PlotIndex = 64,
+            LargeBlockPercent = 0,
+            Obstacle = false,
+        };
+        yield return new LandParcelDef
+        {
+            Id = "land_02_rocky",
+            Name = "乱石坡",
+            Description = "坡上压着一堆碎石，先清障才能开垦。",
+            Cost = 160,
+            PlotIndex = 65,
+            LargeBlockPercent = 10,
+            Obstacle = true,
+            ObstacleName = "碎石堆",
+            ClearCost = 40,
+        };
+        yield return new LandParcelDef
+        {
+            Id = "land_03_back",
+            Name = "后山空地",
+            Description = "要先把前面的地买下来才能继续开辟。",
+            Cost = 200,
+            PlotIndex = 66,
+            LargeBlockPercent = 20,
+            Obstacle = false,
+        };
+    }
+
     private static MapDef BuildMap()
     {
         // 28×30 竖屏地图：比例接近 1080×1920 的可视区，相机 cover 后
         // 整屏都是农场；左侧 8×8 耕地，右侧三排建筑，底部水池/畜栏/入口。
-        var plots = new List<PlotSlotDef>(64);
+        // 耕地下方 y=15 追加 3 个 Purchase 槽位，由 land.json 的待售土地购买解锁。
+        var plots = new List<PlotSlotDef>(67);
         for (int y = 6; y <= 13; y++)
         {
             for (int x = 2; x <= 9; x++)
@@ -605,6 +646,10 @@ public sealed class DevContent : IContent
                 plots.Add(new PlotSlotDef(x, y, PlotUnlock.Initial));
             }
         }
+
+        plots.Add(new PlotSlotDef(2, 15, PlotUnlock.Purchase));
+        plots.Add(new PlotSlotDef(3, 15, PlotUnlock.Purchase));
+        plots.Add(new PlotSlotDef(4, 15, PlotUnlock.Purchase));
 
         var roads = new List<GridPoint>();
         for (int x = 0; x < 28; x++)
