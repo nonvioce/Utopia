@@ -66,9 +66,10 @@ public sealed class DevContent : IContent
         Items = new DevContentTable<ItemDef>(BuildItems(), i => i.Id);
         Lunches = Empty<LunchDef>();
         Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
-        GatheringNodes = Empty<GatheringNodeDef>();
+        GatheringNodes = new DevContentTable<GatheringNodeDef>(
+            BuildGatherNodes(), n => n.Id);
         LandParcels = new DevContentTable<LandParcelDef>(BuildLandParcels(), l => l.Id);
-        Vehicles = Empty<VehicleDef>();
+        Vehicles = new DevContentTable<VehicleDef>(BuildVehicles(), v => v.Id);
         Licenses = Empty<LicenseDef>();
         Research = Empty<ResearchDef>();
         Requests = new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
@@ -361,6 +362,9 @@ public sealed class DevContent : IContent
         yield return Product("milk", "牛奶", 0, 1, 20);
         yield return Product("flour", "面粉", 1, 0, 35);
         yield return Product("stew", "炖菜", 1, 2, 130);
+        // 采集点产物也走作物表：Gathered 与仓库槽都用 CropHandle。
+        yield return Product("apple", "苹果", 0, 0, 24);
+        yield return Product("stone", "石料", 0, 0, 15);
     }
 
     private static CropDef Crop(string id, string name, int row, int yield, long price, long seed)
@@ -528,6 +532,90 @@ public sealed class DevContent : IContent
         };
     }
 
+    /// <summary>
+    /// 3 个采集点：老橡树与碎石坡全季开放，红叶林只在秋季开放（开局春季，面板可观察季节关闭）。
+    /// 坐标全部落在草地空格，避开道路、地块、建筑与畜栏。
+    /// </summary>
+    private static IEnumerable<GatheringNodeDef> BuildGatherNodes()
+    {
+        yield return GatheringNode(
+            "oak_grove", "老橡树", GatheringKind.Tree, "apple",
+            gatherGold: 2, maxUnits: 3, regrowTicks: 240, seasons: Array.Empty<int>(), x: 4, y: 2);
+        yield return GatheringNode(
+            "stone_pit", "碎石坡", GatheringKind.Mountain, "stone",
+            gatherGold: 0, maxUnits: 2, regrowTicks: 360, seasons: Array.Empty<int>(), x: 8, y: 4);
+        yield return GatheringNode(
+            "maple_grove", "红叶林", GatheringKind.Tree, "apple",
+            gatherGold: 4, maxUnits: 2, regrowTicks: 480, seasons: new[] { 2 }, x: 1, y: 20);
+    }
+
+    private static GatheringNodeDef GatheringNode(
+        string id,
+        string name,
+        GatheringKind kind,
+        string crop,
+        long gatherGold,
+        int maxUnits,
+        int regrowTicks,
+        IReadOnlyList<int> seasons,
+        int x,
+        int y)
+    {
+        return new GatheringNodeDef
+        {
+            Id = id,
+            Name = name,
+            Kind = kind,
+            Crop = crop,
+            GatherGold = gatherGold,
+            MaxUnits = maxUnits,
+            RegrowTicks = regrowTicks,
+            Seasons = seasons,
+            X = x,
+            Y = y,
+        };
+    }
+
+    /// <summary>
+    /// 2 种车辆：手推车可升到 3 级，货运马车更贵但 1 级载重更大。数值只用于联调。
+    /// </summary>
+    private static IEnumerable<VehicleDef> BuildVehicles()
+    {
+        yield return Vehicle(
+            "handcart", "手推车", "cart", buyCost: 160, capacity: 4,
+            speedBp: 9000, cargoBp: 0, upgradeCost: 120, upgradeCapacity: 3, maxLevel: 3);
+        yield return Vehicle(
+            "wagon", "货运马车", "wagon", buyCost: 320, capacity: 8,
+            speedBp: 8000, cargoBp: 1000, upgradeCost: 200, upgradeCapacity: 4, maxLevel: 2);
+    }
+
+    private static VehicleDef Vehicle(
+        string id,
+        string name,
+        string type,
+        long buyCost,
+        int capacity,
+        int speedBp,
+        int cargoBp,
+        long upgradeCost,
+        int upgradeCapacity,
+        int maxLevel)
+    {
+        return new VehicleDef
+        {
+            Id = id,
+            Name = name,
+            Type = type,
+            BuyCost = buyCost,
+            Capacity = capacity,
+            SpeedBp = speedBp,
+            CargoBp = cargoBp,
+            UpgradeCost = upgradeCost,
+            UpgradeCapacity = upgradeCapacity,
+            MaxLevel = maxLevel,
+        };
+    }
+
     private static IEnumerable<RequestDef> BuildRequests()
     {
         // 两条开局可接的委托，需求只用现有 4 种作物；数值只服务联调，不代表正式玩法口径。
@@ -600,6 +688,9 @@ public sealed class DevContent : IContent
         yield return EventLog("log_fed", "喂食", "喂了 {0} 头动物", LogTrigger.AnimalsFed, "animal");
         yield return EventLog("log_animal_bought", "买动物", "买了一只动物", LogTrigger.AnimalBought, "animal");
         yield return EventLog("log_item_bought", "买道具", "买了道具，现有 {0}", LogTrigger.ItemBought, "shop");
+        yield return EventLog("log_gathered", "采集", "采集到 {0} 单位", LogTrigger.Gathered, "farm");
+        yield return EventLog("log_vehicle_bought", "买车", "买了一辆车", LogTrigger.VehicleBought, "market");
+        yield return EventLog("log_vehicle_upgraded", "升级车辆", "车辆升到 {0} 级", LogTrigger.VehicleUpgraded, "market");
     }
 
     private static EventLogDef EventLog(
@@ -782,7 +873,8 @@ public sealed class DevContent : IContent
             Blocks = new[] { new MapBlockDef(3, 20, 3, 2, MapBlockKind.Water) },
             WorkerSpawn = new GridPoint(1, 5),
             BarnDoor = new GridPoint(18, 18),
-            Garages = new[] { new GridPoint(26, 28) },
+            // 车库：底部草地三格，按声明顺序分配给买下的车。
+            Garages = new[] { new GridPoint(14, 28), new GridPoint(15, 28), new GridPoint(16, 28) },
             VisitorGate = new GridPoint(27, 28),
             VisitorQueue = new[] { new GridPoint(26, 28), new GridPoint(25, 28), new GridPoint(24, 28) },
             InitialRoads = roads,

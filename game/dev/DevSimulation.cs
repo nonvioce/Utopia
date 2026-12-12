@@ -313,6 +313,15 @@ public sealed class DevSimulation : ISimulation
             case Combine combine:
                 return CombineNow(combine);
 
+            case Gather gather:
+                return GatherNow(gather);
+
+            case BuyVehicle buyVehicle:
+                return BuyVehicleNow(buyVehicle);
+
+            case UpgradeVehicle upgradeVehicle:
+                return UpgradeVehicleNow(upgradeVehicle);
+
             case FeedAnimals feed:
                 return Feed(feed);
 
@@ -537,6 +546,15 @@ public sealed class DevSimulation : ISimulation
 
             case Combine combine:
                 return ValidateCombine(combine);
+
+            case Gather gather:
+                return ValidateGather(gather);
+
+            case BuyVehicle buyVehicle:
+                return ValidateBuyVehicle(buyVehicle);
+
+            case UpgradeVehicle upgradeVehicle:
+                return ValidateUpgradeVehicle(upgradeVehicle);
 
             case FeedAnimals feed:
                 return ValidateFeed(feed);
@@ -1734,6 +1752,51 @@ public sealed class DevSimulation : ISimulation
             });
         }
 
+        for (int handle = 0; handle < _content.GatheringNodes.Count; handle++)
+        {
+            if (!_world.TryFind<GatherNode>(handle, out EntityId nodeEntity)
+                || !_world.TryGet(nodeEntity, out GatherNode node))
+            {
+                continue;
+            }
+
+            body.Gathering.Add(new DevGatherNodeSave
+            {
+                NodeId = _content.GatheringNodes[handle].Id,
+                Remaining = node.Remaining,
+                RegrowTick = node.RegrowTick,
+            });
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Vehicle>())
+        {
+            Vehicle vehicle = _world.Get<Vehicle>(entity);
+            if (!_content.Vehicles.Contains(vehicle.VehicleHandle))
+            {
+                continue;
+            }
+
+            body.Vehicles.Add(new DevVehicleSave
+            {
+                VehicleId = _content.Vehicles[vehicle.VehicleHandle].Id,
+                Level = vehicle.Level,
+                Phase = (int)vehicle.Phase,
+                GridX = vehicle.GridX,
+                GridY = vehicle.GridY,
+                HomeX = vehicle.HomeX,
+                HomeY = vehicle.HomeY,
+                TargetX = vehicle.TargetX,
+                TargetY = vehicle.TargetY,
+                CargoCropId = vehicle.CargoCropHandle >= 0
+                    ? CropIdOf(vehicle.CargoCropHandle)
+                    : string.Empty,
+                CargoUnits = vehicle.CargoUnits,
+                CargoQuality = vehicle.CargoQuality,
+                CargoPriceBonus = vehicle.CargoPriceBonus,
+                MoveCreditBp = vehicle.MoveCreditBp,
+            });
+        }
+
         // 只存非初始阶段的委托：Available/Hidden 可由内容表与日历重新推导。
         for (int i = 0; i < _requests.Count; i++)
         {
@@ -1872,6 +1935,8 @@ public sealed class DevSimulation : ISimulation
         DestroyAll<EventLogEntry>();
         DestroyAll<LandParcelState>();
         DestroyAll<ObstacleState>();
+        DestroyAll<GatherNode>();
+        DestroyAll<Vehicle>();
 
         _barn.Clear();
         _barnSlotIds.Clear();
@@ -2152,6 +2217,57 @@ public sealed class DevSimulation : ISimulation
                 Quality = job.Quality,
             });
             _jobs.Add(new EntityId(entity));
+        }
+
+        // 采集点先按内容表重建满次数，再用存档覆盖；旧档缺字段时保持满次数。
+        BuildGatherNodes();
+        foreach (DevGatherNodeSave save in body.Gathering ?? new List<DevGatherNodeSave>())
+        {
+            if (!_content.GatheringNodes.TryGetHandle(save.NodeId, out int nodeHandle)
+                || !_world.TryFind<GatherNode>(nodeHandle, out EntityId nodeEntity))
+            {
+                continue;
+            }
+
+            _world.Set(nodeEntity, new GatherNode
+            {
+                NodeHandle = nodeHandle,
+                Remaining = Math.Max(0, save.Remaining),
+                RegrowTick = save.RegrowTick,
+            });
+        }
+
+        foreach (DevVehicleSave save in body.Vehicles ?? new List<DevVehicleSave>())
+        {
+            if (!_content.Vehicles.TryGetHandle(save.VehicleId, out int vehicleHandle))
+            {
+                continue;
+            }
+
+            int cargoHandle = -1;
+            if (!string.IsNullOrEmpty(save.CargoCropId))
+            {
+                _content.Crops.TryGetHandle(save.CargoCropId, out cargoHandle);
+            }
+
+            int entity = _world.Create();
+            _world.Add(entity, new Vehicle
+            {
+                VehicleHandle = vehicleHandle,
+                Level = Math.Max(1, save.Level),
+                Phase = (VehiclePhase)save.Phase,
+                GridX = save.GridX,
+                GridY = save.GridY,
+                HomeX = save.HomeX,
+                HomeY = save.HomeY,
+                TargetX = save.TargetX,
+                TargetY = save.TargetY,
+                CargoCropHandle = cargoHandle,
+                CargoUnits = save.CargoUnits,
+                CargoQuality = save.CargoQuality,
+                CargoPriceBonus = save.CargoPriceBonus,
+                MoveCreditBp = save.MoveCreditBp,
+            });
         }
 
         foreach (DevWorkerSave worker in body.Workers)
@@ -2606,6 +2722,7 @@ public sealed class DevSimulation : ISimulation
         BuildWeather();
         InitializeSkillShop();
         BuildBibles();
+        BuildGatherNodes();
 
         // 开局预种 8 株，保证第一帧就有作物可见。
         for (int i = 0; i < 8; i++)
@@ -2809,6 +2926,22 @@ public sealed class DevSimulation : ISimulation
                 Count = 0,
             });
             _bibleIds.Add(entity);
+        }
+    }
+
+    /// <summary>每个采集点内容一条实体，键 = 内容表句柄；开局按 MaxUnits 满次数。</summary>
+    private void BuildGatherNodes()
+    {
+        for (int handle = 0; handle < _content.GatheringNodes.Count; handle++)
+        {
+            GatheringNodeDef definition = _content.GatheringNodes[handle];
+            int entity = _world.Create();
+            _world.Add(entity, new GatherNode
+            {
+                NodeHandle = handle,
+                Remaining = Math.Max(0, definition.MaxUnits),
+                RegrowTick = 0,
+            });
         }
     }
 
@@ -3031,6 +3164,7 @@ public sealed class DevSimulation : ISimulation
         AdvanceWorkers();
         AdvanceVisitors();
         ProduceAnimals();
+        RegrowGatherNodes();
         AdvanceFactory();
         CompleteBuildingSites();
         ExpireRequests();
@@ -3383,6 +3517,199 @@ public sealed class DevSimulation : ISimulation
             job.Done = true;
             _world.Set(jobEntity, job);
         }
+    }
+
+    /// <summary>采空的采集点到 RegrowTick 后补满；0 表示永不再生。</summary>
+    private void RegrowGatherNodes()
+    {
+        IReadOnlyList<EntityId> nodes = _world.EntitiesWith<GatherNode>();
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            EntityId entity = nodes[i];
+            GatherNode node = _world.Get<GatherNode>(entity);
+            if (node.Remaining > 0 || node.RegrowTick <= 0 || _tick < node.RegrowTick)
+            {
+                continue;
+            }
+
+            if (!_content.GatheringNodes.Contains(node.NodeHandle))
+            {
+                continue;
+            }
+
+            node.Remaining = Math.Max(0, _content.GatheringNodes[node.NodeHandle].MaxUnits);
+            node.RegrowTick = 0;
+            _world.Set(entity, node);
+        }
+    }
+
+    private bool IsSeasonOpen(GatheringNodeDef definition) =>
+        definition.Seasons.Count == 0 || definition.Seasons.Contains(Date.SeasonIndex);
+
+    private CommandResult ValidateGather(Gather gather)
+    {
+        if (!_content.GatheringNodes.TryGet(gather.NodeId, out GatheringNodeDef definition, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!string.IsNullOrEmpty(definition.Crop)
+            && !_content.Crops.TryGetHandle(definition.Crop, out _))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!IsSeasonOpen(definition))
+        {
+            return CommandResult.Fail(CommandError.SeasonClosed);
+        }
+
+        if (!_world.TryFind<GatherNode>(handle, out EntityId node)
+            || _world.Get<GatherNode>(node).Remaining <= 0)
+        {
+            return CommandResult.Fail(CommandError.NodeNotReady);
+        }
+
+        return CommandResult.Ok(
+            definition.GatherGold,
+            node,
+            string.IsNullOrEmpty(definition.Crop) ? 0 : 1);
+    }
+
+    /// <summary>采一次：扣次数、产物入仓、加金币；采空后按内容表排再生。</summary>
+    private CommandResult GatherNow(Gather gather)
+    {
+        _content.GatheringNodes.TryGet(gather.NodeId, out GatheringNodeDef definition, out int handle);
+        _world.TryFind<GatherNode>(handle, out EntityId entity);
+        GatherNode node = _world.Get<GatherNode>(entity);
+
+        int cropHandle = -1;
+        int units = 0;
+        if (!string.IsNullOrEmpty(definition.Crop)
+            && _content.Crops.TryGetHandle(definition.Crop, out cropHandle))
+        {
+            units = _content.Tuning.Gather.UnitsPerGather;
+            AddToBarn(definition.Crop, units);
+        }
+
+        node.Remaining--;
+        if (node.Remaining <= 0)
+        {
+            node.RegrowTick = definition.RegrowTicks > 0 ? _tick + definition.RegrowTicks : 0;
+        }
+
+        _world.Set(entity, node);
+        SetGold(_gold + definition.GatherGold);
+        Emit(new Gathered(_tick, ++_seq, handle, cropHandle, units, definition.GatherGold));
+        AppendLog(LogTrigger.Gathered, units);
+        return CommandResult.Ok(definition.GatherGold, entity, units);
+    }
+
+    private CommandResult ValidateBuyVehicle(BuyVehicle buy)
+    {
+        if (!_content.Vehicles.TryGet(buy.VehicleId, out VehicleDef definition, out int handle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        foreach (EntityId entity in _world.EntitiesWith<Vehicle>())
+        {
+            if (_world.Get<Vehicle>(entity).VehicleHandle == handle)
+            {
+                return CommandResult.Fail(CommandError.AlreadyOwned);
+            }
+        }
+
+        if (!TryFindGarageCell(out _))
+        {
+            return CommandResult.Fail(CommandError.CellOccupied);
+        }
+
+        return _gold < definition.BuyCost
+            ? CommandResult.Fail(CommandError.InsufficientGold, definition.BuyCost - _gold)
+            : CommandResult.Ok(-definition.BuyCost);
+    }
+
+    private CommandResult BuyVehicleNow(BuyVehicle buy)
+    {
+        _content.Vehicles.TryGet(buy.VehicleId, out VehicleDef definition, out int handle);
+        if (!TryFindGarageCell(out GridPoint cell))
+        {
+            return CommandResult.Fail(CommandError.CellOccupied);
+        }
+
+        int entity = _world.Create();
+        _world.Add(entity, new Vehicle
+        {
+            VehicleHandle = handle,
+            Level = 1,
+            Phase = VehiclePhase.Idle,
+            GridX = cell.X,
+            GridY = cell.Y,
+            HomeX = cell.X,
+            HomeY = cell.Y,
+            TargetX = cell.X,
+            TargetY = cell.Y,
+            CargoCropHandle = -1,
+            CargoUnits = 0,
+            CargoQuality = 0,
+            CargoPriceBonus = 0,
+            MoveCreditBp = 0,
+        });
+
+        SetGold(_gold - definition.BuyCost);
+        Emit(new VehicleBought(_tick, ++_seq, new EntityId(entity), handle));
+        AppendLog(LogTrigger.VehicleBought, 1);
+        return CommandResult.Ok(-definition.BuyCost, new EntityId(entity));
+    }
+
+    private CommandResult ValidateUpgradeVehicle(UpgradeVehicle upgrade)
+    {
+        if (!_world.TryGet(upgrade.Vehicle, out Vehicle vehicle)
+            || !_content.Vehicles.Contains(vehicle.VehicleHandle))
+        {
+            return CommandResult.Fail(CommandError.NotAVehicle);
+        }
+
+        VehicleDef definition = _content.Vehicles[vehicle.VehicleHandle];
+        if (vehicle.Level >= Math.Max(1, definition.MaxLevel))
+        {
+            return CommandResult.Fail(CommandError.MaxLevel);
+        }
+
+        long cost = definition.UpgradeCost * Math.Max(1, vehicle.Level);
+        return _gold < cost
+            ? CommandResult.Fail(CommandError.InsufficientGold, cost - _gold)
+            : CommandResult.Ok(-cost, amount: vehicle.Level + 1);
+    }
+
+    private CommandResult UpgradeVehicleNow(UpgradeVehicle upgrade)
+    {
+        _world.TryGet(upgrade.Vehicle, out Vehicle vehicle);
+        VehicleDef definition = _content.Vehicles[vehicle.VehicleHandle];
+        long cost = definition.UpgradeCost * Math.Max(1, vehicle.Level);
+
+        vehicle.Level++;
+        _world.Set(upgrade.Vehicle, vehicle);
+        SetGold(_gold - cost);
+        Emit(new VehicleUpgraded(_tick, ++_seq, upgrade.Vehicle, vehicle.Level));
+        AppendLog(LogTrigger.VehicleUpgraded, vehicle.Level);
+        return CommandResult.Ok(-cost, upgrade.Vehicle, vehicle.Level);
+    }
+
+    /// <summary>车库格按声明顺序分配：已购车辆数就是下一个空位下标。</summary>
+    private bool TryFindGarageCell(out GridPoint cell)
+    {
+        int used = _world.Count<Vehicle>();
+        IReadOnlyList<GridPoint> garages = _content.Map.Garages;
+        if (used >= 0 && used < garages.Count)
+        {
+            cell = garages[used];
+            return true;
+        }
+
+        cell = default;
+        return false;
     }
 
     private void AddToBarn(string cropId, int units, int quality = -1)

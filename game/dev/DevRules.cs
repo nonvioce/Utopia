@@ -565,15 +565,61 @@ public sealed class DevRules :
             : (long)def.FeedUnits * HungryAnimalCount(animalHandle);
     }
 
-    public bool IsNodeReady(int nodeHandle) => false;
+    public bool IsNodeReady(int nodeHandle) =>
+        World.TryFind<GatherNode>(nodeHandle, out EntityId node)
+        && World.Get<GatherNode>(node).Remaining > 0;
 
-    public int NodeRemaining(int nodeHandle) => 0;
+    public int NodeRemaining(int nodeHandle) =>
+        World.TryFind<GatherNode>(nodeHandle, out EntityId node)
+            ? World.Get<GatherNode>(node).Remaining
+            : 0;
 
-    public long NodeTicksUntilRegrow(int nodeHandle) => -1;
+    public long NodeTicksUntilRegrow(int nodeHandle)
+    {
+        if (!World.TryFind<GatherNode>(nodeHandle, out EntityId entity))
+        {
+            return -1;
+        }
 
-    public int VehicleCapacity(EntityId vehicle) => 0;
+        GatherNode node = World.Get<GatherNode>(entity);
+        if (node.Remaining > 0 || node.RegrowTick <= 0)
+        {
+            return -1;
+        }
 
-    public long VehicleUpgradeCost(EntityId vehicle) => -1;
+        return Math.Max(0, node.RegrowTick - Tick);
+    }
+
+    public int VehicleCapacity(EntityId vehicle)
+    {
+        if (!World.TryGet(vehicle, out Vehicle state)
+            || !Content.Vehicles.Contains(state.VehicleHandle))
+        {
+            return 0;
+        }
+
+        VehicleDef definition = Content.Vehicles[state.VehicleHandle];
+        int maxLevel = Math.Max(1, definition.MaxLevel);
+        int level = Math.Clamp(state.Level, 1, maxLevel);
+        return definition.Capacity + (level - 1) * definition.UpgradeCapacity;
+    }
+
+    public long VehicleUpgradeCost(EntityId vehicle)
+    {
+        if (!World.TryGet(vehicle, out Vehicle state)
+            || !Content.Vehicles.Contains(state.VehicleHandle))
+        {
+            return -1;
+        }
+
+        VehicleDef definition = Content.Vehicles[state.VehicleHandle];
+        if (state.Level >= Math.Max(1, definition.MaxLevel))
+        {
+            return -1;
+        }
+
+        return definition.UpgradeCost * Math.Max(1, state.Level);
+    }
 
     // —— IMapRules ——
 

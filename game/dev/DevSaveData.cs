@@ -47,6 +47,12 @@ public sealed class DevSaveBody
 
     public List<DevJobSave> Jobs { get; set; } = new();
 
+    /// <summary>采集点剩余次数与再生 tick；旧档缺该字段时按内容表满次数重建。</summary>
+    public List<DevGatherNodeSave> Gathering { get; set; } = new();
+
+    /// <summary>已购买车辆；旧档缺该字段时按无车处理。</summary>
+    public List<DevVehicleSave> Vehicles { get; set; } = new();
+
     public List<DevRequestSave> Requests { get; set; } = new();
 
     public List<DevSkillSave> Skills { get; set; } = new();
@@ -364,6 +370,48 @@ public sealed class DevJobSave
     public bool Done { get; set; }
 
     public int Quality { get; set; }
+}
+
+/// <summary>采集点存档：按内容 id 保存剩余次数与再生 tick。</summary>
+public sealed class DevGatherNodeSave
+{
+    public string NodeId { get; set; } = string.Empty;
+
+    public int Remaining { get; set; }
+
+    public long RegrowTick { get; set; }
+}
+
+/// <summary>车辆存档：按内容 id 保存等级、位置与载货状态。</summary>
+public sealed class DevVehicleSave
+{
+    public string VehicleId { get; set; } = string.Empty;
+
+    public int Level { get; set; } = 1;
+
+    public int Phase { get; set; }
+
+    public int GridX { get; set; } = -1;
+
+    public int GridY { get; set; } = -1;
+
+    public int HomeX { get; set; } = -1;
+
+    public int HomeY { get; set; } = -1;
+
+    public int TargetX { get; set; } = -1;
+
+    public int TargetY { get; set; } = -1;
+
+    public string CargoCropId { get; set; } = string.Empty;
+
+    public int CargoUnits { get; set; }
+
+    public int CargoQuality { get; set; }
+
+    public int CargoPriceBonus { get; set; }
+
+    public int MoveCreditBp { get; set; }
 }
 
 public sealed class DevCellSave
