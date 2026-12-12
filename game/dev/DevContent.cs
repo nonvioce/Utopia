@@ -58,7 +58,8 @@ public sealed class DevContent : IContent
         Weathers = new DevContentTable<WeatherDef>(BuildWeathers(), w => w.Id);
         Buildings = new DevContentTable<BuildingDef>(BuildBuildings(), b => b.Id);
         Combinations = Empty<CombinationDef>();
-        CombinationRecipes = Empty<CombinationRecipeDef>();
+        CombinationRecipes = new DevContentTable<CombinationRecipeDef>(
+            BuildCombinationRecipes(), r => r.Id);
         FactoryRecipes = new DevContentTable<FactoryRecipeDef>(BuildFactoryRecipes(), r => r.Id);
         Workers = new DevContentTable<WorkerDef>(BuildWorkers(), w => w.Id);
         Equipment = new DevContentTable<EquipmentDef>(BuildEquipment(), e => e.Id);
@@ -359,6 +360,7 @@ public sealed class DevContent : IContent
         yield return Product("egg", "鸡蛋", 0, 0, 12);
         yield return Product("milk", "牛奶", 0, 1, 20);
         yield return Product("flour", "面粉", 1, 0, 35);
+        yield return Product("stew", "炖菜", 1, 2, 130);
     }
 
     private static CropDef Crop(string id, string name, int row, int yield, long price, long seed)
@@ -623,12 +625,47 @@ public sealed class DevContent : IContent
         {
             Id = "mill_flour",
             Name = "磨面粉",
+            Description = "把玉米磨成面粉。",
             Building = "workshop",
             Inputs = new[] { new FactoryInputDef("corn", 1) },
             OutputCrop = "flour",
             OutputUnits = 1,
             DurationTicks = 240,
             ElementWeights = new[] { 10000, 0, 0, 0, 0, 0, 0, 0 },
+        };
+        yield return new FactoryRecipeDef
+        {
+            Id = "stew_pot",
+            Name = "炖菜预制",
+            Description = "胡萝卜和南瓜在加工坊里慢炖成一份炖菜。",
+            Building = "workshop",
+            Inputs = new[]
+            {
+                new FactoryInputDef("carrot", 2),
+                new FactoryInputDef("pumpkin", 1),
+            },
+            OutputCrop = "stew",
+            OutputUnits = 1,
+            DurationTicks = 120,
+            ElementWeights = new[] { 5000, 5000, 0, 0, 0, 0, 0, 0 },
+        };
+    }
+
+    private static IEnumerable<CombinationRecipeDef> BuildCombinationRecipes()
+    {
+        yield return new CombinationRecipeDef
+        {
+            Id = "veggie_stew",
+            Name = "蔬菜炖锅",
+            Description = "胡萝卜和南瓜慢炖成一锅热菜。",
+            Inputs = new[]
+            {
+                new FactoryInputDef("carrot", 3),
+                new FactoryInputDef("pumpkin", 2),
+            },
+            OutputCrop = "stew",
+            OutputUnits = 1,
+            GoldCost = 20,
         };
     }
 

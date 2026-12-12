@@ -310,6 +310,9 @@ public sealed class DevSimulation : ISimulation
             case StartFactoryJob start:
                 return StartFactory(start);
 
+            case Combine combine:
+                return CombineNow(combine);
+
             case FeedAnimals feed:
                 return Feed(feed);
 
@@ -532,6 +535,9 @@ public sealed class DevSimulation : ISimulation
             case StartFactoryJob start:
                 return ValidateStartFactory(start);
 
+            case Combine combine:
+                return ValidateCombine(combine);
+
             case FeedAnimals feed:
                 return ValidateFeed(feed);
 
@@ -742,6 +748,56 @@ public sealed class DevSimulation : ISimulation
                     required: input.Units - stock,
                     subject: cropHandle);
             }
+        }
+
+        return CommandResult.Ok(amount: recipe.OutputUnits);
+    }
+
+    /// <summary>
+    /// 组合配方校验：内容 → 执照 → 配方结构 → 两组原料 → 金币。
+    /// 与契约失败码一一对应，表现层只消费失败码，不重复规则。
+    /// </summary>
+    private CommandResult ValidateCombine(Combine combine)
+    {
+        if (!_content.CombinationRecipes.TryGet(
+                combine.RecipeId, out CombinationRecipeDef recipe, out int recipeHandle))
+        {
+            return CommandResult.Fail(CommandError.UnknownContent);
+        }
+
+        if (!_rules.IsCombinationAllowed(recipeHandle))
+        {
+            return CommandResult.Fail(CommandError.RecipeLocked);
+        }
+
+        if (recipe.Inputs.Count != 2
+            || recipe.OutputUnits <= 0
+            || !_content.Crops.TryGetHandle(recipe.OutputCrop, out _))
+        {
+            return CommandResult.Fail(CommandError.InvalidRecipe);
+        }
+
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            FactoryInputDef input = recipe.Inputs[i];
+            if (input.Units <= 0 || !_content.Crops.TryGetHandle(input.Crop, out int cropHandle))
+            {
+                return CommandResult.Fail(CommandError.InvalidRecipe);
+            }
+
+            int stock = StockOf(input.Crop);
+            if (stock < input.Units)
+            {
+                return CommandResult.Fail(
+                    CommandError.MissingIngredient,
+                    required: input.Units - stock,
+                    subject: cropHandle);
+            }
+        }
+
+        if (_gold < recipe.GoldCost)
+        {
+            return CommandResult.Fail(CommandError.InsufficientGold, recipe.GoldCost - _gold);
         }
 
         return CommandResult.Ok(amount: recipe.OutputUnits);
@@ -3329,20 +3385,52 @@ public sealed class DevSimulation : ISimulation
         }
     }
 
-    private void AddToBarn(string cropId, int units)
+    private void AddToBarn(string cropId, int units, int quality = -1)
     {
         int current = StockOf(cropId);
-        _barn[cropId] = current + units;
-        if (_barnSlotIds.TryGetValue(cropId, out int slotId) && _content.Crops.TryGetHandle(cropId, out int cropHandle))
+        int next = current + units;
+        _barn[cropId] = next;
+        if (!_content.Crops.TryGetHandle(cropId, out int cropHandle))
         {
+            return;
+        }
+
+        if (_barnSlotIds.TryGetValue(cropId, out int slotId))
+        {
+            int keptQuality = quality >= 0
+                ? quality
+                : _world.TryGet(new EntityId(slotId), out BarnSlot old)
+                    ? old.Quality
+                    : 0;
             _world.Set(slotId, new BarnSlot
             {
                 CropHandle = cropHandle,
-                Units = current + units,
-                Quality = 0,
+                Units = next,
+                Quality = keptQuality,
                 PriceBonus = 0,
             });
+            return;
         }
+
+        // 新产物第一次入仓时补一个 BarnSlot 实体，保证 Rules.Inventory 与存档能看见。
+        int entity = _world.Create();
+        _world.Add(entity, new BarnSlot
+        {
+            CropHandle = cropHandle,
+            Units = next,
+            Quality = quality >= 0 ? quality : 0,
+            PriceBonus = 0,
+        });
+        _barnSlotIds[cropId] = entity;
+    }
+
+    /// <summary>当前库存摞的品质；没有库存时为 0。只服务 dev 的组合品质透传。</summary>
+    private int QualityOf(string cropId)
+    {
+        return _barnSlotIds.TryGetValue(cropId, out int slotId)
+            && _world.TryGet(new EntityId(slotId), out BarnSlot slot)
+            ? slot.Quality
+            : 0;
     }
 
     private CommandResult StartFactory(StartFactoryJob start)
@@ -3386,6 +3474,40 @@ public sealed class DevSimulation : ISimulation
         _jobs.Add(new EntityId(job));
         Emit(new FactoryJobStarted(_tick, ++_seq, new EntityId(job), recipeHandle, _tick + duration));
         return CommandResult.Ok(entity: new EntityId(job), amount: recipe.OutputUnits);
+    }
+
+    /// <summary>组合是即时命令：扣两组原料与金币，产物按两组原料的较低品质入仓。</summary>
+    private CommandResult CombineNow(Combine combine)
+    {
+        _content.CombinationRecipes.TryGet(
+            combine.RecipeId, out CombinationRecipeDef recipe, out int recipeHandle);
+
+        int quality = int.MaxValue;
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            FactoryInputDef input = recipe.Inputs[i];
+            quality = Math.Min(quality, QualityOf(input.Crop));
+            AddToBarn(input.Crop, -input.Units);
+        }
+
+        if (quality == int.MaxValue)
+        {
+            quality = 0;
+        }
+
+        AddToBarn(recipe.OutputCrop, recipe.OutputUnits, quality);
+        SetGold(_gold - recipe.GoldCost);
+        _content.Crops.TryGetHandle(recipe.OutputCrop, out int outputHandle);
+        Emit(new Combined(
+            _tick,
+            ++_seq,
+            recipeHandle,
+            outputHandle,
+            recipe.OutputUnits,
+            quality));
+        AppendLog(LogTrigger.Combined, recipe.OutputUnits);
+        RegisterBibleFor("product", recipe.OutputCrop);
+        return CommandResult.Ok(goldDelta: -recipe.GoldCost, amount: recipe.OutputUnits);
     }
 
     private CommandResult Feed(FeedAnimals feed)
