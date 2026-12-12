@@ -24,7 +24,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio|slots</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio|slots</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -91,6 +91,26 @@ public partial class Main
             case "warehouse":
                 AdvanceToDaytime(sim);
                 _hud.OpenWarehouse();
+                return;
+
+            case "quantity":
+                // 数量选择：胡萝卜 12 个库存，把滑条点到 10，截图同帧可见
+                // 「×10」、1/10/全部 预设、滑条与「卖出」按钮。
+                AdvanceToDaytime(sim);
+                _hud.OpenWarehouse();
+                if (sim.Content.Crops.TryGetHandle("carrot", out _))
+                {
+                    _hud.SelectWarehouseCrop("carrot");
+                    _hud.PressWarehouseQuantityTen();
+                }
+
+                return;
+
+            case "weather":
+                // 天气/季节详情：本周、下周预告与当季可种作物同帧可见；
+                // 只读内容/规则，不改天气状态。
+                AdvanceToDaytime(sim);
+                _hud.OpenWeatherDetail();
                 return;
 
             case "sold":
@@ -732,7 +752,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots）");
                 return;
         }
     }
@@ -1127,23 +1147,82 @@ public partial class Main
             ok = false;
         }
 
-        // 仓库面板：Header + 两行格子必须落在固定 258 高的 PanelBody 内，
-        // 新增的卖货按钮不能被顶出底栏，也不能把底栏撑高挤掉主画面。
+        // 仓库面板：Header + 两行格子必须落在固定 258 高的 PanelBody 内；
+        // 第 37 批的数量滑条、1/10/全部 预设与卖出按钮不能被顶出底栏。
         _hud.OpenWarehouse();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Control panelBody = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
         Control warehousePanel = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
-        Control sellAllButton = _hud.GetNode<Control>(
-            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader/SellAllButton");
+        Rect2 warehouseRect = warehousePanel.GetGlobalRect();
+        string[] quantityControls =
+        {
+            "QuantityValue", "QtyOneButton", "QtyTenButton", "QtyAllButton",
+            "QuantitySlider", "SellButton",
+        };
         float panelBodyBottom = panelBody.GlobalPosition.Y + panelBody.Size.Y;
         float warehouseBottom = warehousePanel.GlobalPosition.Y + warehousePanel.Size.Y;
-        Rect2 warehouseRect = warehousePanel.GetGlobalRect();
         bool warehouseFits = warehousePanel.Size.Y > 0f && warehouseBottom <= panelBodyBottom + 0.5f;
-        bool sellButtonsInside = sellAllButton.Size.Y > 0f
-            && sellAllButton.GlobalPosition.Y + sellAllButton.Size.Y <= actionBarBottom + 0.5f;
-        if (!warehouseFits || !sellButtonsInside)
+        bool quantityControlsInside = true;
+        foreach (string controlName in quantityControls)
+        {
+            Control control = _hud.GetNode<Control>(
+                "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader/"
+                + controlName);
+            Rect2 rect = control.GetGlobalRect();
+            quantityControlsInside &= rect.Size.X > 0f
+                && rect.Size.Y > 0f
+                && rect.Position.X >= warehousePanel.GlobalPosition.X - 0.5f
+                && rect.Position.Y >= warehousePanel.GlobalPosition.Y - 0.5f
+                && rect.End.X <= warehousePanel.GlobalPosition.X + warehousePanel.Size.X + 0.5f
+                && rect.End.Y <= actionBarBottom + 0.5f;
+        }
+
+        _hud.SetWarehouseQuantity(2);
+        bool quantityUiOk = _hud.SelectedWarehouseQuantity == 2
+            && _hud.WarehouseQuantityText == "×2";
+        if (!warehouseFits || !quantityControlsInside || !quantityUiOk)
+        {
+            ok = false;
+        }
+
+        // 天气/季节浮层：面板、关闭按钮与三块文案必须完整落在竖屏内。
+        _hud.OpenWeatherDetail();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control weatherPanel = _hud.GetNode<Control>("WeatherOverlay/WeatherPanel");
+        Rect2 weatherRect = weatherPanel.GetGlobalRect();
+        bool weatherFits = _hud.WeatherDetailOpen
+            && weatherRect.Size.X > 0f
+            && weatherRect.Size.Y > 0f
+            && weatherRect.Position.X >= -0.5f
+            && weatherRect.Position.Y >= -0.5f
+            && weatherRect.End.X <= viewport.X + 0.5f
+            && weatherRect.End.Y <= viewport.Y + 0.5f;
+        string[] weatherControls =
+        {
+            "WeatherVBox/HeaderRow/WeatherCloseButton",
+            "WeatherVBox/WeatherThisWeek",
+            "WeatherVBox/WeatherNextWeek",
+            "WeatherVBox/WeatherSeason",
+            "WeatherVBox/WeatherCropsTitle",
+        };
+        bool weatherControlsInside = true;
+        foreach (string controlPath in weatherControls)
+        {
+            Control control = weatherPanel.GetNode<Control>(controlPath);
+            Rect2 rect = control.GetGlobalRect();
+            weatherControlsInside &= rect.Size.X > 0f
+                && rect.Size.Y > 0f
+                && rect.Position.X >= weatherRect.Position.X - 0.5f
+                && rect.Position.Y >= weatherRect.Position.Y - 0.5f
+                && rect.End.X <= weatherRect.End.X + 0.5f
+                && rect.End.Y <= weatherRect.End.Y + 0.5f;
+        }
+
+        _hud.CloseWeatherDetail();
+        bool weatherClosed = !_hud.WeatherDetailOpen;
+        if (!weatherFits || !weatherControlsInside || !weatherClosed)
         {
             ok = false;
         }
@@ -2362,7 +2441,7 @@ public partial class Main
             + warehouseRect.Size.X.ToString("0.0") + "x" + warehouseRect.Size.Y.ToString("0.0")
             + " warehouse_bottom=" + warehouseBottom.ToString("0.0")
             + " panel_body_bottom=" + panelBodyBottom.ToString("0.0")
-            + " sell_buttons_inside=" + sellButtonsInside
+            + " quantity_controls_inside=" + quantityControlsInside
             + " menu_inside=" + menuInside + " story_button_inside=" + storyButtonInside
             + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside
@@ -2492,6 +2571,10 @@ public partial class Main
             + " build_highlight=" + buildHighlightCount
             + " build_highlight_ok=" + buildHighlightOk
             + " detail_fits=" + detailFits
+            + " warehouse_fits=" + warehouseFits
+            + " quantity_controls=" + quantityControlsInside
+            + " weather_fits=" + weatherFits
+            + " weather_controls=" + weatherControlsInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
@@ -2528,6 +2611,8 @@ public partial class Main
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("本周下周预告当季可种天气效果生长水分灾害周逐时日历未配置");
+        sample.Append("全部卖出数量数量选择");
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
         sample.Append("音量主音效音乐百分比");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");

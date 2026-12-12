@@ -157,6 +157,10 @@ jobs:
           capture main
           capture selected --demo=select
           capture warehouse --demo=warehouse
+          # 数量选择：仓库滑条设为 10，1/10/全部 预设、×10 与卖出按钮同帧可见。
+          capture quantity --demo=quantity
+          # 天气/季节详情：本周天气、下周逐时预告与当季可种作物同帧可见。
+          capture weather --demo=weather
           # 仓库卖光番茄：验证卖货提示、库存归零与金币变化能同时出现在画面里。
           capture sold --demo=sold
           capture seeds --demo=seeds
@@ -233,7 +237,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected warehouse sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots; do
+          for name in main selected warehouse quantity weather sold seeds items item-used item-plot build build-place land craft workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -247,7 +251,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 41 screenshots are pairwise distinct"
+          echo "all 43 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

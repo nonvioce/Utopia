@@ -8,6 +8,7 @@ using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.Rules;
 using Funfun.Sim.State;
+using Funfun.Sim.Time;
 using Funfun.Game.Assets;
 using Funfun.Game.Audio;
 using Funfun.Game.Camera;
@@ -301,10 +302,15 @@ public partial class Main
         _hud.OpenWarehouse();
         bool warehouseOpen = _hud.WarehouseOpen;
 
-        // 仓库卖货：选中番茄 → 卖 1 → 卖光；库存与金币差额必须和 Rules 的预估一致，
-        // 证明表现层没有自己算价格、也没有绕开 SellCrop 改库存。
+        // 仓库卖货：选中番茄 → 滑条设 N → 点「卖出」→ 再卖余量；
+        // 库存与金币差额必须和 Rules 的预估一致，证明表现层没有自己算价格、
+        // 也没有绕开 SellCrop 改库存。
         bool sellOk = false;
+        bool quantityOk = false;
         int soldUnits = 0;
+        int quantitySold = 0;
+        int quantityChosen = 0;
+        string quantityText = string.Empty;
         long soldGold = 0;
         long soldExpected = 0;
         if (sim.Content.Crops.TryGetHandle("tomato", out int tomatoHandle)
@@ -314,20 +320,45 @@ public partial class Main
             int stockBefore = sim.Rules.Inventory.CountUnits(tomatoHandle);
             _hud.SelectWarehouseCrop("tomato");
             bool selectedOk = _hud.SelectedWarehouseCropId == "tomato";
-            long priceOne = sim.Rules.Price.SellValue(tomatoHandle, 1);
-            _hud.SellSelected(1);
-            int stockAfterOne = sim.Rules.Inventory.CountUnits(tomatoHandle);
-            long priceRest = sim.Rules.Price.SellValue(tomatoHandle, stockAfterOne);
-            if (stockAfterOne > 0)
+
+            // 预设按钮：10 超过库存时钳到库存，「全部」等于库存，「1」回 1。
+            _hud.PressWarehouseQuantityTen();
+            bool tenClampOk = _hud.SelectedWarehouseQuantity == Mathf.Min(10, stockBefore);
+            _hud.PressWarehouseQuantityAll();
+            bool allPresetOk = _hud.SelectedWarehouseQuantity == stockBefore;
+            _hud.PressWarehouseQuantityOne();
+            bool onePresetOk = _hud.SelectedWarehouseQuantity == 1;
+
+            quantityChosen = Mathf.Min(3, stockBefore);
+            _hud.SetWarehouseQuantity(quantityChosen);
+            quantityText = _hud.WarehouseQuantityText;
+            bool quantitySetOk = _hud.SelectedWarehouseQuantity == quantityChosen
+                && quantityText == "×" + quantityChosen;
+            long priceQuantity = sim.Rules.Price.SellValue(tomatoHandle, quantityChosen);
+            _hud.PressWarehouseSell();
+            int stockAfterQuantity = sim.Rules.Inventory.CountUnits(tomatoHandle);
+            long goldAfterQuantity = sim.World.Get<Wallet>(walletEntity).Gold;
+            quantitySold = stockBefore - stockAfterQuantity;
+            quantityOk = selectedOk
+                && tenClampOk
+                && allPresetOk
+                && onePresetOk
+                && quantitySetOk
+                && stockBefore > 0
+                && quantitySold == quantityChosen
+                && goldAfterQuantity - goldBefore == priceQuantity;
+
+            long priceRest = sim.Rules.Price.SellValue(tomatoHandle, stockAfterQuantity);
+            if (stockAfterQuantity > 0)
             {
-                _hud.SellSelected(stockAfterOne);
+                _hud.SellSelected(stockAfterQuantity);
             }
 
             int stockAfter = sim.Rules.Inventory.CountUnits(tomatoHandle);
             long goldAfter = sim.World.Get<Wallet>(walletEntity).Gold;
             soldUnits = stockBefore - stockAfter;
             soldGold = goldAfter - goldBefore;
-            soldExpected = priceOne + (stockAfterOne > 0 ? priceRest : 0);
+            soldExpected = priceQuantity + (stockAfterQuantity > 0 ? priceRest : 0);
             sellOk = selectedOk
                 && stockBefore > 0
                 && stockAfter == 0
@@ -335,6 +366,129 @@ public partial class Main
                 && soldGold == soldExpected
                 && _hud.SelectedWarehouseCropId == "tomato";
         }
+
+        // —— 天气/季节详情（第 37 批）——
+        // 浮层展示必须与 Calendar/WeatherWeeks/WeatherState 逐项一致；
+        // 只读内容与规则，不改天气状态。
+        bool weatherEntryClickable = _hud.WeatherEntryClickable;
+        _hud.PressWeatherEntry();
+        bool weatherOpen = _hud.WeatherDetailOpen;
+        GameDate weatherDate = sim.Date;
+        IReadOnlyList<SeasonDef> weatherSeasons = sim.Content.Calendar.Seasons;
+        string seasonExpected = weatherDate.SeasonIndex >= 0
+            && weatherDate.SeasonIndex < weatherSeasons.Count
+            ? weatherSeasons[weatherDate.SeasonIndex].Name
+            : "--";
+        string weatherSeasonText = _hud.WeatherSeasonText;
+        string weatherWeekText = _hud.WeatherThisWeekText;
+        string weatherNextText = _hud.WeatherNextWeekText;
+
+        string currentWeatherName = "未知";
+        if (sim.World.TryFirst<WeatherState>(out EntityId weatherEntity))
+        {
+            int weatherHandle = sim.World.Get<WeatherState>(weatherEntity).WeatherHandle;
+            if (weatherHandle >= 0 && sim.Content.Weathers.Contains(weatherHandle))
+            {
+                WeatherDef weatherDefinition = sim.Content.Weathers[weatherHandle];
+                currentWeatherName = string.IsNullOrEmpty(weatherDefinition.Name)
+                    ? weatherDefinition.Id
+                    : weatherDefinition.Name;
+            }
+        }
+
+        bool weatherWeekOk;
+        if (sim.Content.TryGetWeatherWeek(
+                weatherDate.Month,
+                weatherDate.WeekOfMonth,
+                out WeatherWeekDef? currentWeek)
+            && currentWeek is not null)
+        {
+            string weekName = string.IsNullOrEmpty(currentWeek.Name)
+                ? currentWeek.Weather
+                : currentWeek.Name;
+            weatherWeekOk = weatherWeekText.Contains(weekName, StringComparison.Ordinal)
+                && (!currentWeek.Disaster
+                    || weatherWeekText.Contains("灾害周", StringComparison.Ordinal));
+        }
+        else
+        {
+            weatherWeekOk = weatherWeekText.Contains("本周天气", StringComparison.Ordinal)
+                && weatherWeekText.Contains(currentWeatherName, StringComparison.Ordinal);
+        }
+
+        int nextMonth = weatherDate.Month;
+        int nextWeek = weatherDate.WeekOfMonth + 1;
+        if (nextWeek >= sim.Rules.Calendar.WeeksPerMonth)
+        {
+            nextWeek = 0;
+            nextMonth = (nextMonth + 1) % sim.Rules.Calendar.MonthsPerYear;
+        }
+
+        bool weatherNextOk;
+        if (sim.Content.TryGetWeatherWeek(nextMonth, nextWeek, out WeatherWeekDef? nextDef)
+            && nextDef is not null)
+        {
+            string nextName = string.IsNullOrEmpty(nextDef.Name) ? nextDef.Weather : nextDef.Name;
+            weatherNextOk = weatherNextText.Contains("下周", StringComparison.Ordinal)
+                && weatherNextText.Contains(nextName, StringComparison.Ordinal);
+        }
+        else if (sim.Content.Calendar.HourlyWeather.Count == 0)
+        {
+            weatherNextOk = weatherNextText.Contains("未配置", StringComparison.Ordinal);
+        }
+        else
+        {
+            weatherNextOk = weatherNextText.Contains("下周", StringComparison.Ordinal);
+            var expectedWeatherNames = new HashSet<string>();
+            for (int hour = 0; hour < sim.Content.Calendar.HourlyWeather.Count; hour++)
+            {
+                string id = sim.Content.Calendar.HourlyWeather[hour];
+                expectedWeatherNames.Add(
+                    sim.Content.Weathers.TryGet(id, out WeatherDef? hourlyDef, out _)
+                        && hourlyDef is not null
+                        && !string.IsNullOrEmpty(hourlyDef.Name)
+                        ? hourlyDef.Name
+                        : id);
+            }
+
+            foreach (string name in expectedWeatherNames)
+            {
+                weatherNextOk &= weatherNextText.Contains(name, StringComparison.Ordinal);
+            }
+        }
+
+        int expectedSeasonCrops = 0;
+        bool weatherCropsOk = true;
+        for (int handle = 0; handle < sim.Content.Crops.Count; handle++)
+        {
+            if (!sim.Rules.Crops.IsPlantable(handle, weatherDate.SeasonIndex))
+            {
+                continue;
+            }
+
+            weatherCropsOk &= expectedSeasonCrops < _hud.WeatherCropCount
+                && _hud.WeatherCropText(expectedSeasonCrops)
+                    .Contains(sim.Content.Crops[handle].Name, StringComparison.Ordinal);
+            expectedSeasonCrops++;
+        }
+
+        weatherCropsOk &= _hud.WeatherCropCount == expectedSeasonCrops
+            && expectedSeasonCrops > 0;
+        bool weatherSeasonOk = weatherSeasonText.Contains(seasonExpected, StringComparison.Ordinal);
+        _hud.PressWeatherEntry();
+        bool weatherClosed = !_hud.WeatherDetailOpen;
+        _hud.OpenWeatherDetail();
+        bool weatherApiOpen = _hud.WeatherDetailOpen;
+        _hud.CloseWeatherDetail();
+        bool weatherAllOk = weatherEntryClickable
+            && weatherOpen
+            && weatherSeasonOk
+            && weatherWeekOk
+            && weatherNextOk
+            && weatherCropsOk
+            && weatherClosed
+            && weatherApiOpen
+            && !_hud.WeatherDetailOpen;
 
         _hud.OpenSeeds();
         bool seedOpen = _hud.SeedPanelOpen && !_hud.WarehouseOpen;
@@ -4386,6 +4540,8 @@ public partial class Main
             && noticeQueued
             && warehouseOpen
             && sellOk
+            && quantityOk
+            && weatherAllOk
             && seedOpen
             && actionOpen
             && buildingPickOk
@@ -4482,6 +4638,17 @@ public partial class Main
             + "warehousePanel=" + warehouseOpen + " seedPanel=" + seedOpen + " actionPanel=" + actionOpen + "\n"
             + "warehouseSell: crop=tomato sold=" + soldUnits + " gold=" + soldGold
             + " expected=" + soldExpected + " sellOk=" + sellOk + "\n"
+            + "quantity: qty=" + quantityChosen + " text=" + quantityText
+            + " sold=" + quantitySold + " ok=" + quantityOk + "\n"
+            + "weather: entry=" + weatherEntryClickable + " open=" + weatherOpen
+            + " close=" + weatherClosed + " api=" + weatherApiOpen + "\n"
+            + "weatherData: season=[" + weatherSeasonText + "]"
+            + " week=[" + weatherWeekText + "]"
+            + " next=[" + weatherNextText + "]"
+            + " crops=" + _hud.WeatherCropCount + "/" + expectedSeasonCrops
+            + " seasonOk=" + weatherSeasonOk + " weekOk=" + weatherWeekOk
+            + " nextOk=" + weatherNextOk + " cropsOk=" + weatherCropsOk
+            + " allOk=" + weatherAllOk + "\n"
             + "buildingPick=" + buildingPickOk + " workshop=" + workshopPick.EntityId
             + " wideCell=" + widePick.EntityId + " panel=" + buildingPanelOk
             + " factoryProgress=" + factoryProgress.ToString("0.00") + " factoryOk=" + factoryProgressOk

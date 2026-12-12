@@ -68,7 +68,10 @@ python3 -I tools/godot.py --headless --path game -- --smoke
 4. 校验地形节点数/图块数、地块数/地块节点数、作物精灵数、建筑数、动物数、
    工人数、游客数、动画/阴影数、成熟地块数、仓库摞数；再推进到 20:00 校验夜晚色调，
    打开仓库/种子/操作面板并压入 3 条通知，校验面板切换与队列不丢；
-   在仓库选中番茄卖 1 + 卖光，校验库存归零与金币增量等于 `Rules.Price.SellValue` 之和。
+   在仓库选中番茄，先用 1/10/全部 预设与滑条设成 N 点「卖出」，再卖余量，
+   校验库存减少 N、金币增量等于 `Rules.Price.SellValue` 之和；
+   打开天气/季节详情，校验本周/下周/当季作物与 `Calendar`/`WeatherWeeks`/
+   `Rules.Crops.IsPlantable` 一致后关闭。
 5. 建筑/动物交互：点击加工坊任意占地格命中、面板出现、开工后进度 >0；
    点击鸡命中、喂食后饥饿数下降；再点地块时动物/建筑选中让位。
 6. 建造模式：面板行数 = `Content.Buildings.Count`；点建筑行后放置高亮 >0；
@@ -145,6 +148,12 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/selected.png" --
 
 # 仓库面板（默认选中第一个有库存的作物，显示估值/单价/卖货按钮）
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/warehouse.png" --demo=warehouse
+
+# 仓库数量选择：选中胡萝卜并把滑条设为 10，显示 1/10/全部 与「卖出」
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/quantity.png" --demo=quantity
+
+# 天气/季节详情：本周天气、下周预告与当季可种作物
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/weather.png" --demo=weather
 
 # 仓库卖光番茄：截图包含「卖出 N 单位」提示、库存归零与金币变化
 python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/sold.png" --demo=sold
