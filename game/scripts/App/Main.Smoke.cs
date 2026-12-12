@@ -26,6 +26,9 @@ public partial class Main
 {
     private void RunSmoke(ISimulation sim)
     {
+        // 先备份用户存档；smoke 会真实写槽位验证往返，末尾恢复，避免污染本机 user://。
+        System.Collections.Generic.Dictionary<string, string?> saveBackup =
+            CaptureSaveSlotBackup();
         _simHost.Realtime = false;
         // dev 新档从 09:00 开始：先验证首屏是白天，再推进到成熟与夜晚。
         int startHour = sim.Date.Hour;
@@ -4342,6 +4345,24 @@ public partial class Main
         bool audioAllOk = audioBusesOk && audioStreamsOk && audioFileOk
             && audioReloadOk && audioSlidersOk;
 
+        // —— 多存档槽位与自动存档（第 36 批）——
+        // 槽位测试会真实写 user://；无论成败都恢复 smoke 启动前的用户存档。
+        bool slotAllOk;
+        string slotReport;
+        try
+        {
+            slotAllOk = RunSlotSmoke(_simHost.Simulation, out slotReport);
+        }
+        catch (Exception exception)
+        {
+            slotAllOk = false;
+            slotReport = "slots: exception=" + exception.Message + "\n";
+        }
+        finally
+        {
+            RestoreSaveSlotBackup(saveBackup);
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4434,7 +4455,8 @@ public partial class Main
             && deliveryAllOk
             && contestsAllOk
             && storiesAllOk
-            && audioAllOk;
+            && audioAllOk
+            && slotAllOk;
 
         string report =
             "== smoke test ==\n"
@@ -4830,6 +4852,7 @@ public partial class Main
             + " reload=" + audioReloadOk
             + " sliders=" + audioSlidersOk
             + " allOk=" + audioAllOk + "\n"
+            + slotReport
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
