@@ -3490,6 +3490,210 @@ public partial class Main
             && tourExecuteOk
             && tourSaveOk;
 
+        // —— 顾客订单（第 34 批）——
+        // 订单单例：新档第 0 天就有一张 Available 订单，顾客按日序号轮换。
+        static DeliveryOrder ReadDeliveryOrder(ISimulation simulation) =>
+            simulation.World.TryFirst<DeliveryOrder>(out EntityId entity)
+                ? simulation.World.Get<DeliveryOrder>(entity)
+                : default;
+
+        int deliveryCustomerCount = live.Content.Customers.Count;
+        live.Content.Customers.TryGet(
+            "egg_breakfast",
+            out CustomerDef? breakfastDef,
+            out _);
+        live.Content.Customers.TryGet(
+            "milk_stand",
+            out CustomerDef? milkStandDef,
+            out _);
+        bool deliveryContentOk = deliveryCustomerCount == 2
+            && breakfastDef is not null
+            && milkStandDef is not null
+            && breakfastDef.Units > 0
+            && milkStandDef.Units > 0;
+
+        DeliveryOrder liveOrder = ReadDeliveryOrder(live);
+        bool deliveryInitialOk = deliveryContentOk
+            && liveOrder.Phase == DeliveryPhase.Available
+            && liveOrder.CustomerHandle >= 0
+            && liveOrder.CustomerHandle < deliveryCustomerCount
+            && liveOrder.Required == live.Content.Customers[liveOrder.CustomerHandle].Units;
+        CustomerDef? liveOrderCustomer = deliveryInitialOk
+            ? live.Content.Customers[liveOrder.CustomerHandle]
+            : null;
+        int liveOrderCrop = -1;
+        if (liveOrderCustomer is not null)
+        {
+            live.Content.Crops.TryGetHandle(liveOrderCustomer.Crop, out liveOrderCrop);
+        }
+
+        _hud.RefreshOrder();
+        bool deliveryHudOk = deliveryInitialOk
+            && liveOrderCustomer is not null
+            && liveOrderCrop >= 0
+            && _hud.OrderBarVisible
+            && _hud.OrderText.Contains(liveOrderCustomer.Name, StringComparison.Ordinal)
+            && _hud.OrderText.Contains(live.Content.Crops[liveOrderCrop].Name, StringComparison.Ordinal)
+            && _hud.OrderText.Contains("×" + liveOrder.Required, StringComparison.Ordinal)
+            && _hud.OrderText.Contains("单价", StringComparison.Ordinal)
+            && _hud.OrderText.Contains("剩余", StringComparison.Ordinal)
+            && _hud.OrderDeliverEnabled;
+
+        long deliveryUnitPrice = liveOrderCrop >= 0
+            ? live.Rules.Price.DeliveryPayout(liveOrder.CustomerHandle, liveOrderCrop, 1)
+            : 0;
+        long deliveryExpected = liveOrderCrop >= 0
+            ? live.Rules.Price.DeliveryPayout(
+                liveOrder.CustomerHandle,
+                liveOrderCrop,
+                liveOrder.Required)
+            : 0;
+        long deliveryGoldBefore = GoldOf(live);
+        int deliveryStockBefore = liveOrderCrop >= 0
+            ? live.Rules.Inventory.CountUnits(liveOrderCrop)
+            : 0;
+        int deliveryEvents = 0;
+        int deliveryEventCustomer = -1;
+        int deliveryEventCrop = -1;
+        int deliveryEventUnits = 0;
+        long deliveryEventGold = 0;
+        void OnDeliveryFulfilled(int customerHandle, int cropHandle, int units, long gold)
+        {
+            deliveryEvents++;
+            deliveryEventCustomer = customerHandle;
+            deliveryEventCrop = cropHandle;
+            deliveryEventUnits = units;
+            deliveryEventGold = gold;
+        }
+
+        _simHost.DeliveryOrderFulfilled += OnDeliveryFulfilled;
+        _hud.PressOrderDeliver();
+        _simHost.DeliveryOrderFulfilled -= OnDeliveryFulfilled;
+        long deliveryGoldAfter = GoldOf(live);
+        int deliveryStockAfter = liveOrderCrop >= 0
+            ? live.Rules.Inventory.CountUnits(liveOrderCrop)
+            : 0;
+        DeliveryOrder liveOrderAfter = ReadDeliveryOrder(live);
+        bool deliveryFulfillOk = deliveryInitialOk
+            && deliveryEvents == 1
+            && deliveryEventCustomer == liveOrder.CustomerHandle
+            && deliveryEventCrop == liveOrderCrop
+            && deliveryEventUnits == liveOrder.Required
+            && deliveryEventGold == deliveryExpected
+            && deliveryGoldAfter - deliveryGoldBefore == deliveryExpected
+            && deliveryStockBefore - deliveryStockAfter == liveOrder.Required
+            && liveOrderAfter.Phase == DeliveryPhase.Fulfilled
+            && liveOrderAfter.PaidGold == deliveryExpected
+            && !_hud.OrderBarVisible;
+        bool deliveryAgainOk = live.Validate(new FulfillDelivery()).Error
+            == CommandError.OrderAlreadyFulfilled;
+
+        bool deliverySaveOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            SimulationLoadResult deliveryLoaded = _factory.Load(
+                _content,
+                live.Save(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (deliveryLoaded.IsSuccess && deliveryLoaded.Simulation is not null)
+            {
+                DeliveryOrder loadedOrder = ReadDeliveryOrder(deliveryLoaded.Simulation);
+                deliverySaveOk = loadedOrder.Phase == DeliveryPhase.Fulfilled
+                    && loadedOrder.CustomerHandle == liveOrder.CustomerHandle
+                    && loadedOrder.Required == liveOrder.Required
+                    && loadedOrder.PaidGold == deliveryExpected;
+            }
+        }
+
+        bool deliveryCreateOk = false;
+        bool deliveryExpireOk = false;
+        bool deliveryShortOk = false;
+        bool deliveryNoOrderOk = false;
+        if (_factory is not null && _content is not null)
+        {
+            ISimulation orderSim = _factory.CreateNew(
+                _content,
+                new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            DeliveryOrder firstOrder = ReadDeliveryOrder(orderSim);
+            bool firstAvailable = firstOrder.Phase == DeliveryPhase.Available
+                && firstOrder.DayIndex == 0;
+            orderSim.DrainEvents();
+            long toNextDay = orderSim.Calendar.TicksPerDay
+                - orderSim.Tick % orderSim.Calendar.TicksPerDay;
+            orderSim.Step((int)toNextDay);
+            int createdEvents = 0;
+            int expiredEvents = 0;
+            IReadOnlyList<ISimEvent> orderEvents = orderSim.DrainEvents();
+            for (int i = 0; i < orderEvents.Count; i++)
+            {
+                if (orderEvents[i] is Funfun.Sim.Events.DeliveryOrderCreated)
+                {
+                    createdEvents++;
+                }
+                else if (orderEvents[i] is Funfun.Sim.Events.DeliveryOrderExpired)
+                {
+                    expiredEvents++;
+                }
+            }
+
+            DeliveryOrder secondOrder = ReadDeliveryOrder(orderSim);
+            deliveryCreateOk = firstAvailable
+                && createdEvents == 1
+                && secondOrder.Phase == DeliveryPhase.Available
+                && secondOrder.DayIndex == 1
+                && secondOrder.CustomerHandle >= 0
+                && secondOrder.CustomerHandle < deliveryCustomerCount;
+            deliveryExpireOk = expiredEvents == 1
+                && secondOrder.CustomerHandle != firstOrder.CustomerHandle;
+
+            if (deliveryCreateOk)
+            {
+                CustomerDef secondCustomer = orderSim.Content.Customers[secondOrder.CustomerHandle];
+                if (orderSim.Content.Crops.TryGetHandle(secondCustomer.Crop, out int secondCrop))
+                {
+                    int secondStock = orderSim.Rules.Inventory.CountUnits(secondCrop);
+                    if (secondStock > 0)
+                    {
+                        orderSim.Execute(new SellCrop(secondCustomer.Crop, secondStock));
+                    }
+
+                    CommandResult shortOrder = orderSim.Validate(new FulfillDelivery());
+                    deliveryShortOk = shortOrder.Error == CommandError.NotEnoughStock
+                        && shortOrder.Required == secondOrder.Required;
+                }
+            }
+
+#if DEBUG
+            // 旧档没有 Delivery 字段：读档恢复为 Phase=None，交付返回 NoActiveOrder。
+            var noOrderBody = new Funfun.Game.DevSim.DevSaveBody
+            {
+                Tick = 135,
+                Gold = 500,
+            };
+            SimulationLoadResult noOrder = _factory.Load(
+                _content,
+                Funfun.Game.DevSim.DevSaveCodec.Write(noOrderBody),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            deliveryNoOrderOk = noOrder.IsSuccess
+                && noOrder.Simulation is not null
+                && noOrder.Simulation.Validate(new FulfillDelivery()).Error
+                    == CommandError.NoActiveOrder;
+#else
+            deliveryNoOrderOk = true;
+#endif
+        }
+
+        bool deliveryAllOk = deliveryContentOk
+            && deliveryInitialOk
+            && deliveryHudOk
+            && deliveryFulfillOk
+            && deliveryAgainOk
+            && deliverySaveOk
+            && deliveryCreateOk
+            && deliveryExpireOk
+            && deliveryShortOk
+            && deliveryNoOrderOk;
+
         // —— 评鉴（第 32 批）——
         // 鸡蛋开局 4 枚（品质 2），动物会继续产蛋；两场蛋类评鉴各取 2 枚。
         int contestRows = _hud.ContestRowCount;
@@ -4158,6 +4362,7 @@ public partial class Main
             && growthAllOk
             && townAllOk
             && toursAllOk
+            && deliveryAllOk
             && contestsAllOk
             && storiesAllOk;
 
@@ -4496,6 +4701,25 @@ public partial class Main
             + " cooldown=" + live.Rules.Tours.IsTourOnCooldown(farmWalkHandle)
             + " executeOk=" + tourExecuteOk + " saveOk=" + tourSaveOk
             + " allOk=" + toursAllOk + "\n"
+            + "delivery: customers=" + deliveryCustomerCount
+            + " order=" + (liveOrderCustomer?.Name ?? "-")
+            + " crop=" + (liveOrderCrop >= 0 ? live.Content.Crops[liveOrderCrop].Name : "-")
+            + " units=" + liveOrder.Required
+            + " unitPrice=" + deliveryUnitPrice
+            + " expected=" + deliveryExpected
+            + " initialOk=" + deliveryInitialOk + " hudOk=" + deliveryHudOk + "\n"
+            + "deliveryFulfill: events=" + deliveryEvents
+            + " gold=" + deliveryGoldBefore + "->" + deliveryGoldAfter
+            + " stock=" + deliveryStockBefore + "->" + deliveryStockAfter
+            + " phase=" + liveOrderAfter.Phase
+            + " paid=" + liveOrderAfter.PaidGold
+            + " fulfillOk=" + deliveryFulfillOk + " againOk=" + deliveryAgainOk
+            + " saveOk=" + deliverySaveOk + "\n"
+            + "deliveryCycle: createOk=" + deliveryCreateOk
+            + " expireOk=" + deliveryExpireOk
+            + " shortOk=" + deliveryShortOk
+            + " noOrderOk=" + deliveryNoOrderOk
+            + " allOk=" + deliveryAllOk + "\n"
             + "contests: rows=" + contestRows + "/" + live.Content.Contests.Count
             + " panelOk=" + contestPanelOk + " initialOk=" + contestInitialOk
             + " failuresOk=" + contestFailuresOk + " enterOk=" + contestEnterOk + "\n"

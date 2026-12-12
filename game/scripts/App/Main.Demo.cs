@@ -23,7 +23,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -418,6 +418,13 @@ public partial class Main
                 _hud.OpenStories();
                 return;
 
+            case "order":
+                // 顾客订单：推进 20 tick 让时间文案与默认图区分，订单条与交付按钮同帧可见。
+                AdvanceToDaytime(sim);
+                _simHost.StepTicks(20);
+                _hud.RefreshOrder();
+                return;
+
             case "craft":
                 // 加工/组合：打开建造 tab，加工配方与组合配方两段同帧可见；
                 // 点第一条可用加工配方，截图里能同时看到开工后的按钮禁用与配方明细。
@@ -709,7 +716,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
+                    + "（支持 select / mature / warehouse / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system）");
                 return;
         }
     }
@@ -2149,6 +2156,38 @@ public partial class Main
             && storyButtonsSeen == 2;
         _hud.CloseStory();
 
+        // 顾客订单条：订单文案与「交付」按钮都必须落在顶栏内，不能把顶栏撑出竖屏。
+        bool orderBarOk = false;
+        string orderText = _hud.OrderText;
+        if (_hud.OrderBarVisible)
+        {
+            Control orderBar = _hud.GetNode<Control>(
+                "SafeMargin/VBox/TopBar/TopVBox/OrderBar");
+            Control orderButton = _hud.GetNode<Control>(
+                "SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderButton");
+            Rect2 orderRect = orderBar.GetGlobalRect();
+            Rect2 orderButtonRect = orderButton.GetGlobalRect();
+            orderBarOk = orderRect.Size.X > 0f
+                && orderRect.Size.Y > 0f
+                && orderRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
+                && orderRect.End.Y <= topBarBottom + 0.5f
+                && orderRect.End.X <= viewport.X + 0.5f
+                && orderButtonRect.Size.X > 0f
+                && orderButtonRect.Size.Y > 0f
+                && orderButtonRect.Position.X >= orderRect.Position.X - 0.5f
+                && orderButtonRect.End.X <= orderRect.End.X + 0.5f
+                && orderButtonRect.Position.Y >= orderRect.Position.Y - 0.5f
+                && orderButtonRect.End.Y <= orderRect.End.Y + 0.5f
+                && _hud.OrderDeliverEnabled
+                && orderText.Contains("单价", StringComparison.Ordinal)
+                && orderText.Contains("剩余", StringComparison.Ordinal);
+        }
+
+        if (!orderBarOk)
+        {
+            ok = false;
+        }
+
         if (!gatherPanelOk || !vehiclePanelOk || !growthPanelOk || !townPanelOk
             || !tourPanelOk || !contestPanelOk || !storyPanelOk)
         {
@@ -2382,6 +2421,8 @@ public partial class Main
             + " story_rows=" + _hud.StoryRowCount
             + " story_buttons=" + storyButtonsSeen
             + " story_ok=" + storyPanelOk
+            + " order_ok=" + orderBarOk
+            + " order_text=[" + orderText + "]"
             + " plot_ops_fits=" + plotOpsFits
             + " plot_ops_rect=" + plotOpsRect.Position.X.ToString("0.0") + ","
             + plotOpsRect.Position.Y.ToString("0.0") + " "
@@ -2429,12 +2470,18 @@ public partial class Main
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("顾客订单早餐店奶站收单价剩余天交付");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()");
 
         for (int i = 0; i < sim.Content.Crops.Count; i++)
         {
             sample.Append(sim.Content.Crops[i].Name);
+        }
+
+        for (int i = 0; i < sim.Content.Customers.Count; i++)
+        {
+            sample.Append(sim.Content.Customers[i].Name);
         }
 
         for (int i = 0; i < sim.Content.Weathers.Count; i++)
