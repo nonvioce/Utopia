@@ -19,6 +19,7 @@ public partial class VehicleLayerView : Node
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int Count => _views.Count;
@@ -28,10 +29,11 @@ public partial class VehicleLayerView : Node
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
     }
 
-    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize, Node2D actorRoot)
     {
         Clear();
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
         Sync(addOnly: false);
@@ -70,14 +72,14 @@ public partial class VehicleLayerView : Node
 
     public void OnTicked(long tick)
     {
-        if (_sim is null || tick % 20 != 0)
+        if (_sim is null || _world is null || tick % 20 != 0)
         {
             return;
         }
 
         foreach ((int id, ActorView view) in _views)
         {
-            if (_sim.World.TryGet(new EntityId(id), out Vehicle vehicle))
+            if (_world!.TryGet(new EntityId(id), out Vehicle vehicle))
             {
                 view.SetTarget(Feet(vehicle.GridX, vehicle.GridY));
             }
@@ -86,17 +88,17 @@ public partial class VehicleLayerView : Node
 
     private void Sync(bool addOnly)
     {
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
         var seen = new HashSet<int>();
-        IReadOnlyList<EntityId> vehicles = _sim.World.EntitiesWith<Vehicle>();
+        IReadOnlyList<EntityId> vehicles = _world!.EntitiesWith<Vehicle>();
         for (int i = 0; i < vehicles.Count; i++)
         {
             EntityId entity = vehicles[i];
-            Vehicle vehicle = _sim.World.Get<Vehicle>(entity);
+            Vehicle vehicle = _world!.Get<Vehicle>(entity);
             seen.Add(entity.Value);
             if (_views.TryGetValue(entity.Value, out ActorView? existing))
             {

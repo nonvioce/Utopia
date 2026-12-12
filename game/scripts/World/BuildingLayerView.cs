@@ -20,6 +20,7 @@ public partial class BuildingLayerView : Node
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int Count => _views.Count;
@@ -46,9 +47,10 @@ public partial class BuildingLayerView : Node
         _scene = GD.Load<PackedScene>("res://scenes/world/BuildingView.tscn");
     }
 
-    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize, Node2D actorRoot)
     {
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
         Sync();
@@ -63,15 +65,15 @@ public partial class BuildingLayerView : Node
 
     private void Sync()
     {
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
         var alive = new HashSet<int>();
-        foreach (EntityId entity in _sim.World.EntitiesWith<Building, GridPosition>())
+        foreach (EntityId entity in _world.EntitiesWith<Building, GridPosition>())
         {
-            Building building = _sim.World.Get<Building>(entity);
+            Building building = _world.Get<Building>(entity);
             if (!_sim.Content.Buildings.Contains(building.BuildingHandle))
             {
                 continue;
@@ -105,13 +107,13 @@ public partial class BuildingLayerView : Node
     private void CreateView(EntityId entity)
     {
         ISimulation sim = _sim!;
-        Building building = sim.World.Get<Building>(entity);
+        Building building = _world!.Get<Building>(entity);
         if (!sim.Content.Buildings.Contains(building.BuildingHandle))
         {
             return;
         }
 
-        GridPosition at = sim.World.Get<GridPosition>(entity);
+        GridPosition at = _world!.Get<GridPosition>(entity);
         BuildingDef definition = sim.Content.Buildings[building.BuildingHandle];
         BuildingView view = Acquire();
         // 占地来自内容表（dev 已按源图内容还原），贴图本身按统一比例尺缩放。
@@ -151,21 +153,21 @@ public partial class BuildingLayerView : Node
     public void RefreshJobs()
     {
         _jobs.Clear();
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
         var jobsByCell = new Dictionary<(int X, int Y), int>();
-        foreach (EntityId jobEntity in _sim.World.EntitiesWith<FactoryJob, GridPosition>())
+        foreach (EntityId jobEntity in _world.EntitiesWith<FactoryJob, GridPosition>())
         {
-            FactoryJob job = _sim.World.Get<FactoryJob>(jobEntity);
+            FactoryJob job = _world.Get<FactoryJob>(jobEntity);
             if (job.Done)
             {
                 continue;
             }
 
-            GridPosition at = _sim.World.Get<GridPosition>(jobEntity);
+            GridPosition at = _world.Get<GridPosition>(jobEntity);
             jobsByCell[(at.X, at.Y)] = jobEntity.Value;
         }
 
@@ -203,7 +205,7 @@ public partial class BuildingLayerView : Node
 
     public void OnTicked(long tick)
     {
-        if (_sim is null || tick % 10 != 0)
+        if (_sim is null || _world is null || tick % 10 != 0)
         {
             return;
         }
@@ -212,7 +214,7 @@ public partial class BuildingLayerView : Node
         foreach ((int buildingId, int jobId) in _jobs)
         {
             if (!_views.TryGetValue(buildingId, out BuildingView? view)
-                || !_sim.World.TryGet(new EntityId(jobId), out FactoryJob job))
+                || !_world.TryGet(new EntityId(jobId), out FactoryJob job))
             {
                 continue;
             }

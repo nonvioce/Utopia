@@ -12,6 +12,7 @@ public partial class PlotView : Node2D
     private Sprite2D _base = null!;
     private Line2D _highlight = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private EntityId _entity;
     private Tween? _selectTween;
     private float _baseScale = WorldMetrics.Scale;
@@ -28,11 +29,16 @@ public partial class PlotView : Node2D
         _highlight.Visible = false;
     }
 
-    public void Bind(EntityId entity, ISimulation sim, float cellSize)
+    public void Bind(EntityId entity, ISimulation sim, IWorldView world, float cellSize)
     {
         _entity = entity;
         _sim = sim;
+        _world = world;
+        _selected = false;
+        _selectTween?.Kill();
+        _selectTween = null;
         _baseScale = WorldMetrics.Scale;
+        _base.Modulate = Colors.White;
         _base.Scale = new Vector2(_baseScale, _baseScale);
         _highlight.Points = new Vector2[]
         {
@@ -43,15 +49,27 @@ public partial class PlotView : Node2D
         _highlight.Visible = false;
     }
 
+    /// <summary>归还对象池前复位：停掉选中补间、隐藏节点，重建时再 Bind。</summary>
+    public void ResetForPool()
+    {
+        _selectTween?.Kill();
+        _selectTween = null;
+        _selected = false;
+        _base.Modulate = Colors.White;
+        _base.Scale = new Vector2(_baseScale, _baseScale);
+        _highlight.Visible = false;
+        Visible = false;
+    }
+
     public void Refresh()
     {
-        if (_sim is null || !_sim.World.Exists(_entity))
+        if (_sim is null || _world is null || !_world.Exists(_entity))
         {
             return;
         }
 
-        Soil soil = _sim.World.Get<Soil>(_entity);
-        bool watered = _sim.World.TryGet<Crop>(_entity, out Crop crop)
+        Soil soil = _world.Get<Soil>(_entity);
+        bool watered = _world.TryGet<Crop>(_entity, out Crop crop)
             && crop.WateredUntilTick > _sim.Tick
             && !crop.Mature;
 

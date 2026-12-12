@@ -9,6 +9,7 @@ namespace Funfun.Game.World;
 public partial class PlotLayerView : Node2D
 {
     private readonly Dictionary<int, PlotView> _plots = new();
+    private readonly Stack<PlotView> _pool = new();
     private PackedScene _scene = null!;
     private int _selected;
 
@@ -21,28 +22,45 @@ public partial class PlotLayerView : Node2D
         _scene = GD.Load<PackedScene>("res://scenes/world/PlotView.tscn");
     }
 
-    public void AddPlot(EntityId entity, GridPosition position, ISimulation sim, float cellSize)
+    public void AddPlot(
+        EntityId entity,
+        GridPosition position,
+        ISimulation sim,
+        IWorldView world,
+        float cellSize)
     {
-        var view = _scene.Instantiate<PlotView>();
-        AddChild(view);
+        PlotView view = Acquire();
         view.Position = new Vector2(position.X * cellSize, position.Y * cellSize);
-        view.Bind(entity, sim, cellSize);
+        view.Bind(entity, sim, world, cellSize);
         view.Refresh();
         _plots[entity.Value] = view;
     }
 
-    /// <summary>读档重建前清空旧地块节点；映射与选中态一并归零。</summary>
+    /// <summary>读档重建前把地块节点还回对象池；节点不销毁，重建时复用。</summary>
     public void Clear()
     {
         foreach (PlotView view in _plots.Values)
         {
-            view.Visible = false;
-            RemoveChild(view);
-            view.QueueFree();
+            view.ResetForPool();
+            _pool.Push(view);
         }
 
         _plots.Clear();
         _selected = 0;
+    }
+
+    private PlotView Acquire()
+    {
+        if (_pool.Count > 0)
+        {
+            PlotView pooled = _pool.Pop();
+            pooled.Visible = true;
+            return pooled;
+        }
+
+        var view = _scene.Instantiate<PlotView>();
+        AddChild(view);
+        return view;
     }
 
     public void Refresh(int plotId)

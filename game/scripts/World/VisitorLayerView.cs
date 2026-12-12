@@ -17,6 +17,7 @@ public partial class VisitorLayerView : Node
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int Count => _views.Count;
@@ -26,15 +27,16 @@ public partial class VisitorLayerView : Node
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
     }
 
-    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize, Node2D actorRoot)
     {
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
 
-        foreach (EntityId entity in sim.World.EntitiesWith<Visitor>())
+        foreach (EntityId entity in world.EntitiesWith<Visitor>())
         {
-            Visitor visitor = sim.World.Get<Visitor>(entity);
+            Visitor visitor = world.Get<Visitor>(entity);
             Attach(entity.Value, visitor, instant: true);
         }
     }
@@ -61,13 +63,13 @@ public partial class VisitorLayerView : Node
 
     public void OnVisitorArrived(int visitorId)
     {
-        if (_sim is null || _views.ContainsKey(visitorId))
+        if (_sim is null || _world is null || _views.ContainsKey(visitorId))
         {
             return;
         }
 
         var entity = new EntityId(visitorId);
-        if (_sim.World.TryGet(entity, out Visitor visitor))
+        if (_world.TryGet(entity, out Visitor visitor))
         {
             Attach(visitorId, visitor, instant: true);
         }
@@ -86,14 +88,14 @@ public partial class VisitorLayerView : Node
 
     public void OnTicked(long tick)
     {
-        if (_sim is null || tick % 4 != 0)
+        if (_sim is null || _world is null || tick % 4 != 0)
         {
             return;
         }
 
         foreach ((int id, ActorView view) in _views)
         {
-            if (_sim.World.TryGet(new EntityId(id), out Visitor visitor))
+            if (_world.TryGet(new EntityId(id), out Visitor visitor))
             {
                 view.SetTarget(Feet(visitor.GridX, visitor.GridY));
             }

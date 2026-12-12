@@ -23,46 +23,54 @@ public partial class DecorView : Node2D
     private bool _hasPen;
     private float _cellSize = WorldMetrics.CellSize;
 
-    public void Bind(ISimulation sim, MapDef map, float cellSize)
+    public void Bind(
+        ISimulation sim,
+        IWorldView world,
+        MapDef map,
+        float cellSize,
+        bool decorate)
     {
         Clear();
         _cellSize = cellSize;
 
-        // 地图四角/边缘的树带，给纯草地边缘一层过渡。
-        int[,] trees =
+        if (decorate)
         {
-            { 1, 1 }, { 2, 1 }, { 1, 3 }, { 6, 1 }, { 8, 1 },
-            { 1, 16 }, { 2, 17 }, { 6, 19 }, { 6, 22 }, { 7, 24 },
-            { 11, 28 }, { 13, 29 }, { 16, 29 }, { 19, 28 }, { 21, 29 },
-            { 26, 3 }, { 25, 7 }, { 26, 12 }, { 25, 16 }, { 26, 21 }, { 25, 25 },
-            { 24, 20 }, { 22, 23 }, { 21, 26 }, { 3, 4 }, { 20, 26 },
-        };
-        for (int i = 0; i < trees.GetLength(0); i++)
-        {
-            Add(ResourceCatalog.Instance.TreeSprite, trees[i, 0], trees[i, 1], WorldMetrics.Scale, withShadow: true);
+            // 地图四角/边缘的树带，给纯草地边缘一层过渡。
+            int[,] trees =
+            {
+                { 1, 1 }, { 2, 1 }, { 1, 3 }, { 6, 1 }, { 8, 1 },
+                { 1, 16 }, { 2, 17 }, { 6, 19 }, { 6, 22 }, { 7, 24 },
+                { 11, 28 }, { 13, 29 }, { 16, 29 }, { 19, 28 }, { 21, 29 },
+                { 26, 3 }, { 25, 7 }, { 26, 12 }, { 25, 16 }, { 26, 21 }, { 25, 25 },
+                { 24, 20 }, { 22, 23 }, { 21, 26 }, { 3, 4 }, { 20, 26 },
+            };
+            for (int i = 0; i < trees.GetLength(0); i++)
+            {
+                Add(ResourceCatalog.Instance.TreeSprite, trees[i, 0], trees[i, 1], WorldMetrics.Scale, withShadow: true);
+            }
+
+            int[,] flowers =
+            {
+                { 3, 2 }, { 6, 3 }, { 12, 2 }, { 4, 16 }, { 7, 21 },
+                { 12, 28 }, { 14, 29 }, { 17, 28 }, { 20, 29 }, { 5, 4 },
+                { 23, 6 }, { 26, 9 }, { 23, 16 }, { 24, 24 }, { 22, 28 },
+            };
+            for (int i = 0; i < flowers.GetLength(0); i++)
+            {
+                Add(ResourceCatalog.Instance.FlowerSprite, flowers[i, 0], flowers[i, 1], WorldMetrics.Scale);
+            }
         }
 
-        int[,] flowers =
-        {
-            { 3, 2 }, { 6, 3 }, { 12, 2 }, { 4, 16 }, { 7, 21 },
-            { 12, 28 }, { 14, 29 }, { 17, 28 }, { 20, 29 }, { 5, 4 },
-            { 23, 6 }, { 26, 9 }, { 23, 16 }, { 24, 24 }, { 22, 28 },
-        };
-        for (int i = 0; i < flowers.GetLength(0); i++)
-        {
-            Add(ResourceCatalog.Instance.FlowerSprite, flowers[i, 0], flowers[i, 1], WorldMetrics.Scale);
-        }
-
-        BindPen(sim, map);
+        BindPen(world, map);
         QueueRedraw();
     }
 
-    private void BindPen(ISimulation sim, MapDef map)
+    private void BindPen(IWorldView world, MapDef map)
     {
         int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
-        foreach (EntityId entity in sim.World.EntitiesWith<Animal, GridPosition>())
+        foreach (EntityId entity in world.EntitiesWith<Animal, GridPosition>())
         {
-            GridPosition at = sim.World.Get<GridPosition>(entity);
+            GridPosition at = world.Get<GridPosition>(entity);
             minX = Mathf.Min(minX, at.X);
             minY = Mathf.Min(minY, at.Y);
             maxX = Mathf.Max(maxX, at.X);

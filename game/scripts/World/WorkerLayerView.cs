@@ -17,6 +17,7 @@ public partial class WorkerLayerView : Node
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int Count => _views.Count;
@@ -26,9 +27,10 @@ public partial class WorkerLayerView : Node
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
     }
 
-    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize, Node2D actorRoot)
     {
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
         Sync(addOnly: false);
@@ -62,13 +64,17 @@ public partial class WorkerLayerView : Node
 
     public void OnTicked(long tick)
     {
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
-        // 实体增删由事件触发刷新；tick 上再兜底一次，防止漏信号后工人节点长期缺席。
-        Sync(addOnly: true);
+        // 实体增删由事件触发刷新；tick 上低频兜底一次，避免每 tick 扫 Worker 集合。
+        if (tick % 30 == 0)
+        {
+            Sync(addOnly: true);
+        }
+
         if (tick % 4 != 0)
         {
             return;
@@ -76,7 +82,7 @@ public partial class WorkerLayerView : Node
 
         foreach ((int id, ActorView view) in _views)
         {
-            if (!_sim.World.TryGet(new EntityId(id), out Worker worker))
+            if (!_world.TryGet(new EntityId(id), out Worker worker))
             {
                 continue;
             }
@@ -94,24 +100,21 @@ public partial class WorkerLayerView : Node
     /// <summary>只读 Worker 实体集合与模板，补/回收 actor 节点；addOnly 时不做回收。</summary>
     private void Sync(bool addOnly)
     {
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
-        var seen = new HashSet<int>();
-        IReadOnlyList<EntityId> workers = _sim.World.EntitiesWith<Worker>();
+        IReadOnlyList<EntityId> workers = _world.EntitiesWith<Worker>();
         for (int i = 0; i < workers.Count; i++)
         {
             EntityId entity = workers[i];
-            Worker worker = _sim.World.Get<Worker>(entity);
-            seen.Add(entity.Value);
-
             if (_views.ContainsKey(entity.Value))
             {
                 continue;
             }
 
+            Worker worker = _world.Get<Worker>(entity);
             ActorView view = Acquire();
             view.Configure(
                 WorkerSheet(worker),
@@ -126,9 +129,15 @@ public partial class WorkerLayerView : Node
             _views[entity.Value] = view;
         }
 
-        if (addOnly || seen.Count == _views.Count)
+        if (addOnly || workers.Count == _views.Count)
         {
             return;
+        }
+
+        var seen = new HashSet<int>();
+        for (int i = 0; i < workers.Count; i++)
+        {
+            seen.Add(workers[i].Value);
         }
 
         var removed = new List<int>();

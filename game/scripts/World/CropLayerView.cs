@@ -15,13 +15,18 @@ public partial class CropLayerView : Node2D
     private readonly Dictionary<int, Sprite2D> _active = new();
     private readonly Stack<Sprite2D> _pool = new();
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int ActiveCount => _active.Count;
 
-    public void Bind(ISimulation sim, float cellSize)
+    /// <summary>作物精灵子节点数（含池中隐藏节点）；压测用它断言节点不增长。</summary>
+    public int NodeCount => GetChildCount();
+
+    public void Bind(ISimulation sim, IWorldView world, float cellSize)
     {
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
     }
 
@@ -37,19 +42,19 @@ public partial class CropLayerView : Node2D
 
     public void Refresh(int plotId)
     {
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
         var entity = new EntityId(plotId);
-        if (!_sim.World.TryGet(entity, out Crop crop))
+        if (!_world.TryGet(entity, out Crop crop))
         {
             Release(plotId);
             return;
         }
 
-        if (!_sim.World.TryGet(entity, out GridPosition position))
+        if (!_world.TryGet(entity, out GridPosition position))
         {
             Release(plotId);
             return;

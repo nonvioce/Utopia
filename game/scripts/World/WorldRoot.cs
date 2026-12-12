@@ -15,6 +15,9 @@ public partial class WorldRoot : Node2D
 {
     public const float CellSize = WorldMetrics.CellSize;
 
+    /// <summary>压测里视图层单次刷新的世界查询上限；超过说明又退回全量扫描。</summary>
+    public const int StressQueryCapPerFrame = 64;
+
     [Signal]
     public delegate void PlotSelectedEventHandler(int plotId);
 
@@ -52,6 +55,15 @@ public partial class WorldRoot : Node2D
     private int _selectedAnimal;
     private int _selectedGathering;
     private int _selectedVehicle;
+    private IWorldView _view = null!;
+    private WorldQueryStats _queryStats = null!;
+    private bool _stressMode;
+
+    /// <summary>视图层世界查询计数；调试 HUD 与压测 smoke 读取。</summary>
+    public WorldQueryStats QueryStats => _queryStats;
+
+    /// <summary>压测地图标记：决定装饰层是否铺满固定树木/花丛。</summary>
+    public bool StressMode => _stressMode;
 
     public int PlotCount => _plots?.Count ?? 0;
 
@@ -96,6 +108,22 @@ public partial class WorldRoot : Node2D
 
     public int PlotNodeCount => _plots?.GetChildCount() ?? 0;
 
+    /// <summary>作物精灵节点数（含池中隐藏节点）；压测要求不随时间增长。</summary>
+    public int CropSpriteNodeCount => _crops?.GetChildCount() ?? 0;
+
+    /// <summary>装饰层子节点数；固定内容，压测里同样应保持不变。</summary>
+    public int DecorNodeCount => _decor?.GetChildCount() ?? 0;
+
+    /// <summary>
+    /// 世界视图节点总数：地形 + 地块 + 作物精灵 + actor + 装饰。
+    /// 不含 UI 与飘字，压测用它断言「节点数不随时间增长」。
+    /// </summary>
+    public int ViewNodeCount => TerrainNodeCount
+        + PlotNodeCount
+        + CropSpriteNodeCount
+        + ActorNodeCount
+        + DecorNodeCount;
+
     public int SelectedPlot => _selected;
 
     public int SelectedBuilding => _selectedBuilding;
@@ -128,27 +156,30 @@ public partial class WorldRoot : Node2D
         _placement = GetNode<BuildPlacementView>("Placement");
     }
 
-    public void Bind(ISimulation sim, SimHost host)
+    public void Bind(ISimulation sim, SimHost host, bool stress = false)
     {
         _sim = sim;
         _map = sim.Content.Map;
+        _stressMode = stress;
+        _queryStats = new WorldQueryStats();
+        _view = new CountingWorldView(sim.World, _queryStats);
 
-        _terrain.Bind(sim, _map, CellSize);
-        _crops.Bind(sim, CellSize);
-        _buildings.Bind(sim, CellSize, _actors);
-        _animals.Bind(sim, CellSize, _actors);
-        _workers.Bind(sim, CellSize, _actors);
-        _visitors.Bind(sim, CellSize, _actors);
-        _gatheringNodes.Bind(sim, CellSize, _actors);
-        _vehicles.Bind(sim, CellSize, _actors);
-        _decor.Bind(sim, _map, CellSize);
-        _landObstacles.Bind(sim, CellSize);
+        _terrain.Bind(sim, _view, _map, CellSize);
+        _crops.Bind(sim, _view, CellSize);
+        _buildings.Bind(sim, _view, CellSize, _actors);
+        _animals.Bind(sim, _view, CellSize, _actors);
+        _workers.Bind(sim, _view, CellSize, _actors);
+        _visitors.Bind(sim, _view, CellSize, _actors);
+        _gatheringNodes.Bind(sim, _view, CellSize, _actors);
+        _vehicles.Bind(sim, _view, CellSize, _actors);
+        _decor.Bind(sim, _view, _map, CellSize, decorate: !stress);
+        _landObstacles.Bind(sim, _view, CellSize);
         _placement.Bind(sim, _map, CellSize);
 
-        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        foreach (EntityId entity in _view.EntitiesWith<Soil, GridPosition>())
         {
-            GridPosition position = sim.World.Get<GridPosition>(entity);
-            _plots.AddPlot(entity, position, sim, CellSize);
+            GridPosition position = _view.Get<GridPosition>(entity);
+            _plots.AddPlot(entity, position, sim, _view, CellSize);
             _cellToPlot[(position.X, position.Y)] = entity.Value;
         }
 
@@ -172,7 +203,7 @@ public partial class WorldRoot : Node2D
         x = 0;
         y = 0;
         if (_sim is null
-            || !_sim.World.TryGet(new EntityId(entityId), out GatherNode node)
+            || !_view.TryGet(new EntityId(entityId), out GatherNode node)
             || !_sim.Content.GatheringNodes.Contains(node.NodeHandle))
         {
             return false;
@@ -188,7 +219,7 @@ public partial class WorldRoot : Node2D
     {
         x = 0;
         y = 0;
-        if (_sim is null || !_sim.World.TryGet(new EntityId(entityId), out Vehicle vehicle))
+        if (_sim is null || !_view.TryGet(new EntityId(entityId), out Vehicle vehicle))
         {
             return false;
         }
@@ -240,7 +271,7 @@ public partial class WorldRoot : Node2D
         _visitors.Clear();
         _gatheringNodes.Clear();
         _vehicles.Clear();
-        Bind(sim, host);
+        Bind(sim, host, _stressMode);
     }
 
     /// <summary>
@@ -255,10 +286,10 @@ public partial class WorldRoot : Node2D
         }
 
         // 小体积实体优先：它们只占一格，却被多格建筑/地块覆盖时应该先被点到。
-        IReadOnlyList<EntityId> gathering = _sim.World.EntitiesWith<GatherNode>();
+        IReadOnlyList<EntityId> gathering = _view.EntitiesWith<GatherNode>();
         for (int i = 0; i < gathering.Count; i++)
         {
-            GatherNode node = _sim.World.Get<GatherNode>(gathering[i]);
+            GatherNode node = _view.Get<GatherNode>(gathering[i]);
             if (_sim.Content.GatheringNodes.Contains(node.NodeHandle)
                 && _sim.Content.GatheringNodes[node.NodeHandle] is GatheringNodeDef definition
                 && definition.X == x
@@ -268,30 +299,30 @@ public partial class WorldRoot : Node2D
             }
         }
 
-        IReadOnlyList<EntityId> vehicles = _sim.World.EntitiesWith<Vehicle>();
+        IReadOnlyList<EntityId> vehicles = _view.EntitiesWith<Vehicle>();
         for (int i = 0; i < vehicles.Count; i++)
         {
-            Vehicle vehicle = _sim.World.Get<Vehicle>(vehicles[i]);
+            Vehicle vehicle = _view.Get<Vehicle>(vehicles[i]);
             if (vehicle.GridX == x && vehicle.GridY == y)
             {
                 return new WorldPick(vehicles[i].Value, WorldPickKind.Vehicle);
             }
         }
 
-        IReadOnlyList<EntityId> animals = _sim.World.EntitiesWith<Animal, GridPosition>();
+        IReadOnlyList<EntityId> animals = _view.EntitiesWith<Animal, GridPosition>();
         for (int i = 0; i < animals.Count; i++)
         {
-            GridPosition at = _sim.World.Get<GridPosition>(animals[i]);
+            GridPosition at = _view.Get<GridPosition>(animals[i]);
             if (at.X == x && at.Y == y)
             {
                 return new WorldPick(animals[i].Value, WorldPickKind.Animal);
             }
         }
 
-        IReadOnlyList<EntityId> workers = _sim.World.EntitiesWith<Worker>();
+        IReadOnlyList<EntityId> workers = _view.EntitiesWith<Worker>();
         for (int i = 0; i < workers.Count; i++)
         {
-            Worker worker = _sim.World.Get<Worker>(workers[i]);
+            Worker worker = _view.Get<Worker>(workers[i]);
             if (worker.GridX == x && worker.GridY == y)
             {
                 return new WorldPick(workers[i].Value, WorldPickKind.Worker);
@@ -299,17 +330,17 @@ public partial class WorldRoot : Node2D
         }
 
         // 建筑多格：用内容表的占地宽高 + 原点格判断命中，不重复维护占格表。
-        IReadOnlyList<EntityId> buildings = _sim.World.EntitiesWith<Building, GridPosition>();
+        IReadOnlyList<EntityId> buildings = _view.EntitiesWith<Building, GridPosition>();
         for (int i = 0; i < buildings.Count; i++)
         {
-            Building building = _sim.World.Get<Building>(buildings[i]);
+            Building building = _view.Get<Building>(buildings[i]);
             if (!_sim.Content.Buildings.Contains(building.BuildingHandle))
             {
                 continue;
             }
 
             BuildingDef definition = _sim.Content.Buildings[building.BuildingHandle];
-            GridPosition at = _sim.World.Get<GridPosition>(buildings[i]);
+            GridPosition at = _view.Get<GridPosition>(buildings[i]);
             if (x >= at.X && x < at.X + definition.WidthCells
                 && y >= at.Y && y < at.Y + definition.HeightCells)
             {
@@ -473,7 +504,7 @@ public partial class WorldRoot : Node2D
         }
 
         var entity = new EntityId(plotId);
-        if (!_sim.World.TryGet(entity, out Soil _) || !_sim.World.TryGet(entity, out GridPosition at))
+        if (!_view.TryGet(entity, out Soil _) || !_view.TryGet(entity, out GridPosition at))
         {
             return;
         }
@@ -483,7 +514,7 @@ public partial class WorldRoot : Node2D
             return;
         }
 
-        _plots.AddPlot(entity, at, _sim, CellSize);
+        _plots.AddPlot(entity, at, _sim, _view, CellSize);
         _cellToPlot[(at.X, at.Y)] = plotId;
         _crops.Refresh(plotId);
     }
@@ -493,7 +524,7 @@ public partial class WorldRoot : Node2D
     {
         if (_sim is not null)
         {
-            _landObstacles.Bind(_sim, CellSize);
+            _landObstacles.Bind(_sim, _view, CellSize);
         }
     }
 
@@ -502,7 +533,7 @@ public partial class WorldRoot : Node2D
     {
         if (_sim is not null && _map is not null)
         {
-            _terrain.Bind(_sim, _map, CellSize);
+            _terrain.Bind(_sim, _view, _map, CellSize);
         }
 
         _placement.Refresh();
@@ -529,6 +560,8 @@ public partial class WorldRoot : Node2D
 
     public void OnTicked(long tick)
     {
+        // 统计窗口 = 一次视图刷新；事件驱动的 RefreshPlot 在窗口外，不计入。
+        _queryStats.BeginFrame();
         _buildings.OnTicked(tick);
         _animals.OnTicked(tick);
         _workers.OnTicked(tick);
@@ -542,241 +575,11 @@ public partial class WorldRoot : Node2D
                 _crops.Refresh(_selected);
             }
         }
+
+        _queryStats.EndFrame();
     }
 
-    /// <summary>建筑信息条数据：名称、占地、当前作业进度与可执行配方。</summary>
-    public BuildingInfo GetBuildingInfo(int buildingValue)
-    {
-        if (_sim is null || buildingValue == 0)
-        {
-            return BuildingInfo.Empty;
-        }
+    /// <summary>压测预热后清空查询峰值，只统计稳态。</summary>
+    public void ResetQueryStats() => _queryStats?.Reset();
 
-        var entity = new EntityId(buildingValue);
-        if (!_sim.World.TryGet(entity, out Building building)
-            || !_sim.World.TryGet(entity, out GridPosition position)
-            || !_sim.Content.Buildings.Contains(building.BuildingHandle))
-        {
-            return BuildingInfo.Empty;
-        }
-
-        BuildingDef definition = _sim.Content.Buildings[building.BuildingHandle];
-        bool working = false;
-        float progress = 0f;
-        int activeRecipe = -1;
-        IReadOnlyList<EntityId> jobs = _sim.World.EntitiesWith<FactoryJob, GridPosition>();
-        for (int i = 0; i < jobs.Count; i++)
-        {
-            if (!_sim.World.TryGet(jobs[i], out FactoryJob job)
-                || !_sim.World.TryGet(jobs[i], out GridPosition at)
-                || job.Done
-                || at.X != position.X || at.Y != position.Y)
-            {
-                continue;
-            }
-
-            working = true;
-            activeRecipe = job.RecipeHandle;
-            long duration = job.EndTick - job.StartTick;
-            progress = duration <= 0
-                ? 1f
-                : Mathf.Clamp((_sim.Tick - job.StartTick) / (float)duration, 0f, 1f);
-            break;
-        }
-
-        int recipeHandle = -1;
-        if (activeRecipe >= 0 && _sim.Content.FactoryRecipes.Contains(activeRecipe))
-        {
-            recipeHandle = activeRecipe;
-        }
-        else
-        {
-            for (int i = 0; i < _sim.Content.FactoryRecipes.Count; i++)
-            {
-                if (_sim.Content.FactoryRecipes[i].Building == definition.Id)
-                {
-                    recipeHandle = i;
-                    break;
-                }
-            }
-        }
-
-        string recipeId = string.Empty;
-        string recipeName = string.Empty;
-        string outputName = string.Empty;
-        int outputUnits = 0;
-        string inputSummary = string.Empty;
-        if (recipeHandle >= 0)
-        {
-            FactoryRecipeDef recipe = _sim.Content.FactoryRecipes[recipeHandle];
-            recipeId = recipe.Id;
-            recipeName = recipe.Name;
-            outputUnits = recipe.OutputUnits;
-            outputName = _sim.Content.Crops.TryGet(recipe.OutputCrop, out CropDef? output, out _)
-                && output is not null
-                ? output.Name
-                : recipe.OutputCrop;
-            var parts = new List<string>();
-            for (int i = 0; i < recipe.Inputs.Count; i++)
-            {
-                FactoryInputDef input = recipe.Inputs[i];
-                string cropName = _sim.Content.Crops.TryGet(input.Crop, out CropDef? crop, out _)
-                    && crop is not null
-                    ? crop.Name
-                    : input.Crop;
-                parts.Add(cropName + "×" + input.Units);
-            }
-
-            inputSummary = string.Join(" + ", parts);
-        }
-
-        return new BuildingInfo(
-            buildingValue,
-            position.X,
-            position.Y,
-            definition.WidthCells,
-            definition.HeightCells,
-            definition.Name,
-            working,
-            progress,
-            recipeId,
-            recipeName,
-            outputName,
-            outputUnits,
-            inputSummary);
-    }
-
-    /// <summary>动物信息条数据：饥饿状态、产出周期与饲料配置。</summary>
-    public AnimalInfo GetAnimalInfo(int animalValue)
-    {
-        if (_sim is null || animalValue == 0)
-        {
-            return AnimalInfo.Empty;
-        }
-
-        var entity = new EntityId(animalValue);
-        if (!_sim.World.TryGet(entity, out Animal animal)
-            || !_sim.World.TryGet(entity, out GridPosition position)
-            || !_sim.Content.Animals.Contains(animal.AnimalHandle))
-        {
-            return AnimalInfo.Empty;
-        }
-
-        AnimalDef definition = _sim.Content.Animals[animal.AnimalHandle];
-        bool needsFeed = !string.IsNullOrEmpty(definition.FeedCrop) && definition.FeedUnits > 0;
-        bool hungry = needsFeed && animal.FeedCycles <= 0;
-        long remaining = Math.Max(0, animal.NextProduceTick - _sim.Tick);
-        float progress = hungry || definition.ProduceTicks <= 0
-            ? (hungry ? 0f : 1f)
-            : Mathf.Clamp(1f - remaining / (float)definition.ProduceTicks, 0f, 1f);
-
-        string productName = _sim.Content.Crops.TryGet(definition.Product, out CropDef? product, out _)
-            && product is not null
-            ? product.Name
-            : definition.Product;
-        string feedName = _sim.Content.Crops.TryGet(definition.FeedCrop, out CropDef? feed, out _)
-            && feed is not null
-            ? feed.Name
-            : definition.FeedCrop;
-
-        return new AnimalInfo(
-            animalValue,
-            position.X,
-            position.Y,
-            definition.Id,
-            animal.AnimalHandle,
-            definition.Name,
-            animal.FeedCycles,
-            hungry,
-            needsFeed,
-            _sim.Rules.Production.AnimalCount(animal.AnimalHandle),
-            _sim.Rules.Production.HungryAnimalCount(animal.AnimalHandle),
-            progress,
-            remaining,
-            productName,
-            definition.YieldUnits,
-            feedName,
-            definition.FeedUnits);
-    }
-
-    public PlotInfo GetPlotInfo(int plotId)
-    {
-        if (_sim is null || plotId == 0)
-        {
-            return PlotInfo.Empty;
-        }
-
-        var entity = new EntityId(plotId);
-        if (!_sim.World.Exists(entity) || !_sim.World.TryGet(entity, out GridPosition position))
-        {
-            return PlotInfo.Empty;
-        }
-
-        bool hasCrop = _sim.World.TryGet(entity, out Crop crop);
-        _sim.World.TryGet(entity, out Soil soil);
-        string cropName = hasCrop ? _sim.Content.Crops[crop.CropHandle].Name : "空地";
-        int stageCount = hasCrop ? _sim.Content.Crops[crop.CropHandle].StageCount : 0;
-        int units = hasCrop ? _sim.Rules.Crops.HarvestUnits(entity, crop.CropHandle) : 0;
-        long sellValue = hasCrop ? _sim.Rules.Price.SellValue(crop.CropHandle, units) : 0;
-
-        string planCropId = string.Empty;
-        bool planEnabled = false;
-        int preferredWorkerId = 0;
-        string preferredWorkerName = string.Empty;
-        if (_sim.World.TryGet(entity, out PlotPlan plan))
-        {
-            planEnabled = plan.Enabled;
-            if (plan.CropHandle >= 0 && _sim.Content.Crops.Contains(plan.CropHandle))
-            {
-                planCropId = _sim.Content.Crops[plan.CropHandle].Id;
-            }
-
-            if (!plan.PreferredWorker.IsNone)
-            {
-                preferredWorkerId = plan.PreferredWorker.Value;
-                if (_sim.World.TryGet(plan.PreferredWorker, out Worker worker)
-                    && _sim.Content.Workers.Contains(worker.WorkerHandle))
-                {
-                    preferredWorkerName = _sim.Content.Workers[worker.WorkerHandle].Name;
-                }
-            }
-        }
-
-        return new PlotInfo(
-            plotId,
-            position.X,
-            position.Y,
-            hasCrop,
-            cropName,
-            crop.Stage,
-            stageCount,
-            crop.Mature,
-            crop.Water,
-            soil.Fallowed,
-            units,
-            sellValue,
-            planCropId,
-            planEnabled,
-            preferredWorkerId,
-            preferredWorkerName);
-    }
-
-    public int MaturePlotCount()
-    {
-        if (_sim is null)
-        {
-            return 0;
-        }
-
-        int count = 0;
-        foreach (int plotId in _cellToPlot.Values)
-        {
-            if (_sim.World.TryGet(new EntityId(plotId), out Crop crop) && crop.Mature)
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
 }

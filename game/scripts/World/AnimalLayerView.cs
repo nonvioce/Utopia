@@ -15,6 +15,7 @@ public partial class AnimalLayerView : Node
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int Count => _views.Count;
@@ -28,9 +29,10 @@ public partial class AnimalLayerView : Node
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
     }
 
-    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize, Node2D actorRoot)
     {
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
         Sync();
@@ -42,12 +44,12 @@ public partial class AnimalLayerView : Node
     /// <summary>只补当前世界里还没有节点的动物；读档重建仍走 Clear + Bind。</summary>
     private void Sync()
     {
-        if (_sim is null)
+        if (_sim is null || _world is null)
         {
             return;
         }
 
-        foreach (EntityId entity in _sim.World.EntitiesWith<Animal, GridPosition>())
+        foreach (EntityId entity in _world.EntitiesWith<Animal, GridPosition>())
         {
             if (!_views.ContainsKey(entity.Value))
             {
@@ -59,13 +61,13 @@ public partial class AnimalLayerView : Node
     private void CreateView(EntityId entity)
     {
         ISimulation sim = _sim!;
-        Animal animal = sim.World.Get<Animal>(entity);
+        Animal animal = _world!.Get<Animal>(entity);
         if (!sim.Content.Animals.Contains(animal.AnimalHandle))
         {
             return;
         }
 
-        GridPosition at = sim.World.Get<GridPosition>(entity);
+        GridPosition at = _world!.Get<GridPosition>(entity);
         AnimalDef definition = sim.Content.Animals[animal.AnimalHandle];
         ResourceCatalog assets = ResourceCatalog.Instance;
         bool cow = definition.Id == "cow";
@@ -117,14 +119,14 @@ public partial class AnimalLayerView : Node
 
     public void OnTicked(long tick)
     {
-        if (_sim is null || tick % 20 != 0)
+        if (_sim is null || _world is null || tick % 20 != 0)
         {
             return;
         }
 
         foreach ((int id, ActorView view) in _views)
         {
-            if (_sim.World.TryGet(new EntityId(id), out GridPosition at))
+            if (_world.TryGet(new EntityId(id), out GridPosition at))
             {
                 view.SetTarget(CellCenter(at));
             }

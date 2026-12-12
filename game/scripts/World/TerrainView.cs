@@ -19,9 +19,9 @@ public partial class TerrainView : TileMapLayer
     public const int BackdropMarginCells = 6;
 
     private readonly Dictionary<(int X, int Y), TileKind> _tiles = new();
+    private IWorldView? _world;
     private MapDef? _map;
     private float _scale = WorldMetrics.Scale;
-
     /// <summary>地形子树节点数：TileMapLayer 自身一个节点，替代逐格 sprite。</summary>
     public int NodeCount => GetChildCount() + 1;
 
@@ -38,17 +38,18 @@ public partial class TerrainView : TileMapLayer
         Scale = new Vector2(_scale, _scale);
     }
 
-    public void Bind(ISimulation sim, MapDef map, float cellSize)
+    public void Bind(ISimulation sim, IWorldView world, MapDef map, float cellSize)
     {
+        _world = world;
         _map = map;
         _scale = cellSize / WorldMetrics.SourceTile;
         Scale = new Vector2(_scale, _scale);
 
         _tiles.Clear();
-        foreach (EntityId entity in sim.World.EntitiesWith<Tile, GridPosition>())
+        foreach (EntityId entity in world.EntitiesWith<Tile, GridPosition>())
         {
-            GridPosition at = sim.World.Get<GridPosition>(entity);
-            Tile tile = sim.World.Get<Tile>(entity);
+            GridPosition at = world.Get<GridPosition>(entity);
+            Tile tile = world.Get<Tile>(entity);
             _tiles[(at.X, at.Y)] = tile.Kind;
         }
 

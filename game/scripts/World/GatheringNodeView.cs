@@ -19,6 +19,7 @@ public partial class GatheringNodeView : Node
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
     private ISimulation? _sim;
+    private IWorldView? _world;
     private float _cellSize;
 
     public int Count => _views.Count;
@@ -28,10 +29,11 @@ public partial class GatheringNodeView : Node
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");
     }
 
-    public void Bind(ISimulation sim, float cellSize, Node2D actorRoot)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize, Node2D actorRoot)
     {
         Clear();
         _sim = sim;
+        _world = world;
         _cellSize = cellSize;
         _actorRoot = actorRoot;
         Sync();
@@ -44,8 +46,9 @@ public partial class GatheringNodeView : Node
     {
         int selectedHandle = -1;
         if (_sim is not null
+            && _world is not null
             && entityValue != 0
-            && _sim.World.TryGet(new EntityId(entityValue), out GatherNode node))
+            && _world.TryGet(new EntityId(entityValue), out GatherNode node))
         {
             selectedHandle = node.NodeHandle;
         }

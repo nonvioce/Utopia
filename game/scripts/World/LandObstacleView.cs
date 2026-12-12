@@ -17,7 +17,7 @@ public partial class LandObstacleView : Node2D
 
     public int ObstacleCount => _rocks.Count;
 
-    public void Bind(ISimulation sim, float cellSize)
+    public void Bind(ISimulation sim, IWorldView world, float cellSize)
     {
         _cellSize = cellSize;
         _rocks.Clear();
@@ -31,8 +31,8 @@ public partial class LandObstacleView : Node2D
                 continue;
             }
 
-            if (sim.World.TryFind<ObstacleState>(handle, out EntityId entity)
-                && sim.World.TryGet(entity, out ObstacleState state)
+            if (world.TryFind<ObstacleState>(handle, out EntityId entity)
+                && world.TryGet(entity, out ObstacleState state)
                 && state.Cleared)
             {
                 continue;
