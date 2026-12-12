@@ -93,6 +93,9 @@ public partial class SimHost : Node
     public delegate void FactoryJobCompletedEventHandler(int cropHandle, int units);
 
     [Signal]
+    public delegate void CombinedEventHandler(int recipeHandle, int cropHandle, int units, int quality);
+
+    [Signal]
     public delegate void AnimalsFedEventHandler(int animalHandle, int animals, int feedUnits);
 
     [Signal]
@@ -223,6 +226,9 @@ public partial class SimHost : Node
 
     public bool TryStartFactoryJob(string recipeId) =>
         Run(new StartFactoryJob(recipeId));
+
+    public bool TryCombine(string recipeId) =>
+        Run(new Combine(recipeId));
 
     public bool TryFeedAnimals(string animalId) =>
         Run(new FeedAnimals(animalId));
@@ -457,6 +463,18 @@ public partial class SimHost : Node
                 case Funfun.Sim.Events.FactoryJobCompleted factory:
                     EmitSignal(SignalName.FactoryJobCompleted, factory.CropHandle, factory.Units);
                     EmitSignal(SignalName.Notice, "加工完成 +" + factory.Units + " " + CropName(factory.CropHandle));
+                    break;
+
+                case Funfun.Sim.Events.Combined combined:
+                    EmitSignal(
+                        SignalName.Combined,
+                        combined.RecipeHandle,
+                        combined.CropHandle,
+                        combined.Units,
+                        combined.Quality);
+                    EmitSignal(
+                        SignalName.Notice,
+                        "组合完成 +" + combined.Units + " " + CropName(combined.CropHandle));
                     break;
 
                 case Funfun.Sim.Events.AnimalsFed fed:

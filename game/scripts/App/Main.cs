@@ -163,8 +163,17 @@ public partial class Main : Node
         _simHost.CropDied += (plotId, cropHandle, cause) => _world.RefreshPlot(plotId);
         _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
         _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
-        _simHost.FactoryJobStarted += (jobId, recipeHandle) => _world.RefreshJobs();
-        _simHost.FactoryJobCompleted += (cropHandle, units) => _world.RefreshJobs();
+        _simHost.FactoryJobStarted += (jobId, recipeHandle) =>
+        {
+            _world.RefreshJobs();
+            _hud.RefreshBuild();
+        };
+        _simHost.FactoryJobCompleted += (cropHandle, units) =>
+        {
+            _world.RefreshJobs();
+            _hud.RefreshBuild();
+        };
+        _simHost.Combined += (recipeHandle, cropHandle, units, quality) => _hud.RefreshBuild();
         _simHost.AnimalBought += OnAnimalBought;
         _simHost.RequestsChanged += _hud.RefreshRequests;
         _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
@@ -242,6 +251,20 @@ public partial class Main : Node
         _hud.BuildCancelRequested += _world.CancelPlacement;
         _hud.BuyLandRequested += landId => _simHost.TryBuyLand(landId);
         _hud.ClearLandObstacleRequested += landId => _simHost.TryClearObstacle(landId);
+        _hud.StartFactoryJobRequested += recipeId =>
+        {
+            if (_simHost.TryStartFactoryJob(recipeId))
+            {
+                _hud.RefreshBuild();
+            }
+        };
+        _hud.CombineRequested += recipeId =>
+        {
+            if (_simHost.TryCombine(recipeId))
+            {
+                _hud.RefreshBuild();
+            }
+        };
         _hud.WorkerRequested += () => _hud.OpenWorkers();
         _hud.HireWorkerRequested += workerId => _simHost.TryHireWorker(workerId);
         _hud.FireWorkerRequested += workerValue => _simHost.TryFireWorker(workerValue);

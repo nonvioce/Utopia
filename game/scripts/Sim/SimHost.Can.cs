@@ -64,6 +64,8 @@ public partial class SimHost
 
     public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
 
+    public bool CanCombine(string recipeId) => Can(new Combine(recipeId));
+
     public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
 
     public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
