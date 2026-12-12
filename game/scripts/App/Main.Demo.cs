@@ -8,6 +8,7 @@ using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
 using Funfun.Game.Assets;
+using Funfun.Game.Audio;
 using Funfun.Game.Camera;
 using Funfun.Game.Input;
 using Funfun.Game.Sim;
@@ -23,7 +24,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -270,6 +271,17 @@ public partial class Main
 
                 _hud.SetLoadEnabled(_saveService.HasSave());
                 _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                return;
+
+            case "settings-audio":
+                // 音量设置：打开系统面板，把三条滑条拉到不同百分比；
+                // 截图同帧可见主/音效/音乐滑条、百分比与系统菜单。
+                AdvanceToDaytime(sim);
+                _hud.SetLoadEnabled(_saveService.HasSave());
+                _hud.OpenSystemPanel(_saveService.DescribeSlot());
+                _hud.SetAudioVolume(AudioService.MasterBus, 0.7f);
+                _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
+                _hud.SetAudioVolume(AudioService.MusicBus, 0.25f);
                 return;
 
             case "gather":
@@ -1176,8 +1188,28 @@ public partial class Main
                 && buttonRect.End.Y <= systemRect.End.Y + 0.5f;
         }
 
+        // 音量区：三条滑条与百分比标签必须落在系统面板内，不能被 14 个按钮挤出去。
+        string[] audioControlNames =
+        {
+            "MasterSlider", "MasterValue", "SfxSlider", "SfxValue", "MusicSlider", "MusicValue",
+        };
+        bool systemAudioInside = _hud.AudioControlsReady;
+        foreach (string controlName in audioControlNames)
+        {
+            Control control = _hud.GetNode<Control>(
+                "SystemOverlay/SystemPanel/SystemVBox/AudioGrid/" + controlName);
+            Rect2 controlRect = control.GetGlobalRect();
+            systemAudioInside &= controlRect.Size.X > 0f
+                && controlRect.Size.Y > 0f
+                && controlRect.Position.X >= systemRect.Position.X - 0.5f
+                && controlRect.Position.Y >= systemRect.Position.Y - 0.5f
+                && controlRect.End.X <= systemRect.End.X + 0.5f
+                && controlRect.End.Y <= systemRect.End.Y + 0.5f;
+        }
+
         _hud.CloseSystemPanel();
-        if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside)
+        if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
+            || !systemAudioInside)
         {
             ok = false;
         }
@@ -2312,6 +2344,7 @@ public partial class Main
             + " menu_inside=" + menuInside + " story_button_inside=" + storyButtonInside
             + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside
+            + " system_audio_inside=" + systemAudioInside
             + " shop_fits=" + shopFits
             + " shop_rect=" + shopRect.Position.X.ToString("0.0") + "," + shopRect.Position.Y.ToString("0.0")
             + " " + shopRect.Size.X.ToString("0.0") + "x" + shopRect.Size.Y.ToString("0.0")
@@ -2471,6 +2504,7 @@ public partial class Main
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
+        sample.Append("音量主音效音乐百分比");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()");
 
