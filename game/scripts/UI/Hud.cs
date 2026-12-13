@@ -68,6 +68,9 @@ public partial class Hud : Control
     [Signal]
     public delegate void BibleRequestedEventHandler();
 
+    [Signal]
+    public delegate void ModsRequestedEventHandler();
+
     private readonly List<string> _cropIds = new();
     private readonly Queue<string> _notices = new();
 
@@ -184,6 +187,7 @@ public partial class Hud : Control
         ReadyOrder();
         ReadyAudio();
         ReadySlots();
+        ReadyMods();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
@@ -198,6 +202,8 @@ public partial class Hud : Control
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/SkillShopButton");
         _bibleButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/BibleButton");
+        _modsButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/ModsButton");
         _closeButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/CloseButton");
         _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
@@ -368,6 +374,7 @@ public partial class Hud : Control
         _requestButton.Pressed += OnRequestMenuPressed;
         _skillShopButton.Pressed += OnSkillShopMenuPressed;
         _bibleButton.Pressed += OnBibleMenuPressed;
+        _modsButton.Pressed += OnModsMenuPressed;
         _closeButton.Pressed += CloseSystemPanel;
     }
 

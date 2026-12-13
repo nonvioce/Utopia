@@ -251,6 +251,9 @@ jobs:
           capture settings-audio --demo=settings-audio
           # 多存档槽位：三档都写入不同 tick/金币/日期，系统面板同帧可见保存/读取/删除。
           capture slots --demo=slots
+          # Mod 功能：user://mods_demo 写入正常/非白名单/非法清单三包，
+          # 面板同帧显示已加载、跳过、失败与隔离日志。
+          capture mods --demo=mods
           # 压测：30×30 地图、64 作物、20 建筑、20 动物、10 工人，调试 HUD 同帧显示
           # FPS / 节点数 / 视图世界查询。--stress 必须同时传，否则会退回普通 28×30 地图。
           capture stress --demo=stress --stress
@@ -263,7 +266,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots stress; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots mods stress; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -277,7 +280,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 46 screenshots are pairwise distinct"
+          echo "all 48 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

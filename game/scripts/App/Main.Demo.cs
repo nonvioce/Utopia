@@ -24,7 +24,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio|slots</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio|slots|mods</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -750,6 +750,13 @@ public partial class Main
 
                 return;
 
+            case "mods":
+                // mod 面板：启动前已由 SetupModsRoot 在 user://mods_demo 写入演示包，
+                // 这里只打开面板，展示已加载/跳过/失败/隔离四种状态。
+                AdvanceToDaytime(sim);
+                _hud.OpenMods();
+                return;
+
             case "stress":
                 // 压测画面：推进固定 tick 让工人/动物动起来，并打开调试 HUD。
                 _simHost.StepTicks(120);
@@ -758,7 +765,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots / mods / stress）");
                 return;
         }
     }

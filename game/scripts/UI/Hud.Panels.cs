@@ -96,6 +96,7 @@ public partial class Hud : Control
         CloseContests();
         CloseLog();
         CloseStory();
+        CloseMods();
         ClearSelection();
     }
 
@@ -132,6 +133,13 @@ public partial class Hud : Control
         if (_storyPanel.IsOpen && key.Keycode == Key.Escape)
         {
             CloseStory();
+            return;
+        }
+
+        // mod 面板是独立模态层：Esc 只关它。
+        if (ModsOpen && key.Keycode == Key.Escape)
+        {
+            CloseMods();
             return;
         }
 

@@ -115,6 +115,8 @@ public partial class Main
         sample.Append("这个速度档不可用操作失败错误码收获单位灾害清除了株挂机结算检测到系统时间回拨");
         sample.Append("仓库种子操作季节加工生产动物产出鸡蛋牛奶面粉当前选择");
         sample.Append("菜单保存读取关闭系统槽位保存时间暂无存档已读取自动续开始新游戏删除档");
+        sample.Append("模组功能已加载跳过失败隔离脚本白名单仅允许包内不做沙箱未找到");
+        sample.Append("单个功能只隔离它自己");
         sample.Append("建筑动物加工开工喂食饥饿存栏饲料产出配方原料成品空闲进度");
         sample.Append("加工配方组合配方炖菜蔬菜锅慢熬小时手续费");
         sample.Append("商店购买已养价入");

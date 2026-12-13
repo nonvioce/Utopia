@@ -1392,9 +1392,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -330.0
-offset_top = -540.0
+offset_top = -580.0
 offset_right = 330.0
-offset_bottom = 540.0
+offset_bottom = 580.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -1675,6 +1675,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "评鉴"
 
+[node name="ModsButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Mod"
+
 [node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
@@ -1838,4 +1844,82 @@ theme_override_constants/separation = 6
 [node name="WeatherHint" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
 layout_mode = 2
 text = "点击顶栏天气或季节可再次关闭"
+autowrap_mode = 2
+
+[node name="ModsOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 22
+
+[node name="ModsDim" type="ColorRect" parent="ModsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="ModsPanel" type="PanelContainer" parent="ModsOverlay"]
+custom_minimum_size = Vector2(720, 980)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -490.0
+offset_right = 360.0
+offset_bottom = 490.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_detail")
+
+[node name="ModsVBox" type="VBoxContainer" parent="ModsOverlay/ModsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="ModsOverlay/ModsPanel/ModsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModsTitle" type="Label" parent="ModsOverlay/ModsPanel/ModsVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Mod 功能"
+vertical_alignment = 1
+
+[node name="ModsCloseButton" type="Button" parent="ModsOverlay/ModsPanel/ModsVBox/HeaderRow"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+
+[node name="ModsSummary" type="Label" parent="ModsOverlay/ModsPanel/ModsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Mod 0 · 功能 0 · 已加载 0"
+autowrap_mode = 2
+
+[node name="ModsScroll" type="ScrollContainer" parent="ModsOverlay/ModsPanel/ModsVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ModsRows" type="VBoxContainer" parent="ModsOverlay/ModsPanel/ModsVBox/ModsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ModsHint" type="Label" parent="ModsOverlay/ModsPanel/ModsVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "仅加载 Type=gdscript 的包内 .gd 脚本；单个功能失败只隔离它自己。不做沙箱。"
 autowrap_mode = 2

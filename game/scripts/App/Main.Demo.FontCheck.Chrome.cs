@@ -181,12 +181,12 @@ public partial class Main
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f;
-        // 系统面板菜单改成 3 列 12 按钮后，所有按钮矩形都必须仍在面板内。
+        // 系统面板菜单改成 3 列 13 按钮后，所有按钮矩形都必须仍在面板内。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
             "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "TourButton",
-            "ContestButton", "CloseButton",
+            "ContestButton", "ModsButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
@@ -227,9 +227,32 @@ public partial class Main
             systemRect,
             out slotLayoutDetail);
         _hud.CloseSystemPanel();
+
+        // Mod 面板：摘要/列表/关闭按钮必须完整落在竖屏内，且可正常开合。
+        _hud.OpenMods();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control modsPanel = _hud.GetNode<Control>("ModsOverlay/ModsPanel");
+        Control modsClose = _hud.GetNode<Control>(
+            "ModsOverlay/ModsPanel/ModsVBox/HeaderRow/ModsCloseButton");
+        Rect2 modsRect = modsPanel.GetGlobalRect();
+        Rect2 modsCloseRect = modsClose.GetGlobalRect();
+        bool modsPanelInside = _hud.ModsOpen
+            && modsRect.Size.X > 0f
+            && modsRect.Size.Y > 0f
+            && modsRect.Position.X >= -0.5f
+            && modsRect.Position.Y >= -0.5f
+            && modsRect.End.X <= viewport.X + 0.5f
+            && modsRect.End.Y <= viewport.Y + 0.5f
+            && modsCloseRect.End.X <= modsRect.End.X + 0.5f
+            && modsCloseRect.End.Y <= modsRect.End.Y + 0.5f;
+        bool modsRows = _hud.ModsRowCount > 0;
+        _hud.CloseMods();
+        bool modsClosed = !_hud.ModsOpen;
+
         bool resumePromptInside = await MeasureResumePromptLayoutAsync();
         if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
-            || !systemAudioInside || !systemSlotsInside || !resumePromptInside)
+            || !systemAudioInside || !systemSlotsInside || !resumePromptInside
+            || !modsPanelInside || !modsRows || !modsClosed)
         {
             ok = false;
         }
@@ -256,6 +279,9 @@ public partial class Main
             + " system_buttons_inside=" + systemButtonsInside
             + " system_audio_inside=" + systemAudioInside
             + " system_slots_inside=" + systemSlotsInside
+            + " mods_panel_inside=" + modsPanelInside
+            + " mods_rows=" + modsRows
+            + " mods_closed=" + modsClosed
             + " " + slotLayoutDetail
             + " resume_prompt_inside=" + resumePromptInside
             + " weather_fits=" + weatherFits
