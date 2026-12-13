@@ -11,7 +11,7 @@ public enum ToastKind
 }
 
 /// <summary>
-/// 飘字/提示条：按类型切主题九宫格底色 + 淡入缩放。只做入场/退场动画，
+/// 飘字/提示条：按类型切主题九宫格底色 + 淡入。只做入场/退场动画，
 /// 文案与停留时长仍由 Hud 的通知队列决定。
 /// </summary>
 public partial class Toast : Label
@@ -36,14 +36,11 @@ public partial class Toast : Label
             ToastKind.Failure => "ToastFailure",
             _ => "ToastInfo",
         };
-        PivotOffset = Size * 0.5f;
         _tween?.Kill();
         Modulate = new Color(1f, 1f, 1f, 0f);
-        Scale = new Vector2(0.96f, 0.96f);
+        // 只做透明度淡入：UI 不做非整数缩放，避免文字/九宫格出现半像素。
         _tween = CreateTween();
-        _tween.SetParallel(true);
         _tween.TweenProperty(this, "modulate:a", 1f, 0.16f);
-        _tween.TweenProperty(this, "scale", Vector2.One, 0.16f);
     }
 
     public void ClearToast()

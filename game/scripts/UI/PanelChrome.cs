@@ -34,7 +34,12 @@ internal static class PanelChrome
 
         tween = panel.CreateTween();
         tween.SetParallel(true);
-        tween.TweenProperty(panel, "position:y", restY, OpenSeconds)
+        // 位移动画逐帧取整，避免 0.5px 的半像素行；淡入仍走 modulate。
+        tween.TweenMethod(
+                Callable.From<float>(y => panel.Position = new Vector2(panel.Position.X, Mathf.Round(y))),
+                restY + SlideDistance,
+                restY,
+                OpenSeconds)
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
         tween.TweenProperty(panel, "modulate:a", 1f, OpenSeconds);
@@ -59,7 +64,11 @@ internal static class PanelChrome
         float restY = -height;
         tween = panel.CreateTween();
         tween.SetParallel(true);
-        tween.TweenProperty(panel, "position:y", restY + SlideDistance, CloseSeconds)
+        tween.TweenMethod(
+                Callable.From<float>(y => panel.Position = new Vector2(panel.Position.X, Mathf.Round(y))),
+                restY,
+                restY + SlideDistance,
+                CloseSeconds)
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.In);
         tween.TweenProperty(panel, "modulate:a", 0f, CloseSeconds);

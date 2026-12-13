@@ -52,8 +52,6 @@ public partial class BibleDetailPanel : PanelContainer
         _body = GetNode<VBoxContainer>("BibleDetailVBox/BibleDetailScroll/BibleDetailBody");
         _count = GetNode<Label>("BibleDetailVBox/BibleDetailCount");
         Modulate = new Color(1f, 1f, 1f, 0f);
-        // 尺寸在 tscn 里固定为 760×420，缩放锚点直接用常量，避免首帧 Size 为 0。
-        PivotOffset = new Vector2(PanelWidth, 420f) * 0.5f;
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
 
@@ -90,14 +88,10 @@ public partial class BibleDetailPanel : PanelContainer
 
         Visible = true;
         Modulate = new Color(1f, 1f, 1f, 0f);
-        Scale = new Vector2(0.98f, 0.98f);
+        // 只淡入不缩放：UI 保持整数像素网格。
         _tween?.Kill();
         _tween = CreateTween();
-        _tween.SetParallel(true);
         _tween.TweenProperty(this, "modulate:a", 1f, FadeSeconds);
-        _tween.TweenProperty(this, "scale", Vector2.One, FadeSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
     }
 
     /// <summary>隐藏浮层；遮罩由 Hud 同步隐藏，下次 Show 重新播入场动画。</summary>
@@ -105,7 +99,6 @@ public partial class BibleDetailPanel : PanelContainer
     {
         _tween?.Kill();
         _tween = null;
-        Scale = Vector2.One;
         Modulate = new Color(1f, 1f, 1f, 0f);
         Visible = false;
     }

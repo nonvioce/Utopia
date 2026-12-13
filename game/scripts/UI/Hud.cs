@@ -204,6 +204,8 @@ public partial class Hud : Control
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
+        // UI 纹理统一最近邻；子节点继承，避免图标/九宫格被线性过滤糊掉。
+        TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
         _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldChip/Row/Value");
         _dateLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateChip/Row/Value");
         _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip/Row/WeatherLabel");
@@ -293,7 +295,7 @@ public partial class Hud : Control
 
         ApplyTheme();
         ApplyBottomLayout();
-        UiChrome.AttachInnerStrokes(this);
+        UiChrome.Attach(this);
         ReadyPlotTag();
         ReadyWeather();
         ReadySkills();

@@ -46,6 +46,7 @@
 [ext_resource type="Script" path="res://scripts/UI/Kit/TouchOptionTarget.cs" id="k_touch_option"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_logbadge"]
+anti_aliasing = false
 bg_color = Color(1, 0.45, 0.4, 1)
 corner_radius_top_left = 16
 corner_radius_top_right = 16
@@ -1752,7 +1753,8 @@ offset_top = -580.0
 offset_right = 330.0
 offset_bottom = 580.0
 grow_horizontal = 2
-grow_vertical = 2
+; 内容最小高度可能是奇数：只向下生长，顶边保持 380，避免居中后出现 379.5。
+grow_vertical = 1
 
 [node name="SystemVBox" type="VBoxContainer" parent="SystemOverlay/SystemPanel"]
 layout_mode = 2

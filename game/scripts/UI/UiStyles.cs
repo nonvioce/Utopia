@@ -111,6 +111,18 @@ internal static class UiStyles
     public static readonly Color Muted = WoodDark;
     public static readonly Color MutedCool = new(0.545f, 0.608f, 0.706f);
 
+    /// <summary>素材按 3x 抽取，运行时不再对 UI 节点做非整数缩放。</summary>
+    public const int DesignScale = 3;
+
+    /// <summary>UI 硬阴影：右下 2 设计像素，纯色、无模糊。</summary>
+    public const float HardShadowOffset = 2f;
+
+    /// <summary>硬阴影颜色：wood_dark #743F39 的 40% alpha（色板取样）。</summary>
+    public static readonly Color HardShadowColor = new(WoodDark, 0.4f);
+
+    /// <summary>面板内沿 1px 描边颜色：wood_dark #743F39。</summary>
+    public static readonly Color StrokeColor = WoodDark;
+
     /// <summary>面板卡片头标题：丝带 + 墨色 32。</summary>
     public static void ApplyHeaderLabel(Label label) => label.ThemeTypeVariation = "PanelTitle";
 

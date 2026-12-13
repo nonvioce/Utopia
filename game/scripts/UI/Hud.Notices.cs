@@ -57,10 +57,17 @@ public partial class Hud
         // 金币栏正下方飘落，水平方向与金币对齐，不会盖住右侧日期。
         Vector2 start = _goldLabel.GlobalPosition - GlobalPosition
             + new Vector2(0f, _goldLabel.Size.Y + 2f);
+        start = new Vector2(Mathf.Round(start.X), Mathf.Round(start.Y));
         label.Position = start;
         Tween tween = CreateTween();
         tween.SetParallel(true);
-        tween.TweenProperty(label, "position", start + new Vector2(0f, 54f), 1.1f);
+        // 每帧取整：飘字也落在整数像素上，不出现半像素文字。
+        tween.TweenMethod(
+                Callable.From<float>(y => label.Position = new Vector2(start.X, Mathf.Round(y))),
+                start.Y,
+                start.Y + 54f,
+                1.1f)
+            .SetTrans(Tween.TransitionType.Linear);
         tween.TweenProperty(label, "modulate:a", 0f, 1.1f);
         tween.Chain().TweenCallback(Callable.From(label.QueueFree));
     }
