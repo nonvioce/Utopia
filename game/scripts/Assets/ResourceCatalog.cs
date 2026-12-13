@@ -49,7 +49,16 @@ public sealed class ResourceCatalog
         VisitorChloe = Load("res://assets/actors/visitor_chloe.png");
         Chicken = Load("res://assets/animals/chicken.png");
         Cow = Load("res://assets/animals/cow.png");
-        Panel = Load("res://assets/ui/panel.png");
+        Panel = Load("res://assets/ui/kit/panel_wood.png");
+        PanelWood = Panel;
+        PanelSteel = Load("res://assets/ui/kit/panel_steel.png");
+        PanelGold = Load("res://assets/ui/kit/panel_gold.png");
+        ButtonGold = Load("res://assets/ui/kit/btn_gold.png");
+        ButtonCream = Load("res://assets/ui/kit/btn_cream.png");
+        ButtonRed = Load("res://assets/ui/kit/btn_red.png");
+        ButtonGray = Load("res://assets/ui/kit/btn_gray.png");
+        Ribbon = Load("res://assets/ui/kit/ribbon.png");
+        BarBackground = Load("res://assets/ui/kit/bar_bg.png");
         Icons = Load("res://assets/ui/icons.png");
         OtherIcons = Load("res://assets/ui/other_icons.png");
         ResourceIcons = Load("res://assets/ui/resources_icons.png");
@@ -116,6 +125,25 @@ public sealed class ResourceCatalog
     public Texture2D Cow { get; }
 
     public Texture2D Panel { get; }
+
+    /// <summary>9-slice UI 套件（3x 最近邻切片，来源 Cute_Fantasy_UI.zip）。</summary>
+    public Texture2D PanelWood { get; }
+
+    public Texture2D PanelSteel { get; }
+
+    public Texture2D PanelGold { get; }
+
+    public Texture2D ButtonGold { get; }
+
+    public Texture2D ButtonCream { get; }
+
+    public Texture2D ButtonRed { get; }
+
+    public Texture2D ButtonGray { get; }
+
+    public Texture2D Ribbon { get; }
+
+    public Texture2D BarBackground { get; }
 
     public Texture2D Icons { get; }
 
