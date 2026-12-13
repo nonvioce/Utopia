@@ -181,6 +181,9 @@ public partial class CameraRig : Node2D
 
     public override void _Process(double delta)
     {
+        // 相机位置始终吸附到屏幕像素网格；开场/回正 tween 的中间帧也不会抖半像素。
+        SnapToPixelGrid();
+
         if (_velocity.LengthSquared() <= InertiaStop * InertiaStop)
         {
             _velocity = Vector2.Zero;
@@ -190,6 +193,29 @@ public partial class CameraRig : Node2D
         _camera.Position += _velocity * (float)delta;
         _velocity *= Mathf.Exp(-InertiaDamping * (float)delta);
         ClampPosition();
+    }
+
+    /// <summary>
+    /// 把相机世界坐标吸附到屏幕像素网格：世界位移 × zoom 落在整数屏幕像素上。
+    /// Camera2D.Position 是屏幕中心对应的世界坐标，所以步长取 1/zoom。
+    /// </summary>
+    private void SnapToPixelGrid()
+    {
+        if (_camera is null)
+        {
+            return;
+        }
+
+        float zoom = _camera.Zoom.X;
+        if (zoom <= 0f)
+        {
+            return;
+        }
+
+        Vector2 position = _camera.Position;
+        _camera.Position = new Vector2(
+            Mathf.Round(position.X * zoom) / zoom,
+            Mathf.Round(position.Y * zoom) / zoom);
     }
 
     public void ResetView()
@@ -317,5 +343,6 @@ public partial class CameraRig : Node2D
         }
 
         _camera.Position = new Vector2(x, y);
+        SnapToPixelGrid();
     }
 }
