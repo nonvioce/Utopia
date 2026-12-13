@@ -30,6 +30,9 @@ public partial class Main
         // 先备份用户存档；smoke 会真实写槽位验证往返，末尾恢复，避免污染本机 user://。
         System.Collections.Generic.Dictionary<string, string?> saveBackup =
             CaptureSaveSlotBackup();
+        // 自测只验证终态：暂停/动效的专项断言在文件末尾单独覆盖。
+        bool previousReducedMotion = UiMotion.ReducedMotion;
+        UiMotion.ReducedMotion = true;
         _simHost.Realtime = false;
         // dev 新档从 09:00 开始：先验证首屏是白天，再推进到成熟与夜晚。
         int startHour = sim.Date.Hour;
@@ -4645,6 +4648,13 @@ public partial class Main
                 AudioServer.GetBusVolumeDb(audioMasterIndex) - Mathf.LinearToDb(0.35f)) < 0.01f
             && Mathf.Abs(AudioServer.GetBusVolumeDb(audioSfxIndex) - Mathf.LinearToDb(0.45f)) < 0.01f
             && Mathf.Abs(AudioServer.GetBusVolumeDb(audioMusicIndex) - Mathf.LinearToDb(0.25f)) < 0.01f;
+
+        // 音量 0 必须是静默：SFX 总线落到 -80 dB 的实用静音底。
+        _hud.SetAudioVolume(AudioService.SfxBus, 0f);
+        bool audioSilentOk = audioSfxIndex >= 0
+            && AudioServer.GetBusVolumeDb(audioSfxIndex) <= -79f;
+        _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
+        bool audioConfirmOk = _audioService.ConfirmReady;
         bool audioSlidersOk = Mathf.Abs(_hud.MasterVolumeValue - 0.35f) < 0.001f
             && Mathf.Abs(_hud.SfxVolumeValue - 0.45f) < 0.001f
             && Mathf.Abs(_hud.MusicVolumeValue - 0.25f) < 0.001f
@@ -4664,7 +4674,7 @@ public partial class Main
 
         _audioService.ReloadSettings();
         bool audioAllOk = audioBusesOk && audioStreamsOk && audioFileOk
-            && audioReloadOk && audioSlidersOk;
+            && audioReloadOk && audioSlidersOk && audioSilentOk && audioConfirmOk;
 
         // —— 多存档槽位与自动存档（第 36 批）——
         // 槽位测试会真实写 user://；无论成败都恢复 smoke 启动前的用户存档。
@@ -4763,6 +4773,19 @@ public partial class Main
         {
             plotPlanMarkAllOk = false;
             plotPlanMarkDetail = "plotPlanMark: exception=" + exception.Message + "\n";
+        }
+
+        // —— 暂停态、动效开关与飘字/音效收口（第 53 批）——
+        bool motionAllOk;
+        string motionDetail;
+        try
+        {
+            motionAllOk = RunMotionSmoke(out motionDetail);
+        }
+        catch (Exception exception)
+        {
+            motionAllOk = false;
+            motionDetail = "motion: exception=" + exception.Message + "\n";
         }
 
         bool mapOk = map.Width >= 18 && map.Height >= 26;
@@ -4873,7 +4896,8 @@ public partial class Main
             && plotTagAllOk
             && opportunitiesAllOk
             && feedBadgeAllOk
-            && plotPlanMarkAllOk;
+            && plotPlanMarkAllOk
+            && motionAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -4901,6 +4925,7 @@ public partial class Main
             + opportunitiesDetail
             + feedBadgeDetail
             + plotPlanMarkDetail
+            + motionDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"
@@ -5299,12 +5324,15 @@ public partial class Main
             + savedSfx.ToString("0.00") + "/" + savedMusic.ToString("0.00")
             + " reload=" + audioReloadOk
             + " sliders=" + audioSlidersOk
+            + " silent=" + audioSilentOk
+            + " confirm=" + audioConfirmOk
             + " allOk=" + audioAllOk + "\n"
             + "commands: " + commandCoverageDetail + "\n"
             + slotReport
             + modReport
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
+        UiMotion.ReducedMotion = previousReducedMotion;
         GD.Print(report);
         WriteSmokeReport(report);
         GetTree().Quit(ok ? 0 : 1);

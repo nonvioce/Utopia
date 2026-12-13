@@ -207,6 +207,8 @@ public partial class Main
         // 第 37 批的数量滑条、1/10/全部 预设与卖出按钮不能被顶出底栏。
         _hud.OpenWarehouse();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // 再等一帧让底栏 Container 完成布局，Tab 指示条才会贴到最终 tab 矩形。
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Control panelBody = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
         Control warehousePanel = _hud.GetNode<Control>(
@@ -238,7 +240,14 @@ public partial class Main
         _hud.SetWarehouseQuantity(2);
         bool quantityUiOk = _hud.SelectedWarehouseQuantity == 2
             && _hud.WarehouseQuantityText == "×2";
-        if (!warehouseFits || !quantityControlsInside || !quantityUiOk)
+
+        // Tab 指示条：宽度贴当前 tab、X 对齐，且索引与底栏模式一致。
+        Control warehouseTab = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/TabsRow/WarehouseTab");
+        bool tabIndicatorOk = _hud.TabIndicatorIndex == 1
+            && _hud.TabIndicatorWidth == Mathf.RoundToInt(warehouseTab.Size.X)
+            && _hud.TabIndicatorX == Mathf.RoundToInt(warehouseTab.Position.X);
+        if (!warehouseFits || !quantityControlsInside || !quantityUiOk || !tabIndicatorOk)
         {
             ok = false;
         }
@@ -414,6 +423,10 @@ public partial class Main
             + " warehouse_bottom=" + warehouseBottom.ToString("0.0")
             + " panel_body_bottom=" + panelBodyBottom.ToString("0.0")
             + " quantity_controls_inside=" + quantityControlsInside
+            + " tab_indicator=" + tabIndicatorOk
+            + "(idx=" + _hud.TabIndicatorIndex
+            + " x=" + _hud.TabIndicatorX + "/" + Mathf.RoundToInt(warehouseTab.Position.X)
+            + " w=" + _hud.TabIndicatorWidth + "/" + Mathf.RoundToInt(warehouseTab.Size.X) + ")"
             + " menu_inside=" + menuInside + " story_button_inside=" + storyButtonInside
             + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside

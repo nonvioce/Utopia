@@ -28,6 +28,8 @@ public partial class Main
         bool ok = true;
         var report = new StringBuilder();
         report.AppendLine("== fontcheck ==");
+        // 布局门禁必须确定性：关闭所有开合/滚动 Tween，避免低帧率下量到中间态。
+        UiMotion.ReducedMotion = true;
 
         // headless 的 dummy display 默认给正方形视口；强制回到设计分辨率，
         // 让竖屏布局断言验证真机口径（1080×1920），而不是宽屏假绿。
@@ -150,7 +152,7 @@ public partial class Main
         sample.Append("本周下周预告当季可种天气效果生长水分灾害周逐时日历未配置");
         sample.Append("全部卖出数量数量选择");
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
-        sample.Append("音量主音效音乐百分比");
+        sample.Append("音量主音效音乐百分比减少动效开关");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()：，。、；！？");
 

@@ -26,6 +26,8 @@ public partial class Main
     {
         var report = new StringBuilder();
         report.AppendLine("== uiaudit ==");
+        // 像素门禁只看终态：关闭动效，避免量到滑入中间的半像素位置。
+        UiMotion.ReducedMotion = true;
         GetTree().Root.Size = new Vector2I(1080, 1920);
         await SettleAsync();
 
