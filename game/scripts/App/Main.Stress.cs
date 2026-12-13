@@ -46,6 +46,7 @@ public partial class Main
         int actorNodesStart = _world.ActorNodeCount;
         int plotNodesStart = _world.PlotNodeCount;
         int cropNodesStart = _world.CropSpriteNodeCount;
+        int planMarkNodesStart = _world.PlanMarkNodeCount;
         int buildingNodesStart = _world.BuildingCount;
         int animalNodesStart = _world.AnimalCount;
         int workerNodesStart = _world.WorkerCount;
@@ -56,6 +57,7 @@ public partial class Main
         long firstTotal = _world.QueryStats.Total;
         long firstSamples = _world.QueryStats.Samples;
         int viewNodesMid = _world.ViewNodeCount;
+        int planMarkNodesMid = _world.PlanMarkNodeCount;
 
         _world.ResetQueryStats();
         StepOneTickAtATime(StressMeasureTicks - StressMeasureTicks / 2);
@@ -63,12 +65,15 @@ public partial class Main
         long secondTotal = _world.QueryStats.Total;
         long secondSamples = _world.QueryStats.Samples;
         int viewNodesEnd = _world.ViewNodeCount;
+        int planMarkNodesEnd = _world.PlanMarkNodeCount;
 
         bool nodeStable = viewNodesStart == viewNodesMid
             && viewNodesMid == viewNodesEnd
             && actorNodesStart == _world.ActorNodeCount
             && plotNodesStart == _world.PlotNodeCount
-            && cropNodesStart == _world.CropSpriteNodeCount;
+            && cropNodesStart == _world.CropSpriteNodeCount
+            && planMarkNodesStart == planMarkNodesMid
+            && planMarkNodesMid == planMarkNodesEnd;
         bool poolsStable = _world.BuildingCount == buildingNodesStart
             && _world.AnimalCount == animalNodesStart
             && _world.WorkerCount == workerNodesStart
@@ -97,6 +102,9 @@ public partial class Main
             .Append(" actors=").Append(actorNodesStart).Append("->").Append(_world.ActorNodeCount)
             .Append(" plotNodes=").Append(plotNodesStart)
             .Append(" cropNodes=").Append(cropNodesStart)
+            .Append(" planMarkNodes=").Append(planMarkNodesStart)
+            .Append("->").Append(planMarkNodesEnd)
+            .Append(" planMarkVisible=").Append(_world.PlanMarkVisibleCount)
             .Append(" stable=").Append(nodeStable).Append('\n');
         report.Append("stressPools: buildings=").Append(_world.BuildingCount)
             .Append(" animals=").Append(_world.AnimalCount)

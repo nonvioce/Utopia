@@ -237,6 +237,18 @@ public partial class Main
                         _simHost.StepTicks(1);
                     }
 
+                    // 第一块地播种后计划图标会隐藏；再在附近空地补一个不派工的计划，
+                    // 保证截图里至少有一枚常驻计划图标。只加 demo 摆位，不改 --demo 名字。
+                    if (TryFindOtherEmptyPlotNear(sim, planPlot, planPosition, out int sparePlot))
+                    {
+                        string spareCrop = FindPlanCrop(sim, sparePlot);
+                        if (spareCrop.Length > 0
+                            && _simHost.TrySetPlotPlan(sparePlot, spareCrop, true))
+                        {
+                            _world.RefreshPlot(sparePlot);
+                        }
+                    }
+
                     _world.SelectPlot(planPlot);
                     _cameraRig.FocusOn(planPosition, 3.6f);
                     RevealSelection(instant: true);

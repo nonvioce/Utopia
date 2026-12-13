@@ -18,6 +18,7 @@ public partial class PlotView : Node2D
     private Sprite2D _base = null!;
     private Line2D _highlight = null!;
     private SelectionCorners _corners = null!;
+    private PlotPlanMark _planMark = null!;
     private ISimulation? _sim;
     private IWorldView? _world;
     private EntityId _entity;
@@ -29,6 +30,15 @@ public partial class PlotView : Node2D
     /// <summary>当前四角框颜色（只读）；smoke 用它核对状态着色。</summary>
     public Color CornerColor => _corners.Color;
 
+    /// <summary>计划图标是否可见；smoke 只读断言。</summary>
+    public bool PlanMarkVisible => _planMark.Visible;
+
+    /// <summary>计划图标上的指定工人金点是否可见；smoke 只读断言。</summary>
+    public bool PlanMarkWorkerDotVisible => _planMark.HasWorkerDot;
+
+    /// <summary>计划标记子树节点数（含池中节点）；压测断言节点不增长。</summary>
+    public int PlanMarkNodeCount => 1 + _planMark.GetChildCount();
+
     public override void _Ready()
     {
         _base = GetNode<Sprite2D>("Base");
@@ -39,6 +49,9 @@ public partial class PlotView : Node2D
         _highlight.Visible = false;
         _corners = new SelectionCorners();
         AddChild(_corners);
+        // 常驻创建、只切 Visible：压测里标记节点数不随计划增删增长。
+        _planMark = new PlotPlanMark();
+        AddChild(_planMark);
     }
 
     public void Bind(EntityId entity, ISimulation sim, IWorldView world, float cellSize)
@@ -73,6 +86,7 @@ public partial class PlotView : Node2D
         _base.Scale = new Vector2(_baseScale, _baseScale);
         _highlight.Visible = false;
         _corners.SetSelected(false, animated: false);
+        _planMark.HideMark();
         Visible = false;
     }
 
@@ -80,11 +94,13 @@ public partial class PlotView : Node2D
     {
         if (_sim is null || _world is null || !_world.Exists(_entity))
         {
+            _planMark?.HideMark();
             return;
         }
 
         Soil soil = _world.Get<Soil>(_entity);
         bool hasCrop = _world.TryGet<Crop>(_entity, out Crop crop);
+        RefreshPlanMark(hasCrop);
         bool watered = hasCrop
             && crop.WateredUntilTick > _sim.Tick
             && !crop.Mature;
@@ -111,6 +127,27 @@ public partial class PlotView : Node2D
                 : crop.Mature
                     ? CornerMature
                     : CornerGrowing);
+    }
+
+    /// <summary>
+    /// 计划标记只读 <see cref="PlotPlan"/> 与内容表：启用、句柄有效、且地块当前无作物时显示。
+    /// 有作物时让位给真实作物精灵；句柄越界当不存在处理。不调用 Validate、不写状态。
+    /// </summary>
+    private void RefreshPlanMark(bool hasCrop)
+    {
+        if (hasCrop
+            || !_world!.TryGet(_entity, out PlotPlan plan)
+            || !plan.Enabled
+            || plan.CropHandle < 0
+            || !_sim!.Content.Crops.Contains(plan.CropHandle))
+        {
+            _planMark.HideMark();
+            return;
+        }
+
+        _planMark.Show(
+            _sim.Content.Crops[plan.CropHandle],
+            !plan.PreferredWorker.IsNone);
     }
 
     /// <summary>

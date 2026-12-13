@@ -4752,6 +4752,19 @@ public partial class Main
             feedBadgeDetail = "feedBadge: exception=" + exception.Message + "\n";
         }
 
+        // —— 地块种植计划世界层图标（第 51 批）——
+        bool plotPlanMarkAllOk;
+        string plotPlanMarkDetail;
+        try
+        {
+            plotPlanMarkAllOk = RunPlotPlanMarkSmoke(out plotPlanMarkDetail);
+        }
+        catch (Exception exception)
+        {
+            plotPlanMarkAllOk = false;
+            plotPlanMarkDetail = "plotPlanMark: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4859,7 +4872,8 @@ public partial class Main
             && plotGrowthAllOk
             && plotTagAllOk
             && opportunitiesAllOk
-            && feedBadgeAllOk;
+            && feedBadgeAllOk
+            && plotPlanMarkAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -4886,6 +4900,7 @@ public partial class Main
             + plotTagDetail
             + opportunitiesDetail
             + feedBadgeDetail
+            + plotPlanMarkDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

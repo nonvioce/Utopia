@@ -86,6 +86,12 @@ public partial class WorldRoot : Node2D
     /// <summary>带金色成熟角标的作物精灵数；应与成熟地块数一致。</summary>
     public int MatureMarkerCount => _crops?.VisibleMatureMarkerCount ?? 0;
 
+    /// <summary>当前显示种植计划图标的地块数；smoke 只读断言。</summary>
+    public int PlanMarkVisibleCount => _plots?.PlanMarkVisibleCount ?? 0;
+
+    /// <summary>计划标记子树节点总数；压测断言不随时间增长。</summary>
+    public int PlanMarkNodeCount => _plots?.PlanMarkNodeCount ?? 0;
+
     public int BuildingCount => _buildings?.Count ?? 0;
 
     public int AnimalCount => _animals?.Count ?? 0;
@@ -499,6 +505,13 @@ public partial class WorldRoot : Node2D
     /// <summary>地块四角框当前颜色；只给表现层自测读取，不参与任何规则计算。</summary>
     public Color PlotCornerColor(int plotId) => _plots?.CornerColorOf(plotId) ?? Colors.Transparent;
 
+    /// <summary>某地块计划图标是否可见；smoke 只读断言。</summary>
+    public bool PlotPlanMarkVisible(int plotId) => _plots?.PlanMarkVisibleOf(plotId) ?? false;
+
+    /// <summary>某地块计划图标上的工人金点是否可见；smoke 只读断言。</summary>
+    public bool PlotPlanWorkerDotVisible(int plotId) =>
+        _plots?.PlanMarkWorkerDotVisibleOf(plotId) ?? false;
+
     /// <summary>加工作业新增/完成时立即重算建筑→作业映射，进度条不用等低频对账。</summary>
     public void RefreshJobs() => _buildings.RefreshJobs();
 
@@ -591,6 +604,8 @@ public partial class WorldRoot : Node2D
         if (tick % 20 == 0)
         {
             _plots.RefreshSelected();
+            // 计划/指定工人没有契约事件：只复核当前有标记的集合，空集合零成本。
+            _plots.RefreshPlanMarks();
             if (_selected != 0)
             {
                 _crops.Refresh(_selected);

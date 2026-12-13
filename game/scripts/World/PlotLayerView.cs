@@ -10,12 +10,47 @@ public partial class PlotLayerView : Node2D
 {
     private readonly Dictionary<int, PlotView> _plots = new();
     private readonly Stack<PlotView> _pool = new();
+    private readonly HashSet<int> _planMarked = new();
+    private readonly List<int> _planScratch = new();
     private PackedScene _scene = null!;
     private int _selected;
 
     public int Count => _plots.Count;
 
     public int Selected => _selected;
+
+    /// <summary>当前显示计划图标的地块数；smoke 只读断言。</summary>
+    public int PlanMarkVisibleCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (PlotView view in _plots.Values)
+            {
+                if (view.PlanMarkVisible)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>计划标记子树节点总数（含常驻隐藏节点）；压测断言不增长。</summary>
+    public int PlanMarkNodeCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (PlotView view in _plots.Values)
+            {
+                count += view.PlanMarkNodeCount;
+            }
+
+            return count;
+        }
+    }
 
     public override void _Ready()
     {
@@ -34,6 +69,23 @@ public partial class PlotLayerView : Node2D
         view.Bind(entity, sim, world, cellSize);
         view.Refresh();
         _plots[entity.Value] = view;
+        TrackPlanMark(entity.Value, view);
+    }
+
+    /// <summary>某地块计划图标是否可见；smoke 只读断言。</summary>
+    public bool PlanMarkVisibleOf(int plotId)
+    {
+        return _plots.TryGetValue(plotId, out PlotView? view)
+            && view is not null
+            && view.PlanMarkVisible;
+    }
+
+    /// <summary>某地块计划图标上的工人金点是否可见；smoke 只读断言。</summary>
+    public bool PlanMarkWorkerDotVisibleOf(int plotId)
+    {
+        return _plots.TryGetValue(plotId, out PlotView? view)
+            && view is not null
+            && view.PlanMarkWorkerDotVisible;
     }
 
     /// <summary>读档重建前把地块节点还回对象池；节点不销毁，重建时复用。</summary>
@@ -46,6 +98,8 @@ public partial class PlotLayerView : Node2D
         }
 
         _plots.Clear();
+        _planMarked.Clear();
+        _planScratch.Clear();
         _selected = 0;
     }
 
@@ -68,6 +122,46 @@ public partial class PlotLayerView : Node2D
         if (_plots.TryGetValue(plotId, out PlotView? view) && view is not null)
         {
             view.Refresh();
+            TrackPlanMark(plotId, view);
+        }
+    }
+
+    /// <summary>
+    /// 兜底对账：只复核当前有标记的地块，集合为空时零成本。
+    /// 计划/指定工人没有契约事件，按 20 tick 低频重读，避免全量遍历 900 块。
+    /// </summary>
+    public void RefreshPlanMarks()
+    {
+        if (_planMarked.Count == 0)
+        {
+            return;
+        }
+
+        _planScratch.Clear();
+        _planScratch.AddRange(_planMarked);
+        for (int i = 0; i < _planScratch.Count; i++)
+        {
+            int plotId = _planScratch[i];
+            if (!_plots.TryGetValue(plotId, out PlotView? view) || view is null)
+            {
+                _planMarked.Remove(plotId);
+                continue;
+            }
+
+            view.Refresh();
+            TrackPlanMark(plotId, view);
+        }
+    }
+
+    private void TrackPlanMark(int plotId, PlotView view)
+    {
+        if (view.PlanMarkVisible)
+        {
+            _planMarked.Add(plotId);
+        }
+        else
+        {
+            _planMarked.Remove(plotId);
         }
     }
 

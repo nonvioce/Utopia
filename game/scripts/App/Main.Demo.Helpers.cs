@@ -177,6 +177,36 @@ public partial class Main
         return false;
     }
 
+    /// <summary>截图用：找离目标位置最近、且不是 exclude 的另一块空地。</summary>
+    private static bool TryFindOtherEmptyPlotNear(
+        ISimulation sim,
+        int excludePlot,
+        Vector2 nearPosition,
+        out int plotValue)
+    {
+        plotValue = 0;
+        float best = float.MaxValue;
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (entity.Value == excludePlot || sim.World.Has<Crop>(entity))
+            {
+                continue;
+            }
+
+            GridPosition at = sim.World.Get<GridPosition>(entity);
+            float dx = (at.X + 0.5f) * WorldRoot.CellSize - nearPosition.X;
+            float dy = (at.Y + 0.5f) * WorldRoot.CellSize - nearPosition.Y;
+            float distance = dx * dx + dy * dy;
+            if (distance < best)
+            {
+                best = distance;
+                plotValue = entity.Value;
+            }
+        }
+
+        return plotValue != 0;
+    }
+
     /// <summary>截图用：挑第一个「能设计划且能立即播种」的作物，避免截到不可种的计划。</summary>
     private static string FindPlanCrop(ISimulation sim, int plotValue)
     {

@@ -894,6 +894,7 @@ public partial class Main : Node
         int plot = _world.SelectedPlot;
         if (plot != 0 && _simHost.TrySetPlotPlan(plot, cropId, enabled))
         {
+            _world.RefreshPlot(plot);
             _hud.ShowPlot(_world.GetPlotInfo(plot));
         }
     }
@@ -903,6 +904,7 @@ public partial class Main : Node
         int plot = _world.SelectedPlot;
         if (plot != 0 && _simHost.TrySetPreferredWorker(plot, workerId))
         {
+            _world.RefreshPlot(plot);
             _hud.ShowPlot(_world.GetPlotInfo(plot));
         }
     }
