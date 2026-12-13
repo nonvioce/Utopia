@@ -11,6 +11,88 @@ namespace Funfun.Game.UI;
 /// </summary>
 internal static class UiStyles
 {
+    /// <summary>字号阶梯（design/42 §4）：20 密集 / 24 列表 / 28 正文 / 32 标题。</summary>
+    public enum LabelTier
+    {
+        Dense,
+        Caption,
+        Body,
+        Heading,
+    }
+
+    /// <summary>语义颜色角色；对应主题里的 Label&lt;Tier&gt;&lt;Role&gt; 变体。</summary>
+    public enum LabelRole
+    {
+        Ink,
+        Muted,
+        Gold,
+        Success,
+        Danger,
+        Info,
+        Light,
+    }
+
+    /// <summary>一次切到「字号档 × 颜色角色」变体，杜绝逐节点 font_size/font_color。</summary>
+    public static void ApplyLabel(Label label, LabelTier tier, LabelRole role)
+    {
+        label.ThemeTypeVariation = "Label" + tier + role;
+    }
+
+    /// <summary>把语义色映射到变体角色；未知颜色返回 null，由调用方保留一次性 override。</summary>
+    public static LabelRole? RoleForColor(Color color)
+    {
+        if (color == Ink)
+        {
+            return LabelRole.Ink;
+        }
+
+        if (color == Muted)
+        {
+            return LabelRole.Muted;
+        }
+
+        if (color == Gold)
+        {
+            return LabelRole.Gold;
+        }
+
+        if (color == Success)
+        {
+            return LabelRole.Success;
+        }
+
+        if (color == Danger)
+        {
+            return LabelRole.Danger;
+        }
+
+        if (color == Info)
+        {
+            return LabelRole.Info;
+        }
+
+        if (color == TextLight)
+        {
+            return LabelRole.Light;
+        }
+
+        return null;
+    }
+
+    /// <summary>状态文字（成功/失败/信息/金币）按颜色切变体；未知颜色才落一次 override。</summary>
+    public static void ApplyStateLabel(Label label, Color color, LabelTier tier = LabelTier.Caption)
+    {
+        LabelRole? role = RoleForColor(color);
+        if (role is null)
+        {
+            ApplyLabel(label, tier, LabelRole.Ink);
+            label.AddThemeColorOverride("font_color", color);
+            return;
+        }
+
+        ApplyLabel(label, tier, role.Value);
+    }
+
     // 12 语义色（design/42-视觉规范.md §2）。世界层与确有语义差异的绘制仍用它。
     public static readonly Color Ink = new(0.247f, 0.157f, 0.196f);
     public static readonly Color InkDeep = new(0.094f, 0.078f, 0.145f);
