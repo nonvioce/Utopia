@@ -417,6 +417,59 @@ public partial class Main
             ok = false;
         }
 
+        // 地块信息面板：生长进度条与「本轮/剩余时间」两行必须落在面板内，
+        // 文字不截断，面板底边不压操作栏；1080×1920 竖屏必须完整可见。
+        bool plotInfoFits = false;
+        bool plotProgressInside = false;
+        bool plotStateInside = false;
+        bool plotValueInside = false;
+        bool plotLabelsUnclipped = false;
+        Rect2 plotInfoRect = default;
+        Rect2 plotProgressRect = default;
+        string plotInfoText = string.Empty;
+        if (TryFindCropPlot(sim, matureOnly: false, out int infoPlot, out _))
+        {
+            _world.SelectPlot(infoPlot);
+            await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+            Control infoPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/InfoPanel");
+            Control infoProgress = _hud.GetNode<Control>(
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/InfoProgress");
+            Label infoState = _hud.GetNode<Label>(
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/StateLabel");
+            Label infoValue = _hud.GetNode<Label>(
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/ValueLabel");
+            plotInfoRect = infoPanel.GetGlobalRect();
+            plotProgressRect = infoProgress.GetGlobalRect();
+            Rect2 infoStateRect = infoState.GetGlobalRect();
+            Rect2 infoValueRect = infoValue.GetGlobalRect();
+            bool InsideInfoPanel(Rect2 rect) => rect.Size.X > 0f
+                && rect.Size.Y > 0f
+                && rect.Position.X >= plotInfoRect.Position.X - 0.5f
+                && rect.Position.Y >= plotInfoRect.Position.Y - 0.5f
+                && rect.End.X <= plotInfoRect.End.X + 0.5f
+                && rect.End.Y <= plotInfoRect.End.Y + 0.5f;
+            plotInfoFits = infoPanel.Visible
+                && plotInfoRect.Size.Y > 0f
+                && plotInfoRect.Position.Y >= topBarBottom - 0.5f
+                && plotInfoRect.End.X <= viewport.X + 0.5f
+                && plotInfoRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f;
+            plotProgressInside = infoProgress.Visible && InsideInfoPanel(plotProgressRect);
+            plotStateInside = infoState.Visible && InsideInfoPanel(infoStateRect);
+            plotValueInside = infoValue.Visible && InsideInfoPanel(infoValueRect);
+            plotLabelsUnclipped = infoState.GetMinimumSize().X <= infoState.Size.X + 0.5f
+                && infoValue.GetMinimumSize().X <= infoValue.Size.X + 0.5f;
+            plotInfoText = "[" + infoState.Text + "] [" + infoValue.Text + "]";
+        }
+
+        if (!plotInfoFits
+            || !plotProgressInside
+            || !plotStateInside
+            || !plotValueInside
+            || !plotLabelsUnclipped)
+        {
+            ok = false;
+        }
+
         // 道具面板：第 4 个 tab 与 6 行道具必须落在 258 高的 PanelBody 内；
         // 每行的「买」「用」「用在此地块」不能越出面板且两两不重叠，
         // 目标标签必须落在 ItemHeader 内且不压金币，4 个 tab 互不重叠。
@@ -598,6 +651,19 @@ public partial class Main
             + " item_target=" + _hud.ItemTargetLabel
             + " item_bad=" + itemButtonsDetail
             + " tabs_inside=" + tabsInside
+            + " plot_info_fits=" + plotInfoFits
+            + " plot_info_rect=" + plotInfoRect.Position.X.ToString("0.0") + ","
+            + plotInfoRect.Position.Y.ToString("0.0") + " "
+            + plotInfoRect.Size.X.ToString("0.0") + "x" + plotInfoRect.Size.Y.ToString("0.0")
+            + " plot_info_bottom=" + plotInfoRect.End.Y.ToString("0.0")
+            + " plot_progress_rect=" + plotProgressRect.Position.X.ToString("0.0") + ","
+            + plotProgressRect.Position.Y.ToString("0.0") + " "
+            + plotProgressRect.Size.X.ToString("0.0") + "x" + plotProgressRect.Size.Y.ToString("0.0")
+            + " plot_progress_inside=" + plotProgressInside
+            + " plot_state_inside=" + plotStateInside
+            + " plot_value_inside=" + plotValueInside
+            + " plot_labels_unclipped=" + plotLabelsUnclipped
+            + " plot_text=" + plotInfoText
             + " detail_fits=" + detailFits);
         return ok;
     }

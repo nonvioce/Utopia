@@ -4700,6 +4700,19 @@ public partial class Main
             harvestBadgeDetail = "harvestBadge: exception=" + exception.Message + "\n";
         }
 
+        // —— 地块信息面板生长进度条与剩余时间（第 47 批）——
+        bool plotGrowthAllOk;
+        string plotGrowthDetail;
+        try
+        {
+            plotGrowthAllOk = RunPlotGrowthSmoke(out plotGrowthDetail);
+        }
+        catch (Exception exception)
+        {
+            plotGrowthAllOk = false;
+            plotGrowthDetail = "plotGrowth: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4803,7 +4816,8 @@ public partial class Main
             && audioAllOk
             && slotAllOk
             && modAllOk
-            && harvestBadgeAllOk;
+            && harvestBadgeAllOk
+            && plotGrowthAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -4826,6 +4840,7 @@ public partial class Main
             + " shadowActors=" + shadowActors + " animationsOk=" + animationsOk + "\n"
             + "maturePlots=" + mature + "\n"
             + harvestBadgeDetail
+            + plotGrowthDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

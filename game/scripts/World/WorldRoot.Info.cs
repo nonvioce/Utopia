@@ -185,6 +185,11 @@ public partial class WorldRoot
         int stageCount = hasCrop ? _sim.Content.Crops[crop.CropHandle].StageCount : 0;
         int units = hasCrop ? _sim.Rules.Crops.HarvestUnits(entity, crop.CropHandle) : 0;
         long sellValue = hasCrop ? _sim.Rules.Price.SellValue(crop.CropHandle, units) : 0;
+        long stageProgress = hasCrop ? crop.StageProgress : 0;
+        // 已成熟不再需要生长进度，也不向 Rules 询问本阶段需求量。
+        long stageRequirement = hasCrop && !crop.Mature
+            ? _sim.Rules.Growth.StageRequirement(crop.CropHandle, crop.Stage)
+            : 0;
 
         string planCropId = string.Empty;
         bool planEnabled = false;
@@ -225,7 +230,9 @@ public partial class WorldRoot
             planCropId,
             planEnabled,
             preferredWorkerId,
-            preferredWorkerName);
+            preferredWorkerName,
+            stageProgress,
+            stageRequirement);
     }
 
     public int MaturePlotCount()

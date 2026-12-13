@@ -19,7 +19,9 @@ public readonly struct PlotInfo
         string planCropId,
         bool planEnabled,
         int preferredWorkerId,
-        string preferredWorkerName)
+        string preferredWorkerName,
+        long stageProgress,
+        long stageRequirement)
     {
         PlotValue = plotValue;
         X = x;
@@ -37,6 +39,8 @@ public readonly struct PlotInfo
         PlanEnabled = planEnabled;
         PreferredWorkerId = preferredWorkerId;
         PreferredWorkerName = preferredWorkerName;
+        StageProgress = stageProgress;
+        StageRequirement = stageRequirement;
     }
 
     public int PlotValue { get; }
@@ -74,6 +78,12 @@ public readonly struct PlotInfo
 
     /// <summary>指定工人的模板名；不限定或工人已不存在时为空。</summary>
     public string PreferredWorkerName { get; }
+
+    /// <summary>当前阶段已累计进度（契约 Crop.StageProgress）；无作物时为 0。</summary>
+    public long StageProgress { get; }
+
+    /// <summary>当前阶段所需总进度（契约 Rules.Growth.StageRequirement）；无作物或已成熟时为 0。</summary>
+    public long StageRequirement { get; }
 
     public bool IsEmpty => PlotValue == 0;
 

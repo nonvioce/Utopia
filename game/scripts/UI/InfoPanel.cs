@@ -72,6 +72,13 @@ public partial class InfoPanel : PanelContainer
 
     public bool ProgressVisible => _progress.Visible;
 
+    /// <summary>进度条当前值（0..100）；smoke 用来看百分比是否与契约换算一致。</summary>
+    public double ProgressValue => _progress.Value;
+
+    public string StateText => _state.Text;
+
+    public string ValueText => _value.Text;
+
     public bool ActionVisible => _action.Visible;
 
     public bool ActionDisabled => _action.Disabled;
@@ -159,7 +166,6 @@ public partial class InfoPanel : PanelContainer
         _selectedBuilding = 0;
         _selectedAnimal = 0;
         ShowPanel();
-        _progress.Visible = false;
         _action.Visible = false;
         _actionKind = string.Empty;
         _plotOps.Visible = true;
@@ -167,14 +173,36 @@ public partial class InfoPanel : PanelContainer
         _title.Text = $"地块 ({info.X},{info.Y}) · {info.CropName}";
         if (!info.HasCrop)
         {
+            _progress.Visible = false;
             _state.Text = info.Fallowed ? "空地 · 撂荒" : "空地 · 可播种";
             _value.Text = "选择作物后点「播种」";
             return;
         }
 
-        string mature = info.Mature ? " · 已成熟" : string.Empty;
-        _state.Text = $"阶段 {info.Stage + 1}/{info.StageCount}{mature} · 水分 {info.Water}";
-        _value.Text = $"预计 {info.HarvestUnits} 单位 · 约 {info.SellValue} 金";
+        if (info.Mature)
+        {
+            _progress.Visible = true;
+            _progress.Value = 100f;
+            _state.Text = $"阶段 {info.Stage + 1}/{info.StageCount} · 已成熟 · 水分 {info.Water}";
+            _value.Text = $"预计 {info.HarvestUnits} 单位 · 约 {info.SellValue} 金";
+            return;
+        }
+
+        // 只在表现层做契约差额的百分比与小时换算：进度/需求都来自 Rules.Growth。
+        long requirement = Math.Max(1, info.StageRequirement);
+        float percent = Mathf.Clamp(info.StageProgress * 100f / requirement, 0f, 100f);
+        _progress.Visible = true;
+        _progress.Value = percent;
+        _state.Text = $"阶段 {info.Stage + 1}/{info.StageCount} · 本轮 {Mathf.RoundToInt(percent)}%"
+            + $" · 水分 {info.Water}";
+        long remaining = Math.Max(0, info.StageRequirement - info.StageProgress);
+        int ticksPerHour = _host is null
+            ? 1
+            : Math.Max(1, _host.Simulation.Calendar.TicksPerHour);
+        string remainingText = remaining < ticksPerHour
+            ? "本阶段还差不到 1 小时"
+            : "本阶段还差约 " + ((remaining + ticksPerHour - 1) / ticksPerHour) + " 小时";
+        _value.Text = $"预计 {info.HarvestUnits} 单位 · 约 {info.SellValue} 金 · {remainingText}";
     }
 
     /// <summary>建筑模式：名称、状态、加工进度与「开工」按钮。</summary>
