@@ -15,7 +15,7 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class DecorView : Node2D
 {
-    private const float ShadowTextureRadius = 32f;
+    private const float ShadowTextureRadius = 16f;
     private const float AOTextureRadius = 32f;
 
     private readonly List<Sprite2D> _sprites = new();
@@ -518,7 +518,7 @@ public partial class DecorView : Node2D
             // 柔和阴影：压在脚下，半径按源图比例取。
             var shadow = new Sprite2D
             {
-                Texture = ResourceCatalog.Instance.SoftShadow,
+                Texture = ResourceCatalog.Instance.EntityShadow,
                 Centered = true,
                 Position = new Vector2(centerX, feetY),
                 Scale = new Vector2(
@@ -535,7 +535,7 @@ public partial class DecorView : Node2D
             // 接触 AO：更小更深的椭圆，让物件「踩」在地上。
             var ao = new Sprite2D
             {
-                Texture = ResourceCatalog.Instance.SoftShadow,
+                Texture = ResourceCatalog.Instance.EntityShadow,
                 Centered = true,
                 Position = new Vector2(centerX, feetY + 1f),
                 Scale = new Vector2(

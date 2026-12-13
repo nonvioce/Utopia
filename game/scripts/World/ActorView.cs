@@ -13,7 +13,7 @@ public partial class ActorView : Node2D
     private const float WalkFps = 8f;
     private const float MoveSpeed = 340f;
 
-    private const float ShadowTextureRadius = 32f;
+    private const float ShadowTextureRadius = 16f;
 
     private Sprite2D _sprite = null!;
     private Sprite2D _shadow = null!;
@@ -53,7 +53,7 @@ public partial class ActorView : Node2D
         // 阴影是节点子项，跟着 ActorView.Position 移动；ZIndex=-1 画在角色贴图下面。
         _shadow = new Sprite2D
         {
-            Texture = ResourceCatalog.Instance.SoftShadow,
+            Texture = ResourceCatalog.Instance.EntityShadow,
             Centered = true,
             Position = new Vector2(0f, -2f),
             ZIndex = -1,

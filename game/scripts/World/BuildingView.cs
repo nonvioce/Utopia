@@ -12,7 +12,7 @@ public partial class BuildingView : Node2D
     private const float BladeSpeed = 1.1f;
     private const float SmokeMinInterval = 2f;
     private const float SmokeMaxInterval = 3f;
-    private const float ShadowTextureRadius = 32f;
+    private const float ShadowTextureRadius = 16f;
 
     private Sprite2D _sprite = null!;
     private Sprite2D _shadow = null!;
@@ -48,7 +48,7 @@ public partial class BuildingView : Node2D
         // 建筑脚下一层柔和椭圆影，ZIndex=-1 保证在贴图与进度条下面。
         _shadow = new Sprite2D
         {
-            Texture = ResourceCatalog.Instance.SoftShadow,
+            Texture = ResourceCatalog.Instance.EntityShadow,
             Centered = true,
             Position = new Vector2(0f, -2f),
             ZIndex = -1,
@@ -56,7 +56,7 @@ public partial class BuildingView : Node2D
         AddChild(_shadow);
         _ao = new Sprite2D
         {
-            Texture = ResourceCatalog.Instance.SoftShadow,
+            Texture = ResourceCatalog.Instance.EntityShadow,
             Centered = true,
             Position = new Vector2(0f, -1f),
             ZIndex = -1,
@@ -268,6 +268,7 @@ public partial class BuildingView : Node2D
         return new StyleBoxFlat
         {
             BgColor = color,
+            AntiAliasing = false,
             CornerRadiusTopLeft = 4,
             CornerRadiusTopRight = 4,
             CornerRadiusBottomLeft = 4,
