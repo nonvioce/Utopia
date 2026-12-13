@@ -1,4 +1,5 @@
 using System;
+using Funfun.Game.UI;
 using Funfun.Sim;
 using Godot;
 
@@ -49,7 +50,7 @@ public partial class Main
 
             if (showNotice)
             {
-                _hud.ShowNotice("已自动存档 · " + info.Date);
+                _hud.ShowNotice("已自动存档 · " + info.Date, ToastKind.Success);
             }
 
             return true;
@@ -57,7 +58,7 @@ public partial class Main
 
         if (showNotice)
         {
-            _hud.ShowNotice("自动存档失败：" + error);
+            _hud.ShowNotice("自动存档失败：" + error, ToastKind.Failure);
         }
 
         return false;
@@ -114,12 +115,13 @@ public partial class Main
         if (_saveService.Save(_simHost.Simulation, out SaveFileInfo info, out string error, slot))
         {
             RefreshSlotPanel();
+            _audioService.PlayConfirm();
             _hud.ShowNotice("已保存到" + SaveService.SlotLabel(slot)
-                + " · tick " + info.Tick + " · " + info.Date);
+                + " · tick " + info.Tick + " · " + info.Date, ToastKind.Success);
         }
         else
         {
-            _hud.ShowNotice("保存失败：" + error);
+            _hud.ShowNotice("保存失败：" + error, ToastKind.Failure);
         }
     }
 
@@ -130,11 +132,12 @@ public partial class Main
         if (_saveService.Delete(slot, out string error))
         {
             RefreshSlotPanel();
-            _hud.ShowNotice("已删除" + SaveService.SlotLabel(slot));
+            _audioService.PlayConfirm();
+            _hud.ShowNotice("已删除" + SaveService.SlotLabel(slot), ToastKind.Success);
         }
         else
         {
-            _hud.ShowNotice("删除失败：" + error);
+            _hud.ShowNotice("删除失败：" + error, ToastKind.Failure);
         }
     }
 
@@ -147,7 +150,7 @@ public partial class Main
     {
         if (_content is null)
         {
-            _hud.ShowNotice("读档失败：内容未就绪。");
+            _hud.ShowNotice("读档失败：内容未就绪。", ToastKind.Failure);
             return false;
         }
 
@@ -157,7 +160,7 @@ public partial class Main
             slot);
         if (!result.IsSuccess || result.Simulation is null)
         {
-            _hud.ShowNotice("读档失败：" + result.Message);
+            _hud.ShowNotice("读档失败：" + result.Message, ToastKind.Failure);
             return false;
         }
 
@@ -169,8 +172,9 @@ public partial class Main
             _hud.CloseSystemPanel();
         }
 
+        _audioService.PlayConfirm();
         _hud.ShowNotice("已读取" + SaveService.SlotLabel(slot)
-            + " · tick " + result.Simulation.Tick);
+            + " · tick " + result.Simulation.Tick, ToastKind.Success);
         return true;
     }
 

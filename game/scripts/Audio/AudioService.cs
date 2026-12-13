@@ -19,10 +19,11 @@ public partial class AudioService : Node
 
     public const string SettingsPath = "user://settings.json";
 
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public const float DefaultMaster = 0.8f;
     public const float DefaultSfx = 0.8f;
     public const float DefaultMusic = 0.5f;
+    public const bool DefaultReducedMotion = false;
 
     /// <summary>Godot 的实用静音底；线性 0 直接落到这里，避免 -inf 写进总线。</summary>
     private const float SilentDb = -80f;
@@ -42,6 +43,7 @@ public partial class AudioService : Node
     private AudioStreamPlayer _harvest = null!;
     private AudioStreamPlayer _coin = null!;
     private AudioStreamPlayer _fail = null!;
+    private AudioStreamPlayer _confirm = null!;
     private Godot.Timer _saveTimer = null!;
     private Node? _uiRoot;
 
@@ -51,6 +53,9 @@ public partial class AudioService : Node
 
     public float MusicVolume => _settings.Music;
 
+    /// <summary>减少动效开关；与音量共用 settings.json，不进入模拟存档。</summary>
+    public bool ReducedMotion => _settings.ReducedMotion;
+
     /// <summary>落盘路径的绝对形式；smoke 直接读这个文件验证往返。</summary>
     public string SettingsFilePath => ProjectSettings.GlobalizePath(SettingsPath);
 
@@ -58,13 +63,18 @@ public partial class AudioService : Node
         _click.Stream is not null
         && _harvest.Stream is not null
         && _coin.Stream is not null
-        && _fail.Stream is not null;
+        && _fail.Stream is not null
+        && _confirm.Stream is not null;
 
     public bool SfxPlayersOnBus =>
         _click.Bus == SfxBus
         && _harvest.Bus == SfxBus
         && _coin.Bus == SfxBus
-        && _fail.Bus == SfxBus;
+        && _fail.Bus == SfxBus
+        && _confirm.Bus == SfxBus;
+
+    /// <summary>smoke/fontcheck 用：确认音已挂流并落在 SFX 总线。</summary>
+    public bool ConfirmReady => _confirm.Stream is not null && _confirm.Bus == SfxBus;
 
     public override void _Ready()
     {
@@ -76,11 +86,13 @@ public partial class AudioService : Node
         _harvest = GetNode<AudioStreamPlayer>("Harvest");
         _coin = GetNode<AudioStreamPlayer>("Coin");
         _fail = GetNode<AudioStreamPlayer>("Fail");
+        _confirm = GetNode<AudioStreamPlayer>("Confirm");
 
         _click.Stream = ResourceCatalog.Instance.ClickSound;
         _harvest.Stream = ResourceCatalog.Instance.HarvestSound;
         _coin.Stream = ResourceCatalog.Instance.CoinSound;
         _fail.Stream = ResourceCatalog.Instance.FailSound;
+        _confirm.Stream = ResourceCatalog.Instance.CoinSound;
 
         _saveTimer = GetNode<Godot.Timer>("SaveTimer");
         _saveTimer.Timeout += SaveToDisk;
@@ -111,6 +123,7 @@ public partial class AudioService : Node
         _harvest.Stop();
         _coin.Stop();
         _fail.Stop();
+        _confirm.Stop();
     }
 
     /// <summary>把 HUD 节点树里已有的 BaseButton 和后续动态加入的按钮都挂上点击音。</summary>
@@ -152,6 +165,21 @@ public partial class AudioService : Node
 
     public void PlayFailure() => Play(_fail);
 
+    /// <summary>确认音：手动保存/读取/删除等成功动作；与长音效共用 SFX 总线。</summary>
+    public void PlayConfirm() => Play(_confirm);
+
+    /// <summary>减少动效只落盘一个布尔值；不发声音、不重播动画。</summary>
+    public void SetReducedMotion(bool reduced)
+    {
+        if (_settings.ReducedMotion == reduced)
+        {
+            return;
+        }
+
+        _settings.ReducedMotion = reduced;
+        ScheduleSave();
+    }
+
     /// <summary>立即落盘并停掉防抖计时器；smoke 与退出兜底共用。</summary>
     public void FlushSave()
     {
@@ -184,6 +212,20 @@ public partial class AudioService : Node
         return true;
     }
 
+    /// <summary>smoke 用：只读文件里的 reducedMotion，不改变当前设置。</summary>
+    public bool TryReadSavedReducedMotion(out bool reduced)
+    {
+        reduced = DefaultReducedMotion;
+        SettingsData? data = ReadSettingsFile();
+        if (data is null)
+        {
+            return false;
+        }
+
+        reduced = data.ReducedMotion;
+        return true;
+    }
+
     private void LoadSettings()
     {
         SettingsData? data = ReadSettingsFile();
@@ -191,6 +233,7 @@ public partial class AudioService : Node
         _settings.Master = data?.Master ?? DefaultMaster;
         _settings.Sfx = data?.Sfx ?? DefaultSfx;
         _settings.Music = data?.Music ?? DefaultMusic;
+        _settings.ReducedMotion = data?.ReducedMotion ?? DefaultReducedMotion;
 
         ApplyBus(MasterBus, _settings.Master);
         ApplyBus(SfxBus, _settings.Sfx);
@@ -328,5 +371,7 @@ public partial class AudioService : Node
         public float Sfx { get; set; } = DefaultSfx;
 
         public float Music { get; set; } = DefaultMusic;
+
+        public bool ReducedMotion { get; set; } = DefaultReducedMotion;
     }
 }

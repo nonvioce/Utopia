@@ -37,6 +37,13 @@ public partial class Toast : Label
             _ => "ToastInfo",
         };
         _tween?.Kill();
+        _tween = null;
+        if (UiMotion.ReducedMotion)
+        {
+            Modulate = Colors.White;
+            return;
+        }
+
         Modulate = new Color(1f, 1f, 1f, 0f);
         // 只做透明度淡入：UI 不做非整数缩放，避免文字/九宫格出现半像素。
         _tween = CreateTween();
@@ -46,6 +53,14 @@ public partial class Toast : Label
     public void ClearToast()
     {
         _tween?.Kill();
+        _tween = null;
+        if (UiMotion.ReducedMotion)
+        {
+            Modulate = new Color(1f, 1f, 1f, 0f);
+            Text = string.Empty;
+            return;
+        }
+
         _tween = CreateTween();
         _tween.TweenProperty(this, "modulate:a", 0f, 0.18f);
         _tween.TweenCallback(Callable.From(() => Text = string.Empty));

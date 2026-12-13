@@ -109,8 +109,17 @@ public partial class Hud : Control
     private InfoPanel _infoPanel = null!;
     private ShopPanel _shopPanel = null!;
     private Control _systemOverlay = null!;
+    private Control _systemPanel = null!;
     private Label _systemTitle = null!;
     private Label _systemInfo = null!;
+    private Control _pauseOverlay = null!;
+    private Label _pauseRibbon = null!;
+    private ColorRect _tabIndicator = null!;
+    private Tween? _tabTween;
+    private int _tabIndicatorIndex;
+    private bool _systemOpen;
+    private Tween? _goldTween;
+    private long _goldShown;
     private Button _shopButton = null!;
     private Button _closeButton = null!;
     private SimHost _host = null!;
@@ -158,7 +167,24 @@ public partial class Hud : Control
 
     public bool SeedPanelOpen => _seedPanel.Visible;
 
-    public bool SystemPanelOpen => _systemOverlay.Visible;
+    public bool SystemPanelOpen => _systemOpen;
+
+    public bool PauseOverlayVisible => _pauseOverlay.Visible;
+
+    public string PauseRibbonText => _pauseRibbon.Text;
+
+    public bool SpeedButtonDisabled => _speedButton.Disabled;
+
+    public string PauseButtonText => _pauseButton.Text;
+
+    /// <summary>smoke/演示用：当前底栏模式对应的 tab 索引。</summary>
+    public int TabIndicatorIndex => _tabIndicatorIndex;
+
+    public int TabIndicatorX => _tabIndicator is null ? 0 : Mathf.RoundToInt(_tabIndicator.Position.X);
+
+    public int TabIndicatorWidth => _tabIndicator is null ? 0 : Mathf.RoundToInt(_tabIndicator.Size.X);
+
+    public string GoldDisplayText => _goldLabel.Text;
 
     public bool InfoPanelVisible => _infoPanel.Visible;
 
@@ -226,12 +252,18 @@ public partial class Hud : Control
         ReadyFeed();
         ReadyOpportunities();
         ReadyAudio();
+        ReadyMotion();
         ReadySlots();
         ReadyMods();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
+        _tabIndicator = GetNode<ColorRect>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/TabIndicatorRail/TabIndicator");
+        _pauseOverlay = GetNode<Control>("PauseOverlay");
+        _pauseRibbon = GetNode<Label>("PauseOverlay/PauseRibbon");
         _systemOverlay = GetNode<Control>("SystemOverlay");
+        _systemPanel = GetNode<Control>("SystemOverlay/SystemPanel");
         _systemTitle = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemTitle");
         _systemInfo = GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SystemInfo");
         _shopButton = GetNode<Button>(
@@ -391,6 +423,11 @@ public partial class Hud : Control
         _storyPanel.CloseRequested += CloseStory;
         _storyPanel.Visible = false;
         _systemOverlay.Visible = false;
+        _systemOpen = false;
+        _pauseOverlay.Visible = false;
+        _pauseRibbon.Text = "已暂停";
+        _tabIndicator.Color = UiStyles.Gold;
+        Callable.From(() => UpdateTabIndicator(false)).CallDeferred();
 
         _tabGroup.AllowUnpress = false;
         _actionTab.ButtonGroup = _tabGroup;
@@ -449,6 +486,7 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
+        SyncTabIndicator();
         UpdatePlotTagPosition();
         if (_noticeTimer <= 0f)
         {
@@ -517,6 +555,7 @@ public partial class Hud : Control
             host.Simulation.Date.Minute);
         UpdateButtons();
         ApplyBottomLayout();
+        ScheduleTabIndicator(animate: false);
         RefreshOrder();
         RefreshHarvestBadge();
         RefreshFeedBadge();
@@ -525,13 +564,14 @@ public partial class Hud : Control
 
     public void SetGold(long gold)
     {
-        if (_lastGold != long.MinValue && gold != _lastGold)
+        bool first = _lastGold == long.MinValue;
+        if (!first && gold != _lastGold)
         {
             ShowGoldFloat(gold - _lastGold);
         }
 
         _lastGold = gold;
-        _goldLabel.Text = "金币 " + gold;
+        AnimateGold(gold, first);
         _shopPanel.SetGold(gold);
         _requestPanel.SetGold(gold);
         _skillShopPanel.SetGold(gold);
@@ -563,6 +603,39 @@ public partial class Hud : Control
         {
             _contestPanel.Refresh();
         }
+    }
+
+    /// <summary>顶栏金币 0.2s 滚动；首次绑定与 reduced motion 直接写目标值。</summary>
+    private void AnimateGold(long target, bool first)
+    {
+        _goldTween?.Kill();
+        _goldTween = null;
+        if (first || UiMotion.ReducedMotion || _goldShown == target)
+        {
+            _goldShown = target;
+            _goldLabel.Text = "金币 " + target;
+            return;
+        }
+
+        long from = _goldShown;
+        _goldTween = CreateTween();
+        _goldTween.TweenMethod(
+                Callable.From<double>(value =>
+                {
+                    _goldShown = (long)Math.Round(value);
+                    _goldLabel.Text = "金币 " + _goldShown;
+                }),
+                from,
+                target,
+                0.2f)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        _goldTween.TweenCallback(Callable.From(() =>
+        {
+            _goldShown = target;
+            _goldLabel.Text = "金币 " + target;
+            _goldTween = null;
+        }));
     }
 
     public void SetDate(int year, int month, int week, int hour, int minute)
@@ -599,7 +672,12 @@ public partial class Hud : Control
         _speedButton.Text = "速度 " + speed + "×";
     }
 
-    public void SetPaused(bool paused) => _pauseButton.Text = paused ? "继续" : "暂停";
+    public void SetPaused(bool paused)
+    {
+        _pauseButton.Text = paused ? "继续" : "暂停";
+        _speedButton.Disabled = paused;
+        _pauseOverlay.Visible = paused;
+    }
 
     public void ShowPlot(PlotInfo info)
     {
@@ -802,5 +880,92 @@ public partial class Hud : Control
         }
     }
 
+    /// <summary>底栏切换后重排金色指示条；布局未完成时 deferred 会再对齐一次。</summary>
+    private void ScheduleTabIndicator(bool animate)
+    {
+        Callable.From(() => UpdateTabIndicator(animate)).CallDeferred();
+    }
 
+    /// <summary>Container 布局/安全区变化后把指示条重新贴回当前 tab。</summary>
+    private void SyncTabIndicator()
+    {
+        if (_tabIndicator is null || _tabTween is not null)
+        {
+            return;
+        }
+
+        Button? tab = TabForMode(_mode);
+        if (tab is null || tab.Size.X <= 0f)
+        {
+            return;
+        }
+
+        float targetX = Mathf.Round(tab.Position.X);
+        float targetWidth = Mathf.Round(tab.Size.X);
+        if (Mathf.IsEqualApprox(_tabIndicator.Position.X, targetX)
+            && Mathf.IsEqualApprox(_tabIndicator.Size.X, targetWidth))
+        {
+            return;
+        }
+
+        _tabIndicator.Size = new Vector2(targetWidth, 4f);
+        _tabIndicator.Position = new Vector2(targetX, 0f);
+    }
+
+    /// <summary>指示条宽度贴当前 tab，X 用 0.1s cubic ease-out 滑动并逐帧取整。</summary>
+    private void UpdateTabIndicator(bool animate)
+    {
+        Button? tab = TabForMode(_mode);
+        if (tab is null)
+        {
+            return;
+        }
+
+        float width = Mathf.Round(tab.Size.X);
+        if (width <= 0f)
+        {
+            return;
+        }
+
+        _tabIndicator.Size = new Vector2(width, 4f);
+        float targetX = Mathf.Round(tab.Position.X);
+        if (!animate || UiMotion.ReducedMotion)
+        {
+            _tabTween?.Kill();
+            _tabTween = null;
+            _tabIndicator.Position = new Vector2(targetX, 0f);
+            return;
+        }
+
+        if (Mathf.IsEqualApprox(_tabIndicator.Position.X, targetX))
+        {
+            return;
+        }
+
+        _tabTween?.Kill();
+        float from = _tabIndicator.Position.X;
+        _tabTween = CreateTween();
+        _tabTween.TweenMethod(
+                Callable.From<float>(x => _tabIndicator.Position = new Vector2(Mathf.Round(x), 0f)),
+                from,
+                targetX,
+                0.1f)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        _tabTween.TweenCallback(Callable.From(() =>
+        {
+            _tabIndicator.Position = new Vector2(targetX, 0f);
+            _tabTween = null;
+        }));
+    }
+
+    private Button? TabForMode(BottomMode mode) => mode switch
+    {
+        BottomMode.Action => _actionTab,
+        BottomMode.Warehouse => _warehouseTab,
+        BottomMode.Seed => _seedTab,
+        BottomMode.Items => _itemTab,
+        BottomMode.Build => _buildTab,
+        _ => null,
+    };
 }

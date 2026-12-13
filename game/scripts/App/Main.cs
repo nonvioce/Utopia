@@ -62,6 +62,7 @@ public partial class Main : Node
         _hud = GetNode<Hud>("UI/Hud");
         _debugHud = GetNode<DebugHud>("UI/DebugHud");
         _mods = GetNode<ModFeatureHost>("Mods");
+        UiMotion.ReducedMotion = _audioService.ReducedMotion;
 
         // --stress 必须在装配模拟器前解析：它决定注入 30×30 压测内容。
         _stressMode = HasUserArg("--stress");
@@ -90,6 +91,7 @@ public partial class Main : Node
         _atmosphere.Bind(sim);
         _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
+        _hud.BindMotion(_audioService.ReducedMotion);
         BindModFeatures();
         _hud.BindAudio(
             _audioService.MasterVolume,
@@ -255,8 +257,15 @@ public partial class Main : Node
 
     private void OnCommandRejected(string text)
     {
-        _hud.ShowNotice(text);
+        _hud.ShowNotice(text, ToastKind.Failure);
         _audioService.PlayFailure();
+    }
+
+    /// <summary>设置里的减少动效开关：立即作用到 UI 门控，并防抖落盘。</summary>
+    private void OnMotionPreferenceChanged(bool reduced)
+    {
+        UiMotion.ReducedMotion = reduced;
+        _audioService.SetReducedMotion(reduced);
     }
 
     private void OnSystemMenuRequested()
@@ -284,7 +293,7 @@ public partial class Main : Node
 
         IContentTable<BibleDef> bibles = _simHost.Simulation.Content.Bibles;
         string name = bibles.Contains(bibleHandle) ? bibles[bibleHandle].Name : "图鉴";
-        _hud.ShowNotice("新图鉴：" + name);
+        _hud.ShowNotice("新图鉴：" + name, ToastKind.Success);
     }
 
     /// <summary>买道具成功：刷新面板与金币（GoldChanged），飘字文案由 Main 按内容名拼。</summary>
@@ -301,7 +310,7 @@ public partial class Main : Node
     private void OnItemBought(int itemHandle, int units)
     {
         _hud.RefreshItems();
-        _hud.ShowNotice("已买 " + ItemName(itemHandle) + " ×1");
+        _hud.ShowNotice("已买 " + ItemName(itemHandle) + " ×1", ToastKind.Success);
     }
 
     /// <summary>
@@ -313,7 +322,7 @@ public partial class Main : Node
         CommandResult check = _simHost.ValidateUseItemAt(itemId, plotValue);
         if (!check.IsSuccess)
         {
-            _hud.ShowNotice(ItemUseAtFailureText(check.Error));
+            _hud.ShowNotice(ItemUseAtFailureText(check.Error), ToastKind.Failure);
             return;
         }
 
@@ -338,9 +347,11 @@ public partial class Main : Node
     private void OnItemUsed(int itemHandle, int plotValue, int affectedPlots)
     {
         _hud.RefreshItems();
-        _hud.ShowNotice(plotValue == EntityId.None.Value
-            ? "使用 " + ItemName(itemHandle) + "（" + affectedPlots + " 块地）"
-            : "在 #" + plotValue + " 用了 " + ItemName(itemHandle));
+        _hud.ShowNotice(
+            plotValue == EntityId.None.Value
+                ? "使用 " + ItemName(itemHandle) + "（" + affectedPlots + " 块地）"
+                : "在 #" + plotValue + " 用了 " + ItemName(itemHandle),
+            ToastKind.Success);
     }
 
     private string ItemName(int itemHandle)
@@ -357,7 +368,7 @@ public partial class Main : Node
     {
         if (_simHost.TryDeliverRequest(requestId, cropId, 1))
         {
-            _hud.ShowNotice("交付 " + CropNameOf(cropId) + " 1");
+            _hud.ShowNotice("交付 " + CropNameOf(cropId) + " 1", ToastKind.Success);
         }
     }
 
@@ -415,6 +426,7 @@ public partial class Main : Node
         _tint.Bind(simulation);
         _world.SetShadowStrength(_tint.ShadowStrength);
         _hud.Bind(_simHost, _world);
+        _hud.BindMotion(_audioService.ReducedMotion);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         RefreshInitialHud(simulation);
         FitCamera();
@@ -720,7 +732,9 @@ public partial class Main : Node
                 ToastKind.Failure);
         }
 
-        _hud.ShowNotice("收获 " + harvested + " 块 · +" + gained + " 作物");
+        _hud.ShowNotice(
+            "收获 " + harvested + " 块 · +" + gained + " 作物",
+            ToastKind.Success);
         _hud.RefreshHarvestBadge();
     }
 
@@ -802,7 +816,9 @@ public partial class Main : Node
                 ToastKind.Failure);
         }
 
-        _hud.ShowNotice("喂了 " + fedTemplates + " 种 · " + fedHeads + " 头");
+        _hud.ShowNotice(
+            "喂了 " + fedTemplates + " 种 · " + fedHeads + " 头",
+            ToastKind.Success);
         _hud.RefreshFeedBadge();
     }
 

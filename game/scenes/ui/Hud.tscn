@@ -1141,6 +1141,18 @@ text = "建造"
 icon = ExtResource("i_wrench")
 script = ExtResource("k_tab")
 
+[node name="TabIndicatorRail" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TabIndicator" type="ColorRect" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabIndicatorRail"]
+layout_mode = 0
+offset_right = 88.0
+offset_bottom = 4.0
+mouse_filter = 2
+color = Color(0.996, 0.682, 0.204, 1)
+
 [node name="PanelBody" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
 custom_minimum_size = Vector2(0, 126)
 layout_mode = 2
@@ -1483,6 +1495,42 @@ theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
 columns = 4
 
+[node name="PauseOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Dim" type="ColorRect" parent="PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.3)
+
+[node name="PauseRibbon" type="Label" parent="PauseOverlay"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 112.0
+offset_right = 240.0
+offset_bottom = 208.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_type_variation = &"RibbonTitle"
+text = "已暂停"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="SkillDetailOverlay" type="Control" parent="."]
 visible = false
 layout_mode = 1
@@ -1749,9 +1797,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -330.0
-offset_top = -580.0
+offset_top = -650.0
 offset_right = 330.0
-offset_bottom = 580.0
+offset_bottom = 650.0
 grow_horizontal = 2
 ; 内容最小高度可能是奇数：只向下生长，顶边保持 380，避免居中后出现 379.5。
 grow_vertical = 1
@@ -1970,6 +2018,13 @@ layout_mode = 2
 text = "50%"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="MotionToggle" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+toggle_mode = true
+text = "减少动效：关"
+script = ExtResource("k_touch")
 
 [node name="SystemButtons" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2

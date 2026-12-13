@@ -28,7 +28,15 @@ internal static class PanelChrome
         shown = true;
         panel.Visible = true;
         tween?.Kill();
+        tween = null;
         float restY = -height;
+        if (UiMotion.ReducedMotion)
+        {
+            panel.Position = new Vector2(panel.Position.X, restY);
+            panel.Modulate = Colors.White;
+            return;
+        }
+
         panel.Position = new Vector2(panel.Position.X, restY + SlideDistance);
         panel.Modulate = new Color(1f, 1f, 1f, 0f);
 
@@ -61,7 +69,16 @@ internal static class PanelChrome
 
         shown = false;
         tween?.Kill();
+        tween = null;
         float restY = -height;
+        if (UiMotion.ReducedMotion)
+        {
+            panel.Position = new Vector2(panel.Position.X, restY);
+            panel.Modulate = Colors.White;
+            panel.Visible = false;
+            return;
+        }
+
         tween = panel.CreateTween();
         tween.SetParallel(true);
         tween.TweenMethod(

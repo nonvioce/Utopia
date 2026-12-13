@@ -66,11 +66,33 @@ public partial class Hud : Control
         CloseContests();
         CloseLog();
         SetSystemInfo(info);
+        bool first = !_systemOpen;
+        _systemOpen = true;
         _systemOverlay.Visible = true;
+        if (first)
+        {
+            UiMotionHost.For(_systemOverlay).ShowOverlay(_systemOverlay, _systemPanel);
+        }
+
         RefreshOpportunities();
     }
 
-    public void CloseSystemPanel() => _systemOverlay.Visible = false;
+    public void CloseSystemPanel()
+    {
+        if (!_systemOpen && !_systemOverlay.Visible)
+        {
+            return;
+        }
+
+        _systemOpen = false;
+        if (_systemOverlay.Visible)
+        {
+            UiMotionHost.For(_systemOverlay).HideOverlay(_systemOverlay, _systemPanel);
+            return;
+        }
+
+        _systemOverlay.Visible = false;
+    }
 
     public void SetSystemInfo(string info) => _systemInfo.Text = info ?? string.Empty;
 
@@ -80,6 +102,9 @@ public partial class Hud : Control
         CloseResumePrompt();
         CancelBuildMode();
         _lastGold = long.MinValue;
+        _goldTween?.Kill();
+        _goldTween = null;
+        _goldShown = 0;
         _notices.Clear();
         _noticeCurrent = string.Empty;
         _noticeCurrentKind = ToastKind.Info;
@@ -292,7 +317,22 @@ public partial class Hud : Control
         _seedTab.ButtonPressed = mode == BottomMode.Seed;
         _itemTab.ButtonPressed = mode == BottomMode.Items;
         _buildTab.ButtonPressed = mode == BottomMode.Build;
+        _tabIndicatorIndex = (int)mode;
+        ScheduleTabIndicator(animate: true);
         ApplyBottomLayout();
+
+        Control? content = mode switch
+        {
+            BottomMode.Warehouse => _warehouse,
+            BottomMode.Seed => _seedPanel,
+            BottomMode.Items => _itemPanel,
+            BottomMode.Build => _buildPanel,
+            _ => null,
+        };
+        if (content is not null)
+        {
+            UiMotionHost.For(content).ShowPanel(content);
+        }
 
         if (mode == BottomMode.Warehouse)
         {

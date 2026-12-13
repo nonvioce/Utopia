@@ -39,7 +39,7 @@ public partial class Hud
 
     private void ShowGoldFloat(long delta)
     {
-        if (delta == 0)
+        if (delta == 0 || UiMotion.ReducedMotion)
         {
             return;
         }

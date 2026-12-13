@@ -38,6 +38,7 @@ public partial class Main
         _simHost.Notice += _hud.ShowNotice;
         _simHost.CommandRejected += OnCommandRejected;
         _hud.AudioVolumeChanged += _audioService.SetVolume;
+        _hud.MotionPreferenceChanged += OnMotionPreferenceChanged;
 
         _simHost.CropPlanted += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropStageAdvanced += (plotId, cropHandle, stage) => _world.RefreshPlot(plotId);
