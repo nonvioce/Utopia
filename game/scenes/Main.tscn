@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -25,6 +25,7 @@
 [ext_resource type="Script" path="res://scripts/Audio/AudioService.cs" id="20_audio"]
 [ext_resource type="Script" path="res://scripts/UI/DebugHud.cs" id="21_debug"]
 [ext_resource type="Script" path="res://scripts/App/ModFeatureHost.cs" id="22_mods"]
+[ext_resource type="Script" path="res://scripts/World/ScreenVignette.cs" id="23_vignette"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -115,6 +116,10 @@ script = ExtResource("10_picker")
 
 [node name="WorldTint" type="CanvasModulate" parent="."]
 script = ExtResource("14_tint")
+
+[node name="Vignette" type="CanvasLayer" parent="."]
+layer = 4
+script = ExtResource("23_vignette")
 
 [node name="Atmosphere" type="CanvasLayer" parent="."]
 layer = 5

@@ -80,7 +80,7 @@ public partial class Hud : Control
     private Label _seasonLabel = null!;
     private Control _weatherBox = null!;
     private WeatherPanel _weatherPanel = null!;
-    private Label _noticeLabel = null!;
+    private Toast _noticeLabel = null!;
     private Label _seedTitle = null!;
     private WeatherIcon _weatherIcon = null!;
     private Button _speedButton = null!;
@@ -171,14 +171,14 @@ public partial class Hud : Control
     public override void _Ready()
     {
         SetProcessUnhandledInput(true);
-        _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldBox/GoldLabel");
-        _dateLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateLabel");
-        _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherLabel");
-        _weatherIcon = GetNode<WeatherIcon>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox/WeatherIcon");
-        _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonLabel");
-        _weatherBox = GetNode<Control>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherBox");
+        _goldLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldChip/Row/Value");
+        _dateLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateChip/Row/Value");
+        _weatherLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip/Row/WeatherLabel");
+        _weatherIcon = GetNode<WeatherIcon>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip/Row/WeatherIcon");
+        _seasonLabel = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonChip/Row/Value");
+        _weatherBox = GetNode<Control>("SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip");
         _weatherPanel = GetNode<WeatherPanel>("WeatherOverlay");
-        _noticeLabel = GetNode<Label>("SafeMargin/VBox/NoticeLabel");
+        _noticeLabel = GetNode<Toast>("SafeMargin/VBox/NoticeLabel");
         _infoPanel = GetNode<InfoPanel>("SafeMargin/VBox/InfoSlot/InfoPanel");
         _shopPanel = GetNode<ShopPanel>("SafeMargin/VBox/InfoSlot/ShopPanel");
         _requestPanel = GetNode<RequestPanel>("SafeMargin/VBox/InfoSlot/RequestPanel");

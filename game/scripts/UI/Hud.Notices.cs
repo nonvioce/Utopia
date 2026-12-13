@@ -14,13 +14,13 @@ public partial class Hud
         }
 
         _noticeCurrent = string.Empty;
-        _noticeLabel.Text = string.Empty;
+        _noticeLabel.ClearToast();
     }
 
     private void ShowNoticeNow(string text)
     {
         _noticeCurrent = text;
-        _noticeLabel.Text = text;
+        _noticeLabel.ShowToast(text);
         _noticeTimer = 2.2f;
     }
 

@@ -500,64 +500,32 @@ public partial class Hud : Control
 
         Label title = GetNode<Label>("SafeMargin/VBox/TopBar/TopVBox/TopRow/TitleLabel");
         // Logo 行固定高度 + 垂直居中：像素字体上下留白不同，不固定会在贴顶时切字。
-        title.CustomMinimumSize = new Vector2(0f, 64f);
+        title.CustomMinimumSize = new Vector2(0f, 72f);
         title.VerticalAlignment = VerticalAlignment.Center;
-        title.AddThemeFontSizeOverride("font_size", 40);
-        title.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.62f));
+        title.ThemeTypeVariation = "RibbonTitle";
+        title.AddThemeFontSizeOverride("font_size", 48);
+        title.AddThemeColorOverride("font_color", UiStyles.Ink);
 
-        Color text = new(0.97f, 0.91f, 0.79f);
-        foreach (Label label in new[]
-        {
-            _goldLabel, _dateLabel, _weatherLabel, _seasonLabel, _orderLabel,
-            _seedTitle, _systemTitle, _systemInfo,
-        })
-        {
-            label.AddThemeColorOverride("font_color", text);
-        }
-
-        _systemTitle.AddThemeFontSizeOverride("font_size", 36);
+        // 正文颜色由主题统一给 ink；这里只处理少量需要强调的 HUD 数值字号。
+        _systemTitle.AddThemeFontSizeOverride("font_size", 48);
         _systemInfo.AddThemeFontSizeOverride("font_size", 24);
-        _orderLabel.AddThemeFontSizeOverride("font_size", 26);
-        _orderButton.AddThemeFontSizeOverride("font_size", 26);
-        ApplySlotTheme(text);
+        _orderLabel.AddThemeFontSizeOverride("font_size", 24);
+        _orderButton.AddThemeFontSizeOverride("font_size", 24);
+        ApplySlotTheme(UiStyles.Ink);
 
-        _noticeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
-        _noticeLabel.AddThemeFontSizeOverride("font_size", 38);
+        _noticeLabel.AddThemeFontSizeOverride("font_size", 32);
 
-        // 顶栏比底栏多留一圈内边距，Logo 与统计行都不贴边。
-        GetNode<PanelContainer>("SafeMargin/VBox/TopBar")
-            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(30, 20, 30, 20));
-        foreach (PanelContainer panel in new[]
-        {
-            _infoPanel,
-            _shopPanel,
-            _requestPanel,
-            _skillShopPanel,
-            _biblePanel,
-            _logPanel,
-            _workerPanel,
-            GetNode<PanelContainer>("SafeMargin/VBox/ActionBar"),
-        })
-        {
-            panel.AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(24, 16, 24, 16));
-        }
+        // 种子按钮的动态图标来自 16px 内容图集：整数 3x 展开到 48，保持像素锐利。
+        _currentSeedButton.ExpandIcon = true;
+        _currentSeedButton.AddThemeConstantOverride("icon_max_width", 48);
 
+        // 系统/读档浮层比普通卡片多留一圈内边距；普通面板全部走主题 CardPanel。
         GetNode<PanelContainer>("SystemOverlay/SystemPanel")
-            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(44, 36, 44, 36));
+            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(36, 28, 36, 28));
         GetNode<PanelContainer>("ResumeOverlay/ResumePanel")
-            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(44, 36, 44, 36));
+            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(36, 28, 36, 28));
 
-        foreach (Button button in new[]
-        {
-            _speedButton, _pauseButton, _logButton, _storyButton, _menuButton, _plantButton, _waterButton, _harvestButton,
-            _sellButton, _currentSeedButton, _orderButton, _actionTab, _warehouseTab, _seedTab, _itemTab, _buildTab,
-            _shopButton, _requestButton, _skillShopButton, _bibleButton, _workerButton,
-            _closeButton,
-        })
-        {
-            UiStyles.ApplyButtonStyle(button);
-        }
-
+        // 主行动按钮保持 32px 主题字号；槽位/系统按钮用 28 避免密集区溢出。
         foreach (Button slotButton in _slotSaves)
         {
             UiStyles.ApplyButtonStyle(slotButton);
@@ -577,11 +545,6 @@ public partial class Hud : Control
         UiStyles.ApplyButtonStyle(_resumeContinueButton);
         UiStyles.ApplyButtonStyle(_resumeNewGameButton);
 
-        _actionTab.AddThemeFontSizeOverride("font_size", 26);
-        _warehouseTab.AddThemeFontSizeOverride("font_size", 26);
-        _seedTab.AddThemeFontSizeOverride("font_size", 26);
-        _itemTab.AddThemeFontSizeOverride("font_size", 26);
-        _buildTab.AddThemeFontSizeOverride("font_size", 26);
         _infoPanel.ApplyStyles();
         _shopPanel.ApplyStyles();
         _requestPanel.ApplyStyles();
