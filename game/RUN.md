@@ -240,6 +240,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--d
 | `log-filter` | `log-filter` | 5 个分类 tab 与市场筛选 |
 | `log-unread` | `log-unread` | 顶栏「日志」未读红点 |
 | `nightrain` | `nightrain` | 20:00 夜晚 + 雨天色调 |
+| `pause` | `pause` | 全屏 30% 暗层、「已暂停」缎带与置灰的速度按钮 |
 | `system` | `system` | 系统面板槽位时间与 tick |
 | `settings-audio` | `settings-audio` | 主/音效/音乐三条音量滑条 |
 | `slots` | `slots` | 三档存档保存/读取/删除 |

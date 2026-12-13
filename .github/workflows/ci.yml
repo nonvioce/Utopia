@@ -255,6 +255,8 @@ jobs:
           # 未读红点：不打开面板，顶栏「日志」按钮右上角显示未读条数。
           capture log-unread --demo=log-unread
           capture nightrain --demo=nightrain
+          # 暂停态：全屏 30% 暗层 +「已暂停」缎带 + 速度按钮置灰同帧可见。
+          capture pause --demo=pause
           # 系统面板：保存后打开，验证菜单入口、槽位时间与按钮没有被裁切。
           capture system --demo=system
           # 音量设置：系统面板主/音效/音乐三条滑条与百分比同帧可见。
@@ -276,7 +278,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain system settings-audio slots mods stress; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods stress; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -290,7 +292,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 49 screenshots are pairwise distinct"
+          echo "all 50 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
