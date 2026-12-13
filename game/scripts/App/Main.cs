@@ -59,14 +59,18 @@ public partial class Main : Node
         _tint = GetNode<WorldTint>("WorldTint");
         _hud = GetNode<Hud>("UI/Hud");
         _debugHud = GetNode<DebugHud>("UI/DebugHud");
+        _mods = GetNode<ModFeatureHost>("Mods");
 
         // --stress 必须在装配模拟器前解析：它决定注入 30×30 压测内容。
         _stressMode = HasUserArg("--stress");
+        SetupModsRoot();
         if (!SimulationBootstrap.TryCreate(
                 _stressMode,
+                _modsRootFs.Length == 0 ? null : _modsRootFs,
                 out IContent? content,
                 out ISimulationFactory? factory,
                 out ISimulation? sim,
+                out _modLog,
                 out string error))
         {
             GD.PushError(error);
@@ -84,6 +88,7 @@ public partial class Main : Node
         _atmosphere.Bind(sim);
         _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
+        BindModFeatures();
         _hud.BindAudio(
             _audioService.MasterVolume,
             _audioService.SfxVolume,

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Funfun.Sim;
 using Funfun.Sim.Content;
@@ -16,25 +17,29 @@ public static class SimulationBootstrap
 {
     public static bool TryCreate(
         bool stress,
+        string? modsRoot,
         [NotNullWhen(true)] out IContent? content,
         out ISimulationFactory? factory,
         [NotNullWhen(true)] out ISimulation? simulation,
+        out IReadOnlyList<string> modLog,
         out string error)
     {
 #if DEBUG
         var devFactory = new DevSimulationFactory(stress);
-        ContentLoadResult loaded = devFactory.LoadContent(new ContentLoadOptions("dev://builtin"));
+        ContentLoadResult loaded = devFactory.LoadContent(new ContentLoadOptions("dev://builtin", modsRoot));
         if (!loaded.IsSuccess || loaded.Content is null)
         {
             content = null;
             factory = null;
             simulation = null;
+            modLog = Array.Empty<string>();
             error = "dev 内容加载失败。";
             return false;
         }
 
         content = loaded.Content;
         factory = devFactory;
+        modLog = loaded.ModLog;
         simulation = devFactory.CreateNew(content, new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
         error = string.Empty;
         return true;
@@ -42,6 +47,7 @@ public static class SimulationBootstrap
         content = null;
         factory = null;
         simulation = null;
+        modLog = Array.Empty<string>();
         error = "正式模拟层 Funfun.Sim 尚未交付；Release 构建不注入 dev 假数据。";
         return false;
 #endif

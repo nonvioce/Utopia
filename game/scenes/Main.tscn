@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -24,12 +24,18 @@
 [ext_resource type="Script" path="res://scripts/World/VehicleLayerView.cs" id="19_vehicles"]
 [ext_resource type="Script" path="res://scripts/Audio/AudioService.cs" id="20_audio"]
 [ext_resource type="Script" path="res://scripts/UI/DebugHud.cs" id="21_debug"]
+[ext_resource type="Script" path="res://scripts/App/ModFeatureHost.cs" id="22_mods"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
 
 [node name="SimHost" type="Node" parent="."]
 script = ExtResource("2_sim")
+
+[node name="Mods" type="Node" parent="."]
+script = ExtResource("22_mods")
+
+[node name="Scripts" type="Node" parent="Mods"]
 
 [node name="SaveService" type="Node" parent="."]
 script = ExtResource("15_save")

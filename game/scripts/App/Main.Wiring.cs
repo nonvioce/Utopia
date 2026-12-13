@@ -160,6 +160,7 @@ public partial class Main
         _hud.BuyAnimalRequested += animalId => _simHost.TryBuyAnimal(animalId);
         _hud.SkillShopRequested += OnSkillShopRequested;
         _hud.BibleRequested += () => _hud.OpenBible();
+        _hud.ModsRequested += () => _hud.OpenMods();
         _hud.LogRequested += () => _hud.OpenLog();
         _hud.BuySkillRequested += skillId => _simHost.TryBuySkill(skillId);
         _hud.RefreshSkillShopRequested += () => _simHost.TryRefreshSkillShop();
