@@ -213,7 +213,7 @@ public partial class VehiclePanel : PanelContainer
             ClipText = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        var action = new Button { Text = "购买", CustomMinimumSize = new Vector2(104, 52) };
+        var action = new TouchTarget { Text = "购买", CustomMinimumSize = new Vector2(104, 52) };
         var row = new Row
         {
             VehicleId = definition.Id,

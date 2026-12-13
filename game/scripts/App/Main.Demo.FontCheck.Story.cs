@@ -90,7 +90,7 @@ public partial class Main
             Control orderBar = _hud.GetNode<Control>(
                 "SafeMargin/VBox/TopBar/TopVBox/OrderBar");
             Control orderButton = _hud.GetNode<Control>(
-                "SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderButton");
+                "SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderRow/OrderButton");
             Rect2 orderRect = orderBar.GetGlobalRect();
             Rect2 orderButtonRect = orderButton.GetGlobalRect();
             orderBarOk = orderRect.Size.X > 0f
@@ -104,6 +104,8 @@ public partial class Main
                 && orderButtonRect.End.X <= orderRect.End.X + 0.5f
                 && orderButtonRect.Position.Y >= orderRect.Position.Y - 0.5f
                 && orderButtonRect.End.Y <= orderRect.End.Y + 0.5f
+                && orderButtonRect.Size.Y >= 88f - 0.5f
+                && orderButtonRect.Size.X >= orderRect.Size.X * 0.25f - 0.5f
                 && _hud.OrderDeliverEnabled
                 && orderText.Contains("单价", StringComparison.Ordinal)
                 && orderText.Contains("剩余", StringComparison.Ordinal);
@@ -117,6 +119,7 @@ public partial class Main
         // 地块进阶操作：复耕/撂荒/种植计划/指定工人四个控件必须落在信息面板内，不能压底栏。
         bool plotOpsFits = false;
         bool plotOpsControlsInside = false;
+        bool plotActionRowExpanded = false;
         int plotPlanItemsSeen = 0;
         int plotWorkerItemsSeen = 0;
         int expectedPlotPlanItems = 1;
@@ -135,6 +138,12 @@ public partial class Main
             _hud.ShowPlot(_world.GetPlotInfo(fontPlot));
             await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
             Control infoPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/InfoPanel");
+            Control actionRowAfterSelect = _hud.GetNode<Control>(
+                "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+            Control hintAfterSelect = _hud.GetNode<Control>(
+                "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SelectionHint");
+            bool actionRowExpanded = actionRowAfterSelect.Visible && !hintAfterSelect.Visible;
+            plotActionRowExpanded = actionRowExpanded;
             plotOpsRect = infoPanel.GetGlobalRect();
             bool infoFits = infoPanel.Visible
                 && plotOpsRect.Size.Y > 0f
@@ -166,7 +175,7 @@ public partial class Main
             bool itemsOk = plotPlanItemsSeen == expectedPlotPlanItems
                 && plotWorkerItemsSeen == sim.Rules.Workers.WorkerCount() + 1;
             plotOpsControlsInside = controlsInside;
-            plotOpsFits = infoFits && controlsInside && itemsOk;
+            plotOpsFits = infoFits && controlsInside && itemsOk && actionRowExpanded;
         }
 
         _hud.ClearSelection();
@@ -226,6 +235,7 @@ public partial class Main
             + plotOpsRect.Size.X.ToString("0.0") + "x" + plotOpsRect.Size.Y.ToString("0.0")
             + " plot_ops_bottom=" + plotOpsRect.End.Y.ToString("0.0")
             + " plot_ops_controls_inside=" + plotOpsControlsInside
+            + " action_row_expanded=" + plotActionRowExpanded
             + " plot_plan_items=" + plotPlanItemsSeen + "/" + expectedPlotPlanItems
             + " plot_worker_items=" + plotWorkerItemsSeen
             + " build_highlight=" + buildHighlightCount

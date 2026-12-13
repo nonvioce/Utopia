@@ -238,7 +238,7 @@ public partial class WarehousePanel : VBoxContainer
     private Button MakeCell(CropDef definition, int units, ButtonGroup group)
     {
         // 固定高度，保证「操作/仓库/种子」三块面板切换时底栏不改变高度。
-        var button = new Button
+        var button = new TouchTarget
         {
             CustomMinimumSize = new Vector2(100, 88),
             ToggleMode = true,

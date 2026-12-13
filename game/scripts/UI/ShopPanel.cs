@@ -167,7 +167,7 @@ public partial class ShopPanel : PanelContainer
         UiStyles.ApplyCaptionLabel(count);
         row.AddChild(count);
 
-        var buy = new Button
+        var buy = new TouchTarget
         {
             Text = "购买",
             CustomMinimumSize = new Vector2(150, 72),

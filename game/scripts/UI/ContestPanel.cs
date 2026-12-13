@@ -255,8 +255,8 @@ public partial class ContestPanel : PanelContainer
 
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 6);
-        var enter = new Button { Text = "报名", CustomMinimumSize = new Vector2(88, 48) };
-        var submit = new Button { Text = "提交", CustomMinimumSize = new Vector2(88, 48) };
+        var enter = new TouchTarget { Text = "报名", CustomMinimumSize = new Vector2(88, 48) };
+        var submit = new TouchTarget { Text = "提交", CustomMinimumSize = new Vector2(88, 48) };
         enter.Pressed += () => EmitSignal(SignalName.EnterRequested, id);
         submit.Pressed += () => EmitSignal(SignalName.SubmitRequested, id);
         actions.AddChild(enter);

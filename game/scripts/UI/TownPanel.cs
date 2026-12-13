@@ -274,7 +274,7 @@ public partial class TownPanel : PanelContainer
             ClipText = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        var action = new Button { Text = investment ? "入股" : "开放", CustomMinimumSize = new Vector2(112, 48) };
+        var action = new TouchTarget { Text = investment ? "入股" : "开放", CustomMinimumSize = new Vector2(112, 48) };
         action.Pressed += () =>
         {
             if (investment)

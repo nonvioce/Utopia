@@ -251,7 +251,7 @@ public partial class BiblePanel : PanelContainer
         outer.AddChild(count);
 
         // 未发现条目默认禁用；Refresh 会按发现状态逐个解锁。
-        var detail = new Button
+        var detail = new TouchTarget
         {
             Text = "详情",
             CustomMinimumSize = new Vector2(72, 26),

@@ -270,7 +270,7 @@ public partial class WorkerPanel : PanelContainer
 
         var info = MakeLabel(0, 20);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var hire = new Button { Text = "雇", CustomMinimumSize = new Vector2(96, 40) };
+        var hire = new TouchTarget { Text = "雇", CustomMinimumSize = new Vector2(96, 40) };
         string workerId = definition.Id;
         hire.Pressed += () => PressHire(workerId);
 
@@ -316,7 +316,7 @@ public partial class WorkerPanel : PanelContainer
         var parent = new HBoxContainer { CustomMinimumSize = new Vector2(0, 68) };
         parent.AddThemeConstantOverride("separation", 8);
 
-        var portrait = new Button
+        var portrait = new TouchTarget
         {
             CustomMinimumSize = new Vector2(64, 64),
             ExpandIcon = true,
@@ -334,7 +334,7 @@ public partial class WorkerPanel : PanelContainer
         var info = MakeLabel(0, 20);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        var equip = new OptionButton { CustomMinimumSize = new Vector2(180, 56) };
+        var equip = new TouchOptionTarget { CustomMinimumSize = new Vector2(180, 56) };
         equip.AddItem("装备", 0);
         equip.SetItemDisabled(0, true);
         var equipmentIds = new List<string>();
@@ -362,7 +362,7 @@ public partial class WorkerPanel : PanelContainer
             EmitSignal(SignalName.BuyEquipmentRequested, workerId, equipmentIds[selected - 1]);
         };
 
-        var fire = new Button { Text = "解雇", CustomMinimumSize = new Vector2(96, 56) };
+        var fire = new TouchTarget { Text = "解雇", CustomMinimumSize = new Vector2(96, 56) };
         fire.Pressed += () => PressFire(workerId);
 
         ApplyCompactLabel(info, 20);

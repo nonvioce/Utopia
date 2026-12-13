@@ -30,6 +30,22 @@ public partial class Main
         Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
         float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
         float actionBarBottom = actionBar.GlobalPosition.Y + actionBar.Size.Y;
+
+        // 第 44 批：未选中时底栏只留 5 个 tab + 一行提示，默认高度 ≤ 屏幕 18%。
+        _hud.ClearSelection();
+        _hud.OpenActions();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control bottomActionRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+        Control selectionHint = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SelectionHint");
+        actionBarBottom = actionBar.GlobalPosition.Y + actionBar.Size.Y;
+        float defaultBottomRatio = actionBar.Size.Y / viewport.Y;
+        bool defaultBottomOk = actionBar.Size.Y > 0f
+            && defaultBottomRatio <= 0.18f + 0.0005f
+            && selectionHint.Visible
+            && !bottomActionRow.Visible;
+
         bool barsInside = topBar.GlobalPosition.Y >= -0.5f
             && topBarBottom <= viewport.Y + 0.5f
             && actionBar.GlobalPosition.Y >= -0.5f
@@ -41,7 +57,19 @@ public partial class Main
         const float BottomBarMinGap = 72f;
         float bottomGap = viewport.Y - actionBarBottom;
         bool bottomGapOk = bottomGap >= BottomBarMinGap;
-        if (!barsInside || !bandOk || !bottomGapOk)
+        if (!barsInside || !bandOk || !bottomGapOk || !defaultBottomOk)
+        {
+            ok = false;
+        }
+
+        report.AppendLine(
+            "bottom_default: height=" + actionBar.Size.Y.ToString("0.0")
+            + " ratio=" + defaultBottomRatio.ToString("0.###")
+            + " hint=" + selectionHint.Visible
+            + " action_row=" + bottomActionRow.Visible
+            + " ok=" + defaultBottomOk);
+        bool touchOk = CheckTouchTargets(_hud, report);
+        if (!touchOk)
         {
             ok = false;
         }
@@ -399,6 +427,62 @@ public partial class Main
             + " weather_fits=" + weatherFits
             + " weather_controls=" + weatherControlsInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
+        return ok;
+    }
+
+    /// <summary>
+    /// 触控区审计：所有已布局的 Button/OptionButton 若小于 88×88，
+    /// 必须在原矩形外、扩展区内命中；否则说明漏挂了 TouchTarget/TouchOptionTarget。
+    /// </summary>
+    private static bool CheckTouchTargets(Node root, StringBuilder report)
+    {
+        int checkedCount = 0;
+        int expandedCount = 0;
+        int failures = 0;
+        var stack = new Stack<Node>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            Node node = stack.Pop();
+            foreach (Node child in node.GetChildren())
+            {
+                stack.Push(child);
+            }
+
+            if (node is not BaseButton button)
+            {
+                continue;
+            }
+
+            Vector2 size = button.Size;
+            if (size.X <= 0f || size.Y <= 0f)
+            {
+                continue;
+            }
+
+            checkedCount++;
+            if (size.X >= 88f && size.Y >= 88f)
+            {
+                continue;
+            }
+
+            expandedCount++;
+            Vector2 center = size * 0.5f;
+            Vector2 probe = size.Y < 88f
+                ? new Vector2(center.X, center.Y - 43f)
+                : new Vector2(center.X - 43f, center.Y);
+            if (!button._HasPoint(probe))
+            {
+                failures++;
+            }
+        }
+
+        bool ok = failures == 0;
+        report.AppendLine(
+            "touch_targets: checked=" + checkedCount
+            + " below88=" + expandedCount
+            + " fail=" + failures
+            + " ok=" + ok);
         return ok;
     }
 }

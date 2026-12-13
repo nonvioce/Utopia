@@ -253,7 +253,7 @@ public partial class ItemPanel : VBoxContainer
 
     private static Button MakeButton(string text, float minWidth = 64)
     {
-        return new Button
+        return new TouchTarget
         {
             Text = text,
             CustomMinimumSize = new Vector2(minWidth, 32),

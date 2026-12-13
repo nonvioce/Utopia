@@ -119,6 +119,7 @@ public partial class Main
     {
         var sample = new StringBuilder();
         sample.Append("金币天气速度继续暂停地块空地可播种撂荒选择作物后点播种阶段已成熟水分预计单位约金浇水收获卖");
+        sample.Append("点地块进行操作");
         sample.Append("卖出估值选中单价卖光仓库");
         sample.Append("没有这个内容目标不存在参数不对不够还差这不是可耕种的地块这块地在撂荒已经有作物了工人正在这块地上作业");
         sample.Append("这种作物不能播种当前季节不能种这种作物还没解锁这块地上没有作物还没成熟再等等这块地没有撂荒库存不够");

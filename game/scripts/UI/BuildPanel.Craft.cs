@@ -127,7 +127,7 @@ public partial class BuildPanel
             Name = MakeLabel(150, 18),
             Flow = MakeLabel(0, 17),
             Extra = MakeLabel(96, 16),
-            Action = new Button
+            Action = new TouchTarget
             {
                 Text = factory ? "开工" : "组合",
                 CustomMinimumSize = new Vector2(76, 30),

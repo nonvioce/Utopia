@@ -258,7 +258,7 @@ public partial class GrowthPanel : PanelContainer
             ClipText = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        var action = new Button { Text = "购买", CustomMinimumSize = new Vector2(112, 48) };
+        var action = new TouchTarget { Text = "购买", CustomMinimumSize = new Vector2(112, 48) };
         action.Pressed += () =>
         {
             if (research)

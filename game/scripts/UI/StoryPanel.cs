@@ -198,7 +198,7 @@ public partial class StoryPanel : Control
         {
             StoryChoiceDef choice = choices[i];
             int choiceIndex = i;
-            var button = new Button
+            var button = new TouchTarget
             {
                 Text = choice.Label,
                 CustomMinimumSize = new Vector2(0, 58),

@@ -248,7 +248,7 @@ public partial class EventLogPanel : PanelContainer
 
     private void AddFilterButton(string kind, string label)
     {
-        var button = new Button
+        var button = new TouchTarget
         {
             Text = label,
             ToggleMode = true,

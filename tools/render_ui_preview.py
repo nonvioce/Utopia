@@ -8,6 +8,10 @@ The host has no Xvfb/GL, so Godot's --shot cannot render here. This script
 composes the *actual* 3x kit slices, FusionPixel font and theme metrics into
 1080x1920 previews for visual self-check. Real screenshots are produced by the
 GitHub Actions xvfb job.
+
+Batch 44-48: preview follows the new information hierarchy — 8px chip gaps,
+Harvest/Feed chip buttons, 9-slice order card, and a collapsed bottom bar that
+only expands its action row after a plot/building/animal is selected.
 """
 from __future__ import annotations
 
@@ -30,6 +34,9 @@ INFO = (0, 149, 233, 255)
 RARE = (181, 80, 136, 255)
 MUTED = (116, 63, 57, 255)
 
+# Theme CardPanel modulate_color = Color(1, 1, 1, 0.95).
+CARD_ALPHA = 242
+
 ASSETS = ""
 FONT_PATH = ""
 FONT = None
@@ -43,7 +50,7 @@ def load(name: str) -> Image.Image:
     return Image.open(os.path.join(ASSETS, "ui", "kit", name)).convert("RGBA")
 
 
-def nine(dst: Image.Image, src: Image.Image, rect, margins) -> None:
+def nine(dst: Image.Image, src: Image.Image, rect, margins, alpha: int = 255) -> None:
     """Draw a 9-slice; rect/margins are in 3x display pixels."""
     x0, y0, x1, y1 = [int(v) for v in rect]
     ml, mt, mr, mb = [int(v) for v in margins]
@@ -72,6 +79,10 @@ def nine(dst: Image.Image, src: Image.Image, rect, margins) -> None:
         dw, dh = dbox[2] - dbox[0], dbox[3] - dbox[1]
         if (dw, dh) != piece.size:
             piece = piece.resize((dw, dh), Image.Resampling.NEAREST)
+        if alpha < 255:
+            piece = piece.copy()
+            alpha_band = piece.getchannel("A").point(lambda v: int(v * alpha / 255))
+            piece.putalpha(alpha_band)
         dst.alpha_composite(piece, (dbox[0], dbox[1]))
 
 
@@ -108,8 +119,21 @@ def chip(dst, rect, icon_name, label, size=28):
     text(dst, (x0 + 84, (y0 + y1) // 2), label, size, INK, "lm")
 
 
+def chip_text(dst, rect, label, size=24):
+    nine(dst, load("panel_steel.png"), rect, (24, 24, 24, 33))
+    text(dst, ((rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2),
+         label, size, INK, "mm")
+
+
 def card(dst, rect, margins=(24, 24, 24, 33)):
-    nine(dst, load("panel_wood.png"), rect, margins)
+    nine(dst, load("panel_wood.png"), rect, margins, CARD_ALPHA)
+
+
+def inner_stroke(dst, rect):
+    """1px dark-brown inner stroke, same color as UiStyles.WoodDark."""
+    x0, y0, x1, y1 = rect
+    ImageDraw.Draw(dst).rectangle(
+        [x0 + 1, y0 + 1, x1 - 2, y1 - 2], outline=MUTED, width=1)
 
 
 def ribbon(dst, rect, label, size=48):
@@ -132,8 +156,11 @@ def grass_background(dst):
     dst.alpha_composite(veil)
 
 
-def top_bar(dst):
-    card(dst, (36, 40, 1044, 300))
+def top_bar(dst, order: bool = False):
+    bottom = 416 if order else 300
+    rect = (36, 40, 1044, bottom)
+    card(dst, rect)
+    inner_stroke(dst, rect)
     ribbon(dst, (64, 56, 360, 136), "FUNFUN", 40)
     labels = [("icon_gear", "菜单"), ("icon_play", "速度"), ("icon_pause", "暂停"),
               ("icon_log", "日志"), ("icon_chat", "事件")]
@@ -142,28 +169,43 @@ def top_bar(dst):
         nine(dst, load("panel_wood.png"), (x, 56, x + 96, 152), (24, 24, 24, 33))
         icon(dst, icon_name, x + 24, 64, 48)
         text(dst, (x + 48, 136), label, 22, INK, "mm")
-        x += 100
-    chips = [("icon_coin", "金币 1280", 220), ("icon_clock", "Y1 M1 W1 09:00", 320),
-             ("icon_help", "天气 晴", 190), ("icon_star", "春季", 160)]
+        x += 104
+
+    chips = [("icon_coin", "金币 1280", 210), ("icon_clock", "Y1 M1 W1 09:00", 260),
+             ("icon_help", "天气 晴", 150), ("icon_star", "春季", 125)]
     x = 64
     for icon_name, label, w in chips:
-        chip(dst, (x, 172, x + w, 276), icon_name, label, 26)
-        x += w + 12
+        chip(dst, (x, 180, x + w, 276), icon_name, label, 20)
+        x += w + 8
+    chip_text(dst, (x, 180, x + 108, 276), "待收获 9", 20)
+    x += 108 + 8
+    chip_text(dst, (x, 180, x + 86, 276), "喂食 2", 20)
+
+    if order:
+        ord_rect = (64, 292, 1032, 396)
+        nine(dst, load("panel_wood.png"), ord_rect, (24, 24, 24, 33), CARD_ALPHA)
+        inner_stroke(dst, ord_rect)
+        icon(dst, "icon_seed", 82, 320, 48)
+        text(dst, (142, 344), "早餐店·鸡蛋×2", 28, INK, "lm")
+        text(dst, (540, 344), "单价 12 金 · 剩余 1 天", 18, INK, "lm")
+        button(dst, (760, 300, 1014, 388), "交付", "gold", 32)
 
 
-def bottom_tabs(dst, selected=0):
+def bottom_card(dst, top: int, bottom: int = 1832):
+    rect = (36, top, 1044, bottom)
+    card(dst, rect)
+    inner_stroke(dst, rect)
+
+
+def bottom_tabs(dst, selected=0, y=1586):
     labels = [("icon_plus", "操作"), ("icon_bag", "仓库"), ("icon_seed", "种子"),
               ("icon_book", "道具"), ("icon_wrench", "建造")]
     x = 64
-    w = (952 - 4 * 12) // 5
+    w = (952 - 4 * 8) // 5
     for i, (icon_name, label) in enumerate(labels):
-        rect = (x, 1512, x + w, 1600)
+        rect = (x, y, x + w, y + 88)
         button(dst, rect, label, "gold" if i == selected else "cream", 24, icon_name)
-        x += w + 12
-
-
-def bottom_card(dst):
-    card(dst, (36, 1496, 1044, 1864))
+        x += w + 8
 
 
 def footer(dst, name):
@@ -174,21 +216,23 @@ def render_main():
     im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     grass_background(im)
     top_bar(im)
-    bottom_card(im)
-    bottom_tabs(im, 0)
-    # action row
-    x = 64
-    labels = [("种子 番茄", 210, "cream", "icon_seed"), ("播种", 150, "gold", None),
-              ("浇水", 150, "cream", None), ("收获", 150, "cream", None), ("卖 1", 150, "cream", None)]
-    total = sum(w for _, w, _, _ in labels) + 12 * 4
-    x = 64 + (952 - total) // 2
-    for label, w, color, icon_name in labels:
-        button(im, (x, 1624, x + w, 1742), label, color, 32, icon_name)
-        x += w + 12
-    # toast
+    bottom_card(im, 1562)
+    bottom_tabs(im, 0, 1586)
+    text(im, (540, 1740), "点地块进行操作", 28, MUTED, "mm")
     nine(im, load("panel_gold.png"), (240, 1040, 840, 1136), (24, 24, 24, 33))
     text(im, (540, 1088), "收获 番茄 ×3  ·  金币 +36", 32, INK, "mm")
     footer(im, "main")
+    return im
+
+
+def render_order():
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    grass_background(im)
+    top_bar(im, order=True)
+    bottom_card(im, 1562)
+    bottom_tabs(im, 0, 1586)
+    text(im, (540, 1740), "点地块进行操作", 28, MUTED, "mm")
+    footer(im, "order")
     return im
 
 
@@ -196,21 +240,20 @@ def render_warehouse():
     im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     grass_background(im)
     top_bar(im)
-    bottom_card(im)
-    bottom_tabs(im, 1)
-    text(im, (64, 1630), "仓库 · 估值 1240 金", 30, INK)
-    button(im, (700, 1610, 820, 1668), "1", "cream", 22)
-    button(im, (828, 1610, 948, 1668), "10", "cream", 22)
-    button(im, (956, 1610, 1030, 1668), "全部", "cream", 20)
-    # 8 cells
+    bottom_card(im, 1430)
+    bottom_tabs(im, 1, 1454)
+    text(im, (64, 1580), "仓库 · 估值 1240 金", 30, INK)
+    button(im, (700, 1552, 800, 1628), "1", "cream", 22)
+    button(im, (808, 1552, 916, 1628), "10", "cream", 22)
+    button(im, (924, 1552, 1032, 1628), "全部", "cream", 20)
     crops = ["番茄", "土豆", "胡萝卜", "草莓", "玉米", "南瓜", "小麦", "蓝莓"]
     for i, name in enumerate(crops):
         col, row = i % 4, i // 4
         x = 64 + col * 244
-        y = 1690 + row * 84
-        nine(im, load("btn_cream.png"), (x, y, x + 230, y + 76), (18, 18, 18, 18))
-        text(im, (x + 20, y + 26), name, 28, INK)
-        text(im, (x + 210, y + 26), "×12", 28, INK, "rm")
+        y = 1660 + row * 84
+        nine(im, load("btn_cream.png"), (x, y, x + 230, y + 78), (18, 18, 18, 18))
+        text(im, (x + 20, y + 38), name, 28, INK)
+        text(im, (x + 210, y + 38), "×12", 28, INK, "rm")
     footer(im, "warehouse")
     return im
 
@@ -219,18 +262,18 @@ def render_build():
     im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     grass_background(im)
     top_bar(im)
-    bottom_card(im)
-    bottom_tabs(im, 4)
-    text(im, (64, 1630), "建造 · 金币 1280", 30, INK)
-    button(im, (840, 1608, 1030, 1668), "取消建造", "cream", 22)
+    bottom_card(im, 1460)
+    bottom_tabs(im, 4, 1484)
+    text(im, (64, 1606), "建造 · 金币 1280", 30, INK)
+    button(im, (840, 1578, 1032, 1640), "取消建造", "cream", 22)
     rows = [("谷仓", 320), ("鸡舍", 180), ("温室", 540), ("风车", 680)]
     for i, (name, price) in enumerate(rows):
-        y = 1688 + i * 40
+        y = 1660 + i * 40
         text(im, (64, y + 16), name, 26, INK)
         text(im, (320, y + 16), str(price) + " 金", 24, MUTED)
         button(im, (760, y, 900, y + 34), "放置", "cream", 20)
-    button(im, (64, 1800, 300, 1846), "拆路", "red", 20)
-    button(im, (316, 1800, 552, 1846), "拆除", "red", 20)
+    button(im, (64, 1790, 300, 1836), "拆路", "red", 20)
+    button(im, (316, 1790, 552, 1836), "拆除", "red", 20)
     footer(im, "build")
     return im
 
@@ -239,7 +282,9 @@ def render_skills():
     im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     grass_background(im)
     top_bar(im)
-    card(im, (36, 1060, 1044, 1400))
+    rect = (36, 1060, 1044, 1400)
+    card(im, rect)
+    inner_stroke(im, rect)
     text(im, (64, 1104), "技能商店 · 金币 1280", 34, INK)
     button(im, (900, 1080, 1020, 1136), "关闭", "red", 24)
     rows = [("疾跑", "移动速度 +15%", "Rare", 220, INFO), ("丰收", "收获量 +1", "Legendary", 480, GOLD),
@@ -263,8 +308,9 @@ def main() -> int:
     FONT_PATH = os.path.join(ASSETS, "fonts", "FusionPixel-12px-zh_hans.woff2")
     os.makedirs(out, exist_ok=True)
     for name, fn in [
-        ("main", render_main), ("warehouse", render_warehouse),
-        ("build", render_build), ("skills", render_skills),
+        ("main", render_main), ("order", render_order),
+        ("warehouse", render_warehouse), ("build", render_build),
+        ("skills", render_skills),
     ]:
         im = fn().convert("RGB")
         path = os.path.join(out, name + ".png")

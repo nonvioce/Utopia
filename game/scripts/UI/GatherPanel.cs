@@ -191,7 +191,7 @@ public partial class GatherPanel : PanelContainer
             ClipText = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        var gather = new Button { Text = "采集", CustomMinimumSize = new Vector2(104, 48) };
+        var gather = new TouchTarget { Text = "采集", CustomMinimumSize = new Vector2(104, 48) };
         string nodeId = definition.Id;
         gather.Pressed += () => PressGather(nodeId);
 

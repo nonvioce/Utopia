@@ -266,14 +266,14 @@ public partial class SkillShopPanel : PanelContainer
         info.AddChild(description);
         outer.AddChild(info);
 
-        var detail = new Button
+        var detail = new TouchTarget
         {
             Text = "详情",
             CustomMinimumSize = new Vector2(96, 60),
         };
         UiStyles.ApplyDenseButtonStyle(detail);
 
-        var buy = new Button
+        var buy = new TouchTarget
         {
             Text = "购买",
             CustomMinimumSize = new Vector2(130, 66),

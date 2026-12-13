@@ -625,7 +625,7 @@ public partial class BuildPanel : VBoxContainer
             Name = MakeLabel(210, 20),
             Size = MakeLabel(130, 18),
             Price = MakeLabel(110, 18),
-            Place = new Button
+            Place = new TouchTarget
             {
                 Text = "放置",
                 CustomMinimumSize = new Vector2(84, 32),
@@ -688,12 +688,12 @@ public partial class BuildPanel : VBoxContainer
             Price = MakeLabel(74, 16),
             Status = MakeLabel(52, 16),
             Obstacle = MakeLabel(150, 16),
-            Buy = new Button
+            Buy = new TouchTarget
             {
                 Text = "购买",
                 CustomMinimumSize = new Vector2(64, 30),
             },
-            Clear = new Button
+            Clear = new TouchTarget
             {
                 Text = "清障",
                 CustomMinimumSize = new Vector2(64, 30),

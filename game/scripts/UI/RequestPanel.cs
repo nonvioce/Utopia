@@ -333,7 +333,7 @@ public partial class RequestPanel : PanelContainer
         UiStyles.ApplyCaptionLabel(status);
         row.AddChild(status);
 
-        var action = new Button
+        var action = new TouchTarget
         {
             Text = "接单",
             CustomMinimumSize = new Vector2(150, 72),
@@ -371,7 +371,7 @@ public partial class RequestPanel : PanelContainer
             UiStyles.ApplyDenseLabel(progress);
             cropLine.AddChild(progress);
 
-            var handIn = new Button
+            var handIn = new TouchTarget
             {
                 Text = "交 1",
                 CustomMinimumSize = new Vector2(110, 56),
