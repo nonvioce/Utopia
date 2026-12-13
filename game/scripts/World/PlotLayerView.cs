@@ -83,4 +83,12 @@ public partial class PlotLayerView : Node2D
     public void ClearSelection() => Select(0);
 
     public void RefreshSelected() => Refresh(_selected);
+
+    /// <summary>某地块四角框当前颜色；只读表现状态，smoke 用。</summary>
+    public Color CornerColorOf(int plotId)
+    {
+        return _plots.TryGetValue(plotId, out PlotView? view) && view is not null
+            ? view.CornerColor
+            : Colors.Transparent;
+    }
 }

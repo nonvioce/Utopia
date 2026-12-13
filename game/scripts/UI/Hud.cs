@@ -281,6 +281,7 @@ public partial class Hud : Control
             "SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton");
 
         ApplyTheme();
+        ReadyPlotTag();
         ReadyWeather();
         ReadySkills();
         _infoPanel.Visible = false;
@@ -433,6 +434,7 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
+        UpdatePlotTagPosition();
         if (_noticeTimer <= 0f)
         {
             return;
@@ -598,6 +600,7 @@ public partial class Hud : Control
         _selectedPlot = info.IsEmpty ? 0 : info.PlotValue;
         _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
+        ShowPlotTag(info);
         UpdateButtons();
     }
 
@@ -619,6 +622,7 @@ public partial class Hud : Control
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
+        HidePlotTag();
         UpdateButtons();
     }
 
@@ -640,6 +644,7 @@ public partial class Hud : Control
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
+        HidePlotTag();
         UpdateButtons();
     }
 
@@ -649,6 +654,7 @@ public partial class Hud : Control
         _selectedPlot = 0;
         _itemPanel.SetTargetPlot(0);
         _infoPanel.Clear();
+        HidePlotTag();
         UpdateButtons();
     }
 
@@ -692,6 +698,7 @@ public partial class Hud : Control
         RefreshOrder();
         RefreshHarvestBadge();
         _infoPanel.OnTicked();
+        RefreshPlotTagFromWorld();
 
         if (_shopPanel.Visible)
         {

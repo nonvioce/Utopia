@@ -427,6 +427,11 @@ public partial class Main
         Rect2 plotInfoRect = default;
         Rect2 plotProgressRect = default;
         string plotInfoText = string.Empty;
+        bool plotTagFits = false;
+        bool plotTagClearOfTop = false;
+        bool plotTagClearOfInfo = false;
+        Rect2 plotTagRect = default;
+        string plotTagText = string.Empty;
         if (TryFindCropPlot(sim, matureOnly: false, out int infoPlot, out _))
         {
             _world.SelectPlot(infoPlot);
@@ -459,13 +464,30 @@ public partial class Main
             plotLabelsUnclipped = infoState.GetMinimumSize().X <= infoState.Size.X + 0.5f
                 && infoValue.GetMinimumSize().X <= infoValue.Size.X + 0.5f;
             plotInfoText = "[" + infoState.Text + "] [" + infoValue.Text + "]";
+
+            // 世界层选中标签：1080×1920 内完整可见，且不被顶栏与信息面板矩形覆盖。
+            plotTagRect = _hud.PlotTagRect;
+            plotTagText = _hud.PlotTagText;
+            plotTagFits = _hud.PlotTagVisible
+                && plotTagText.Length > 0
+                && plotTagRect.Size.X > 0f
+                && plotTagRect.Size.Y > 0f
+                && plotTagRect.Position.X >= -0.5f
+                && plotTagRect.Position.Y >= -0.5f
+                && plotTagRect.End.X <= viewport.X + 0.5f
+                && plotTagRect.End.Y <= viewport.Y + 0.5f;
+            plotTagClearOfTop = plotTagRect.Position.Y >= topBarBottom - 0.5f;
+            plotTagClearOfInfo = !plotTagRect.Intersects(plotInfoRect);
         }
 
         if (!plotInfoFits
             || !plotProgressInside
             || !plotStateInside
             || !plotValueInside
-            || !plotLabelsUnclipped)
+            || !plotLabelsUnclipped
+            || !plotTagFits
+            || !plotTagClearOfTop
+            || !plotTagClearOfInfo)
         {
             ok = false;
         }
@@ -664,6 +686,13 @@ public partial class Main
             + " plot_value_inside=" + plotValueInside
             + " plot_labels_unclipped=" + plotLabelsUnclipped
             + " plot_text=" + plotInfoText
+            + " plot_tag_fits=" + plotTagFits
+            + " plot_tag_clear_top=" + plotTagClearOfTop
+            + " plot_tag_clear_info=" + plotTagClearOfInfo
+            + " plot_tag_rect=" + plotTagRect.Position.X.ToString("0.0") + ","
+            + plotTagRect.Position.Y.ToString("0.0") + " "
+            + plotTagRect.Size.X.ToString("0.0") + "x" + plotTagRect.Size.Y.ToString("0.0")
+            + " plot_tag_text=" + plotTagText
             + " detail_fits=" + detailFits);
         return ok;
     }

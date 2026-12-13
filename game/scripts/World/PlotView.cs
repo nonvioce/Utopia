@@ -9,6 +9,12 @@ namespace Funfun.Game.World;
 /// <summary>单块地的可视节点：底板 + 选中框。作物精灵由 CropLayerView 的池管理。</summary>
 public partial class PlotView : Node2D
 {
+    // 四角框状态色：空地 / 生长中 / 成熟 / 撂荒。集中在这里，别散落到调用方。
+    public static readonly Color CornerEmpty = new(0.55f, 0.84f, 0.42f);
+    public static readonly Color CornerGrowing = new(1f, 0.95f, 0.85f);
+    public static readonly Color CornerMature = new(1f, 0.86f, 0.25f);
+    public static readonly Color CornerFallow = new(0.62f, 0.57f, 0.52f);
+
     private Sprite2D _base = null!;
     private Line2D _highlight = null!;
     private SelectionCorners _corners = null!;
@@ -19,6 +25,9 @@ public partial class PlotView : Node2D
     private float _baseScale = WorldMetrics.Scale;
 
     public int PlotValue => _entity.Value;
+
+    /// <summary>当前四角框颜色（只读）；smoke 用它核对状态着色。</summary>
+    public Color CornerColor => _corners.Color;
 
     public override void _Ready()
     {
@@ -47,12 +56,12 @@ public partial class PlotView : Node2D
             new(0, 0), new(cellSize, 0), new(cellSize, cellSize), new(0, cellSize), new(0, 0),
         };
         _highlight.Width = 3;
-        _highlight.DefaultColor = new Color(1f, 0.86f, 0.25f);
+        _highlight.DefaultColor = CornerMature;
         _highlight.Visible = false;
         _corners.Configure(
             new Rect2(2f, 2f, cellSize - 4f, cellSize - 4f),
             cellSize * 0.28f,
-            new Color(1f, 0.86f, 0.25f));
+            CornerMature);
     }
 
     /// <summary>归还对象池前复位：停掉选中补间、隐藏节点，重建时再 Bind。</summary>
@@ -75,7 +84,8 @@ public partial class PlotView : Node2D
         }
 
         Soil soil = _world.Get<Soil>(_entity);
-        bool watered = _world.TryGet<Crop>(_entity, out Crop crop)
+        bool hasCrop = _world.TryGet<Crop>(_entity, out Crop crop);
+        bool watered = hasCrop
             && crop.WateredUntilTick > _sim.Tick
             && !crop.Mature;
 
@@ -91,6 +101,16 @@ public partial class PlotView : Node2D
         {
             _base.Modulate = Colors.White;
         }
+
+        // 四角框跟地块状态走：撂荒 > 空地 > 成熟 > 生长中。数据来自上面已取到的组件，
+        // 不额外查 ECS；颜色未变时 SelectionCorners 内部直接跳过重绘。
+        _corners.SetColor(soil.Fallowed
+            ? CornerFallow
+            : !hasCrop
+                ? CornerEmpty
+                : crop.Mature
+                    ? CornerMature
+                    : CornerGrowing);
     }
 
     /// <summary>

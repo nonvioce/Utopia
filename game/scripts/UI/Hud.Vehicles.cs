@@ -52,6 +52,7 @@ public partial class Hud
         CloseTours();
         CloseContests();
         CloseLog();
+        HidePlotTag();
         _vehiclePanel.OpenPanel();
     }
 

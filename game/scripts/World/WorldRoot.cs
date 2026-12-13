@@ -496,6 +496,9 @@ public partial class WorldRoot : Node2D
         _crops.Refresh(plotId);
     }
 
+    /// <summary>地块四角框当前颜色；只给表现层自测读取，不参与任何规则计算。</summary>
+    public Color PlotCornerColor(int plotId) => _plots?.CornerColorOf(plotId) ?? Colors.Transparent;
+
     /// <summary>加工作业新增/完成时立即重算建筑→作业映射，进度条不用等低频对账。</summary>
     public void RefreshJobs() => _buildings.RefreshJobs();
 

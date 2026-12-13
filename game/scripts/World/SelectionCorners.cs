@@ -13,6 +13,9 @@ public partial class SelectionCorners : Node2D
     private float _width = 3f;
     private float _corner = 12f;
 
+    /// <summary>当前四角框颜色；smoke 用于断言地块状态着色。</summary>
+    public Color Color => _color;
+
     public override void _Ready()
     {
         ZIndex = 8;
@@ -24,6 +27,18 @@ public partial class SelectionCorners : Node2D
     {
         _rect = rect;
         _corner = Mathf.Max(4f, cornerLength);
+        _color = color;
+        QueueRedraw();
+    }
+
+    /// <summary>状态色变化才重绘；同一状态每 tick 刷新时不产生 QueueRedraw 抖动。</summary>
+    public void SetColor(Color color)
+    {
+        if (_color == color)
+        {
+            return;
+        }
+
         _color = color;
         QueueRedraw();
     }

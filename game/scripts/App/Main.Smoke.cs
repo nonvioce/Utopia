@@ -4713,6 +4713,19 @@ public partial class Main
             plotGrowthDetail = "plotGrowth: exception=" + exception.Message + "\n";
         }
 
+        // —— 选中地块世界层标签与四角框状态着色（第 48 批）——
+        bool plotTagAllOk;
+        string plotTagDetail;
+        try
+        {
+            plotTagAllOk = RunPlotTagSmoke(out plotTagDetail);
+        }
+        catch (Exception exception)
+        {
+            plotTagAllOk = false;
+            plotTagDetail = "plotTag: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4817,7 +4830,8 @@ public partial class Main
             && slotAllOk
             && modAllOk
             && harvestBadgeAllOk
-            && plotGrowthAllOk;
+            && plotGrowthAllOk
+            && plotTagAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -4841,6 +4855,7 @@ public partial class Main
             + "maturePlots=" + mature + "\n"
             + harvestBadgeDetail
             + plotGrowthDetail
+            + plotTagDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"
