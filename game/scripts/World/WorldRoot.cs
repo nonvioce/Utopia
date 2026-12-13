@@ -83,6 +83,9 @@ public partial class WorldRoot : Node2D
 
     public int ActiveCropCount => _crops?.ActiveCount ?? 0;
 
+    /// <summary>带金色成熟角标的作物精灵数；应与成熟地块数一致。</summary>
+    public int MatureMarkerCount => _crops?.VisibleMatureMarkerCount ?? 0;
+
     public int BuildingCount => _buildings?.Count ?? 0;
 
     public int AnimalCount => _animals?.Count ?? 0;

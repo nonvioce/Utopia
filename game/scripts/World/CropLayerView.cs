@@ -20,6 +20,28 @@ public partial class CropLayerView : Node2D
 
     public int ActiveCount => _active.Count;
 
+    /// <summary>smoke 用：当前显示金色四角提示的作物精灵数。</summary>
+    public int VisibleMatureMarkerCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (Sprite2D sprite in _active.Values)
+            {
+                for (int i = 0; i < sprite.GetChildCount(); i++)
+                {
+                    if (sprite.GetChild(i) is MatureMarker marker && marker.Visible)
+                    {
+                        count++;
+                        break;
+                    }
+                }
+            }
+
+            return count;
+        }
+    }
+
     /// <summary>作物精灵子节点数（含池中隐藏节点）；压测用它断言节点不增长。</summary>
     public int NodeCount => GetChildCount();
 
@@ -67,7 +89,30 @@ public partial class CropLayerView : Node2D
         float scale = WorldMetrics.Scale;
         sprite.Scale = new Vector2(scale, scale);
         sprite.Modulate = crop.Mature ? new Color(1f, 1f, 0.86f) : Colors.White;
+        SetMatureMarker(sprite, crop.Mature);
         sprite.Visible = true;
+    }
+
+    /// <summary>成熟提示角标挂在精灵下，跟对象池一起复用；非成熟时只隐藏不建删。</summary>
+    private static void SetMatureMarker(Sprite2D sprite, bool mature)
+    {
+        MatureMarker? marker = null;
+        for (int i = 0; i < sprite.GetChildCount(); i++)
+        {
+            if (sprite.GetChild(i) is MatureMarker existing)
+            {
+                marker = existing;
+                break;
+            }
+        }
+
+        if (marker is null)
+        {
+            marker = new MatureMarker();
+            sprite.AddChild(marker);
+        }
+
+        marker.Visible = mature;
     }
 
     public void RefreshAll()

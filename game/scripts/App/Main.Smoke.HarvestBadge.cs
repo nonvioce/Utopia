@@ -23,15 +23,18 @@ public partial class Main
         _hud.RefreshHarvestBadge();
 
         int expected = _world.MaturePlotCount();
+        int markers = _world.MatureMarkerCount;
         int badgeCount = _hud.HarvestBadgeCount;
         bool countOk = planted >= 2
             && expected >= planted
+            && markers == expected
             && _hud.HarvestBadgeVisible
             && badgeCount == expected
             && _hud.HarvestBadgeInteractable;
 
         int stockBefore = TotalStock(live);
         long goldBefore = GoldOf(live);
+        bool badgeVisibleBefore = _hud.HarvestBadgeVisible;
         _hud.PressHarvestBadge();
         int stockAfter = TotalStock(live);
         long goldAfter = GoldOf(live);
@@ -42,6 +45,7 @@ public partial class Main
         int noticeQueueAfterPress = _hud.NoticeQueueLength;
         string summary = "收获 " + badgeCount + " 块 · +" + gained + " 作物";
         bool harvestOk = _world.MaturePlotCount() == 0
+            && _world.MatureMarkerCount == 0
             && _hud.HarvestBadgeCount == 0
             && !_hud.HarvestBadgeVisible
             && !_hud.HarvestBadgeInteractable
@@ -60,14 +64,15 @@ public partial class Main
         bool ok = countOk && harvestOk && repeatOk;
         detail = "harvestBadge: planted=" + planted
             + " expected=" + expected
+            + " markers=" + markers
             + " badge=" + badgeCount
-            + " visible=" + _hud.HarvestBadgeVisible
+            + " visibleBefore=" + badgeVisibleBefore
+            + " visibleAfter=" + _hud.HarvestBadgeVisible
             + " countOk=" + countOk
             + " stock=" + stockBefore + "->" + stockAfter + " gained=" + gained
             + " gold=" + goldBefore + "->" + goldAfter
             + " matureAfter=" + matureAfterPress
             + " badgeAfter=" + badgeAfterPress
-            + " visibleAfter=" + _hud.HarvestBadgeVisible
             + " notice=[" + noticeAfterPress + "] queue=" + noticeQueueAfterPress
             + " summaryOk=" + _hud.HasNotice(summary)
             + " harvestOk=" + harvestOk
