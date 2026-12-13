@@ -12,7 +12,9 @@
   AppendEventLog`），由 `--smoke` 覆盖。
 - headless 自测：`--smoke`（普通 600 tick + 52 命令覆盖）、`--smoke --stress`
   （30×30、64 作物、对象池与查询上限）、`--fontcheck`（中文字形 + 竖屏布局）。
-- 截图：46 个 `--demo` + 默认首屏 = 47 张，由 CI 的 `screenshots` job 产出并做
+- mod features：启动读取 `Content.Mods`，只加载 `Type=gdscript` 的包内 `.gd`；
+  单功能失败隔离并记日志，非法清单由模拟层整包隔离；无 mod 时零脚本、零行为变化。
+- 截图：47 个 `--demo` + 默认首屏 = 48 张，由 CI 的 `screenshots` job 产出并做
   md5 两两去重。
 - Release 构建可编译，但正式模拟层未交付时启动会明确报错退出（退出码 2），
   不会偷偷使用 dev 假数据。
@@ -78,7 +80,7 @@ python3 -I tools/check_demo_coverage.py
 
 1. `build`：Debug + Release(`-warnaserror`) + `--import` + `--smoke` +
    `--smoke --stress` + `--fontcheck` + 覆盖率检查。
-2. `screenshots`：xvfb + llvmpipe 逐张截图，47 张 md5 去重。
+2. `screenshots`：xvfb + llvmpipe 逐张截图，48 张 md5 去重。
 3. `android`：Debug 演示 APK，断言包名、竖屏、DLL 与中文字体。
 
 当前 APK 是 **Debug 演示包**（dev 假模拟器），不代表正式玩法数值；Release 包等正式

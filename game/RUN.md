@@ -82,7 +82,11 @@ python3 -I tools/godot.py --headless --path game -- --smoke
    `ObstacleInTheWay`；清障后 `ObstacleState.Cleared` 为真、山石节点归零、金币
    -`ClearCost`；失败码为 `AlreadyPurchased` / `AlreadyCleared` / `NoObstacle` /
    `PreviousPlotMissing`；存档往返保留已购地块与已清障状态。
-8. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
+8. mod features：在 `user://mods_smoke` 写正常/非白名单/缺脚本/非法清单四类包，
+   断言 `Content.Mods` 只含 2 个合法包、非法包进 `ModLog`；表现层只加载 1 个
+   `gdscript`，跳过 1 个、失败 1 个，脚本 `_ready` 读到 `mod_config_json`；
+   Mods 面板可开合并显示四种状态。
+9. **覆盖写** `tools/test-output.txt`，并以退出码表示结果。
 
 最近一次本机输出：
 
@@ -220,6 +224,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--d
 | `system` | `system` | 系统面板槽位时间与 tick |
 | `settings-audio` | `settings-audio` | 主/音效/音乐三条音量滑条 |
 | `slots` | `slots` | 三档存档保存/读取/删除 |
+| `mods` | `mods` | 已加载/跳过/失败/隔离与 Mod 面板 |
 | `stress` | `stress` + `--stress` | 30×30 压测世界与调试 HUD |
 
 `tools/check_demo_coverage.py` 会断言上表与 `Main.Demo.cs` 的 `case` 一一对应；
