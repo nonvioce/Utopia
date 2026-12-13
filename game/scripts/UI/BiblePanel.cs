@@ -28,6 +28,10 @@ public partial class BiblePanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    /// <summary>点「详情」只转发图鉴句柄；详情内容由 Hud 从 Content/World 读取。</summary>
+    [Signal]
+    public delegate void DetailRequestedEventHandler(int bibleHandle);
+
     private sealed class Row
     {
         public int Handle;
@@ -37,6 +41,7 @@ public partial class BiblePanel : PanelContainer
         public Label NameLabel = null!;
         public Label KindLabel = null!;
         public Label CountLabel = null!;
+        public Button DetailButton = null!;
         public TextureRect Icon = null!;
     }
 
@@ -51,6 +56,20 @@ public partial class BiblePanel : PanelContainer
     public bool IsOpen => _shown;
 
     public int RowCount => _rows.Count;
+
+    /// <summary>smoke 用：未发现条目的「详情」按钮必须是禁用态。</summary>
+    public bool DetailButtonDisabled(int handle)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Handle == handle)
+            {
+                return _rows[i].DetailButton.Disabled;
+            }
+        }
+
+        return true;
+    }
 
     public override void _Ready()
     {
@@ -96,6 +115,7 @@ public partial class BiblePanel : PanelContainer
                 row.NameLabel.Text = "？？？";
                 row.KindLabel.Text = "未发现";
                 row.CountLabel.Text = string.Empty;
+                row.DetailButton.Disabled = true;
                 ApplyRowColor(row, MutedColor);
                 row.Icon.Modulate = new Color(1f, 1f, 1f, 0f);
                 continue;
@@ -106,6 +126,7 @@ public partial class BiblePanel : PanelContainer
             row.NameLabel.Text = row.Name;
             row.KindLabel.Text = KindName(row.Kind);
             row.CountLabel.Text = "×" + entry.Count;
+            row.DetailButton.Disabled = false;
             ApplyRowColor(row, TextColor);
             row.Icon.Modulate = Colors.White;
         }
@@ -237,6 +258,17 @@ public partial class BiblePanel : PanelContainer
         count.AddThemeFontSizeOverride("font_size", 20);
         outer.AddChild(count);
 
+        // 未发现条目默认禁用；Refresh 会按发现状态逐个解锁。
+        var detail = new Button
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(72, 26),
+            Disabled = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(detail);
+        detail.Pressed += () => EmitSignal(SignalName.DetailRequested, handle);
+        outer.AddChild(detail);
+
         var row = new Row
         {
             Handle = handle,
@@ -246,6 +278,7 @@ public partial class BiblePanel : PanelContainer
             NameLabel = name,
             KindLabel = kind,
             CountLabel = count,
+            DetailButton = detail,
             Icon = icon,
         };
         _rows.Add(row);

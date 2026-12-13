@@ -184,6 +184,7 @@ public partial class Hud : Control
         _requestPanel = GetNode<RequestPanel>("SafeMargin/VBox/InfoSlot/RequestPanel");
         _skillShopPanel = GetNode<SkillShopPanel>("SafeMargin/VBox/InfoSlot/SkillShopPanel");
         _biblePanel = GetNode<BiblePanel>("SafeMargin/VBox/InfoSlot/BiblePanel");
+        ReadyBibles();
         ReadyLog();
         ReadyOrder();
         ReadyAudio();
@@ -271,8 +272,6 @@ public partial class Hud : Control
         _skillShopPanel.BuyRequested += skillId => EmitSignal(SignalName.BuySkillRequested, skillId);
         _skillShopPanel.RefreshRequested += () => EmitSignal(SignalName.RefreshSkillShopRequested);
         _skillShopPanel.CloseRequested += CloseSkillShop;
-        _biblePanel.Visible = false;
-        _biblePanel.CloseRequested += CloseBible;
         _logPanel.Visible = false;
         _logPanel.CloseRequested += CloseLog;
         _warehouse.Visible = false;
@@ -560,7 +559,7 @@ public partial class Hud : Control
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
-        _biblePanel.ClosePanel();
+        CloseBible();
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
         _growthPanel.ClosePanel();
@@ -581,7 +580,7 @@ public partial class Hud : Control
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
-        _biblePanel.ClosePanel();
+        CloseBible();
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
         _growthPanel.ClosePanel();
@@ -602,7 +601,7 @@ public partial class Hud : Control
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
-        _biblePanel.ClosePanel();
+        CloseBible();
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
         _growthPanel.ClosePanel();

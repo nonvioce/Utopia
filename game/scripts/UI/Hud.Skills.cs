@@ -108,7 +108,7 @@ public partial class Hud
         _infoPanel.Clear();
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
-        _biblePanel.ClosePanel();
+        CloseBible();
         CloseLog();
         SetMode(BottomMode.Action);
         _skillShopPanel.OpenPanel();

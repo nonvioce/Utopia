@@ -1,20 +1,60 @@
+using Funfun.Game.Sim;
+using Funfun.Sim;
+using Funfun.Sim.Content;
+using Funfun.Sim.Ecs;
+using Funfun.Sim.State;
 using Godot;
 
 namespace Funfun.Game.UI;
 
-/// <summary>Hud 的图鉴部分：面板引用、开合与底部面板互斥。</summary>
+/// <summary>Hud 的图鉴部分：面板引用、开合、底部面板互斥与只读条目详情浮层。</summary>
 public partial class Hud
 {
     private BiblePanel _biblePanel = null!;
     private Button _bibleButton = null!;
+    private Control _bibleDetailOverlay = null!;
+    private BibleDetailPanel _bibleDetailPanel = null!;
+    private ColorRect _bibleDetailBackdrop = null!;
 
-    public bool BibleOpen => _biblePanel.Visible;
+    public bool BibleOpen => _biblePanel.IsOpen;
 
     public int BibleRowCount => _biblePanel.RowCount;
+
+    public bool BibleDetailOpen => _bibleDetailOverlay.Visible;
+
+    public string BibleDetailTitle => _bibleDetailPanel.TitleText;
+
+    public string BibleDetailKind => _bibleDetailPanel.KindText;
+
+    public string BibleDetailCount => _bibleDetailPanel.CountText;
+
+    public int BibleDetailRowCount => _bibleDetailPanel.BodyRowCount;
+
+    public string BibleDetailRowText(int index) => _bibleDetailPanel.BodyTextAt(index);
+
+    /// <summary>smoke 用：未发现条目的详情按钮禁用态。</summary>
+    public bool BibleDetailButtonDisabled(int handle) => _biblePanel.DetailButtonDisabled(handle);
+
+    /// <summary>_Ready 期间取图鉴与详情浮层节点并接线；只此一处初始化。</summary>
+    private void ReadyBibles()
+    {
+        _biblePanel.Visible = false;
+        _biblePanel.CloseRequested += CloseBible;
+        _biblePanel.DetailRequested += OpenBibleDetail;
+        _bibleDetailOverlay = GetNode<Control>("BibleDetailOverlay");
+        _bibleDetailBackdrop = GetNode<ColorRect>("BibleDetailOverlay/BibleDetailBackdrop");
+        _bibleDetailPanel = GetNode<BibleDetailPanel>("BibleDetailOverlay/BibleDetailPanel");
+        _bibleDetailOverlay.Visible = false;
+        _bibleDetailPanel.Hide();
+        _bibleDetailPanel.ApplyStyles();
+        _bibleDetailPanel.CloseRequested += CloseBibleDetail;
+        _bibleDetailBackdrop.GuiInput += OnBibleDetailBackdropInput;
+    }
 
     /// <summary>打开图鉴；与信息/仓库/商店/委托/技能面板互斥。</summary>
     public void OpenBible()
     {
+        CloseBibleDetail();
         _infoPanel.Clear();
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();
@@ -25,9 +65,80 @@ public partial class Hud
         _biblePanel.OpenPanel();
     }
 
-    public void CloseBible() => _biblePanel.ClosePanel();
+    public void CloseBible()
+    {
+        CloseBibleDetail();
+        _biblePanel.ClosePanel();
+    }
 
     public void RefreshBible() => _biblePanel.Refresh();
+
+    /// <summary>
+    /// 打开已发现条目的详情：只读 Content.Bibles / Content.Crops / World 的 BibleEntry，
+    /// 未发现或找不到内容时直接返回，不弹空浮层。
+    /// </summary>
+    public void OpenBibleDetail(int handle)
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        ISimulation simulation = _host.Simulation;
+        IContent content = simulation.Content;
+        if (!content.Bibles.Contains(handle)
+            || !simulation.World.TryFind<BibleEntry>(handle, out EntityId entity)
+            || !simulation.World.Get<BibleEntry>(entity).Discovered)
+        {
+            return;
+        }
+
+        BibleDef definition = content.Bibles[handle];
+        CropDef? crop = null;
+        if (definition.Kind == "crop"
+            && content.Crops.TryGet(definition.Target, out CropDef? found, out _))
+        {
+            crop = found;
+        }
+
+        _bibleDetailPanel.Show(
+            definition,
+            crop,
+            simulation.World.Get<BibleEntry>(entity).Count,
+            simulation.Calendar.TicksPerDay,
+            simulation.Calendar.TicksPerHour);
+        _bibleDetailOverlay.Visible = true;
+    }
+
+    /// <summary>关闭条目详情浮层与遮罩；图鉴面板保持原样。</summary>
+    public void CloseBibleDetail()
+    {
+        _bibleDetailPanel.Hide();
+        _bibleDetailOverlay.Visible = false;
+    }
+
+    /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
+    public void PressBibleDetailClose() => _bibleDetailPanel.PressClose();
+
+    /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
+    public void PressBibleDetailBackdrop() =>
+        OnBibleDetailBackdropInput(new InputEventMouseButton
+        {
+            Pressed = true,
+            ButtonIndex = MouseButton.Left,
+        });
+
+    /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
+    private void OnBibleDetailBackdropInput(InputEvent @event)
+    {
+        if ((@event is InputEventMouseButton mouse
+                && mouse.Pressed
+                && mouse.ButtonIndex == MouseButton.Left)
+            || (@event is InputEventScreenTouch touch && touch.Pressed))
+        {
+            CloseBibleDetail();
+        }
+    }
 
     private void OnBibleMenuPressed()
     {

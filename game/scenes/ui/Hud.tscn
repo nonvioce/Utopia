@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scripts/UI/ContestPanel.cs" id="20_contest"]
 [ext_resource type="Script" path="res://scripts/UI/StoryPanel.cs" id="21_story"]
 [ext_resource type="Script" path="res://scripts/UI/WeatherPanel.cs" id="22_weather"]
+[ext_resource type="Script" path="res://scripts/UI/BibleDetailPanel.cs" id="23_bible_detail"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_detail"]
 bg_color = Color(0.16, 0.12, 0.1, 0.98)
@@ -1342,6 +1343,86 @@ theme_override_constants/separation = 8
 layout_mode = 2
 text = ""
 autowrap_mode = 2
+
+[node name="BibleDetailOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 21
+
+[node name="BibleDetailBackdrop" type="ColorRect" parent="BibleDetailOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="BibleDetailPanel" type="PanelContainer" parent="BibleDetailOverlay"]
+visible = false
+custom_minimum_size = Vector2(760, 420)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -210.0
+offset_right = 380.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_detail")
+script = ExtResource("23_bible_detail")
+
+[node name="BibleDetailVBox" type="VBoxContainer" parent="BibleDetailOverlay/BibleDetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BibleDetailHeader" type="HBoxContainer" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BibleDetailTitle" type="Label" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox/BibleDetailHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "图鉴条目"
+vertical_alignment = 1
+clip_text = true
+
+[node name="BibleDetailKind" type="Label" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox/BibleDetailHeader"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "作物"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="BibleDetailCloseButton" type="Button" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox/BibleDetailHeader"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+
+[node name="BibleDetailScroll" type="ScrollContainer" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BibleDetailBody" type="VBoxContainer" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox/BibleDetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="BibleDetailCount" type="Label" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox"]
+layout_mode = 2
+text = "累计发现：0 次"
 
 [node name="StoryOverlay" type="Control" parent="."]
 visible = false

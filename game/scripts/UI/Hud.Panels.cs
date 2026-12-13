@@ -24,7 +24,7 @@ public partial class Hud : Control
         CloseItems();
         _infoPanel.Clear();
         _skillShopPanel.ClosePanel();
-        _biblePanel.ClosePanel();
+        CloseBible();
         CloseWorkers();
         CloseGathering();
         CloseVehicles();
@@ -160,6 +160,13 @@ public partial class Hud : Control
             return;
         }
 
+        // 条目详情盖在图鉴面板之上：Esc 先关浮层，图鉴保持打开。
+        if (BibleDetailOpen && key.Keycode == Key.Escape)
+        {
+            CloseBibleDetail();
+            return;
+        }
+
         if (_biblePanel.Visible && key.Keycode == Key.Escape)
         {
             CloseBible();
@@ -264,7 +271,7 @@ public partial class Hud : Control
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。
         _requestPanel.ClosePanel();
         _skillShopPanel.ClosePanel();
-        _biblePanel.ClosePanel();
+        CloseBible();
         _logPanel.ClosePanel();
         CloseGathering();
         CloseVehicles();
