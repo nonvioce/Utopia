@@ -184,14 +184,14 @@ public partial class StoryPanel : Control
             Text = definition.Title + " · " + status,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        title.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.62f));
+        title.AddThemeColorOverride("font_color", UiStyles.Ink);
         title.AddThemeFontSizeOverride("font_size", 26);
         var bodyLabel = new Label
         {
             Text = body,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        bodyLabel.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        bodyLabel.AddThemeColorOverride("font_color", UiStyles.Ink);
         bodyLabel.AddThemeFontSizeOverride("font_size", 21);
         var choiceBox = new VBoxContainer();
         choiceBox.AddThemeConstantOverride("separation", 6);
@@ -286,9 +286,9 @@ public partial class StoryPanel : Control
     {
         GetNode<PanelContainer>("StoryPanel")
             .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(40, 30, 40, 30));
-        _title.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.62f));
-        _title.AddThemeFontSizeOverride("font_size", 30);
-        _status.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        _title.AddThemeColorOverride("font_color", UiStyles.Ink);
+        _title.AddThemeFontSizeOverride("font_size", 32);
+        _status.AddThemeColorOverride("font_color", UiStyles.Ink);
         _status.AddThemeFontSizeOverride("font_size", 22);
         UiStyles.ApplyButtonStyle(_closeButton);
         _closeButton.AddThemeFontSizeOverride("font_size", 22);

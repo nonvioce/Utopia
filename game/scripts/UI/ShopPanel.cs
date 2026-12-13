@@ -65,7 +65,7 @@ public partial class ShopPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题、金币与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         _title.AddThemeColorOverride("font_color", text);
         _title.AddThemeFontSizeOverride("font_size", 30);
         _goldLabel.AddThemeColorOverride("font_color", text);
@@ -164,7 +164,7 @@ public partial class ShopPanel : PanelContainer
             ClipText = true,
         };
         info.AddThemeFontSizeOverride("font_size", 26);
-        info.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        info.AddThemeColorOverride("font_color", UiStyles.Ink);
         row.AddChild(info);
 
         var count = new Label
@@ -175,7 +175,7 @@ public partial class ShopPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
         };
         count.AddThemeFontSizeOverride("font_size", 24);
-        count.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        count.AddThemeColorOverride("font_color", UiStyles.Ink);
         row.AddChild(count);
 
         var buy = new Button

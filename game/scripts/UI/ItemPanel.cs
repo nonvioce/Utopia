@@ -94,8 +94,8 @@ public partial class ItemPanel : VBoxContainer
     /// <summary>HUD 主题统一入口：标题、金币、行文字与买/用按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
-        Color muted = new(0.78f, 0.74f, 0.66f);
+        Color text = UiStyles.Ink;
+        Color muted = UiStyles.Muted;
         _title.AddThemeColorOverride("font_color", text);
         _title.AddThemeFontSizeOverride("font_size", 24);
         _goldLabel.AddThemeColorOverride("font_color", text);
@@ -108,7 +108,7 @@ public partial class ItemPanel : VBoxContainer
             Row row = _rows[i];
             row.Name.AddThemeColorOverride("font_color", text);
             row.Name.AddThemeFontSizeOverride("font_size", 20);
-            row.Effect.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+            row.Effect.AddThemeColorOverride("font_color", UiStyles.Gold);
             row.Effect.AddThemeFontSizeOverride("font_size", 16);
             row.Description.AddThemeColorOverride("font_color", muted);
             row.Description.AddThemeFontSizeOverride("font_size", 16);

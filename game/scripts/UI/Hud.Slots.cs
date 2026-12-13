@@ -186,7 +186,7 @@ public partial class Hud
         _autoInfo.AddThemeColorOverride("font_color", text);
         _autoInfo.AddThemeFontSizeOverride("font_size", 24);
         _resumeTitle.AddThemeColorOverride("font_color", text);
-        _resumeTitle.AddThemeFontSizeOverride("font_size", 36);
+        _resumeTitle.AddThemeFontSizeOverride("font_size", 48);
         _resumeInfo.AddThemeColorOverride("font_color", text);
         _resumeInfo.AddThemeFontSizeOverride("font_size", 26);
     }

@@ -137,7 +137,7 @@ public partial class InfoPanel : PanelContainer
     /// <summary>HUD 主题统一入口：字体、颜色、按钮与进度条样式。</summary>
     public void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         foreach (Label label in new[] { _title, _state, _value })
         {
             label.AddThemeColorOverride("font_color", text);

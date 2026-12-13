@@ -26,7 +26,7 @@ public partial class EventLogPanel : PanelContainer
     private const float SlideSeconds = 0.15f;
 
     // 复用 HUD 正文金与仓库/图鉴面板的灰色，不引入新配色。
-    private static readonly Color TextColor = new(0.97f, 0.91f, 0.79f);
+    private static readonly Color TextColor = UiStyles.Ink;
     private static readonly Color MutedColor = new(0.45f, 0.40f, 0.36f);
 
     /// <summary>

@@ -141,7 +141,7 @@ public partial class Hud
         label.AddThemeFontSizeOverride("font_size", 22);
         if (muted)
         {
-            label.AddThemeColorOverride("font_color", new Color(0.72f, 0.66f, 0.58f));
+            label.AddThemeColorOverride("font_color", UiStyles.Muted);
         }
 
         _modsRows.AddChild(label);

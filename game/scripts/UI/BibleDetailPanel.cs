@@ -17,8 +17,8 @@ public partial class BibleDetailPanel : PanelContainer
     private const float FadeSeconds = 0.12f;
 
     // 复用 HUD 正文金与说明灰，不引入新配色。
-    private static readonly Color TextColor = new(0.97f, 0.91f, 0.79f);
-    private static readonly Color MutedColor = new(0.85f, 0.82f, 0.74f);
+    private static readonly Color TextColor = UiStyles.Ink;
+    private static readonly Color MutedColor = UiStyles.Muted;
 
     [Signal]
     public delegate void CloseRequestedEventHandler();

@@ -357,14 +357,14 @@ public partial class BuildPanel : VBoxContainer
 
     public void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
-        Color muted = new(0.78f, 0.74f, 0.66f);
+        Color text = UiStyles.Ink;
+        Color muted = UiStyles.Muted;
         _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 24);
+        _title.AddThemeFontSizeOverride("font_size", 28);
         _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 22);
-        _modeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
-        _modeLabel.AddThemeFontSizeOverride("font_size", 18);
+        _goldLabel.AddThemeFontSizeOverride("font_size", 24);
+        _modeLabel.AddThemeColorOverride("font_color", UiStyles.Gold);
+        _modeLabel.AddThemeFontSizeOverride("font_size", 20);
 
         foreach (Button category in new[]
         {
@@ -372,19 +372,19 @@ public partial class BuildPanel : VBoxContainer
         })
         {
             UiStyles.ApplyCompactButtonStyle(category);
-            category.AddThemeFontSizeOverride("font_size", 18);
-            category.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
+            category.AddThemeFontSizeOverride("font_size", 22);
+            category.AddThemeColorOverride("font_color", UiStyles.Ink);
         }
 
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
             row.Name.AddThemeColorOverride("font_color", text);
-            row.Name.AddThemeFontSizeOverride("font_size", 20);
+            row.Name.AddThemeFontSizeOverride("font_size", 24);
             row.Size.AddThemeColorOverride("font_color", muted);
-            row.Size.AddThemeFontSizeOverride("font_size", 18);
+            row.Size.AddThemeFontSizeOverride("font_size", 20);
             row.Price.AddThemeColorOverride("font_color", muted);
-            row.Price.AddThemeFontSizeOverride("font_size", 18);
+            row.Price.AddThemeFontSizeOverride("font_size", 20);
             UiStyles.ApplyCompactButtonStyle(row.Place);
         }
 
@@ -392,24 +392,24 @@ public partial class BuildPanel : VBoxContainer
         UiStyles.ApplyCompactButtonStyle(_cancelButton);
         UiStyles.ApplyDangerButtonStyle(_removeRoadButton);
         UiStyles.ApplyDangerButtonStyle(_demolishButton);
-        _dangerHint.AddThemeColorOverride("font_color", new Color(0.95f, 0.58f, 0.48f));
-        _dangerHint.AddThemeFontSizeOverride("font_size", 16);
+        _dangerHint.AddThemeColorOverride("font_color", UiStyles.Danger);
+        _dangerHint.AddThemeFontSizeOverride("font_size", 20);
         _empty.AddThemeColorOverride("font_color", muted);
-        _empty.AddThemeFontSizeOverride("font_size", 18);
+        _empty.AddThemeFontSizeOverride("font_size", 22);
 
         _landTitle.AddThemeColorOverride("font_color", text);
-        _landTitle.AddThemeFontSizeOverride("font_size", 20);
+        _landTitle.AddThemeFontSizeOverride("font_size", 24);
         for (int i = 0; i < _landRows.Count; i++)
         {
             LandRow row = _landRows[i];
             row.Name.AddThemeColorOverride("font_color", text);
-            row.Name.AddThemeFontSizeOverride("font_size", 18);
+            row.Name.AddThemeFontSizeOverride("font_size", 22);
             row.Price.AddThemeColorOverride("font_color", muted);
-            row.Price.AddThemeFontSizeOverride("font_size", 16);
+            row.Price.AddThemeFontSizeOverride("font_size", 20);
             row.Status.AddThemeColorOverride("font_color", muted);
-            row.Status.AddThemeFontSizeOverride("font_size", 16);
+            row.Status.AddThemeFontSizeOverride("font_size", 20);
             row.Obstacle.AddThemeColorOverride("font_color", muted);
-            row.Obstacle.AddThemeFontSizeOverride("font_size", 16);
+            row.Obstacle.AddThemeFontSizeOverride("font_size", 20);
             UiStyles.ApplyCompactButtonStyle(row.Buy);
             UiStyles.ApplyCompactButtonStyle(row.Clear);
         }

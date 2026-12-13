@@ -434,14 +434,14 @@ public partial class GrowthPanel : PanelContainer
 
     private void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         _title.AddThemeColorOverride("font_color", text);
         _title.AddThemeFontSizeOverride("font_size", 28);
         _goldLabel.AddThemeColorOverride("font_color", text);
         _goldLabel.AddThemeFontSizeOverride("font_size", 24);
-        _licenseTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _licenseTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
         _licenseTitle.AddThemeFontSizeOverride("font_size", 22);
-        _researchTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _researchTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
         _researchTitle.AddThemeFontSizeOverride("font_size", 22);
         UiStyles.ApplyButtonStyle(_closeButton);
         _closeButton.AddThemeFontSizeOverride("font_size", 24);

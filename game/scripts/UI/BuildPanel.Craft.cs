@@ -257,8 +257,8 @@ public partial class BuildPanel
             return;
         }
 
-        Color text = new(0.97f, 0.91f, 0.79f);
-        Color muted = new(0.78f, 0.74f, 0.66f);
+        Color text = UiStyles.Ink;
+        Color muted = UiStyles.Muted;
         GetNode<Label>("BuildScroll/BuildContent/BuildingTitle")
             .AddThemeColorOverride("font_color", text);
         GetNode<Label>("BuildScroll/BuildContent/BuildingTitle")
@@ -281,7 +281,7 @@ public partial class BuildPanel
             row.Name.AddThemeFontSizeOverride("font_size", 18);
             row.Flow.AddThemeColorOverride("font_color", muted);
             row.Flow.AddThemeFontSizeOverride("font_size", 17);
-            row.Extra.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+            row.Extra.AddThemeColorOverride("font_color", UiStyles.Gold);
             row.Extra.AddThemeFontSizeOverride("font_size", 16);
             UiStyles.ApplyCompactButtonStyle(row.Action);
         }

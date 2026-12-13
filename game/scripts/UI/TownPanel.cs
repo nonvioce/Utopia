@@ -371,14 +371,14 @@ public partial class TownPanel : PanelContainer
 
     private void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         _title.AddThemeColorOverride("font_color", text);
         _title.AddThemeFontSizeOverride("font_size", 28);
         _goldLabel.AddThemeColorOverride("font_color", text);
         _goldLabel.AddThemeFontSizeOverride("font_size", 24);
-        _placeTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _placeTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
         _placeTitle.AddThemeFontSizeOverride("font_size", 22);
-        _investmentTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _investmentTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
         _investmentTitle.AddThemeFontSizeOverride("font_size", 22);
         UiStyles.ApplyButtonStyle(_closeButton);
         _closeButton.AddThemeFontSizeOverride("font_size", 24);

@@ -56,11 +56,11 @@ public partial class WarehousePanel : VBoxContainer
     public void ApplyStyles()
     {
         _title.AddThemeFontSizeOverride("font_size", 24);
-        _title.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        _title.AddThemeColorOverride("font_color", UiStyles.Ink);
         // 估值 + 作物 + 单价挤在一行：裁切，避免撑高底栏或盖住数量控件。
         _title.ClipText = true;
         _quantityValue.AddThemeFontSizeOverride("font_size", 24);
-        _quantityValue.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        _quantityValue.AddThemeColorOverride("font_color", UiStyles.Ink);
         _qtyOne.AddThemeFontSizeOverride("font_size", 22);
         _qtyTen.AddThemeFontSizeOverride("font_size", 22);
         _qtyAll.AddThemeFontSizeOverride("font_size", 22);
@@ -253,7 +253,7 @@ public partial class WarehousePanel : VBoxContainer
         };
         UiStyles.ApplyButtonStyle(button);
         // 选中态用更亮的米黄，避免和普通按下态混淆。
-        button.AddThemeStyleboxOverride("pressed", UiStyles.MakeButtonBox(new Color(1f, 0.92f, 0.70f)));
+        button.AddThemeStyleboxOverride("pressed", UiStyles.MakeButtonBox(UiStyles.PanelLight));
 
         string cropId = definition.Id;
         button.Pressed += () => SelectCrop(cropId);
@@ -270,7 +270,7 @@ public partial class WarehousePanel : VBoxContainer
         var icon = new TextureRect
         {
             Texture = ResourceCatalog.Instance.CropIcon(definition),
-            CustomMinimumSize = new Vector2(36, 36),
+            CustomMinimumSize = new Vector2(48, 48),
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             SizeFlagsVertical = SizeFlags.ExpandFill,
@@ -285,8 +285,8 @@ public partial class WarehousePanel : VBoxContainer
             AutowrapMode = TextServer.AutowrapMode.Off,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        name.AddThemeFontSizeOverride("font_size", 20);
-        name.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
+        name.AddThemeFontSizeOverride("font_size", 24);
+        name.AddThemeColorOverride("font_color", UiStyles.Ink);
         content.AddChild(name);
 
         var count = new Label
@@ -295,7 +295,7 @@ public partial class WarehousePanel : VBoxContainer
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        count.AddThemeFontSizeOverride("font_size", 22);
+        count.AddThemeFontSizeOverride("font_size", 24);
         // 格子是米黄按钮底色，数量用深色才不糊；0 库存压灰但仍可读。
         count.AddThemeColorOverride("font_color", units > 0
             ? new Color(0.36f, 0.18f, 0.02f)

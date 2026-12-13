@@ -83,13 +83,13 @@ public partial class SkillShopPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题、金币、刷新与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 28);
+        _title.AddThemeFontSizeOverride("font_size", 32);
         _refreshInfo.AddThemeColorOverride("font_color", text);
-        _refreshInfo.AddThemeFontSizeOverride("font_size", 19);
+        _refreshInfo.AddThemeFontSizeOverride("font_size", 22);
         _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 24);
+        _goldLabel.AddThemeFontSizeOverride("font_size", 28);
         UiStyles.ApplyButtonStyle(_refreshButton);
         _refreshButton.AddThemeFontSizeOverride("font_size", 22);
         UiStyles.ApplyButtonStyle(_closeButton);
@@ -146,7 +146,7 @@ public partial class SkillShopPanel : PanelContainer
             row.Detail.Disabled = false;
             row.Name.Text = definition.Name;
             row.Rarity.Text = RarityName(definition.Rarity);
-            row.Rarity.AddThemeColorOverride("font_color", UiStyles.RarityColor(definition.Rarity));
+            UiStyles.ApplyRarityLabel(row.Rarity, definition.Rarity);
             row.Description.Text = definition.Description;
             row.Price.Text = rules.ShopPriceAt(row.Slot) + " 金";
 
@@ -243,8 +243,8 @@ public partial class SkillShopPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
         };
-        name.AddThemeFontSizeOverride("font_size", 23);
-        name.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        name.AddThemeFontSizeOverride("font_size", 28);
+        name.AddThemeColorOverride("font_color", UiStyles.Ink);
         titleLine.AddChild(name);
 
         var rarity = new Label
@@ -254,8 +254,8 @@ public partial class SkillShopPanel : PanelContainer
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        rarity.AddThemeFontSizeOverride("font_size", 19);
-        rarity.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        rarity.AddThemeFontSizeOverride("font_size", 22);
+        rarity.AddThemeColorOverride("font_color", UiStyles.Ink);
         titleLine.AddChild(rarity);
 
         var price = new Label
@@ -265,8 +265,8 @@ public partial class SkillShopPanel : PanelContainer
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        price.AddThemeFontSizeOverride("font_size", 22);
-        price.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        price.AddThemeFontSizeOverride("font_size", 24);
+        price.AddThemeColorOverride("font_color", UiStyles.Ink);
         titleLine.AddChild(price);
         info.AddChild(titleLine);
 
@@ -276,8 +276,8 @@ public partial class SkillShopPanel : PanelContainer
             ClipText = true,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        description.AddThemeFontSizeOverride("font_size", 18);
-        description.AddThemeColorOverride("font_color", new Color(0.85f, 0.82f, 0.74f));
+        description.AddThemeFontSizeOverride("font_size", 22);
+        description.AddThemeColorOverride("font_color", UiStyles.Muted);
         info.AddChild(description);
         outer.AddChild(info);
 
@@ -287,7 +287,7 @@ public partial class SkillShopPanel : PanelContainer
             CustomMinimumSize = new Vector2(96, 60),
         };
         UiStyles.ApplyButtonStyle(detail);
-        detail.AddThemeFontSizeOverride("font_size", 22);
+        detail.AddThemeFontSizeOverride("font_size", 24);
 
         var buy = new Button
         {

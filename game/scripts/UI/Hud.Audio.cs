@@ -57,7 +57,7 @@ public partial class Hud
             GetNode<Label>(AudioGridPath + "/MusicLabel"),
         })
         {
-            label.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+            label.AddThemeColorOverride("font_color", UiStyles.Ink);
         }
 
         foreach (Label label in new[] { _masterValue, _sfxValue, _musicValue })

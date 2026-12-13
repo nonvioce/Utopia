@@ -222,7 +222,7 @@ public partial class GatherPanel : PanelContainer
 
     private void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         _title.AddThemeColorOverride("font_color", text);
         _title.AddThemeFontSizeOverride("font_size", 28);
         _goldLabel.AddThemeColorOverride("font_color", text);

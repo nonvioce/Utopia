@@ -133,7 +133,7 @@ public partial class RequestPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题、金币与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = new(0.97f, 0.91f, 0.79f);
+        Color text = UiStyles.Ink;
         _title.AddThemeColorOverride("font_color", text);
         _title.AddThemeFontSizeOverride("font_size", 30);
         _goldLabel.AddThemeColorOverride("font_color", text);
@@ -332,7 +332,7 @@ public partial class RequestPanel : PanelContainer
             ClipText = true,
         };
         info.AddThemeFontSizeOverride("font_size", 25);
-        info.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        info.AddThemeColorOverride("font_color", UiStyles.Ink);
         row.AddChild(info);
 
         var status = new Label
@@ -344,7 +344,7 @@ public partial class RequestPanel : PanelContainer
             ClipText = true,
         };
         status.AddThemeFontSizeOverride("font_size", 23);
-        status.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+        status.AddThemeColorOverride("font_color", UiStyles.Ink);
         row.AddChild(status);
 
         var action = new Button
@@ -384,7 +384,7 @@ public partial class RequestPanel : PanelContainer
                 ClipText = true,
             };
             progress.AddThemeFontSizeOverride("font_size", 22);
-            progress.AddThemeColorOverride("font_color", new Color(0.97f, 0.91f, 0.79f));
+            progress.AddThemeColorOverride("font_color", UiStyles.Ink);
             cropLine.AddChild(progress);
 
             var handIn = new Button

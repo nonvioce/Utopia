@@ -18,8 +18,8 @@ namespace Funfun.Game.UI;
 /// </summary>
 public partial class WeatherPanel : Control
 {
-    private static readonly Color TextColor = new(0.97f, 0.91f, 0.79f);
-    private static readonly Color MutedColor = new(0.78f, 0.74f, 0.66f);
+    private static readonly Color TextColor = UiStyles.Ink;
+    private static readonly Color MutedColor = UiStyles.Muted;
 
     private Label _thisWeek = null!;
     private Label _nextWeek = null!;
@@ -77,7 +77,7 @@ public partial class WeatherPanel : Control
         _nextWeek.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _season.AddThemeColorOverride("font_color", TextColor);
         _season.AddThemeFontSizeOverride("font_size", 24);
-        _cropsTitle.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
+        _cropsTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
         _cropsTitle.AddThemeFontSizeOverride("font_size", 26);
         _hint.AddThemeColorOverride("font_color", MutedColor);
         _hint.AddThemeFontSizeOverride("font_size", 18);
