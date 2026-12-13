@@ -109,6 +109,7 @@ public partial class Hud
         float viewportWidth = GetViewport().GetVisibleRect().Size.X;
         float maxX = Mathf.Max(TagMargin, viewportWidth - size.X - TagMargin);
         x = Mathf.Clamp(x, TagMargin, maxX);
-        _plotTag.Position = new Vector2(x, y);
+        // 屏幕空间落点取整：相机 cover zoom 不是整数时，投影结果会带小数。
+        _plotTag.Position = new Vector2(Mathf.Round(x), Mathf.Round(y));
     }
 }

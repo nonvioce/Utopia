@@ -9,9 +9,10 @@ composes the *actual* 3x kit slices, FusionPixel font and theme metrics into
 1080x1920 previews for visual self-check. Real screenshots are produced by the
 GitHub Actions xvfb job.
 
-Batch 44-48: preview follows the new information hierarchy — 8px chip gaps,
-Harvest/Feed chip buttons, 9-slice order card, and a collapsed bottom bar that
-only expands its action row after a plot/building/animal is selected.
+Batch 44-52: preview follows the information hierarchy — 8px chip gaps,
+Harvest/Feed chip buttons, 9-slice order card, a collapsed bottom bar that only
+expands its action row after selection, and the 2px solid hard shadow used by
+the runtime UI (wood_dark 40%, no blur).
 """
 from __future__ import annotations
 
@@ -37,6 +38,11 @@ MUTED = (116, 63, 57, 255)
 # Theme CardPanel modulate_color = Color(1, 1, 1, 0.95).
 CARD_ALPHA = 242
 
+# Runtime HardShadow: wood_dark #743F39 at 40% alpha, offset (2, 2), radius 6.
+HARD_SHADOW = (116, 63, 57, 102)
+HARD_SHADOW_OFFSET = 2
+HARD_SHADOW_RADIUS = 6
+
 ASSETS = ""
 FONT_PATH = ""
 FONT = None
@@ -48,6 +54,17 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 
 def load(name: str) -> Image.Image:
     return Image.open(os.path.join(ASSETS, "ui", "kit", name)).convert("RGBA")
+
+
+def hard_shadow(dst: Image.Image, rect) -> None:
+    """右下 2px 纯色硬阴影，不 blur；与运行时 HardShadow 同参数。"""
+    x0, y0, x1, y1 = [int(v) for v in rect]
+    layer = Image.new("RGBA", dst.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).rounded_rectangle(
+        [x0 + HARD_SHADOW_OFFSET, y0 + HARD_SHADOW_OFFSET,
+         x1 + HARD_SHADOW_OFFSET, y1 + HARD_SHADOW_OFFSET],
+        radius=HARD_SHADOW_RADIUS, fill=HARD_SHADOW)
+    dst.alpha_composite(layer)
 
 
 def nine(dst: Image.Image, src: Image.Image, rect, margins, alpha: int = 255) -> None:
@@ -101,6 +118,7 @@ def icon(dst, name, x, y, size=48):
 
 def button(dst, rect, label, color="cream", size=32, icon_name=None):
     name = "btn_gold" if color == "gold" else "btn_red" if color == "red" else "btn_cream"
+    hard_shadow(dst, rect)
     nine(dst, load(name + ".png"), rect, (18, 18, 18, 18))
     x0, y0, x1, y1 = rect
     fg = TEXT_LIGHT if color == "red" else INK
@@ -126,6 +144,7 @@ def chip_text(dst, rect, label, size=24):
 
 
 def card(dst, rect, margins=(24, 24, 24, 33)):
+    hard_shadow(dst, rect)
     nine(dst, load("panel_wood.png"), rect, margins, CARD_ALPHA)
 
 
@@ -166,6 +185,7 @@ def top_bar(dst, order: bool = False):
               ("icon_log", "日志"), ("icon_chat", "事件")]
     x = 540
     for icon_name, label in labels:
+        hard_shadow(dst, (x, 56, x + 96, 152))
         nine(dst, load("panel_wood.png"), (x, 56, x + 96, 152), (24, 24, 24, 33))
         icon(dst, icon_name, x + 24, 64, 48)
         text(dst, (x + 48, 136), label, 22, INK, "mm")
@@ -183,6 +203,7 @@ def top_bar(dst, order: bool = False):
 
     if order:
         ord_rect = (64, 292, 1032, 396)
+        hard_shadow(dst, ord_rect)
         nine(dst, load("panel_wood.png"), ord_rect, (24, 24, 24, 33), CARD_ALPHA)
         inner_stroke(dst, ord_rect)
         icon(dst, "icon_seed", 82, 320, 48)
@@ -251,6 +272,7 @@ def render_warehouse():
         col, row = i % 4, i // 4
         x = 64 + col * 244
         y = 1660 + row * 84
+        hard_shadow(im, (x, y, x + 230, y + 78))
         nine(im, load("btn_cream.png"), (x, y, x + 230, y + 78), (18, 18, 18, 18))
         text(im, (x + 20, y + 38), name, 28, INK)
         text(im, (x + 210, y + 38), "×12", 28, INK, "rm")
