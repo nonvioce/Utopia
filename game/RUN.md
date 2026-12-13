@@ -217,6 +217,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--d
 | `skill-detail` | `skill-detail` | 技能详情浮层与逐条效果 |
 | `bibles` | `bibles` | 图鉴 1/7 与「？？？」 |
 | `bible-discovered` | `bible-discovered` | 第二次收获 2/7 与新图鉴飘字 |
+| `bible-detail` | `bible-detail` | 已发现条目的详情浮层与作物数值 |
 | `log` | `log` | 收获/卖货两条日志 |
 | `log-filter` | `log-filter` | 5 个分类 tab 与市场筛选 |
 | `log-unread` | `log-unread` | 顶栏「日志」未读红点 |

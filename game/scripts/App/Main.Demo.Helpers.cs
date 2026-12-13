@@ -330,6 +330,21 @@ public partial class Main
         return false;
     }
 
+    /// <summary>返回第一个已发现图鉴的句柄；没有已发现条目时返回 -1。</summary>
+    private static int FindDiscoveredBibleHandle(ISimulation sim)
+    {
+        for (int handle = 0; handle < sim.Content.Bibles.Count; handle++)
+        {
+            if (sim.World.TryFind<BibleEntry>(handle, out EntityId entity)
+                && sim.World.Get<BibleEntry>(entity).Discovered)
+            {
+                return handle;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>
     /// 中文字形 + 竖屏布局自检。任何一项失败都以非 0 退出码结束，让 CI 直接红。
     /// 只检查本项目 HUD/提示实际用到的字符，不做泛化的字体覆盖报告。

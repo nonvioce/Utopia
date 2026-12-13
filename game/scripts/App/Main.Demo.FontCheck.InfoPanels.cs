@@ -185,8 +185,109 @@ public partial class Main
             && bibleRect.Size.Y > 0f
             && bibleRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.BibleRowCount == sim.Content.Bibles.Count;
+
+        // 行内「详情」按钮：必须在行矩形与面板矩形内，不能被 324 高的面板挤出去。
+        Control bibleRows = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/BibleScroll/BibleRows");
+        bool bibleDetailButtonsInside = true;
+        int bibleDetailButtonsSeen = 0;
+        foreach (Node rowNode in bibleRows.GetChildren())
+        {
+            if (rowNode is not HBoxContainer row || row.GetChildCount() == 0)
+            {
+                continue;
+            }
+
+            Control detailButton = (Control)row.GetChild(row.GetChildCount() - 1);
+            Rect2 rowRect = row.GetGlobalRect();
+            Rect2 buttonRect = detailButton.GetGlobalRect();
+            bibleDetailButtonsSeen++;
+            bibleDetailButtonsInside &= buttonRect.Size.X > 0f
+                && buttonRect.Size.Y > 0f
+                && buttonRect.Position.X >= rowRect.Position.X - 0.5f
+                && buttonRect.Position.Y >= rowRect.Position.Y - 0.5f
+                && buttonRect.End.X <= rowRect.End.X + 0.5f
+                && buttonRect.End.Y <= rowRect.End.Y + 0.5f
+                && buttonRect.End.X <= bibleRect.End.X + 0.5f;
+        }
+
+        bibleDetailButtonsInside &= bibleDetailButtonsSeen == sim.Content.Bibles.Count;
+
+        // 条目详情浮层：必须完整落在竖屏内；标题与正文最长文案不得截断。
+        bool bibleDetailFits = false;
+        bool bibleDetailTitleFits = false;
+        bool bibleDetailBodyFits = false;
+        int fontDetailHandle = -1;
+        for (int i = 0; i < sim.Content.Bibles.Count; i++)
+        {
+            BibleDef bibleDefinition = sim.Content.Bibles[i];
+            if (bibleDefinition.Kind != "crop"
+                || !sim.Content.Crops.TryGet(bibleDefinition.Target, out CropDef? probeCrop, out _)
+                || probeCrop is null)
+            {
+                continue;
+            }
+
+            if (sim.World.TryFind<BibleEntry>(i, out EntityId detailEntity)
+                && sim.World.Get<BibleEntry>(detailEntity).Discovered)
+            {
+                fontDetailHandle = i;
+                break;
+            }
+
+            sim.Execute(new DiscoverBibleEntry(bibleDefinition.Id));
+            fontDetailHandle = i;
+            break;
+        }
+
+        if (fontDetailHandle >= 0)
+        {
+            _hud.OpenBibleDetail(fontDetailHandle);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Control fontDetailPanel = _hud.GetNode<Control>("BibleDetailOverlay/BibleDetailPanel");
+            Label fontDetailTitle = _hud.GetNode<Label>(
+                "BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox/BibleDetailHeader/BibleDetailTitle");
+            Control fontDetailBody = _hud.GetNode<Control>(
+                "BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox/BibleDetailScroll/BibleDetailBody");
+            Rect2 fontDetailRect = fontDetailPanel.GetGlobalRect();
+            bibleDetailFits = _hud.BibleDetailOpen
+                && fontDetailPanel.Visible
+                && fontDetailRect.Size.X > 0f
+                && fontDetailRect.Size.Y > 0f
+                && fontDetailRect.Position.X >= -0.5f
+                && fontDetailRect.Position.Y >= -0.5f
+                && fontDetailRect.End.X <= viewport.X + 0.5f
+                && fontDetailRect.End.Y <= viewport.Y + 0.5f
+                && _hud.BibleDetailRowCount >= 1;
+            bibleDetailTitleFits = fontDetailTitle.Visible
+                && fontDetailTitle.Size.X > 0f
+                && fontDetailTitle.GetMinimumSize().X <= fontDetailTitle.Size.X + 0.5f;
+            bibleDetailBodyFits = fontDetailBody.GetChildCount() > 0;
+            foreach (Node lineNode in fontDetailBody.GetChildren())
+            {
+                if (lineNode is not Label line)
+                {
+                    bibleDetailBodyFits = false;
+                    continue;
+                }
+
+                bibleDetailBodyFits &= line.Visible
+                    && line.Size.X > 0f
+                    && line.Size.Y > 0f
+                    && !line.ClipText
+                    && line.AutowrapMode != TextServer.AutowrapMode.Off
+                    && line.GetMinimumSize().X <= line.Size.X + 0.5f;
+            }
+
+            _hud.CloseBibleDetail();
+        }
+
         _hud.CloseBible();
-        if (!biblesFit)
+        if (!biblesFit
+            || !bibleDetailButtonsInside
+            || !bibleDetailFits
+            || !bibleDetailTitleFits
+            || !bibleDetailBodyFits)
         {
             ok = false;
         }
@@ -465,6 +566,11 @@ public partial class Main
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
             + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
+            + " bible_detail_buttons_inside=" + bibleDetailButtonsInside
+            + " bible_detail_buttons=" + bibleDetailButtonsSeen + "/" + sim.Content.Bibles.Count
+            + " bible_detail_fits=" + bibleDetailFits
+            + " bible_detail_title_fits=" + bibleDetailTitleFits
+            + " bible_detail_body_fits=" + bibleDetailBodyFits
             + " log_fits=" + logFits
             + " log_rect=" + logRect.Position.X.ToString("0.0") + "," + logRect.Position.Y.ToString("0.0")
             + " " + logRect.Size.X.ToString("0.0") + "x" + logRect.Size.Y.ToString("0.0")

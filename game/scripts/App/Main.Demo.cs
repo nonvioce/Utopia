@@ -24,7 +24,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|log|log-filter|log-unread|nightrain|system|settings-audio|slots|mods</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|system|settings-audio|slots|mods</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// </list>
     /// 参数顺序无关；截图模式只在 Debug 构建下可用（依赖 dev 假模拟器）。
@@ -654,6 +654,50 @@ public partial class Main
                 _shotFramesLeft = 30;
                 return;
 
+            case "bible-detail":
+                // 收一株成熟作物登记图鉴，再打开该条详情：标题/类别/作物行与累计次数同帧可见。
+                AdvanceToDaytime(sim);
+                int bibleDetailHandle = -1;
+                if (TryFindCropPlot(sim, matureOnly: true, out int bibleDetailPlot, out _))
+                {
+                    string bibleDetailCropId = string.Empty;
+                    if (sim.World.TryGet(new EntityId(bibleDetailPlot), out Crop bibleDetailCrop)
+                        && sim.Content.Crops.Contains(bibleDetailCrop.CropHandle))
+                    {
+                        bibleDetailCropId = sim.Content.Crops[bibleDetailCrop.CropHandle].Id;
+                    }
+
+                    _simHost.TryHarvest(bibleDetailPlot);
+                    sim.Content.Bibles.TryGet(bibleDetailCropId, out _, out bibleDetailHandle);
+                }
+
+                if (bibleDetailHandle < 0)
+                {
+                    bibleDetailHandle = FindDiscoveredBibleHandle(sim);
+                }
+
+                if (bibleDetailHandle < 0)
+                {
+                    // 极端兜底：没有成熟地块时用契约命令登记第一条作物图鉴，保证浮层有内容。
+                    for (int i = 0; i < sim.Content.Bibles.Count; i++)
+                    {
+                        if (sim.Content.Bibles[i].Kind == "crop")
+                        {
+                            sim.Execute(new DiscoverBibleEntry(sim.Content.Bibles[i].Id));
+                            bibleDetailHandle = i;
+                            break;
+                        }
+                    }
+                }
+
+                _hud.OpenBible();
+                if (bibleDetailHandle >= 0)
+                {
+                    _hud.OpenBibleDetail(bibleDetailHandle);
+                }
+
+                return;
+
             case "log":
                 // 收获一株成熟作物并卖 1 单位，再打开日志：面板同帧可见
                 // 「收获作物 N 单位 / 卖货收入 M 金」两条与顶栏「日志」按钮。
@@ -765,7 +809,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / log / log-filter / log-unread / nightrain / system / settings-audio / slots / mods / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / plot-plan / gather / vehicle / license / research / place / invest / tours / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / system / settings-audio / slots / mods / stress）");
                 return;
         }
     }
