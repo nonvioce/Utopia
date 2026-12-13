@@ -19,8 +19,16 @@ public sealed class DevSimulationFactory : ISimulationFactory
 
     public ContentLoadResult LoadContent(ContentLoadOptions options)
     {
-        _content = new DevContent(_stress);
-        return new ContentLoadResult(_content, Array.Empty<ContentIssue>(), Array.Empty<string>());
+        if (options is null)
+        {
+            throw new ArgumentNullException(nameof(options));
+        }
+
+        // dev 扫描器只覆盖 docs/06 §5.10 的最小子集：非法清单与 id 冲突整包隔离。
+        (IReadOnlyList<ModInfo> mods, IReadOnlyList<string> modLog) =
+            DevModScanner.Scan(options.ModsRoot);
+        _content = new DevContent(_stress, mods);
+        return new ContentLoadResult(_content, Array.Empty<ContentIssue>(), modLog);
     }
 
     public ISimulation CreateNew(IContent content, NewGameOptions options)

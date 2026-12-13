@@ -57,10 +57,17 @@ public sealed class DevContent : IContent
     {
     }
 
-    /// <param name="stress">true = 30×30 压测内容：64 地块、20 建筑、20 动物、10 工人。</param>
     public DevContent(bool stress)
+        : this(stress, Array.Empty<ModInfo>())
+    {
+    }
+
+    /// <param name="stress">true = 30×30 压测内容：64 地块、20 建筑、20 动物、10 工人。</param>
+    /// <param name="mods">dev 扫描器从 modsRoot 读到的 mod；无 mod 时为空。</param>
+    public DevContent(bool stress, IReadOnlyList<ModInfo> mods)
     {
         IsStress = stress;
+        Mods = mods;
         Crops = new DevContentTable<CropDef>(BuildCrops(), c => c.Id);
         Skills = new DevContentTable<SkillDef>(BuildSkills(), s => s.Id);
         Weathers = new DevContentTable<WeatherDef>(BuildWeathers(), w => w.Id);
@@ -235,7 +242,7 @@ public sealed class DevContent : IContent
         return false;
     }
 
-    public IReadOnlyList<ModInfo> Mods => Array.Empty<ModInfo>();
+    public IReadOnlyList<ModInfo> Mods { get; }
 
     public IReadOnlyList<ModComponentSchema> ModComponents => Array.Empty<ModComponentSchema>();
 
