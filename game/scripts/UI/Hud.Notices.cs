@@ -38,10 +38,7 @@ public partial class Hud
             MouseFilter = MouseFilterEnum.Ignore,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        label.AddThemeFontSizeOverride("font_size", 40);
-        label.AddThemeColorOverride("font_color", delta > 0
-            ? new Color(0.55f, 1f, 0.55f)
-            : new Color(1f, 0.45f, 0.4f));
+        label.ThemeTypeVariation = delta > 0 ? "FloatGain" : "FloatLoss";
         AddChild(label);
 
         // 金币栏正下方飘落，水平方向与金币对齐，不会盖住右侧日期。

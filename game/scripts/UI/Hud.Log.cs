@@ -50,8 +50,7 @@ public partial class Hud
     /// <summary>未读红点文字：白字压红底（红底来自 Hud.tscn 的 StyleBoxFlat）。</summary>
     private void ApplyLogBadgeStyle()
     {
-        _logBadgeLabel.AddThemeFontSizeOverride("font_size", 22);
-        _logBadgeLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f));
+        _logBadgeLabel.ThemeTypeVariation = "BadgeLabel";
     }
 
     /// <summary>打开日志；与信息/仓库/商店/委托/技能/图鉴面板互斥。打开即视为已读。</summary>

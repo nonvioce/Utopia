@@ -48,31 +48,16 @@ public partial class Hud
         _sfxSlider.ValueChanged += value => OnAudioSliderChanged(AudioService.SfxBus, value);
         _musicSlider.ValueChanged += value => OnAudioSliderChanged(AudioService.MusicBus, value);
 
-        _audioTitle.AddThemeFontSizeOverride("font_size", 30);
+        UiStyles.ApplyLabel(_audioTitle, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Gold);
         foreach (Label label in new[]
         {
-            _audioTitle, _masterValue, _sfxValue, _musicValue,
+            _masterValue, _sfxValue, _musicValue,
             GetNode<Label>(AudioGridPath + "/MasterLabel"),
             GetNode<Label>(AudioGridPath + "/SfxLabel"),
             GetNode<Label>(AudioGridPath + "/MusicLabel"),
         })
         {
-            label.AddThemeColorOverride("font_color", UiStyles.Ink);
-        }
-
-        foreach (Label label in new[] { _masterValue, _sfxValue, _musicValue })
-        {
-            label.AddThemeFontSizeOverride("font_size", 24);
-        }
-
-        foreach (Label label in new[]
-        {
-            GetNode<Label>(AudioGridPath + "/MasterLabel"),
-            GetNode<Label>(AudioGridPath + "/SfxLabel"),
-            GetNode<Label>(AudioGridPath + "/MusicLabel"),
-        })
-        {
-            label.AddThemeFontSizeOverride("font_size", 26);
+            UiStyles.ApplyLabel(label, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         }
     }
 

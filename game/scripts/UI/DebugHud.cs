@@ -22,9 +22,7 @@ public partial class DebugHud : Label
         ZIndex = 200;
         Visible = false;
         SetProcess(false);
-        AddThemeFontSizeOverride("font_size", 22);
-        AddThemeColorOverride("font_color", Colors.White);
-        AddThemeColorOverride("font_outline_color", Colors.Black);
+        ThemeTypeVariation = "DebugLabel";
         AddThemeConstantOverride("outline_size", 6);
     }
 

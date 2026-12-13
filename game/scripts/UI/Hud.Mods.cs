@@ -138,12 +138,7 @@ public partial class Hud
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        label.AddThemeFontSizeOverride("font_size", 22);
-        if (muted)
-        {
-            label.AddThemeColorOverride("font_color", UiStyles.Muted);
-        }
-
+        UiStyles.ApplyLabel(label, UiStyles.LabelTier.Dense, muted ? UiStyles.LabelRole.Muted : UiStyles.LabelRole.Ink);
         _modsRows.AddChild(label);
     }
 

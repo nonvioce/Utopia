@@ -166,28 +166,21 @@ public partial class Hud
     public void PressResumeNewGame() => EmitSignal(SignalName.ResumeNewGameRequested);
 
     /// <summary>槽位区字号固定 24：两行元数据必须在 60px 行高内、不挤爆 660 宽面板。</summary>
-    private void ApplySlotTheme(Color text)
+    private void ApplySlotTheme()
     {
         foreach (Label label in _slotInfos)
         {
-            label.AddThemeColorOverride("font_color", text);
-            label.AddThemeFontSizeOverride("font_size", 24);
+            UiStyles.ApplyLabel(label, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         }
 
-        foreach (string titlePath in new[]
-        {
-            "SystemOverlay/SystemPanel/SystemVBox/SaveTitle",
-            "SystemOverlay/SystemPanel/SystemVBox/AudioTitle",
-        })
-        {
-            GetNode<Label>(titlePath).AddThemeColorOverride("font_color", text);
-        }
+        // 音频分组标题由 ReadyAudio 切 Gold（SectionTitle 语义），这里不要覆盖成 Ink。
+        UiStyles.ApplyLabel(
+            GetNode<Label>("SystemOverlay/SystemPanel/SystemVBox/SaveTitle"),
+            UiStyles.LabelTier.Caption,
+            UiStyles.LabelRole.Ink);
 
-        _autoInfo.AddThemeColorOverride("font_color", text);
-        _autoInfo.AddThemeFontSizeOverride("font_size", 24);
-        _resumeTitle.AddThemeColorOverride("font_color", text);
-        _resumeTitle.AddThemeFontSizeOverride("font_size", 48);
-        _resumeInfo.AddThemeColorOverride("font_color", text);
-        _resumeInfo.AddThemeFontSizeOverride("font_size", 26);
+        UiStyles.ApplyLabel(_autoInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_resumeTitle, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_resumeInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
     }
 }

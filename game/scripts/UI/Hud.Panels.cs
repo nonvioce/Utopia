@@ -502,18 +502,14 @@ public partial class Hud : Control
         // Logo 行固定高度 + 垂直居中：像素字体上下留白不同，不固定会在贴顶时切字。
         title.CustomMinimumSize = new Vector2(0f, 72f);
         title.VerticalAlignment = VerticalAlignment.Center;
-        title.ThemeTypeVariation = "RibbonTitle";
-        title.AddThemeFontSizeOverride("font_size", 48);
-        title.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyHeaderLabel(title);
 
         // 正文颜色由主题统一给 ink；这里只处理少量需要强调的 HUD 数值字号。
-        _systemTitle.AddThemeFontSizeOverride("font_size", 48);
-        _systemInfo.AddThemeFontSizeOverride("font_size", 24);
-        _orderLabel.AddThemeFontSizeOverride("font_size", 24);
-        _orderButton.AddThemeFontSizeOverride("font_size", 24);
-        ApplySlotTheme(UiStyles.Ink);
-
-        _noticeLabel.AddThemeFontSizeOverride("font_size", 32);
+        UiStyles.ApplyLabel(_systemTitle, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_systemInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_orderLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyDenseButtonStyle(_orderButton);
+        ApplySlotTheme();
 
         // 种子按钮的动态图标来自 16px 内容图集：整数 3x 展开到 48，保持像素锐利。
         _currentSeedButton.ExpandIcon = true;
