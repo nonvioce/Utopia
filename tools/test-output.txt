@@ -105,4 +105,8 @@ audio: buses=True(0/1/2) streams=True file=True saved=0.35/0.45/0.25 reload=True
 commands: water=True freeBuild=True roadAny=True feed=True upgrade=True license=True grantSkill=True discoverTours=True speed=True delayed=True appendLog=True allOk=True
 slots: rows=3 filled=3/3 info=True load=True delete=True ui=True auto=True clock=True prompt=True allOk=True
 slotDetail: s1=3963/1012017 s2=3983/1013017 s3=4003/1014017
+mods: content=2 ids=smoke_good,smoke_types contentOk=True modLog=1 isolatedLogged=True
+modFeatures: mods=2 features=3 loaded=1 skipped=1 failed=1 scripts=1 countersOk=True
+modScript: ready=True configOk=True statusesOk=True
+modPanel: open=True rows=6 summaryOk=True closed=True panelOk=True allOk=True
 result=PASS

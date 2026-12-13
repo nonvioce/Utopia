@@ -4517,6 +4517,9 @@ public partial class Main
             RestoreSaveSlotBackup(saveBackup);
         }
 
+        // —— mod features（第 40 批，逻辑在 Main.Smoke.Mods.cs）——
+        bool modAllOk = RunModSmokeSafe(out string modReport);
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4612,7 +4615,8 @@ public partial class Main
             && contestsAllOk
             && storiesAllOk
             && audioAllOk
-            && slotAllOk;
+            && slotAllOk
+            && modAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5024,6 +5028,7 @@ public partial class Main
             + " allOk=" + audioAllOk + "\n"
             + "commands: " + commandCoverageDetail + "\n"
             + slotReport
+            + modReport
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 
         GD.Print(report);
