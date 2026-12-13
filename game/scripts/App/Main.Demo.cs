@@ -141,13 +141,13 @@ public partial class Main
                 return;
 
             case "build":
-                // 建造面板：8 栋建筑按 id 序，名称/价格/占地与铺路/拆路/拆除入口同帧可见。
+                // 建造面板：4 个分类、8 栋建筑、危险操作区与配方同帧可见。
                 AdvanceToDaytime(sim);
                 _hud.OpenBuilds();
                 return;
 
             case "build-place":
-                // 建造放置：进面板后选第一栋有可放格的建筑，地图上出现绿色可放格高亮。
+                // 建造放置：点建筑进入放置，相机对准虚影，同帧可见绿/红格、占地轮廓与半收起面板。
                 AdvanceToDaytime(sim);
                 _hud.OpenBuilds();
                 EnterBuildPlacementDemo();

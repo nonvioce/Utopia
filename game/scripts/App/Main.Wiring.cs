@@ -134,6 +134,7 @@ public partial class Main
         _picker.BindPickSource(_world.PickCell);
         _picker.CellPicked += OnCellPicked;
         _picker.EntityPicked += OnEntityPicked;
+        _picker.CellHovered += (x, y) => _world.SetPlacementHover(x, y);
         _picker.DragDelta += delta => _cameraRig.Pan(delta);
         _picker.ZoomAt += (position, factor) => _cameraRig.ZoomAt(position, factor);
         _picker.RightClicked += OnWorldRightClicked;

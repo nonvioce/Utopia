@@ -33,19 +33,36 @@ public partial class Main
     }
 
     /// <summary>
-    /// 截图用：按固定优先级挑一栋能放下的建筑进入放置模式。
-    /// 只调 Hud 的按钮入口，不直接摸世界节点，也不执行任何建造命令。
+    /// 截图用：按固定优先级挑一栋能放下的建筑进入放置模式，并把半透明虚影停在
+    /// 地图中心附近的可落子格。只调 Hud 的按钮入口与 WorldRoot 的预览入口，
+    /// 不直接摸世界节点，也不执行任何建造命令。
     /// </summary>
     private void EnterBuildPlacementDemo()
     {
         string[] candidates = { "shop", "granary", "coop", "house_a", "house_b", "workshop", "warehouse", "barn" };
+        ISimulation sim = _simHost.Simulation;
         for (int i = 0; i < candidates.Length; i++)
         {
             _hud.PressBuildBuilding(candidates[i]);
-            if (_world.PlacementActive && _world.PlacementHighlightCount > 0)
+            if (!_world.PlacementActive || _world.PlacementHighlightCount <= 0)
             {
-                return;
+                continue;
             }
+
+            int centerX = sim.Content.Map.Width / 2;
+            int centerY = sim.Content.Map.Height / 2;
+            if (_world.TryGetPlacementHighlightNear(centerX, centerY, out Vector2I cell)
+                && sim.Content.Buildings.TryGet(candidates[i], out BuildingDef? definition, out _)
+                && definition is not null)
+            {
+                _world.SetPlacementHover(cell.X, cell.Y);
+                var footprintCenter = new Vector2(
+                    (cell.X + definition.WidthCells * 0.5f) * WorldRoot.CellSize,
+                    (cell.Y + definition.HeightCells * 0.5f) * WorldRoot.CellSize);
+                _cameraRig.FocusOn(footprintCenter, 2.4f);
+            }
+
+            return;
         }
 
         GD.PushWarning("[Funfun] build-place 演示没有找到可放建筑");

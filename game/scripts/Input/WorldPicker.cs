@@ -13,6 +13,10 @@ public partial class WorldPicker : Node
     [Signal]
     public delegate void EntityPickedEventHandler(int entityId, int kind);
 
+    /// <summary>鼠标移动到的世界格；建造放置只拿它更新预览，不触发命令。</summary>
+    [Signal]
+    public delegate void CellHoveredEventHandler(int x, int y);
+
     [Signal]
     public delegate void DragDeltaEventHandler(Vector2 delta);
 
@@ -94,6 +98,11 @@ public partial class WorldPicker : Node
                     EmitSignal(SignalName.DragDelta, motion.Relative);
                 }
 
+                break;
+
+            case InputEventMouseMotion motion:
+                // 没有按键拖拽时只报告悬停格；相机拖动过程中不发，避免预览乱跳。
+                EmitHover(motion.Position);
                 break;
 
             case InputEventScreenTouch touch:
@@ -267,6 +276,20 @@ public partial class WorldPicker : Node
 
         Vector2 world = _camera.GetCanvasTransform().AffineInverse() * screenPosition;
         PickCell(Mathf.FloorToInt(world.X / _cellSize), Mathf.FloorToInt(world.Y / _cellSize));
+    }
+
+    private void EmitHover(Vector2 screenPosition)
+    {
+        if (_camera is null)
+        {
+            return;
+        }
+
+        Vector2 world = _camera.GetCanvasTransform().AffineInverse() * screenPosition;
+        EmitSignal(
+            SignalName.CellHovered,
+            Mathf.FloorToInt(world.X / _cellSize),
+            Mathf.FloorToInt(world.Y / _cellSize));
     }
 
     private float PinchDistance()

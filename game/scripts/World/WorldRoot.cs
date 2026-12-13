@@ -103,6 +103,12 @@ public partial class WorldRoot : Node2D
 
     public int PlacementHighlightCount => _placement?.HighlightCount ?? 0;
 
+    public int PlacementInvalidCount => _placement?.InvalidCount ?? 0;
+
+    public bool PlacementHoverActive => _placement?.HoverActive ?? false;
+
+    public bool PlacementHoverValid => _placement?.HoverValid ?? false;
+
     /// <summary>actor 根下的实际节点数；读档重建后必须与首次绑定时一致，不能翻倍。</summary>
     public int ActorNodeCount => _actors?.GetChildCount() ?? 0;
 
@@ -550,6 +556,15 @@ public partial class WorldRoot : Node2D
     public void CancelPlacement() => _placement.Cancel();
 
     public void RefreshPlacement() => _placement.Refresh();
+
+    /// <summary>鼠标悬停到某格：只更新放置高亮的预览，不执行命令。</summary>
+    public void SetPlacementHover(int x, int y) => _placement.SetHoverCell(x, y);
+
+    public void ClearPlacementHover() => _placement.ClearHover();
+
+    /// <summary>演示/自测用：取离目标格最近的可落子格。</summary>
+    public bool TryGetPlacementHighlightNear(int x, int y, out Vector2I cell) =>
+        _placement.TryGetHighlightNear(x, y, out cell);
 
     /// <summary>动物实体增减（商店购买等）后立即补齐节点，不等 20 tick 对账。</summary>
     public void RefreshAnimals() => _animals.Refresh();
