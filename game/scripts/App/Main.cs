@@ -24,6 +24,7 @@ public partial class Main : Node
     private const string ShotArgumentPrefix = "--shot=";
     private const string DemoArgumentPrefix = "--demo=";
     private const string FontCheckArgument = "--fontcheck";
+    private const string UiAuditArgument = "--uiaudit";
 
     private SimHost _simHost = null!;
     private SaveService _saveService = null!;
@@ -41,6 +42,7 @@ public partial class Main : Node
     private int _shotFramesLeft = -1;
     private string _demoMode = string.Empty;
     private bool _fontCheckRequested;
+    private bool _uiAuditRequested;
     private bool _stressMode;
     private DebugHud _debugHud = null!;
     private long _lastAudioGold = long.MinValue;
@@ -94,7 +96,6 @@ public partial class Main : Node
             _audioService.SfxVolume,
             _audioService.MusicVolume);
         _audioService.AttachUi(_hud);
-        UiFeedback.Attach(_hud);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         _picker.Bind(_camera, WorldRoot.CellSize);
 
@@ -117,11 +118,11 @@ public partial class Main : Node
             return;
         }
 
-        // 只有正常启动才自动存档/弹续档；截图、字体自检与压测必须保持固定画面。
-        _autoSaveEnabled = _shotPath.Length == 0 && !_fontCheckRequested && !_stressMode;
+        // 只有正常启动才自动存档/弹续档；截图、字体自检、像素审计与压测必须保持固定画面。
+        _autoSaveEnabled = _shotPath.Length == 0 && !_fontCheckRequested && !_uiAuditRequested && !_stressMode;
 
-        // 截图 / 字体自检都必须喂固定画面，关掉真实时钟。
-        _simHost.Realtime = _shotPath.Length == 0 && !_fontCheckRequested;
+        // 截图 / 字体自检 / 像素审计都必须喂固定画面，关掉真实时钟。
+        _simHost.Realtime = _shotPath.Length == 0 && !_fontCheckRequested && !_uiAuditRequested;
 
         // 等一帧让 Container 算完布局，再按 HUD 真实高度适配相机。
         RunAfterLayout(sim);
@@ -147,6 +148,13 @@ public partial class Main : Node
         if (_fontCheckRequested)
         {
             RunFontCheckAndQuit(sim);
+            return;
+        }
+
+        if (_uiAuditRequested)
+        {
+            RunUiAuditAndQuit(sim);
+            return;
         }
 
         // 正常启动：自动档存在时先停时钟并弹续档提示；截图/自检/压测不弹。

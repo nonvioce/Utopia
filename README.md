@@ -11,7 +11,8 @@
   （`GrantGold / GrantItem / GrantSkill / DiscoverBibleEntry / ScheduleDelayedEvent /
   AppendEventLog`），由 `--smoke` 覆盖。
 - headless 自测：`--smoke`（普通 600 tick + 52 命令覆盖）、`--smoke --stress`
-  （30×30、64 作物、对象池与查询上限）、`--fontcheck`（中文字形 + 竖屏布局）。
+  （30×30、64 作物、对象池与查询上限）、`--fontcheck`（中文字形 + 竖屏布局）、
+  `--uiaudit`（整数缩放/尺寸、最近邻纹理、1px 非模糊样式、88 触控热区）。
 - mod features：启动读取 `Content.Mods`，只加载 `Type=gdscript` 的包内 `.gd`；
   单功能失败隔离并记日志，非法清单由模拟层整包隔离；无 mod 时零脚本、零行为变化。
 - 截图：47 个 `--demo` + 默认首屏 = 48 张，由 CI 的 `screenshots` job 产出并做
@@ -32,11 +33,13 @@ python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Debug
 # headless 冒烟 / 字形与竖屏 / 压测
 python3 -I tools/godot.py --headless --path game -- --smoke
 python3 -I tools/godot.py --headless --path game -- --fontcheck
+python3 -I tools/godot.py --headless --path game -- --uiaudit
 python3 -I tools/godot.py --headless --path game -- --smoke --stress
 
-# 覆盖率门禁
+# 覆盖率 / 像素导入门禁
 python3 -I tools/check_command_coverage.py
 python3 -I tools/check_demo_coverage.py
+python3 -I tools/check_pixel_imports.py
 ```
 
 桌面运行、截图、Debug/Release 差异与 Android 导出细节见 [`game/RUN.md`](game/RUN.md)。
@@ -79,7 +82,7 @@ python3 -I tools/check_demo_coverage.py
 `.github/workflows/ci.yml` 三个 job：
 
 1. `build`：Debug + Release(`-warnaserror`) + `--import` + `--smoke` +
-   `--smoke --stress` + `--fontcheck` + 覆盖率检查。
+   `--smoke --stress` + `--fontcheck` + `--uiaudit` + 像素导入/覆盖率检查。
 2. `screenshots`：xvfb + llvmpipe 逐张截图，48 张 md5 去重。
 3. `android`：Debug 演示 APK，断言包名、竖屏、DLL 与中文字体。
 

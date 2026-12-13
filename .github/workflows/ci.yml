@@ -73,6 +73,14 @@ jobs:
       - name: Font and layout check (headless)
         run: godot --headless --path game -- --fontcheck
 
+      # 像素级 UI 门禁：整数缩放/尺寸、最近邻纹理、1px 非模糊样式与 88 触控热区。
+      - name: UI pixel audit (headless)
+        run: godot --headless --path game -- --uiaudit
+
+      # UI 贴图导入必须关 mipmap、关压缩，项目默认 filter 必须是 Nearest。
+      - name: Assert pixel-perfect texture imports
+        run: python3 -I tools/check_pixel_imports.py
+
       # 演示入口与截图清单必须一一对应：新增 --demo 忘记加截图会在这里红。
       - name: Assert every --demo has a screenshot capture
         run: python3 -I tools/check_demo_coverage.py

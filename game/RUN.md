@@ -141,7 +141,25 @@ python3 -I tools/godot.py --headless --path game -- --fontcheck
    并走一遍「点建筑 → 可放格高亮 > 0 → 退出」。
 6. 成功打印 `fontcheck ... result=PASS`；CI 的 `screenshots` job 会先跑这一步。
 
-### 4.2 压测与对象池（headless）
+### 4.2 像素级 UI 自检（headless）
+
+```bash
+python3 -I tools/godot.py --headless --path game -- --uiaudit
+```
+
+`--uiaudit` 会遍历默认 HUD 与 21 个功能面板，检查：
+
+1. 所有 Control 的 `scale` 为整数；可见节点 `position/size/global_position` 为整数。
+2. 所有 CanvasItem 的纹理 filter 解析为 Nearest（显式设置或项目默认）。
+3. 主题 `StyleBox` 的 content/texture margin、border、corner radius 为整数；
+   `StyleBoxFlat.ShadowSize` 必须为 0（禁止模糊阴影），有圆角/描边时关闭抗锯齿。
+4. 所有 `BaseButton` 的 `_HasPoint` 命中区 ≥88×88（覆盖 `TouchTarget` 扩展区）。
+5. 成功打印 `uiaudit ... result=PASS`；任一失败以非 0 退出。
+
+配套的 `tools/check_pixel_imports.py` 检查 `game/assets/ui/**` 的 `.import`：
+`mipmaps/generate=false`、`compress/mode=0`，以及项目默认纹理 filter=0。
+
+### 4.3 压测与对象池（headless）
 
 ```bash
 # 30×30 地图、64 作物、20 建筑、20 动物、10 工人；逐 tick 跑 600 次
