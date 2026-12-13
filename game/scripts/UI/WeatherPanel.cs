@@ -69,23 +69,16 @@ public partial class WeatherPanel : Control
     /// <summary>HUD 主题统一入口：字号/颜色/换行与关闭按钮样式。</summary>
     public void ApplyStyles()
     {
-        _thisWeek.AddThemeColorOverride("font_color", TextColor);
-        _thisWeek.AddThemeFontSizeOverride("font_size", 26);
+        UiStyles.ApplyLabel(_thisWeek, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         _thisWeek.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _nextWeek.AddThemeColorOverride("font_color", TextColor);
-        _nextWeek.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_nextWeek, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         _nextWeek.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _season.AddThemeColorOverride("font_color", TextColor);
-        _season.AddThemeFontSizeOverride("font_size", 24);
-        _cropsTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
-        _cropsTitle.AddThemeFontSizeOverride("font_size", 26);
-        _hint.AddThemeColorOverride("font_color", MutedColor);
-        _hint.AddThemeFontSizeOverride("font_size", 18);
-        Control title = GetNode<Control>("WeatherPanel/WeatherVBox/HeaderRow/WeatherTitle");
-        title.AddThemeColorOverride("font_color", TextColor);
-        title.AddThemeFontSizeOverride("font_size", 32);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_season, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_cropsTitle, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Gold);
+        UiStyles.ApplyLabel(_hint, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        Label title = GetNode<Label>("WeatherPanel/WeatherVBox/HeaderRow/WeatherTitle");
+        UiStyles.ApplyHeaderLabel(title);
+        UiStyles.ApplyCloseButton(_closeButton);
     }
 
     public void Bind(SimHost host)
@@ -196,8 +189,7 @@ public partial class WeatherPanel : Control
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            row.AddThemeFontSizeOverride("font_size", 22);
-            row.AddThemeColorOverride("font_color", TextColor);
+            UiStyles.ApplyLabel(row, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
             _cropList.AddChild(row);
             count++;
         }
@@ -209,8 +201,7 @@ public partial class WeatherPanel : Control
                 Text = "当前季节没有可种作物",
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            empty.AddThemeFontSizeOverride("font_size", 22);
-            empty.AddThemeColorOverride("font_color", MutedColor);
+            UiStyles.ApplyLabel(empty, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             _cropList.AddChild(empty);
         }
 

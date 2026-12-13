@@ -357,14 +357,9 @@ public partial class BuildPanel : VBoxContainer
 
     public void ApplyStyles()
     {
-        Color text = UiStyles.Ink;
-        Color muted = UiStyles.Muted;
-        _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 28);
-        _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 24);
-        _modeLabel.AddThemeColorOverride("font_color", UiStyles.Gold);
-        _modeLabel.AddThemeFontSizeOverride("font_size", 20);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_modeLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
 
         foreach (Button category in new[]
         {
@@ -372,19 +367,14 @@ public partial class BuildPanel : VBoxContainer
         })
         {
             UiStyles.ApplyCompactButtonStyle(category);
-            category.AddThemeFontSizeOverride("font_size", 22);
-            category.AddThemeColorOverride("font_color", UiStyles.Ink);
         }
 
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
-            row.Name.AddThemeColorOverride("font_color", text);
-            row.Name.AddThemeFontSizeOverride("font_size", 24);
-            row.Size.AddThemeColorOverride("font_color", muted);
-            row.Size.AddThemeFontSizeOverride("font_size", 20);
-            row.Price.AddThemeColorOverride("font_color", muted);
-            row.Price.AddThemeFontSizeOverride("font_size", 20);
+            UiStyles.ApplyLabel(row.Name, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyLabel(row.Size, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+            UiStyles.ApplyLabel(row.Price, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyCompactButtonStyle(row.Place);
         }
 
@@ -392,24 +382,17 @@ public partial class BuildPanel : VBoxContainer
         UiStyles.ApplyCompactButtonStyle(_cancelButton);
         UiStyles.ApplyDangerButtonStyle(_removeRoadButton);
         UiStyles.ApplyDangerButtonStyle(_demolishButton);
-        _dangerHint.AddThemeColorOverride("font_color", UiStyles.Danger);
-        _dangerHint.AddThemeFontSizeOverride("font_size", 20);
-        _empty.AddThemeColorOverride("font_color", muted);
-        _empty.AddThemeFontSizeOverride("font_size", 22);
+        UiStyles.ApplyLabel(_dangerHint, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Danger);
+        UiStyles.ApplyLabel(_empty, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
 
-        _landTitle.AddThemeColorOverride("font_color", text);
-        _landTitle.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_landTitle, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         for (int i = 0; i < _landRows.Count; i++)
         {
             LandRow row = _landRows[i];
-            row.Name.AddThemeColorOverride("font_color", text);
-            row.Name.AddThemeFontSizeOverride("font_size", 22);
-            row.Price.AddThemeColorOverride("font_color", muted);
-            row.Price.AddThemeFontSizeOverride("font_size", 20);
-            row.Status.AddThemeColorOverride("font_color", muted);
-            row.Status.AddThemeFontSizeOverride("font_size", 20);
-            row.Obstacle.AddThemeColorOverride("font_color", muted);
-            row.Obstacle.AddThemeFontSizeOverride("font_size", 20);
+            UiStyles.ApplyLabel(row.Name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyLabel(row.Price, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+            UiStyles.ApplyLabel(row.Status, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+            UiStyles.ApplyLabel(row.Obstacle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyCompactButtonStyle(row.Buy);
             UiStyles.ApplyCompactButtonStyle(row.Clear);
         }
@@ -806,7 +789,7 @@ public partial class BuildPanel : VBoxContainer
             CustomMinimumSize = new Vector2(minWidth, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        label.AddThemeFontSizeOverride("font_size", fontSize);
+        UiStyles.ApplyLabel(label, fontSize <= 22 ? UiStyles.LabelTier.Dense : UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         return label;
     }
 

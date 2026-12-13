@@ -20,9 +20,6 @@ public partial class TownPanel : PanelContainer
     /// <summary>与成长 / 工人 / 车库面板同一停靠位：固定高度，靠滚动容纳场所 + 投资。</summary>
     public const float PanelHeight = 380f;
 
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
-
     [Signal]
     public delegate void OpenPlaceRequestedEventHandler(string placeId);
 
@@ -217,9 +214,7 @@ public partial class TownPanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        Visible = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     public void ClosePanel()
@@ -230,8 +225,7 @@ public partial class TownPanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     private void BuildRows()
@@ -371,59 +365,23 @@ public partial class TownPanel : PanelContainer
 
     private void ApplyStyles()
     {
-        Color text = UiStyles.Ink;
-        _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 28);
-        _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 24);
-        _placeTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
-        _placeTitle.AddThemeFontSizeOverride("font_size", 22);
-        _investmentTitle.AddThemeColorOverride("font_color", UiStyles.Gold);
-        _investmentTitle.AddThemeFontSizeOverride("font_size", 22);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_placeTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
+        UiStyles.ApplyLabel(_investmentTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
+        UiStyles.ApplyCloseButton(_closeButton);
 
-        StyleRows(_placeRows, text);
-        StyleRows(_investmentRows, text);
+        StyleRows(_placeRows);
+        StyleRows(_investmentRows);
     }
 
-    private static void StyleRows(List<Row> rows, Color text)
+    private static void StyleRows(List<Row> rows)
     {
         for (int i = 0; i < rows.Count; i++)
         {
-            rows[i].Info.AddThemeColorOverride("font_color", text);
-            rows[i].Info.AddThemeFontSizeOverride("font_size", 18);
+            UiStyles.ApplyLabel(rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
             UiStyles.ApplyCompactButtonStyle(rows[i].Action);
         }
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
-    {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-    }
 }

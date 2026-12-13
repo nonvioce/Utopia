@@ -16,9 +16,6 @@ public partial class SkillShopPanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息/商店/委托面板一致，底部停靠。</summary>
     public const float PanelHeight = 324f;
 
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
-
     [Signal]
     public delegate void BuyRequestedEventHandler(string skillId);
 
@@ -84,16 +81,11 @@ public partial class SkillShopPanel : PanelContainer
     public void ApplyStyles()
     {
         Color text = UiStyles.Ink;
-        _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 32);
-        _refreshInfo.AddThemeColorOverride("font_color", text);
-        _refreshInfo.AddThemeFontSizeOverride("font_size", 22);
-        _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 28);
-        UiStyles.ApplyButtonStyle(_refreshButton);
-        _refreshButton.AddThemeFontSizeOverride("font_size", 22);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_refreshInfo, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyCompactButtonStyle(_refreshButton);
+        UiStyles.ApplyCloseButton(_closeButton);
     }
 
     public void SetGold(long gold)
@@ -172,9 +164,7 @@ public partial class SkillShopPanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        Visible = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>0.15 秒下滑淡出，结束后才真正隐藏。</summary>
@@ -186,8 +176,7 @@ public partial class SkillShopPanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     private void OnRefreshPressed()
@@ -243,8 +232,7 @@ public partial class SkillShopPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
         };
-        name.AddThemeFontSizeOverride("font_size", 28);
-        name.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyLabel(name, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         titleLine.AddChild(name);
 
         var rarity = new Label
@@ -254,8 +242,7 @@ public partial class SkillShopPanel : PanelContainer
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        rarity.AddThemeFontSizeOverride("font_size", 22);
-        rarity.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyLabel(rarity, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         titleLine.AddChild(rarity);
 
         var price = new Label
@@ -265,8 +252,7 @@ public partial class SkillShopPanel : PanelContainer
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        price.AddThemeFontSizeOverride("font_size", 24);
-        price.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyLabel(price, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         titleLine.AddChild(price);
         info.AddChild(titleLine);
 
@@ -276,8 +262,7 @@ public partial class SkillShopPanel : PanelContainer
             ClipText = true,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        description.AddThemeFontSizeOverride("font_size", 22);
-        description.AddThemeColorOverride("font_color", UiStyles.Muted);
+        UiStyles.ApplyLabel(description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
         info.AddChild(description);
         outer.AddChild(info);
 
@@ -286,16 +271,14 @@ public partial class SkillShopPanel : PanelContainer
             Text = "详情",
             CustomMinimumSize = new Vector2(96, 60),
         };
-        UiStyles.ApplyButtonStyle(detail);
-        detail.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyDenseButtonStyle(detail);
 
         var buy = new Button
         {
             Text = "购买",
             CustomMinimumSize = new Vector2(130, 66),
         };
-        UiStyles.ApplyButtonStyle(buy);
-        buy.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyDenseButtonStyle(buy);
 
         var row = new Row
         {
@@ -348,33 +331,4 @@ public partial class SkillShopPanel : PanelContainer
         };
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
-    {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-    }
 }

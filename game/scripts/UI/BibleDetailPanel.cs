@@ -60,14 +60,10 @@ public partial class BibleDetailPanel : PanelContainer
     /// <summary>HUD 主题统一入口：只设字号/颜色与换行，不引入新字体。</summary>
     public void ApplyStyles()
     {
-        _title.AddThemeColorOverride("font_color", TextColor);
-        _title.AddThemeFontSizeOverride("font_size", 32);
-        _kind.AddThemeColorOverride("font_color", TextColor);
-        _kind.AddThemeFontSizeOverride("font_size", 26);
-        _count.AddThemeColorOverride("font_color", MutedColor);
-        _count.AddThemeFontSizeOverride("font_size", 22);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_kind, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_count, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyCloseButton(_closeButton);
     }
 
     /// <summary>
@@ -182,8 +178,7 @@ public partial class BibleDetailPanel : PanelContainer
             Text = text,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        label.AddThemeFontSizeOverride("font_size", 22);
-        label.AddThemeColorOverride("font_color", TextColor);
+        UiStyles.ApplyLabel(label, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         _body.AddChild(label);
         _bodyRows.Add(label);
     }

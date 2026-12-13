@@ -259,14 +259,9 @@ public partial class BuildPanel
 
         Color text = UiStyles.Ink;
         Color muted = UiStyles.Muted;
-        GetNode<Label>("BuildScroll/BuildContent/BuildingTitle")
-            .AddThemeColorOverride("font_color", text);
-        GetNode<Label>("BuildScroll/BuildContent/BuildingTitle")
-            .AddThemeFontSizeOverride("font_size", 20);
-        _factoryTitle.AddThemeColorOverride("font_color", text);
-        _factoryTitle.AddThemeFontSizeOverride("font_size", 20);
-        _combineTitle.AddThemeColorOverride("font_color", text);
-        _combineTitle.AddThemeFontSizeOverride("font_size", 20);
+        UiStyles.ApplyLabel(GetNode<Label>("BuildScroll/BuildContent/BuildingTitle"), UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_factoryTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_combineTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
 
         ApplyRecipeRowStyles(_factoryRows, text, muted);
         ApplyRecipeRowStyles(_combineRows, text, muted);
@@ -277,12 +272,9 @@ public partial class BuildPanel
         for (int i = 0; i < rows.Count; i++)
         {
             RecipeRow row = rows[i];
-            row.Name.AddThemeColorOverride("font_color", text);
-            row.Name.AddThemeFontSizeOverride("font_size", 18);
-            row.Flow.AddThemeColorOverride("font_color", muted);
-            row.Flow.AddThemeFontSizeOverride("font_size", 17);
-            row.Extra.AddThemeColorOverride("font_color", UiStyles.Gold);
-            row.Extra.AddThemeFontSizeOverride("font_size", 16);
+            UiStyles.ApplyLabel(row.Name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyLabel(row.Flow, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+            UiStyles.ApplyLabel(row.Extra, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
             UiStyles.ApplyCompactButtonStyle(row.Action);
         }
     }

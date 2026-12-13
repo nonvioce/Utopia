@@ -25,9 +25,6 @@ public partial class InfoPanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：底栏上方停靠，不随内容伸缩挤压操作栏。</summary>
     public const float PanelHeight = 324f;
 
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
-
     [Signal]
     public delegate void ActionRequestedEventHandler(string action);
 
@@ -137,28 +134,16 @@ public partial class InfoPanel : PanelContainer
     /// <summary>HUD 主题统一入口：字体、颜色、按钮与进度条样式。</summary>
     public void ApplyStyles()
     {
-        Color text = UiStyles.Ink;
-        foreach (Label label in new[] { _title, _state, _value })
-        {
-            label.AddThemeColorOverride("font_color", text);
-        }
-
-        UiStyles.ApplyButtonStyle(_action);
-        _action.AddThemeFontSizeOverride("font_size", 28);
-        // 地块操作区要塞进 324 高的信息面板：三个标签各降一档字号，按钮保持可点尺寸。
-        _title.AddThemeFontSizeOverride("font_size", 30);
-        _state.AddThemeFontSizeOverride("font_size", 28);
-        _value.AddThemeFontSizeOverride("font_size", 26);
-        UiStyles.ApplyButtonStyle(_tillButton);
-        UiStyles.ApplyButtonStyle(_fallowButton);
-        _tillButton.AddThemeFontSizeOverride("font_size", 26);
-        _fallowButton.AddThemeFontSizeOverride("font_size", 26);
+        // 地块操作区要塞进 324 高的信息面板：标题/状态用正文 28，数值用 24。
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_state, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_value, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyDenseButtonStyle(_action);
+        UiStyles.ApplyDenseButtonStyle(_tillButton);
+        UiStyles.ApplyDenseButtonStyle(_fallowButton);
         UiStyles.ApplyCompactButtonStyle(_planOption);
         UiStyles.ApplyCompactButtonStyle(_workerOption);
-        _planOption.AddThemeFontSizeOverride("font_size", 22);
-        _workerOption.AddThemeFontSizeOverride("font_size", 22);
-        _progress.AddThemeStyleboxOverride("background", MakeBarStyle(new Color(0.15f, 0.12f, 0.1f, 0.8f)));
-        _progress.AddThemeStyleboxOverride("fill", MakeBarStyle(new Color(1f, 0.78f, 0.3f)));
+        _progress.ThemeTypeVariation = "KitProgress";
     }
 
     public void ShowPlot(PlotInfo info)
@@ -299,8 +284,7 @@ public partial class InfoPanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>0.15 秒下滑淡出，结束后才真正隐藏，语义上的模式已立即清空。</summary>
@@ -312,39 +296,9 @@ public partial class InfoPanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
-    {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-    }
 
     /// <summary>每 10 tick 按当前模式重新读取 World；面板打开不改变相机 Fit。</summary>
     public void OnTicked()
@@ -607,15 +561,4 @@ public partial class InfoPanel : PanelContainer
         }
     }
 
-    private static StyleBoxFlat MakeBarStyle(Color color)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = color,
-            CornerRadiusTopLeft = 6,
-            CornerRadiusTopRight = 6,
-            CornerRadiusBottomLeft = 6,
-            CornerRadiusBottomRight = 6,
-        };
-    }
 }

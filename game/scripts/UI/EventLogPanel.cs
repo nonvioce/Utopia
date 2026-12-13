@@ -22,8 +22,6 @@ public partial class EventLogPanel : PanelContainer
     public const float FilterRowHeight = 64f;
 
     private const int MaxRows = 20;
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
 
     // 复用 HUD 正文金与仓库/图鉴面板的灰色，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
@@ -90,10 +88,8 @@ public partial class EventLogPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题与关闭按钮；分类 tab 在建立时各自套样式。</summary>
     public void ApplyStyles()
     {
-        _title.AddThemeColorOverride("font_color", TextColor);
-        _title.AddThemeFontSizeOverride("font_size", 28);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyCloseButton(_closeButton);
     }
 
     /// <summary>
@@ -199,9 +195,7 @@ public partial class EventLogPanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        Visible = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>0.15 秒下滑淡出，结束后才真正隐藏。</summary>
@@ -213,8 +207,7 @@ public partial class EventLogPanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>
@@ -263,8 +256,7 @@ public partial class EventLogPanel : PanelContainer
             CustomMinimumSize = new Vector2(120f, FilterRowHeight),
             ClipText = true,
         };
-        UiStyles.ApplyButtonStyle(button);
-        button.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyDenseButtonStyle(button);
         button.Pressed += () => SetFilter(kind);
         _filterRow.AddChild(button);
         _filterButtons.Add(button);
@@ -326,8 +318,7 @@ public partial class EventLogPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        label.AddThemeFontSizeOverride("font_size", 24);
-        label.AddThemeColorOverride("font_color", color);
+        UiStyles.ApplyStateLabel(label, color);
         _rowBox.AddChild(label);
         _rows.Add(label);
     }
@@ -343,33 +334,4 @@ public partial class EventLogPanel : PanelContainer
         _rows.Clear();
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
-    {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-    }
 }

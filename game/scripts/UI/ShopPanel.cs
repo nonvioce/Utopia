@@ -63,7 +63,7 @@ public partial class ShopPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题、金币与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        PanelChrome.ApplyPanelChrome(_title, _goldLabel, _closeButton);
+        UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
     }
 
     public void SetGold(long gold)

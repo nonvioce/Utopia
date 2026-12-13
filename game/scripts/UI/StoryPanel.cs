@@ -141,8 +141,7 @@ public partial class StoryPanel : Control
         if (_cards.Count == 0)
         {
             var empty = new Label { Text = "还没有可回顾的剧情。" };
-            empty.AddThemeColorOverride("font_color", new Color(0.45f, 0.40f, 0.36f));
-            empty.AddThemeFontSizeOverride("font_size", 20);
+            UiStyles.ApplyLabel(empty, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             _list.AddChild(empty);
         }
     }
@@ -184,15 +183,13 @@ public partial class StoryPanel : Control
             Text = definition.Title + " · " + status,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        title.AddThemeColorOverride("font_color", UiStyles.Ink);
-        title.AddThemeFontSizeOverride("font_size", 26);
+        UiStyles.ApplyLabel(title, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         var bodyLabel = new Label
         {
             Text = body,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        bodyLabel.AddThemeColorOverride("font_color", UiStyles.Ink);
-        bodyLabel.AddThemeFontSizeOverride("font_size", 21);
+        UiStyles.ApplyLabel(bodyLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         var choiceBox = new VBoxContainer();
         choiceBox.AddThemeConstantOverride("separation", 6);
 
@@ -215,7 +212,6 @@ public partial class StoryPanel : Control
                 }
             };
             UiStyles.ApplyCompactButtonStyle(button);
-            button.AddThemeFontSizeOverride("font_size", 21);
             choiceBox.AddChild(button);
             buttons.Add(button);
         }
@@ -286,12 +282,9 @@ public partial class StoryPanel : Control
     {
         GetNode<PanelContainer>("StoryPanel")
             .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(40, 30, 40, 30));
-        _title.AddThemeColorOverride("font_color", UiStyles.Ink);
-        _title.AddThemeFontSizeOverride("font_size", 32);
-        _status.AddThemeColorOverride("font_color", UiStyles.Ink);
-        _status.AddThemeFontSizeOverride("font_size", 22);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 22);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_status, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyCloseButton(_closeButton);
         _closeButton.Text = "稍后";
     }
 }

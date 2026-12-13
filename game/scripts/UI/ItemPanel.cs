@@ -94,28 +94,18 @@ public partial class ItemPanel : VBoxContainer
     /// <summary>HUD 主题统一入口：标题、金币、行文字与买/用按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = UiStyles.Ink;
-        Color muted = UiStyles.Muted;
-        _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 24);
-        _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 22);
-        _targetLabel.AddThemeColorOverride("font_color", muted);
-        _targetLabel.AddThemeFontSizeOverride("font_size", 18);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_targetLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
 
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
-            row.Name.AddThemeColorOverride("font_color", text);
-            row.Name.AddThemeFontSizeOverride("font_size", 20);
-            row.Effect.AddThemeColorOverride("font_color", UiStyles.Gold);
-            row.Effect.AddThemeFontSizeOverride("font_size", 16);
-            row.Description.AddThemeColorOverride("font_color", muted);
-            row.Description.AddThemeFontSizeOverride("font_size", 16);
-            row.Hold.AddThemeColorOverride("font_color", text);
-            row.Hold.AddThemeFontSizeOverride("font_size", 18);
-            row.Price.AddThemeColorOverride("font_color", muted);
-            row.Price.AddThemeFontSizeOverride("font_size", 18);
+            UiStyles.ApplyLabel(row.Name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyLabel(row.Effect, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
+            UiStyles.ApplyLabel(row.Description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+            UiStyles.ApplyLabel(row.Hold, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyLabel(row.Price, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyCompactButtonStyle(row.Buy);
             UiStyles.ApplyCompactButtonStyle(row.Use);
             UiStyles.ApplyCompactButtonStyle(row.UseAt);
@@ -257,7 +247,7 @@ public partial class ItemPanel : VBoxContainer
             CustomMinimumSize = new Vector2(minWidth, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        label.AddThemeFontSizeOverride("font_size", fontSize);
+        UiStyles.ApplyLabel(label, fontSize <= 22 ? UiStyles.LabelTier.Dense : UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         return label;
     }
 

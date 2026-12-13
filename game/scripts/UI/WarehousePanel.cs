@@ -55,20 +55,14 @@ public partial class WarehousePanel : VBoxContainer
     /// <summary>HUD 主题统一入口：字体大小、颜色与按钮样式。</summary>
     public void ApplyStyles()
     {
-        _title.AddThemeFontSizeOverride("font_size", 24);
-        _title.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         // 估值 + 作物 + 单价挤在一行：裁切，避免撑高底栏或盖住数量控件。
         _title.ClipText = true;
-        _quantityValue.AddThemeFontSizeOverride("font_size", 24);
-        _quantityValue.AddThemeColorOverride("font_color", UiStyles.Ink);
-        _qtyOne.AddThemeFontSizeOverride("font_size", 22);
-        _qtyTen.AddThemeFontSizeOverride("font_size", 22);
-        _qtyAll.AddThemeFontSizeOverride("font_size", 22);
-        _sell.AddThemeFontSizeOverride("font_size", 24);
-        UiStyles.ApplyButtonStyle(_qtyOne);
-        UiStyles.ApplyButtonStyle(_qtyTen);
-        UiStyles.ApplyButtonStyle(_qtyAll);
-        UiStyles.ApplyButtonStyle(_sell);
+        UiStyles.ApplyLabel(_quantityValue, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyCompactButtonStyle(_qtyOne);
+        UiStyles.ApplyCompactButtonStyle(_qtyTen);
+        UiStyles.ApplyCompactButtonStyle(_qtyAll);
+        UiStyles.ApplyDenseButtonStyle(_sell);
     }
 
     /// <summary>重新读取库存并刷新格子；选中项尽量保留。</summary>

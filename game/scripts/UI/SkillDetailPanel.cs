@@ -62,16 +62,11 @@ public partial class SkillDetailPanel : PanelContainer
     /// <summary>HUD 主题统一入口：只设字号/颜色与换行，不引入新字体。</summary>
     public void ApplyStyles()
     {
-        _title.AddThemeColorOverride("font_color", TextColor);
-        _title.AddThemeFontSizeOverride("font_size", 32);
-        _rarity.AddThemeFontSizeOverride("font_size", 26);
-        _price.AddThemeColorOverride("font_color", TextColor);
-        _price.AddThemeFontSizeOverride("font_size", 26);
-        _description.AddThemeColorOverride("font_color", MutedColor);
-        _description.AddThemeFontSizeOverride("font_size", 22);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_price, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
         _description.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyCloseButton(_closeButton);
     }
 
     /// <summary>显示技能详情；首次打开 0.12 秒淡入 + 缩放，已可见时只刷新内容。</summary>
@@ -145,8 +140,7 @@ public partial class SkillDetailPanel : PanelContainer
             Text = text,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        label.AddThemeFontSizeOverride("font_size", 22);
-        label.AddThemeColorOverride("font_color", TextColor);
+        UiStyles.ApplyLabel(label, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         _body.AddChild(label);
         _effectRows.Add(label);
     }

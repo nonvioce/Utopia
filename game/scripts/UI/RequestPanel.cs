@@ -15,9 +15,6 @@ public partial class RequestPanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息面板/商店一致，底部停靠、不挤压操作栏。</summary>
     public const float PanelHeight = 324f;
 
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
-
     [Signal]
     public delegate void AcceptRequestedEventHandler(string requestId);
 
@@ -133,13 +130,7 @@ public partial class RequestPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题、金币与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = UiStyles.Ink;
-        _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 30);
-        _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 26);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 26);
+        UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
     }
 
     public void SetGold(long gold)
@@ -236,9 +227,7 @@ public partial class RequestPanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        Visible = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>0.15 秒下滑淡出，结束后才真正隐藏。</summary>
@@ -250,8 +239,7 @@ public partial class RequestPanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     private string BuildInfo(IContent content, RequestDef definition, int requestHandle)
@@ -331,8 +319,7 @@ public partial class RequestPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
         };
-        info.AddThemeFontSizeOverride("font_size", 25);
-        info.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyCaptionLabel(info);
         row.AddChild(info);
 
         var status = new Label
@@ -343,8 +330,7 @@ public partial class RequestPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
         };
-        status.AddThemeFontSizeOverride("font_size", 23);
-        status.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyCaptionLabel(status);
         row.AddChild(status);
 
         var action = new Button
@@ -352,8 +338,7 @@ public partial class RequestPanel : PanelContainer
             Text = "接单",
             CustomMinimumSize = new Vector2(150, 72),
         };
-        UiStyles.ApplyButtonStyle(action);
-        action.AddThemeFontSizeOverride("font_size", 26);
+        UiStyles.ApplyDenseButtonStyle(action);
         string requestId = definition.Id;
         action.Pressed += () => OnActionPressed(requestId);
         row.AddChild(action);
@@ -383,8 +368,7 @@ public partial class RequestPanel : PanelContainer
                 VerticalAlignment = VerticalAlignment.Center,
                 ClipText = true,
             };
-            progress.AddThemeFontSizeOverride("font_size", 22);
-            progress.AddThemeColorOverride("font_color", UiStyles.Ink);
+            UiStyles.ApplyDenseLabel(progress);
             cropLine.AddChild(progress);
 
             var handIn = new Button
@@ -430,33 +414,4 @@ public partial class RequestPanel : PanelContainer
         }
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
-    {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-    }
 }

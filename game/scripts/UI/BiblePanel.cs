@@ -18,9 +18,6 @@ public partial class BiblePanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息/商店/委托/技能面板一致，底部停靠。</summary>
     public const float PanelHeight = 324f;
 
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
-
     // 复用 HUD 正文金与仓库面板的灰色，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
     private static readonly Color MutedColor = new(0.45f, 0.40f, 0.36f);
@@ -90,10 +87,8 @@ public partial class BiblePanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        _title.AddThemeColorOverride("font_color", TextColor);
-        _title.AddThemeFontSizeOverride("font_size", 28);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 24);
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyCloseButton(_closeButton);
     }
 
     /// <summary>重新读取条目状态；只刷新标签与图标明暗，不增删行。</summary>
@@ -143,9 +138,7 @@ public partial class BiblePanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        Visible = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>0.15 秒下滑淡出，结束后才真正隐藏。</summary>
@@ -157,8 +150,7 @@ public partial class BiblePanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     private void BuildRows()
@@ -233,7 +225,7 @@ public partial class BiblePanel : PanelContainer
             ClipText = true,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        name.AddThemeFontSizeOverride("font_size", 20);
+        UiStyles.ApplyLabel(name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         outer.AddChild(name);
 
         var kind = new Label
@@ -244,7 +236,7 @@ public partial class BiblePanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        kind.AddThemeFontSizeOverride("font_size", 18);
+        UiStyles.ApplyLabel(kind, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         outer.AddChild(kind);
 
         var count = new Label
@@ -255,7 +247,7 @@ public partial class BiblePanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        count.AddThemeFontSizeOverride("font_size", 20);
+        UiStyles.ApplyLabel(count, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         outer.AddChild(count);
 
         // 未发现条目默认禁用；Refresh 会按发现状态逐个解锁。
@@ -287,9 +279,9 @@ public partial class BiblePanel : PanelContainer
 
     private static void ApplyRowColor(Row row, Color color)
     {
-        row.NameLabel.AddThemeColorOverride("font_color", color);
-        row.KindLabel.AddThemeColorOverride("font_color", color);
-        row.CountLabel.AddThemeColorOverride("font_color", color);
+        UiStyles.ApplyStateLabel(row.NameLabel, color, UiStyles.LabelTier.Dense);
+        UiStyles.ApplyStateLabel(row.KindLabel, color, UiStyles.LabelTier.Dense);
+        UiStyles.ApplyStateLabel(row.CountLabel, color, UiStyles.LabelTier.Dense);
     }
 
     private static string KindName(string kind)
@@ -302,33 +294,4 @@ public partial class BiblePanel : PanelContainer
         };
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
-    {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-    }
 }
