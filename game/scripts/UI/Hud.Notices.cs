@@ -24,6 +24,15 @@ public partial class Hud
         _noticeTimer = 2.2f;
     }
 
+    /// <summary>截图/演示用：清空通知队列与当前飘字，让后续提示立即成为画面主提示。</summary>
+    public void ClearNotices()
+    {
+        _notices.Clear();
+        _noticeCurrent = string.Empty;
+        _noticeTimer = 0f;
+        _noticeLabel.ClearToast();
+    }
+
     private void ShowGoldFloat(long delta)
     {
         if (delta == 0)

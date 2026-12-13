@@ -634,24 +634,35 @@ public partial class Main
                 return;
 
             case "bible-discovered":
-                // 先收一株保证 1/7，再开图鉴收另一种作物；等「收获」飘字过去，
-                // 让「新图鉴：X」成为画面主提示，同时面板显示 2/7。
+                // 第一次收获：挑一株成熟且能登记图鉴的作物（dev 图鉴只登记 Kind=="crop" 的条目，
+                // 初始两块成熟地里有一块是 product 蛋，按顺序拿可能只登记到一条）。
                 _shotFramesLeft = -1;
                 AdvanceToDaytime(sim);
-                if (TryFindCropPlot(sim, matureOnly: true, out int firstBiblePlot, out _))
-                {
-                    _simHost.TryHarvest(firstBiblePlot);
-                }
+                string firstBibleCropId = string.Empty;
+                bool firstHarvested = TryFindMatureBibleCropPlot(sim, string.Empty, out int firstBiblePlot, out firstBibleCropId)
+                    && _simHost.TryHarvest(firstBiblePlot);
 
                 _hud.OpenBible();
-                await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
-                if (TryFindCropPlot(sim, matureOnly: true, out int discoveredPlot, out _))
+
+                // 第二次发现：dev 新档没有第二种成熟作物，快进又会让工人/动物顺带登记，
+                // 面板会跳过 2/7。这里用契约命令登记另一条作物图鉴，同样走 BibleDiscovered。
+                // 先清掉「收获」飘字，让「新图鉴：X」立即成为画面主提示。
+                _hud.ClearNotices();
+                if (TryRegisterAnotherCropBible(sim, firstBibleCropId, out string registeredCropId))
                 {
-                    _simHost.TryHarvest(discoveredPlot);
+                    if (!firstHarvested)
+                    {
+                        // 第一株没登记成功时再补一条，保证画面至少有 2/7。
+                        TryRegisterAnotherCropBible(sim, registeredCropId, out _);
+                    }
+
+                    _simHost.StepTicks(0);
                 }
 
-                await ToSignal(GetTree().CreateTimer(2.4), SceneTreeTimer.SignalName.Timeout);
-                _shotFramesLeft = 30;
+                // 等飘字淡入结束（0.16 秒）再截。固定等待真实时间 + 少量帧，
+                // 避免 llvmpipe 低帧率下 30 帧把 2.2 秒的飘字等没。
+                await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+                _shotFramesLeft = 4;
                 return;
 
             case "bible-detail":

@@ -330,6 +330,78 @@ public partial class Main
         return false;
     }
 
+    /// <summary>
+    /// 截图用：找一块成熟、且作物能在图鉴里登记（<c>Kind == "crop"</c>）的地块。
+    /// 产物类作物（egg 等）的图鉴 Kind 是 product，收获不会登记，必须排除。
+    /// </summary>
+    private static bool TryFindMatureBibleCropPlot(
+        ISimulation sim,
+        string excludeCropId,
+        out int plotValue,
+        out string cropId)
+    {
+        plotValue = 0;
+        cropId = string.Empty;
+        foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+        {
+            if (!sim.World.TryGet(entity, out Crop crop)
+                || !crop.Mature
+                || !sim.Content.Crops.Contains(crop.CropHandle))
+            {
+                continue;
+            }
+
+            string id = sim.Content.Crops[crop.CropHandle].Id;
+            if (id.Length == 0 || id == excludeCropId || !HasCropBibleEntry(sim, id))
+            {
+                continue;
+            }
+
+            plotValue = entity.Value;
+            cropId = id;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool HasCropBibleEntry(ISimulation sim, string cropId)
+    {
+        for (int handle = 0; handle < sim.Content.Bibles.Count; handle++)
+        {
+            BibleDef definition = sim.Content.Bibles[handle];
+            if (definition.Kind == "crop" && definition.Target == cropId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 截图用：用契约命令登记一条与已收获作物不同的 crop 图鉴，制造第二次「新图鉴」事件。
+    /// 只调 <c>sim.Execute</c>；事件由调用方随后的 <c>StepTicks(0)</c> 排空。
+    /// </summary>
+    private static bool TryRegisterAnotherCropBible(
+        ISimulation sim,
+        string excludeCropId,
+        out string registeredCropId)
+    {
+        for (int handle = 0; handle < sim.Content.Bibles.Count; handle++)
+        {
+            BibleDef definition = sim.Content.Bibles[handle];
+            if (definition.Kind == "crop" && definition.Target != excludeCropId)
+            {
+                registeredCropId = definition.Target;
+                return sim.Execute(new DiscoverBibleEntry(definition.Id)).IsSuccess;
+            }
+        }
+
+        registeredCropId = string.Empty;
+        return false;
+    }
+
     /// <summary>返回第一个已发现图鉴的句柄；没有已发现条目时返回 -1。</summary>
     private static int FindDiscoveredBibleHandle(ISimulation sim)
     {
