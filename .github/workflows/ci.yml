@@ -238,6 +238,8 @@ jobs:
           # 图鉴：收获后 1/7；第二次收获后 2/7，并出现「新图鉴：X」飘字。
           capture bibles --demo=bibles
           capture bible-discovered --demo=bible-discovered
+          # 图鉴详情：点开已发现条目，标题/类别/作物数值与累计次数同帧可见。
+          capture bible-detail --demo=bible-detail
           # 事件日志：收获 + 卖货后打开日志面板，面板内可见两条记录与顶栏「日志」按钮。
           capture log --demo=log
           # 日志筛选：同帧可见 5 个分类 tab 与只含市场类的记录。
@@ -266,7 +268,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered log log-filter log-unread nightrain system settings-audio slots mods stress; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain system settings-audio slots mods stress; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -280,7 +282,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 48 screenshots are pairwise distinct"
+          echo "all 49 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()
