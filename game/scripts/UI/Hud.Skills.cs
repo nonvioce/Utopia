@@ -12,12 +12,13 @@ public partial class Hud
     private Control _skillDetailOverlay = null!;
     private SkillDetailPanel _skillDetailPanel = null!;
     private ColorRect _skillDetailBackdrop = null!;
+    private bool _skillDetailOpen;
 
     public bool SkillShopOpen => _skillShopPanel.Visible;
 
     public int SkillShopRowCount => _skillShopPanel.RowCount;
 
-    public bool SkillDetailOpen => _skillDetailOverlay.Visible;
+    public bool SkillDetailOpen => _skillDetailOpen;
 
     public string SkillDetailTitle => _skillDetailPanel.TitleText;
 
@@ -36,6 +37,7 @@ public partial class Hud
         _skillDetailBackdrop = GetNode<ColorRect>("SkillDetailOverlay/SkillDetailBackdrop");
         _skillDetailPanel = GetNode<SkillDetailPanel>("SkillDetailOverlay/SkillDetailPanel");
         _skillDetailOverlay.Visible = false;
+        _skillDetailOpen = false;
         _skillDetailPanel.Hide();
         _skillDetailPanel.ApplyStyles();
         _skillDetailPanel.CloseRequested += CloseSkillDetail;
@@ -72,6 +74,8 @@ public partial class Hud
             }
         }
 
+        bool first = !_skillDetailOpen;
+        _skillDetailOpen = true;
         _skillDetailPanel.Show(
             definition.Name,
             definition.Rarity,
@@ -79,11 +83,36 @@ public partial class Hud
             definition.Description,
             definition.Effects);
         _skillDetailOverlay.Visible = true;
+        if (first)
+        {
+            UiMotionHost.For(_skillDetailOverlay).ShowOverlay(
+                _skillDetailOverlay,
+                _skillDetailPanel);
+        }
     }
 
     /// <summary>关闭详情浮层与遮罩；关技能商店时也走这里。</summary>
     public void CloseSkillDetail()
     {
+        if (!_skillDetailOpen && !_skillDetailOverlay.Visible)
+        {
+            return;
+        }
+
+        _skillDetailOpen = false;
+        if (_skillDetailOverlay.Visible)
+        {
+            UiMotionHost.For(_skillDetailOverlay).HideOverlay(
+                _skillDetailOverlay,
+                _skillDetailPanel,
+                () =>
+                {
+                    _skillDetailPanel.Hide();
+                    _skillDetailOverlay.Visible = false;
+                });
+            return;
+        }
+
         _skillDetailPanel.Hide();
         _skillDetailOverlay.Visible = false;
     }

@@ -36,14 +36,16 @@ public partial class Hud
     private Label _autoInfo = null!;
     private Button _autoLoadButton = null!;
     private Control _resumeOverlay = null!;
+    private Control _resumePanel = null!;
     private Label _resumeTitle = null!;
     private Label _resumeInfo = null!;
     private Button _resumeContinueButton = null!;
     private Button _resumeNewGameButton = null!;
+    private bool _resumeOpen;
 
     public int SlotRowCount => SaveService.SlotCount;
 
-    public bool ResumePromptOpen => _resumeOverlay.Visible;
+    public bool ResumePromptOpen => _resumeOpen;
 
     public string AutoSummary => _autoInfo.Text;
 
@@ -78,6 +80,7 @@ public partial class Hud
         _autoLoadButton.Pressed += PressAutoLoad;
 
         _resumeOverlay = GetNode<Control>("ResumeOverlay");
+        _resumePanel = GetNode<Control>("ResumeOverlay/ResumePanel");
         _resumeTitle = GetNode<Label>("ResumeOverlay/ResumePanel/ResumeVBox/ResumeTitle");
         _resumeInfo = GetNode<Label>("ResumeOverlay/ResumePanel/ResumeVBox/ResumeInfo");
         _resumeContinueButton = GetNode<Button>(
@@ -89,6 +92,7 @@ public partial class Hud
         _resumeNewGameButton.Pressed +=
             () => EmitSignal(SignalName.ResumeNewGameRequested);
         _resumeOverlay.Visible = false;
+        _resumeOpen = false;
     }
 
     /// <summary>
@@ -118,10 +122,31 @@ public partial class Hud
     public void ShowResumePrompt(string info)
     {
         _resumeInfo.Text = info ?? string.Empty;
-        _resumeOverlay.Visible = true;
+        if (_resumeOpen)
+        {
+            return;
+        }
+
+        _resumeOpen = true;
+        UiMotionHost.For(_resumeOverlay).ShowOverlay(_resumeOverlay, _resumePanel);
     }
 
-    public void CloseResumePrompt() => _resumeOverlay.Visible = false;
+    public void CloseResumePrompt()
+    {
+        if (!_resumeOpen && !_resumeOverlay.Visible)
+        {
+            return;
+        }
+
+        _resumeOpen = false;
+        if (_resumeOverlay.Visible)
+        {
+            UiMotionHost.For(_resumeOverlay).HideOverlay(_resumeOverlay, _resumePanel);
+            return;
+        }
+
+        _resumeOverlay.Visible = false;
+    }
 
     public void PressSaveSlot(int index)
     {

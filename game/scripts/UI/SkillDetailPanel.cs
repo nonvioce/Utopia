@@ -13,8 +13,6 @@ public partial class SkillDetailPanel : PanelContainer
     /// <summary>浮层宽度（设计像素）；高度由场景固定 420，内容超出走滚动。</summary>
     public const float PanelWidth = 760f;
 
-    private const float FadeSeconds = 0.12f;
-
     // 复用 HUD 正文金与说明灰，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
     private static readonly Color MutedColor = UiStyles.Muted;
@@ -29,7 +27,6 @@ public partial class SkillDetailPanel : PanelContainer
     private Label _description = null!;
     private Button _closeButton = null!;
     private VBoxContainer _body = null!;
-    private Tween? _tween;
 
     public bool IsOpen => Visible;
 
@@ -67,7 +64,7 @@ public partial class SkillDetailPanel : PanelContainer
         UiStyles.ApplyCloseButton(_closeButton);
     }
 
-    /// <summary>显示技能详情；首次打开 0.12 秒淡入，已可见时只刷新内容。</summary>
+    /// <summary>显示技能详情；开合动画由 Hud 的浮层编排统一负责，这里只落内容。</summary>
     public void Show(
         string name,
         SkillRarity rarity,
@@ -75,33 +72,20 @@ public partial class SkillDetailPanel : PanelContainer
         string description,
         IReadOnlyList<SkillEffectDef> effects)
     {
-        bool animate = !Visible;
         _title.Text = name ?? string.Empty;
         _rarity.Text = RarityName(rarity);
         UiStyles.ApplyRarityLabel(_rarity, rarity);
         _price.Text = price + " 金";
         _description.Text = string.IsNullOrEmpty(description) ? "—" : description;
         RebuildEffects(effects);
-
-        if (!animate)
-        {
-            return;
-        }
-
         Visible = true;
-        Modulate = new Color(1f, 1f, 1f, 0f);
-        // 只淡入不缩放：UI 保持整数像素网格。
-        _tween?.Kill();
-        _tween = CreateTween();
-        _tween.TweenProperty(this, "modulate:a", 1f, FadeSeconds);
+        Modulate = Colors.White;
     }
 
-    /// <summary>隐藏浮层；遮罩由 Hud 同步隐藏，下次 Show 重新播入场动画。</summary>
+    /// <summary>隐藏浮层；淡出与遮罩由 Hud 的浮层编排同步收口。</summary>
     public new void Hide()
     {
-        _tween?.Kill();
-        _tween = null;
-        Modulate = new Color(1f, 1f, 1f, 0f);
+        Modulate = Colors.White;
         Visible = false;
     }
 

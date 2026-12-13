@@ -38,10 +38,12 @@ public partial class StoryPanel : Control
     private VBoxContainer _list = null!;
     private SimHost? _host;
     private string _focusId = string.Empty;
+    private Control _panel = null!;
+    private bool _open;
 
     public int RowCount => _cards.Count;
 
-    public bool IsOpen => Visible;
+    public bool IsOpen => _open;
 
     public override void _Ready()
     {
@@ -49,7 +51,9 @@ public partial class StoryPanel : Control
         _status = GetNode<Label>("StoryPanel/StoryVBox/HeaderRow/StoryStatus");
         _closeButton = GetNode<Button>("StoryPanel/StoryVBox/HeaderRow/StoryCloseButton");
         _list = GetNode<VBoxContainer>("StoryPanel/StoryVBox/StoryScroll/StoryRows");
+        _panel = GetNode<Control>("StoryPanel");
         Visible = false;
+        _open = false;
         Modulate = new Color(1f, 1f, 1f, 1f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -71,14 +75,32 @@ public partial class StoryPanel : Control
     public void OpenPanel(string storyId)
     {
         _focusId = storyId ?? string.Empty;
-        Visible = true;
+        if (!_open)
+        {
+            _open = true;
+            UiMotionHost.For(this).ShowOverlay(this, _panel);
+        }
+
         Refresh();
     }
 
     public void ClosePanel()
     {
-        Visible = false;
+        if (!_open && !Visible)
+        {
+            _focusId = string.Empty;
+            return;
+        }
+
+        _open = false;
         _focusId = string.Empty;
+        if (Visible)
+        {
+            UiMotionHost.For(this).HideOverlay(this, _panel);
+            return;
+        }
+
+        Visible = false;
     }
 
     /// <summary>重读 StoryState；标题、正文与选项全部来自契约状态与内容表。</summary>

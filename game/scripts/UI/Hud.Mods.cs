@@ -11,13 +11,15 @@ public partial class Hud
 
     private ModFeatureHost? _modsHost;
     private Control _modsOverlay = null!;
+    private Control _modsPanel = null!;
     private Label _modsSummary = null!;
     private VBoxContainer _modsRows = null!;
     private Button _modsCloseButton = null!;
     private Button _modsButton = null!;
     private bool _modsReady;
+    private bool _modsOpen;
 
-    public bool ModsOpen => _modsReady && _modsOverlay.Visible;
+    public bool ModsOpen => _modsReady && _modsOpen;
 
     public int ModsRowCount => _modsReady ? _modsRows.GetChildCount() : 0;
 
@@ -27,6 +29,7 @@ public partial class Hud
     private void ReadyMods()
     {
         _modsOverlay = GetNode<Control>("ModsOverlay");
+        _modsPanel = GetNode<Control>("ModsOverlay/ModsPanel");
         _modsSummary = GetNode<Label>("ModsOverlay/ModsPanel/ModsVBox/ModsSummary");
         _modsRows = GetNode<VBoxContainer>("ModsOverlay/ModsPanel/ModsVBox/ModsScroll/ModsRows");
         _modsCloseButton = GetNode<Button>(
@@ -35,6 +38,7 @@ public partial class Hud
         _modsCloseButton.Pressed += CloseMods;
         dim.GuiInput += OnModsDimInput;
         _modsOverlay.Visible = false;
+        _modsOpen = false;
         _modsReady = true;
         RefreshMods();
     }
@@ -64,15 +68,30 @@ public partial class Hud
         CloseStory();
         CloseWeatherDetail();
         RefreshMods();
-        _modsOverlay.Visible = true;
+        if (_modsOpen)
+        {
+            return;
+        }
+
+        _modsOpen = true;
+        UiMotionHost.For(_modsOverlay).ShowOverlay(_modsOverlay, _modsPanel);
     }
 
     public void CloseMods()
     {
-        if (_modsReady)
+        if (!_modsReady || (!_modsOpen && !_modsOverlay.Visible))
         {
-            _modsOverlay.Visible = false;
+            return;
         }
+
+        _modsOpen = false;
+        if (_modsOverlay.Visible)
+        {
+            UiMotionHost.For(_modsOverlay).HideOverlay(_modsOverlay, _modsPanel);
+            return;
+        }
+
+        _modsOverlay.Visible = false;
     }
 
     /// <summary>重建行：摘要 → 每个 mod 一行 → 每条功能/隔离日志一行。</summary>

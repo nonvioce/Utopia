@@ -15,12 +15,13 @@ public partial class Hud
     private Control _bibleDetailOverlay = null!;
     private BibleDetailPanel _bibleDetailPanel = null!;
     private ColorRect _bibleDetailBackdrop = null!;
+    private bool _bibleDetailOpen;
 
     public bool BibleOpen => _biblePanel.IsOpen;
 
     public int BibleRowCount => _biblePanel.RowCount;
 
-    public bool BibleDetailOpen => _bibleDetailOverlay.Visible;
+    public bool BibleDetailOpen => _bibleDetailOpen;
 
     public string BibleDetailTitle => _bibleDetailPanel.TitleText;
 
@@ -45,6 +46,7 @@ public partial class Hud
         _bibleDetailBackdrop = GetNode<ColorRect>("BibleDetailOverlay/BibleDetailBackdrop");
         _bibleDetailPanel = GetNode<BibleDetailPanel>("BibleDetailOverlay/BibleDetailPanel");
         _bibleDetailOverlay.Visible = false;
+        _bibleDetailOpen = false;
         _bibleDetailPanel.Hide();
         _bibleDetailPanel.ApplyStyles();
         _bibleDetailPanel.CloseRequested += CloseBibleDetail;
@@ -101,6 +103,8 @@ public partial class Hud
             crop = found;
         }
 
+        bool first = !_bibleDetailOpen;
+        _bibleDetailOpen = true;
         _bibleDetailPanel.Show(
             definition,
             crop,
@@ -108,11 +112,36 @@ public partial class Hud
             simulation.Calendar.TicksPerDay,
             simulation.Calendar.TicksPerHour);
         _bibleDetailOverlay.Visible = true;
+        if (first)
+        {
+            UiMotionHost.For(_bibleDetailOverlay).ShowOverlay(
+                _bibleDetailOverlay,
+                _bibleDetailPanel);
+        }
     }
 
     /// <summary>关闭条目详情浮层与遮罩；图鉴面板保持原样。</summary>
     public void CloseBibleDetail()
     {
+        if (!_bibleDetailOpen && !_bibleDetailOverlay.Visible)
+        {
+            return;
+        }
+
+        _bibleDetailOpen = false;
+        if (_bibleDetailOverlay.Visible)
+        {
+            UiMotionHost.For(_bibleDetailOverlay).HideOverlay(
+                _bibleDetailOverlay,
+                _bibleDetailPanel,
+                () =>
+                {
+                    _bibleDetailPanel.Hide();
+                    _bibleDetailOverlay.Visible = false;
+                });
+            return;
+        }
+
         _bibleDetailPanel.Hide();
         _bibleDetailOverlay.Visible = false;
     }

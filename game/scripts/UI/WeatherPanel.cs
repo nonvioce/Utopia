@@ -29,9 +29,11 @@ public partial class WeatherPanel : Control
     private Label _hint = null!;
     private Button _closeButton = null!;
     private ColorRect _dim = null!;
+    private Control _panel = null!;
+    private bool _open;
     private SimHost? _host;
 
-    public bool IsOpen => Visible;
+    public bool IsOpen => _open;
 
     public string ThisWeekText => _thisWeek?.Text ?? string.Empty;
 
@@ -61,9 +63,11 @@ public partial class WeatherPanel : Control
         _hint = GetNode<Label>("WeatherPanel/WeatherVBox/WeatherHint");
         _closeButton = GetNode<Button>(
             "WeatherPanel/WeatherVBox/HeaderRow/WeatherCloseButton");
+        _panel = GetNode<Control>("WeatherPanel");
         _closeButton.Pressed += Close;
         _dim.GuiInput += OnBackdropInput;
         Visible = false;
+        _open = false;
     }
 
     /// <summary>HUD 主题统一入口：字号/颜色/换行与关闭按钮样式。</summary>
@@ -89,7 +93,7 @@ public partial class WeatherPanel : Control
 
     public void Toggle()
     {
-        if (Visible)
+        if (_open)
         {
             Close();
             return;
@@ -101,10 +105,31 @@ public partial class WeatherPanel : Control
     public void Open()
     {
         Refresh();
-        Visible = true;
+        if (_open)
+        {
+            return;
+        }
+
+        _open = true;
+        UiMotionHost.For(this).ShowOverlay(this, _panel);
     }
 
-    public void Close() => Visible = false;
+    public void Close()
+    {
+        if (!_open && !Visible)
+        {
+            return;
+        }
+
+        _open = false;
+        if (Visible)
+        {
+            UiMotionHost.For(this).HideOverlay(this, _panel);
+            return;
+        }
+
+        Visible = false;
+    }
 
     /// <summary>重新读取日期、天气与内容表；浮层没打开时也可安全调用。</summary>
     public void Refresh()
