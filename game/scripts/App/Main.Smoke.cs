@@ -4687,6 +4687,19 @@ public partial class Main
         // —— mod features（第 40 批，逻辑在 Main.Smoke.Mods.cs）——
         bool modAllOk = RunModSmokeSafe(out string modReport);
 
+        // —— 顶栏待收获徽标与一键收获（第 46 批）——
+        bool harvestBadgeAllOk;
+        string harvestBadgeDetail;
+        try
+        {
+            harvestBadgeAllOk = RunHarvestBadgeSmoke(out harvestBadgeDetail);
+        }
+        catch (Exception exception)
+        {
+            harvestBadgeAllOk = false;
+            harvestBadgeDetail = "harvestBadge: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4789,7 +4802,8 @@ public partial class Main
             && storiesAllOk
             && audioAllOk
             && slotAllOk
-            && modAllOk;
+            && modAllOk
+            && harvestBadgeAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -4811,6 +4825,7 @@ public partial class Main
             + "animations: buildings=" + buildingAnimations
             + " shadowActors=" + shadowActors + " animationsOk=" + animationsOk + "\n"
             + "maturePlots=" + mature + "\n"
+            + harvestBadgeDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

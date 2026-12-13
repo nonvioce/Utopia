@@ -121,6 +121,12 @@ public partial class SimHost
 
     public bool CanHarvest(int plotValue) => Can(new HarvestPlot(new EntityId(plotValue)));
 
+    /// <summary>只校验不执行：批量收获时取单块失败码，统一翻成一条红色飘字。</summary>
+    public CommandResult ValidateHarvest(int plotValue) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new HarvestPlot(new EntityId(plotValue)));
+
     public bool CanTillPlot(int plotValue) => Can(new TillPlot(new EntityId(plotValue)));
 
     public bool CanFallowPlot(int plotValue) => Can(new FallowPlot(new EntityId(plotValue)));

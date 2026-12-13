@@ -645,6 +645,76 @@ public partial class Main : Node
         }
     }
 
+    /// <summary>
+    /// 一键收获：逐块走 SimHost.CanHarvest + HarvestPlot 命令；单块失败不中断，
+    /// 全批只补一条红色失败提示与一条汇总飘字，金币/库存都由模拟层结算。
+    /// </summary>
+    private void OnHarvestAllRequested()
+    {
+        if (!_simHost.IsBound)
+        {
+            return;
+        }
+
+        ISimulation sim = _simHost.Simulation;
+        List<int> plots = _world.MaturePlotIds();
+        if (plots.Count == 0)
+        {
+            _hud.RefreshHarvestBadge();
+            return;
+        }
+
+        int stockBefore = TotalStock(sim);
+        int harvested = 0;
+        bool hasFailure = false;
+        CommandError firstError = CommandError.None;
+
+        // 逐块命令会翻译每条 CropHarvested 飘字；批量期间先静音，结束只报汇总。
+        _hud.BeginNoticeBatch();
+        try
+        {
+            for (int i = 0; i < plots.Count; i++)
+            {
+                int plot = plots[i];
+                if (!_simHost.CanHarvest(plot))
+                {
+                    if (!hasFailure)
+                    {
+                        firstError = _simHost.ValidateHarvest(plot).Error;
+                        hasFailure = true;
+                    }
+
+                    continue;
+                }
+
+                if (_simHost.TryHarvest(plot))
+                {
+                    harvested++;
+                }
+                else if (!hasFailure)
+                {
+                    firstError = _simHost.ValidateHarvest(plot).Error;
+                    hasFailure = true;
+                }
+            }
+        }
+        finally
+        {
+            _hud.EndNoticeBatch();
+        }
+
+        int gained = TotalStock(sim) - stockBefore;
+        if (hasFailure)
+        {
+            _hud.ShowNotice(
+                CommandErrorText.Describe(CommandResult.Fail(firstError)),
+                ToastKind.Failure);
+        }
+
+        _hud.ShowNotice("收获 " + harvested + " 块 · +" + gained + " 作物");
+        _hud.RefreshHarvestBadge();
+    }
+
     private void OnActionRequested(string action)
     {
         int plot = _world.SelectedPlot;

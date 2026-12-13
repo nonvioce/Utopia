@@ -9,18 +9,21 @@ public partial class Hud
     {
         if (_notices.Count > 0)
         {
-            ShowNoticeNow(_notices.Dequeue());
+            (string text, ToastKind kind) = _notices.Dequeue();
+            ShowNoticeNow(text, kind);
             return;
         }
 
         _noticeCurrent = string.Empty;
+        _noticeCurrentKind = ToastKind.Info;
         _noticeLabel.ClearToast();
     }
 
-    private void ShowNoticeNow(string text)
+    private void ShowNoticeNow(string text, ToastKind kind)
     {
         _noticeCurrent = text;
-        _noticeLabel.ShowToast(text);
+        _noticeCurrentKind = kind;
+        _noticeLabel.ShowToast(text, kind);
         _noticeTimer = 2.2f;
     }
 
@@ -29,6 +32,7 @@ public partial class Hud
     {
         _notices.Clear();
         _noticeCurrent = string.Empty;
+        _noticeCurrentKind = ToastKind.Info;
         _noticeTimer = 0f;
         _noticeLabel.ClearToast();
     }

@@ -246,4 +246,24 @@ public partial class WorldRoot
 
         return count;
     }
+
+    /// <summary>成熟地块 id 快照；批量收获逐块走 SimHost 的 Validate / 命令，不在这里结算。</summary>
+    public List<int> MaturePlotIds()
+    {
+        var plots = new List<int>();
+        if (_sim is null)
+        {
+            return plots;
+        }
+
+        foreach (int plotId in _cellToPlot.Values)
+        {
+            if (_view.TryGet(new EntityId(plotId), out Crop crop) && crop.Mature)
+            {
+                plots.Add(plotId);
+            }
+        }
+
+        return plots;
+    }
 }

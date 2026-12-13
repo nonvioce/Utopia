@@ -72,7 +72,7 @@ public partial class Hud : Control
     public delegate void ModsRequestedEventHandler();
 
     private readonly List<string> _cropIds = new();
-    private readonly Queue<string> _notices = new();
+    private readonly Queue<(string Text, ToastKind Kind)> _notices = new();
 
     private Label _goldLabel = null!;
     private Label _dateLabel = null!;
@@ -113,6 +113,8 @@ public partial class Hud : Control
     private int _speed = 1;
     private float _noticeTimer;
     private string _noticeCurrent = string.Empty;
+    private ToastKind _noticeCurrentKind = ToastKind.Info;
+    private bool _noticeMuted;
     private int _noticeTotal;
     private long _lastGold = long.MinValue;
     private string _currentCropId = string.Empty;
@@ -123,9 +125,27 @@ public partial class Hud : Control
 
     public string CurrentNotice => _noticeCurrent;
 
+    /// <summary>当前飘字语义色；smoke 用于确认失败提示走红色变体。</summary>
+    public ToastKind CurrentNoticeKind => _noticeCurrentKind;
+
     /// <summary>smoke 用：当前飘字或队列里是否出现了指定文案（不发事件、不改状态）。</summary>
-    public bool HasNotice(string text) =>
-        _noticeCurrent == text || _notices.Contains(text);
+    public bool HasNotice(string text)
+    {
+        if (_noticeCurrent == text)
+        {
+            return true;
+        }
+
+        foreach ((string queuedText, ToastKind _) in _notices)
+        {
+            if (queuedText == text)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public bool WarehouseOpen => _warehouse.Visible;
 
@@ -187,6 +207,7 @@ public partial class Hud : Control
         ReadyBibles();
         ReadyLog();
         ReadyOrder();
+        ReadyHarvest();
         ReadyAudio();
         ReadySlots();
         ReadyMods();
@@ -421,6 +442,7 @@ public partial class Hud : Control
     public void Bind(SimHost host, WorldRoot world)
     {
         _host = host;
+        _world = world;
 
         _cropIds.Clear();
         IContentTable<CropDef> crops = host.Simulation.Content.Crops;
@@ -472,6 +494,7 @@ public partial class Hud : Control
             host.Simulation.Date.Minute);
         UpdateButtons();
         RefreshOrder();
+        RefreshHarvestBadge();
     }
 
     public void SetGold(long gold)
@@ -626,9 +649,12 @@ public partial class Hud : Control
     /// <summary>smoke/演示用：走与点击按钮完全相同的信号链路。</summary>
     public void PressInfoAction() => _infoPanel.PressAction();
 
-    public void ShowNotice(string text)
+    public void ShowNotice(string text) => ShowNotice(text, ToastKind.Info);
+
+    /// <summary>按语义色入队飘字；批量操作用 Failure 只报一条，不刷屏。</summary>
+    public void ShowNotice(string text, ToastKind kind)
     {
-        if (string.IsNullOrEmpty(text))
+        if (_noticeMuted || string.IsNullOrEmpty(text))
         {
             return;
         }
@@ -636,12 +662,17 @@ public partial class Hud : Control
         _noticeTotal++;
         if (_noticeTimer > 0f)
         {
-            _notices.Enqueue(text);
+            _notices.Enqueue((text, kind));
             return;
         }
 
-        ShowNoticeNow(text);
+        ShowNoticeNow(text, kind);
     }
+
+    /// <summary>批量命令期间屏蔽逐条飘字，结束后只由调用方补汇总与失败提示。</summary>
+    public void BeginNoticeBatch() => _noticeMuted = true;
+
+    public void EndNoticeBatch() => _noticeMuted = false;
 
     public void OnTicked(long tick)
     {
@@ -653,6 +684,7 @@ public partial class Hud : Control
         UpdateButtons();
         // 订单条每 10 tick 对账一次：跨天后的剩余天数与过期状态要跟着走。
         RefreshOrder();
+        RefreshHarvestBadge();
         _infoPanel.OnTicked();
 
         if (_shopPanel.Visible)

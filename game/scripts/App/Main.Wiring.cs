@@ -41,14 +41,23 @@ public partial class Main
 
         _simHost.CropPlanted += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropStageAdvanced += (plotId, cropHandle, stage) => _world.RefreshPlot(plotId);
-        _simHost.CropMatured += (plotId, cropHandle) => _world.RefreshPlot(plotId);
+        _simHost.CropMatured += (plotId, cropHandle) =>
+        {
+            _world.RefreshPlot(plotId);
+            _hud.RefreshHarvestBadge();
+        };
         _simHost.CropWatered += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropHarvested += (plotId, cropHandle, units, quality) =>
         {
             _world.RefreshPlot(plotId);
+            _hud.RefreshHarvestBadge();
             _audioService.PlayHarvest();
         };
-        _simHost.CropDied += (plotId, cropHandle, cause) => _world.RefreshPlot(plotId);
+        _simHost.CropDied += (plotId, cropHandle, cause) =>
+        {
+            _world.RefreshPlot(plotId);
+            _hud.RefreshHarvestBadge();
+        };
         _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
         _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
         _simHost.FactoryJobStarted += (jobId, recipeHandle) =>
@@ -145,6 +154,7 @@ public partial class Main
         _world.GatheringNodeSelected += OnGatheringNodeSelected;
         _world.VehicleSelected += OnVehicleSelected;
         _hud.ActionRequested += OnActionRequested;
+        _hud.HarvestAllRequested += OnHarvestAllRequested;
         _hud.TillPlotRequested += OnTillPlotRequested;
         _hud.FallowPlotRequested += OnFallowPlotRequested;
         _hud.SetPlotPlanRequested += OnSetPlotPlanRequested;

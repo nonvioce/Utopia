@@ -64,6 +64,45 @@ public partial class Main
             && statsRow.GlobalPosition.X >= topBar.GlobalPosition.X - 0.5f
             && statsRow.GlobalPosition.X + statsRow.Size.X
                 <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f;
+
+        // 第 46 批：待收获徽标必须落在顶栏横排内、竖屏不出界，且不压天气按钮/订单条。
+        _hud.PreviewHarvestBadge(9);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control harvestBadge = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/HarvestBadge");
+        Control weatherChip = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip");
+        Control orderBar = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/OrderBar");
+        Rect2 badgeRect = harvestBadge.GetGlobalRect();
+        Rect2 badgeWeatherRect = weatherChip.GetGlobalRect();
+        bool badgeInside = harvestBadge.Visible
+            && badgeRect.Size.X > 0f
+            && badgeRect.Size.Y > 0f
+            && badgeRect.Position.X >= topBar.GlobalPosition.X - 0.5f
+            && badgeRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
+            && badgeRect.End.X <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f
+            && badgeRect.End.Y <= topBarBottom + 0.5f
+            && badgeRect.End.X <= statsRow.GlobalPosition.X + statsRow.Size.X + 0.5f
+            && badgeRect.Position.X >= 0f
+            && badgeRect.Position.Y >= 0f
+            && badgeRect.End.X <= viewport.X + 0.5f
+            && badgeRect.End.Y <= viewport.Y + 0.5f;
+        bool badgeWeatherOk = !badgeRect.Intersects(badgeWeatherRect);
+        bool badgeOrderOk = !orderBar.Visible || !badgeRect.Intersects(orderBar.GetGlobalRect());
+        if (!badgeInside || !badgeWeatherOk || !badgeOrderOk)
+        {
+            ok = false;
+        }
+
+        report.AppendLine(
+            "harvest_badge: rect=" + badgeRect.Position.X.ToString("0.0") + ","
+            + badgeRect.Position.Y.ToString("0.0") + " "
+            + badgeRect.Size.X.ToString("0.0") + "x" + badgeRect.Size.Y.ToString("0.0")
+            + " inside=" + badgeInside + " weather_ok=" + badgeWeatherOk
+            + " order_ok=" + badgeOrderOk);
+        _hud.RefreshHarvestBadge();
+
         // 底栏 5 个主行动按钮（含图标）必须完整落在 ActionBar 内。
         Control actionRow = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");

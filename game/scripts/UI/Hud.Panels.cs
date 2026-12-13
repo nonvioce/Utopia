@@ -80,6 +80,7 @@ public partial class Hud : Control
         _lastGold = long.MinValue;
         _notices.Clear();
         _noticeCurrent = string.Empty;
+        _noticeCurrentKind = ToastKind.Info;
         _noticeTimer = 0f;
         _noticeLabel.Text = string.Empty;
         CloseItems();
