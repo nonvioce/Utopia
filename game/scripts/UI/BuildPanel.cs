@@ -9,9 +9,9 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// 建造面板：建筑列表（按 id 序、名称/价格/占地）+ 铺路 / 拆路 / 拆除入口。
-/// 只读内容表并调 SimHost 的 Validate 包（CanPlace*）决定按钮可用性；
-/// 进入放置模式只发信号，真正的命令由 Main 在点格时转发。
+/// 建造面板：分类（房屋 / 道路 / 装饰 / 全部）+ 建筑列表 + 危险操作（拆除 / 拆路）。
+/// 只读内容表并调 SimHost 的 Validate 包决定按钮可用性；进入放置模式只发信号，
+/// 真正的命令由 Main 在点格时转发。
 /// </summary>
 public partial class BuildPanel : VBoxContainer
 {
@@ -22,6 +22,14 @@ public partial class BuildPanel : VBoxContainer
         Road,
         Demolish,
         RemoveRoad,
+    }
+
+    private enum Category
+    {
+        House,
+        Road,
+        Decor,
+        All,
     }
 
     private sealed class Row
@@ -46,6 +54,12 @@ public partial class BuildPanel : VBoxContainer
         public Button Clear = null!;
     }
 
+    /// <summary>常规高度：比 258 的通用 PanelBody 略矮，少盖一点地图。</summary>
+    public const float NormalHeight = 236f;
+
+    /// <summary>放置模式下的半收起高度：只留标题/模式/退出。</summary>
+    public const float CompactHeight = 92f;
+
     [Signal]
     public delegate void BuildRequestedEventHandler(string buildingId);
 
@@ -67,22 +81,41 @@ public partial class BuildPanel : VBoxContainer
     [Signal]
     public delegate void CancelRequestedEventHandler();
 
+    /// <summary>面板收/展时发给 Hud，让共享的 PanelBody 跟着改高度。</summary>
+    [Signal]
+    public delegate void CompactChangedEventHandler(bool compact);
+
     private readonly List<Row> _rows = new();
     private readonly List<LandRow> _landRows = new();
     private Label _title = null!;
     private Label _landTitle = null!;
+    private Label _buildingTitle = null!;
     private Label _goldLabel = null!;
     private Label _modeLabel = null!;
+    private Label _dangerHint = null!;
+    private Label _empty = null!;
+    private Button _cancelButton = null!;
+    private Button _houseCategory = null!;
+    private Button _roadCategory = null!;
+    private Button _decorCategory = null!;
+    private Button _allCategory = null!;
+    private HBoxContainer _categories = null!;
+    private HBoxContainer _roadActions = null!;
+    private HBoxContainer _dangerBox = null!;
     private Button _roadButton = null!;
     private Button _removeRoadButton = null!;
     private Button _demolishButton = null!;
-    private Button _cancelButton = null!;
+    private ScrollContainer _scroll = null!;
     private VBoxContainer _rowBox = null!;
     private VBoxContainer _landBox = null!;
     private SimHost? _host;
     private long _gold;
     private Mode _mode = Mode.None;
+    private Category _category = Category.All;
     private string _buildingId = string.Empty;
+    private bool _compact;
+    private bool _demolishArmed;
+    private bool _removeRoadArmed;
 
     public int RowCount => _rows.Count;
 
@@ -92,24 +125,66 @@ public partial class BuildPanel : VBoxContainer
 
     public string ModeText => _modeLabel?.Text ?? string.Empty;
 
+    public bool CompactLayout => _compact;
+
+    public bool ScrollVisible => _scroll.Visible;
+
+    public int CategoryCount => 4;
+
+    public string CategoryText => "房屋/道路/装饰/全部";
+
+    public string SelectedCategoryId => CategoryId(_category);
+
+    public string SelectedCategoryLabel => CategoryLabel();
+
+    public bool DangerArmed => _demolishArmed || _removeRoadArmed;
+
+    public bool DemolishArmed => _demolishArmed;
+
+    public bool RemoveRoadArmed => _removeRoadArmed;
+
     public override void _Ready()
     {
         _title = GetNode<Label>("BuildHeader/BuildTitle");
         _goldLabel = GetNode<Label>("BuildHeader/BuildGold");
         _modeLabel = GetNode<Label>("BuildHeader/BuildMode");
         _cancelButton = GetNode<Button>("BuildHeader/BuildCancelButton");
+        _categories = GetNode<HBoxContainer>("BuildCategories");
+        _houseCategory = GetNode<Button>("BuildCategories/HouseCategory");
+        _roadCategory = GetNode<Button>("BuildCategories/RoadCategory");
+        _decorCategory = GetNode<Button>("BuildCategories/DecorCategory");
+        _allCategory = GetNode<Button>("BuildCategories/AllCategory");
+        _roadActions = GetNode<HBoxContainer>("BuildActions");
         _roadButton = GetNode<Button>("BuildActions/RoadButton");
-        _removeRoadButton = GetNode<Button>("BuildActions/RemoveRoadButton");
-        _demolishButton = GetNode<Button>("BuildActions/DemolishButton");
+        _dangerBox = GetNode<HBoxContainer>("BuildDanger");
+        _dangerHint = GetNode<Label>("BuildDanger/DangerHint");
+        _removeRoadButton = GetNode<Button>("BuildDanger/RemoveRoadButton");
+        _demolishButton = GetNode<Button>("BuildDanger/DemolishButton");
+        _scroll = GetNode<ScrollContainer>("BuildScroll");
+        _buildingTitle = GetNode<Label>("BuildScroll/BuildContent/BuildingTitle");
+        _empty = GetNode<Label>("BuildScroll/BuildContent/BuildEmpty");
         _rowBox = GetNode<VBoxContainer>("BuildScroll/BuildContent/BuildRows");
         _landBox = GetNode<VBoxContainer>("BuildScroll/BuildContent/BuildLand");
         _landTitle = GetNode<Label>("BuildScroll/BuildContent/BuildLand/LandTitle");
+
+        var categoryGroup = new ButtonGroup { AllowUnpress = false };
+        _houseCategory.ButtonGroup = categoryGroup;
+        _roadCategory.ButtonGroup = categoryGroup;
+        _decorCategory.ButtonGroup = categoryGroup;
+        _allCategory.ButtonGroup = categoryGroup;
 
         _cancelButton.Pressed += Cancel;
         _roadButton.Pressed += PressRoad;
         _removeRoadButton.Pressed += PressRemoveRoad;
         _demolishButton.Pressed += PressDemolish;
-        UpdateModeLabel();
+        _houseCategory.Pressed += () => SelectCategory(Category.House);
+        _roadCategory.Pressed += () => SelectCategory(Category.Road);
+        _decorCategory.Pressed += () => SelectCategory(Category.Decor);
+        _allCategory.Pressed += () => SelectCategory(Category.All);
+
+        SelectCategory(Category.All);
+        SetCompact(false);
+        UpdateDangerButtons();
     }
 
     public void Bind(SimHost host)
@@ -119,6 +194,7 @@ public partial class BuildPanel : VBoxContainer
         BuildLandRows();
         BuildCraftRows();
         ApplyStyles();
+        ApplyCategoryVisibility();
         Refresh();
     }
 
@@ -131,6 +207,7 @@ public partial class BuildPanel : VBoxContainer
     /// <summary>只有模式未结束时才发取消信号，避免 tab 切换重复触发。</summary>
     public void Cancel()
     {
+        DisarmDanger();
         if (_mode == Mode.None)
         {
             return;
@@ -138,12 +215,14 @@ public partial class BuildPanel : VBoxContainer
 
         _mode = Mode.None;
         _buildingId = string.Empty;
+        SetCompact(false);
         UpdateModeLabel();
         EmitSignal(SignalName.CancelRequested);
     }
 
     public void PressBuilding(string buildingId)
     {
+        DisarmDanger();
         if (_mode == Mode.Building && _buildingId == buildingId)
         {
             return;
@@ -151,30 +230,67 @@ public partial class BuildPanel : VBoxContainer
 
         _mode = Mode.Building;
         _buildingId = buildingId;
+        SetCompact(true);
         UpdateModeLabel();
         EmitSignal(SignalName.BuildRequested, buildingId);
     }
 
     public void PressRoad()
     {
+        DisarmDanger();
         _mode = Mode.Road;
         _buildingId = string.Empty;
+        SetCompact(true);
         UpdateModeLabel();
         EmitSignal(SignalName.RoadRequested);
     }
 
+    /// <summary>拆路是危险操作：第一次按下只进入确认态，第二次才进入模式。</summary>
     public void PressRemoveRoad()
     {
+        if (_mode == Mode.RemoveRoad)
+        {
+            return;
+        }
+
+        if (!_removeRoadArmed)
+        {
+            _removeRoadArmed = true;
+            _demolishArmed = false;
+            UpdateDangerButtons();
+            return;
+        }
+
+        _removeRoadArmed = false;
         _mode = Mode.RemoveRoad;
         _buildingId = string.Empty;
+        SetCompact(true);
+        UpdateDangerButtons();
         UpdateModeLabel();
         EmitSignal(SignalName.RemoveRoadRequested);
     }
 
+    /// <summary>拆除建筑是危险操作：第一次按下只进入确认态，第二次才进入模式。</summary>
     public void PressDemolish()
     {
+        if (_mode == Mode.Demolish)
+        {
+            return;
+        }
+
+        if (!_demolishArmed)
+        {
+            _demolishArmed = true;
+            _removeRoadArmed = false;
+            UpdateDangerButtons();
+            return;
+        }
+
+        _demolishArmed = false;
         _mode = Mode.Demolish;
         _buildingId = string.Empty;
+        SetCompact(true);
+        UpdateDangerButtons();
         UpdateModeLabel();
         EmitSignal(SignalName.DemolishRequested);
     }
@@ -188,6 +304,19 @@ public partial class BuildPanel : VBoxContainer
     public void PressLandBuy(string landId) => EmitSignal(SignalName.BuyLandRequested, landId);
 
     public void PressLandClear(string landId) => EmitSignal(SignalName.ClearObstacleRequested, landId);
+
+    /// <summary>smoke/demo 入口：按 id 切分类（house / road / decor / all）。</summary>
+    public void SelectCategory(string categoryId)
+    {
+        Category category = categoryId switch
+        {
+            "house" => Category.House,
+            "road" => Category.Road,
+            "decor" => Category.Decor,
+            _ => Category.All,
+        };
+        SelectCategory(category);
+    }
 
     /// <summary>重新读取内容并刷新价格、占地与按钮可用性；模式状态不在这里改。</summary>
     public void Refresh()
@@ -223,14 +352,7 @@ public partial class BuildPanel : VBoxContainer
         _demolishButton.Disabled = !HasDemolishableBuilding();
         RefreshLandRows(content);
         RefreshCraft(content);
-
-        if (_mode == Mode.Building
-            && content.Buildings.TryGet(_buildingId, out BuildingDef? active, out _)
-            && active is not null)
-        {
-            _modeLabel.Text = "放置 " + active.Name + "（" + active.WidthCells + "×"
-                + active.HeightCells + "）· 点左上角";
-        }
+        UpdateModeLabel();
     }
 
     public void ApplyStyles()
@@ -243,6 +365,16 @@ public partial class BuildPanel : VBoxContainer
         _goldLabel.AddThemeFontSizeOverride("font_size", 22);
         _modeLabel.AddThemeColorOverride("font_color", new Color(1f, 0.83f, 0.38f));
         _modeLabel.AddThemeFontSizeOverride("font_size", 18);
+
+        foreach (Button category in new[]
+        {
+            _houseCategory, _roadCategory, _decorCategory, _allCategory,
+        })
+        {
+            UiStyles.ApplyCompactButtonStyle(category);
+            category.AddThemeFontSizeOverride("font_size", 18);
+            category.AddThemeColorOverride("font_color", new Color(0.22f, 0.13f, 0.08f));
+        }
 
         for (int i = 0; i < _rows.Count; i++)
         {
@@ -257,9 +389,13 @@ public partial class BuildPanel : VBoxContainer
         }
 
         UiStyles.ApplyCompactButtonStyle(_roadButton);
-        UiStyles.ApplyCompactButtonStyle(_removeRoadButton);
-        UiStyles.ApplyCompactButtonStyle(_demolishButton);
         UiStyles.ApplyCompactButtonStyle(_cancelButton);
+        UiStyles.ApplyDangerButtonStyle(_removeRoadButton);
+        UiStyles.ApplyDangerButtonStyle(_demolishButton);
+        _dangerHint.AddThemeColorOverride("font_color", new Color(0.95f, 0.58f, 0.48f));
+        _dangerHint.AddThemeFontSizeOverride("font_size", 16);
+        _empty.AddThemeColorOverride("font_color", muted);
+        _empty.AddThemeFontSizeOverride("font_size", 18);
 
         _landTitle.AddThemeColorOverride("font_color", text);
         _landTitle.AddThemeFontSizeOverride("font_size", 20);
@@ -281,6 +417,168 @@ public partial class BuildPanel : VBoxContainer
         ApplyCraftStyles();
     }
 
+    private void SelectCategory(Category category)
+    {
+        _category = category;
+        DisarmDanger();
+        _houseCategory.ButtonPressed = category == Category.House;
+        _roadCategory.ButtonPressed = category == Category.Road;
+        _decorCategory.ButtonPressed = category == Category.Decor;
+        _allCategory.ButtonPressed = category == Category.All;
+        ApplyCategoryVisibility();
+        if (_mode == Mode.None)
+        {
+            UpdateModeLabel();
+        }
+    }
+
+    private void ApplyCategoryVisibility()
+    {
+        bool all = _category == Category.All;
+        bool house = _category == Category.House;
+        bool road = _category == Category.Road;
+        bool decor = _category == Category.Decor;
+        _landBox.Visible = all;
+        _buildingTitle.Visible = house || all;
+        _rowBox.Visible = house || all;
+        if (_factoryTitle is not null)
+        {
+            _factoryTitle.Visible = all;
+        }
+
+        if (_factoryBox is not null)
+        {
+            _factoryBox.Visible = all;
+        }
+
+        if (_combineTitle is not null)
+        {
+            _combineTitle.Visible = all;
+        }
+
+        if (_combineBox is not null)
+        {
+            _combineBox.Visible = all;
+        }
+
+        _empty.Visible = road || decor;
+        _empty.Text = road
+            ? "道路：点「铺路」后在地图草地逐格铺设；拆路在下方危险操作区。"
+            : "装饰类内容尚未随契约交付，等待模拟层内容。";
+        _roadActions.Visible = !_compact && road;
+    }
+
+    private void SetCompact(bool compact)
+    {
+        if (_compact == compact)
+        {
+            // _Ready 时也要把场景里的 258 收回 NormalHeight，不能只靠状态变化。
+            CustomMinimumSize = new Vector2(0f, compact ? CompactHeight : NormalHeight);
+            _cancelButton.Text = compact ? "退出放置" : "退出";
+            ApplyCategoryVisibility();
+            return;
+        }
+
+        _compact = compact;
+        _categories.Visible = !compact;
+        _dangerBox.Visible = !compact;
+        _scroll.Visible = !compact;
+        if (compact)
+        {
+            DisarmDanger();
+        }
+
+        _cancelButton.Text = compact ? "退出放置" : "退出";
+        CustomMinimumSize = new Vector2(0f, compact ? CompactHeight : NormalHeight);
+        ApplyCategoryVisibility();
+        EmitSignal(SignalName.CompactChanged, compact);
+    }
+
+    private void DisarmDanger()
+    {
+        if (!_demolishArmed && !_removeRoadArmed)
+        {
+            return;
+        }
+
+        _demolishArmed = false;
+        _removeRoadArmed = false;
+        UpdateDangerButtons();
+    }
+
+    private void UpdateDangerButtons()
+    {
+        if (_demolishButton is null)
+        {
+            return;
+        }
+
+        _demolishButton.Text = _demolishArmed ? "确认拆除？" : "拆除建筑";
+        _removeRoadButton.Text = _removeRoadArmed ? "确认拆路？" : "拆路";
+    }
+
+    private void UpdateModeLabel()
+    {
+        if (_modeLabel is null)
+        {
+            return;
+        }
+
+        _modeLabel.Text = _mode switch
+        {
+            Mode.Building => BuildingModeText(),
+            Mode.Road => "铺路 · 点草地",
+            Mode.Demolish => "拆除 · 点建筑",
+            Mode.RemoveRoad => "拆路 · 点道路",
+            _ => CategoryLabel() + " · " + CategorySummary(),
+        };
+    }
+
+    private string BuildingModeText()
+    {
+        if (_host is not null
+            && _host.Simulation.Content.Buildings.TryGet(_buildingId, out BuildingDef? definition, out _)
+            && definition is not null)
+        {
+            return "放置 " + definition.Name + " · " + definition.WidthCells + "×"
+                + definition.HeightCells;
+        }
+
+        return "放置 · 已选建筑";
+    }
+
+    private string CategoryLabel()
+    {
+        return _category switch
+        {
+            Category.House => "房屋",
+            Category.Road => "道路",
+            Category.Decor => "装饰",
+            _ => "全部",
+        };
+    }
+
+    private string CategorySummary()
+    {
+        return _category switch
+        {
+            Category.Road => "铺路 / 拆路",
+            Category.Decor => "暂无内容",
+            _ => _rows.Count + " 栋建筑",
+        };
+    }
+
+    private static string CategoryId(Category category)
+    {
+        return category switch
+        {
+            Category.House => "house",
+            Category.Road => "road",
+            Category.Decor => "decor",
+            _ => "all",
+        };
+    }
+
     private bool HasDemolishableBuilding()
     {
         if (_host is null)
@@ -298,23 +596,6 @@ public partial class BuildPanel : VBoxContainer
         }
 
         return false;
-    }
-
-    private void UpdateModeLabel()
-    {
-        if (_modeLabel is null)
-        {
-            return;
-        }
-
-        _modeLabel.Text = _mode switch
-        {
-            Mode.Building => "放置 · 点左上角",
-            Mode.Road => "铺路 · 点草地",
-            Mode.Demolish => "拆除建筑 · 点建筑",
-            Mode.RemoveRoad => "拆路 · 点道路",
-            _ => "选择建筑或道路",
-        };
     }
 
     private void BuildRows()

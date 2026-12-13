@@ -71,6 +71,22 @@ public partial class Hud
 
     public string BuildModeLabel => _buildPanel.ModeText;
 
+    public bool BuildCompact => _buildPanel.CompactLayout;
+
+    public bool BuildScrollVisible => _buildPanel.ScrollVisible;
+
+    public int BuildCategoryCount => _buildPanel.CategoryCount;
+
+    public string BuildCategoryText => _buildPanel.CategoryText;
+
+    public string BuildSelectedCategory => _buildPanel.SelectedCategoryId;
+
+    public string BuildSelectedCategoryLabel => _buildPanel.SelectedCategoryLabel;
+
+    public bool BuildDangerArmed => _buildPanel.DangerArmed;
+
+    public void SelectBuildCategory(string categoryId) => _buildPanel.SelectCategory(categoryId);
+
     public bool BuildRowEnabled(string buildingId) => _buildPanel.BuildEnabled(buildingId);
 
     public void BindBuild(SimHost host) => _buildPanel.Bind(host);
@@ -89,4 +105,24 @@ public partial class Hud
 
     /// <summary>只结束放置模式；只有模式真的在跑时才发 BuildCancelRequested。</summary>
     public void CancelBuildMode() => _buildPanel.Cancel();
+
+    /// <summary>
+    /// 建造放置时半收起底栏，把地图让出来；切回其它 tab 恢复通用 258 高。
+    /// 只在建造 tab 活跃时改共享 PanelBody，避免影响仓库/道具面板。
+    /// </summary>
+    private void ApplyBuildPanelHeight()
+    {
+        float height = _mode == BottomMode.Build
+            ? (_buildPanel.CompactLayout ? BuildPanel.CompactHeight : BuildPanel.NormalHeight)
+            : 258f;
+        _panelBody.CustomMinimumSize = new Vector2(0f, height);
+    }
+
+    private void OnBuildCompactChanged(bool compact)
+    {
+        if (_mode == BottomMode.Build)
+        {
+            ApplyBuildPanelHeight();
+        }
+    }
 }

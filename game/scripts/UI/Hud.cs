@@ -95,6 +95,7 @@ public partial class Hud : Control
     private Button _warehouseTab = null!;
     private Button _seedTab = null!;
     private Control _actionRow = null!;
+    private Control _panelBody = null!;
     private WarehousePanel _warehouse = null!;
     private Control _seedPanel = null!;
     private GridContainer _seedGrid = null!;
@@ -207,6 +208,7 @@ public partial class Hud : Control
         _closeButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/CloseButton");
         _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+        _panelBody = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
         _warehouse = GetNode<WarehousePanel>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
         _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel");
         _seedGrid = GetNode<GridContainer>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedGrid");
@@ -286,6 +288,7 @@ public partial class Hud : Control
         _buildPanel.RemoveRoadRequested += () => EmitSignal(SignalName.BuildRemoveRoadRequested);
         _buildPanel.DemolishRequested += () => EmitSignal(SignalName.BuildDemolishRequested);
         _buildPanel.CancelRequested += () => EmitSignal(SignalName.BuildCancelRequested);
+        _buildPanel.CompactChanged += OnBuildCompactChanged;
         _buildPanel.BuyLandRequested += landId => EmitSignal(SignalName.BuyLandRequested, landId);
         _buildPanel.ClearObstacleRequested += landId =>
             EmitSignal(SignalName.ClearLandObstacleRequested, landId);

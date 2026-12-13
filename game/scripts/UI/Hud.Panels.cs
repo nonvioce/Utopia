@@ -282,6 +282,7 @@ public partial class Hud : Control
         _seedTab.ButtonPressed = mode == BottomMode.Seed;
         _itemTab.ButtonPressed = mode == BottomMode.Items;
         _buildTab.ButtonPressed = mode == BottomMode.Build;
+        ApplyBuildPanelHeight();
 
         if (mode == BottomMode.Warehouse)
         {
