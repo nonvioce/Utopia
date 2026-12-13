@@ -5,13 +5,13 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// HUD 与子面板共用的样式工厂。颜色、字号、九宫格参数全部来自
-/// assets/ui/FunfunTheme.tres 与 3x UI 套件；这里只保留语义色和少量
-/// 主题变体切换，不再在节点上散装写颜色/边框。
+/// HUD 与子面板共用的样式入口。颜色、字号、九宫格参数全部来自
+/// assets/ui/FunfunTheme.tres 的类型变体；这里只做变体选择，不再在节点上
+/// 写 font_color / font_size override。
 /// </summary>
 internal static class UiStyles
 {
-    // 12 语义色（design/42-视觉规范.md §2）。取样自 Cute_Fantasy_UI 切片。
+    // 12 语义色（design/42-视觉规范.md §2）。世界层与确有语义差异的绘制仍用它。
     public static readonly Color Ink = new(0.247f, 0.157f, 0.196f);
     public static readonly Color InkDeep = new(0.094f, 0.078f, 0.145f);
     public static readonly Color Panel = new(0.894f, 0.651f, 0.447f);
@@ -29,39 +29,76 @@ internal static class UiStyles
     public static readonly Color Muted = WoodDark;
     public static readonly Color MutedCool = new(0.545f, 0.608f, 0.706f);
 
-    /// <summary>普通按钮走主题默认（米色次按钮）；这里保持 API 兼容。</summary>
-    public static void ApplyButtonStyle(Button button)
+    /// <summary>面板卡片头标题：丝带 + 墨色 32。</summary>
+    public static void ApplyHeaderLabel(Label label) => label.ThemeTypeVariation = "PanelTitle";
+
+    /// <summary>面板内分组标题：金色 24 + 墨色描边。</summary>
+    public static void ApplySectionLabel(Label label) => label.ThemeTypeVariation = "SectionTitle";
+
+    /// <summary>正文 28 / 列表主文案 24 / 密集列表 20。</summary>
+    public static void ApplyBodyLabel(Label label) => label.ThemeTypeVariation = "BodyLabel";
+
+    public static void ApplyCaptionLabel(Label label) => label.ThemeTypeVariation = "CaptionLabel";
+
+    public static void ApplyDenseLabel(Label label) => label.ThemeTypeVariation = "DenseLabel";
+
+    /// <summary>次级说明：浅色面板上用深木色。</summary>
+    public static void ApplyMutedLabel(Label label) => label.ThemeTypeVariation = "MutedLabel";
+
+    public static void ApplyDenseMutedLabel(Label label) => label.ThemeTypeVariation = "DenseMutedLabel";
+
+    /// <summary>金币/数值强调：金色 24 + 墨色描边。</summary>
+    public static void ApplyGoldLabel(Label label) => label.ThemeTypeVariation = "GoldLabel";
+
+    /// <summary>空态文案：居中、次级色。</summary>
+    public static void ApplyEmptyState(Label label)
     {
-        // 密集区（槽位/系统菜单）用 Body 档 28；主行动按钮不调本方法，走主题 32。
-        button.AddThemeFontSizeOverride("font_size", 28);
+        label.ThemeTypeVariation = "EmptyStateLabel";
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
     }
 
-    /// <summary>信息密集列表里的小按钮：切 CompactButton 变体，收紧内边距。</summary>
-    public static void ApplyCompactButtonStyle(Button button)
+    /// <summary>普通按钮走主题次按钮；不再单独改字号。</summary>
+    public static void ApplyButtonStyle(Button button) => button.ThemeTypeVariation = "SecondaryButton";
+
+    /// <summary>信息密集列表里的小按钮。</summary>
+    public static void ApplyCompactButtonStyle(Button button) => button.ThemeTypeVariation = "CompactButton";
+
+    /// <summary>密集列表主操作按钮（24 号字，比主按钮小一档）。</summary>
+    public static void ApplyDenseButtonStyle(Button button) => button.ThemeTypeVariation = "DenseButton";
+
+    /// <summary>危险操作（拆除/拆路/删档）。</summary>
+    public static void ApplyDangerButtonStyle(Button button) => button.ThemeTypeVariation = "DangerButton";
+
+    /// <summary>主行动按钮：金色。</summary>
+    public static void ApplyPrimaryButtonStyle(Button button) => button.ThemeTypeVariation = "PrimaryButton";
+
+    /// <summary>面板右上角关闭：红底浅字，和危险操作同一语义。</summary>
+    public static void ApplyCloseButton(Button button) => button.ThemeTypeVariation = "CloseButton";
+
+    /// <summary>统一卡片头：标题 + 金币 + 关闭 + 可选分组标题。</summary>
+    public static void ApplyPanelChrome(Label title, Label? gold, Button? close, Label? section = null)
     {
-        button.ThemeTypeVariation = "CompactButton";
+        ApplyHeaderLabel(title);
+        if (gold is not null)
+        {
+            ApplyGoldLabel(gold);
+        }
+
+        if (close is not null)
+        {
+            ApplyCloseButton(close);
+        }
+
+        if (section is not null)
+        {
+            ApplySectionLabel(section);
+        }
     }
 
-    /// <summary>危险操作（拆除/拆路/删档）：红底浅字 + 主题危险变体。</summary>
-    public static void ApplyDangerButtonStyle(Button button)
-    {
-        button.ThemeTypeVariation = "DangerButton";
-    }
+    public static string GoldText(long gold) => "金币 " + gold;
 
-    /// <summary>主行动按钮：金色，强调可推进的操作。</summary>
-    public static void ApplyPrimaryButtonStyle(Button button)
-    {
-        button.ThemeTypeVariation = "PrimaryButton";
-    }
-
-    /// <summary>面板标题：丝带底 + 墨色字，统一卡片头。</summary>
-    public static void ApplyHeaderLabel(Label label)
-    {
-        label.ThemeTypeVariation = "RibbonTitle";
-        label.AddThemeFontSizeOverride("font_size", 32);
-    }
-
-    /// <summary>稀有度标签取色：复用锁定色板，不引入新颜色。</summary>
+    /// <summary>稀有度标签取色：只给世界的稀有度描边/图标使用。</summary>
     public static Color RarityColor(SkillRarity rarity)
     {
         return rarity switch
@@ -72,57 +109,14 @@ internal static class UiStyles
         };
     }
 
-    /// <summary>
-    /// 稀有度文字压在浅色面板上：保留信息蓝/强调金，但加深色描边，
-    /// 避免金色文字在暖米底上糊成一片。
-    /// </summary>
+    /// <summary>稀有度文字压在浅色面板上：切主题变体，不再逐节点写颜色。</summary>
     public static void ApplyRarityLabel(Label label, SkillRarity rarity)
     {
-        label.AddThemeColorOverride("font_color", RarityColor(rarity));
-        label.AddThemeColorOverride("font_outline_color", Ink);
-        label.AddThemeConstantOverride("outline_size", 3);
-    }
-
-    /// <summary>兼容旧调用：列表选中态用高光米色 + 墨色描边。</summary>
-    public static StyleBoxFlat MakeButtonBox(Color color)
-    {
-        return new StyleBoxFlat
+        label.ThemeTypeVariation = rarity switch
         {
-            BgColor = color,
-            BorderColor = Ink,
-            BorderWidthLeft = 2,
-            BorderWidthTop = 2,
-            BorderWidthRight = 2,
-            BorderWidthBottom = 3,
-            CornerRadiusTopLeft = 10,
-            CornerRadiusTopRight = 10,
-            CornerRadiusBottomLeft = 10,
-            CornerRadiusBottomRight = 10,
-            ContentMarginLeft = 12,
-            ContentMarginTop = 8,
-            ContentMarginRight = 12,
-            ContentMarginBottom = 8,
-        };
-    }
-
-    public static StyleBoxFlat MakeCompactButtonBox(Color color)
-    {
-        return new StyleBoxFlat
-        {
-            BgColor = color,
-            BorderColor = Ink,
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 2,
-            CornerRadiusTopLeft = 6,
-            CornerRadiusTopRight = 6,
-            CornerRadiusBottomLeft = 6,
-            CornerRadiusBottomRight = 6,
-            ContentMarginLeft = 6,
-            ContentMarginTop = 2,
-            ContentMarginRight = 6,
-            ContentMarginBottom = 2,
+            SkillRarity.Rare => "RarityRareLabel",
+            SkillRarity.Legendary => "RarityLegendaryLabel",
+            _ => "RarityCommonLabel",
         };
     }
 
@@ -136,27 +130,6 @@ internal static class UiStyles
         return new StyleBoxTexture
         {
             Texture = ResourceCatalog.Instance.PanelWood,
-            TextureMarginLeft = 24,
-            TextureMarginTop = 24,
-            TextureMarginRight = 24,
-            TextureMarginBottom = 33,
-            ContentMarginLeft = left,
-            ContentMarginTop = top,
-            ContentMarginRight = right,
-            ContentMarginBottom = bottom,
-        };
-    }
-
-    /// <summary>金色卡片：强调/提示/Toast 用，仍走同一套九宫格参数。</summary>
-    public static StyleBoxTexture MakeGoldPanelStyle(
-        int left = 24,
-        int top = 16,
-        int right = 24,
-        int bottom = 16)
-    {
-        return new StyleBoxTexture
-        {
-            Texture = ResourceCatalog.Instance.PanelGold,
             TextureMarginLeft = 24,
             TextureMarginTop = 24,
             TextureMarginRight = 24,

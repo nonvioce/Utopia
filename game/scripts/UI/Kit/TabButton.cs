@@ -13,8 +13,7 @@ public partial class TabButton : Button
         ToggleMode = true;
         ThemeTypeVariation = "TabButton";
         CustomMinimumSize = new Vector2(88f, 88f);
-        AddThemeFontSizeOverride("font_size", 24);
-        AddThemeConstantOverride("icon_max_width", 48);
+        // 字号走 TabButton 变体（24），icon_max_width 走主题全局常量 48。
         Alignment = HorizontalAlignment.Center;
     }
 }

@@ -12,9 +12,7 @@ public partial class IconButton : Button
     {
         ThemeTypeVariation = "IconButton";
         CustomMinimumSize = new Vector2(96f, 96f);
-        AddThemeFontSizeOverride("font_size", 22);
-        // 图标按 3x 切片原尺寸显示，不再二次缩放。
-        AddThemeConstantOverride("icon_max_width", 48);
+        // 字号走 IconButton 变体（22），icon_max_width 走主题全局常量 48。
         Alignment = HorizontalAlignment.Center;
     }
 }

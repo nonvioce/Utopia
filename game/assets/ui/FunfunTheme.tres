@@ -15,6 +15,9 @@
 [ext_resource type="Texture2D" path="res://assets/ui/kit/ribbon.png" id="13_ribbon"]
 [ext_resource type="Texture2D" path="res://assets/ui/kit/bar_bg.png" id="14_bar"]
 [ext_resource type="Texture2D" path="res://assets/ui/kit/icon_coin.png" id="15_coin"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/panel_green.png" id="16_panel_green"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/panel_red.png" id="17_panel_red"]
+[ext_resource type="Texture2D" path="res://assets/ui/kit/panel_blue.png" id="18_panel_blue"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card"]
 texture = ExtResource("2_panel")
@@ -48,6 +51,39 @@ content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_green"]
+texture = ExtResource("16_panel_green")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 33.0
+content_margin_left = 24.0
+content_margin_top = 16.0
+content_margin_right = 24.0
+content_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_red"]
+texture = ExtResource("17_panel_red")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 33.0
+content_margin_left = 24.0
+content_margin_top = 16.0
+content_margin_right = 24.0
+content_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_blue"]
+texture = ExtResource("18_panel_blue")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 33.0
+content_margin_left = 24.0
+content_margin_top = 16.0
+content_margin_right = 24.0
+content_margin_bottom = 16.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_btn_primary"]
 texture = ExtResource("5_btn_gold")
@@ -307,6 +343,7 @@ Button/colors/font_pressed_color = Color(0.165, 0.102, 0.129, 1)
 Button/colors/font_focus_color = Color(0.247, 0.157, 0.196, 1)
 Button/colors/font_disabled_color = Color(0.451, 0.373, 0.404, 0.92)
 Button/font_sizes/font_size = 32
+Button/constants/icon_max_width = 48
 Button/styles/normal = SubResource("StyleBoxTexture_btn_secondary")
 Button/styles/hover = SubResource("StyleBoxTexture_btn_secondary_hover")
 Button/styles/pressed = SubResource("StyleBoxTexture_btn_secondary_pressed")
@@ -383,6 +420,13 @@ TabButton/styles/hover = SubResource("StyleBoxTexture_btn_secondary_hover")
 TabButton/styles/pressed = SubResource("StyleBoxTexture_btn_primary")
 TabButton/styles/disabled = SubResource("StyleBoxTexture_btn_disabled")
 TabButton/styles/focus = SubResource("StyleBoxTexture_btn_focus")
+GridCellButton/base_type = &"Button"
+GridCellButton/font_sizes/font_size = 24
+GridCellButton/styles/normal = SubResource("StyleBoxTexture_btn_secondary")
+GridCellButton/styles/hover = SubResource("StyleBoxTexture_btn_secondary_hover")
+GridCellButton/styles/pressed = SubResource("StyleBoxTexture_btn_primary")
+GridCellButton/styles/disabled = SubResource("StyleBoxTexture_btn_disabled")
+GridCellButton/styles/focus = SubResource("StyleBoxTexture_btn_focus")
 Chip/base_type = &"PanelContainer"
 Chip/styles/panel = SubResource("StyleBoxTexture_chip")
 CardPanel/base_type = &"PanelContainer"
@@ -398,3 +442,66 @@ ToastLabel/styles/normal = SubResource("StyleBoxTexture_card_gold")
 KitProgress/base_type = &"ProgressBar"
 KitProgress/styles/background = SubResource("StyleBoxTexture_bar")
 KitProgress/styles/fill = SubResource("StyleBoxFlat_bar_fill")
+PanelTitle/base_type = &"RibbonTitle"
+PanelTitle/colors/font_color = Color(0.247, 0.157, 0.196, 1)
+PanelTitle/font_sizes/font_size = 32
+SectionTitle/base_type = &"Label"
+SectionTitle/colors/font_color = Color(0.996, 0.682, 0.204, 1)
+SectionTitle/colors/font_outline_color = Color(0.247, 0.157, 0.196, 1)
+SectionTitle/constants/outline_size = 3
+SectionTitle/font_sizes/font_size = 24
+BodyLabel/base_type = &"Label"
+BodyLabel/colors/font_color = Color(0.247, 0.157, 0.196, 1)
+BodyLabel/font_sizes/font_size = 28
+CaptionLabel/base_type = &"Label"
+CaptionLabel/colors/font_color = Color(0.247, 0.157, 0.196, 1)
+CaptionLabel/font_sizes/font_size = 24
+DenseLabel/base_type = &"Label"
+DenseLabel/colors/font_color = Color(0.247, 0.157, 0.196, 1)
+DenseLabel/font_sizes/font_size = 20
+MutedLabel/base_type = &"Label"
+MutedLabel/colors/font_color = Color(0.455, 0.247, 0.224, 1)
+MutedLabel/font_sizes/font_size = 24
+DenseMutedLabel/base_type = &"Label"
+DenseMutedLabel/colors/font_color = Color(0.455, 0.247, 0.224, 1)
+DenseMutedLabel/font_sizes/font_size = 20
+GoldLabel/base_type = &"Label"
+GoldLabel/colors/font_color = Color(0.996, 0.682, 0.204, 1)
+GoldLabel/colors/font_outline_color = Color(0.247, 0.157, 0.196, 1)
+GoldLabel/constants/outline_size = 3
+GoldLabel/font_sizes/font_size = 24
+EmptyStateLabel/base_type = &"Label"
+EmptyStateLabel/colors/font_color = Color(0.455, 0.247, 0.224, 1)
+EmptyStateLabel/font_sizes/font_size = 24
+RarityCommonLabel/base_type = &"Label"
+RarityCommonLabel/colors/font_color = Color(0.247, 0.157, 0.196, 1)
+RarityCommonLabel/font_sizes/font_size = 24
+RarityRareLabel/base_type = &"Label"
+RarityRareLabel/colors/font_color = Color(0, 0.584, 0.914, 1)
+RarityRareLabel/colors/font_outline_color = Color(0.247, 0.157, 0.196, 1)
+RarityRareLabel/constants/outline_size = 3
+RarityRareLabel/font_sizes/font_size = 24
+RarityLegendaryLabel/base_type = &"Label"
+RarityLegendaryLabel/colors/font_color = Color(0.996, 0.682, 0.204, 1)
+RarityLegendaryLabel/colors/font_outline_color = Color(0.247, 0.157, 0.196, 1)
+RarityLegendaryLabel/constants/outline_size = 3
+RarityLegendaryLabel/font_sizes/font_size = 24
+CloseButton/base_type = &"DangerButton"
+CloseButton/font_sizes/font_size = 24
+DenseButton/base_type = &"Button"
+DenseButton/font_sizes/font_size = 24
+ToastInfo/base_type = &"ToastLabel"
+ToastInfo/colors/font_color = Color(1, 0.957, 0.722, 1)
+ToastInfo/colors/font_outline_color = Color(0.094, 0.078, 0.145, 1)
+ToastInfo/constants/outline_size = 3
+ToastInfo/styles/normal = SubResource("StyleBoxTexture_card_blue")
+ToastSuccess/base_type = &"ToastLabel"
+ToastSuccess/colors/font_color = Color(1, 0.957, 0.722, 1)
+ToastSuccess/colors/font_outline_color = Color(0.094, 0.078, 0.145, 1)
+ToastSuccess/constants/outline_size = 3
+ToastSuccess/styles/normal = SubResource("StyleBoxTexture_card_green")
+ToastFailure/base_type = &"ToastLabel"
+ToastFailure/colors/font_color = Color(1, 0.957, 0.722, 1)
+ToastFailure/colors/font_outline_color = Color(0.094, 0.078, 0.145, 1)
+ToastFailure/constants/outline_size = 3
+ToastFailure/styles/normal = SubResource("StyleBoxTexture_card_red")

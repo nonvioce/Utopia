@@ -251,9 +251,8 @@ public partial class WarehousePanel : VBoxContainer
             ButtonGroup = group,
             ClipContents = true,
         };
-        UiStyles.ApplyButtonStyle(button);
-        // 选中态用更亮的米黄，避免和普通按下态混淆。
-        button.AddThemeStyleboxOverride("pressed", UiStyles.MakeButtonBox(UiStyles.PanelLight));
+        // 选中态走主题 pressed 样式（金色），不再给单个格子挂 StyleBoxFlat。
+        button.ThemeTypeVariation = "GridCellButton";
 
         string cropId = definition.Id;
         button.Pressed += () => SelectCrop(cropId);
@@ -285,8 +284,7 @@ public partial class WarehousePanel : VBoxContainer
             AutowrapMode = TextServer.AutowrapMode.Off,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        name.AddThemeFontSizeOverride("font_size", 24);
-        name.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyCaptionLabel(name);
         content.AddChild(name);
 
         var count = new Label
@@ -295,11 +293,16 @@ public partial class WarehousePanel : VBoxContainer
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        count.AddThemeFontSizeOverride("font_size", 24);
         // 格子是米黄按钮底色，数量用深色才不糊；0 库存压灰但仍可读。
-        count.AddThemeColorOverride("font_color", units > 0
-            ? new Color(0.36f, 0.18f, 0.02f)
-            : new Color(0.45f, 0.40f, 0.36f));
+        if (units > 0)
+        {
+            UiStyles.ApplyCaptionLabel(count);
+        }
+        else
+        {
+            UiStyles.ApplyMutedLabel(count);
+        }
+
         content.AddChild(count);
         return button;
     }

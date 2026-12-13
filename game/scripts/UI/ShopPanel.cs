@@ -14,8 +14,6 @@ public partial class ShopPanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息面板一致，底部停靠、不挤压操作栏。</summary>
     public const float PanelHeight = 324f;
 
-    private const float SlideDistance = 28f;
-    private const float SlideSeconds = 0.15f;
 
     [Signal]
     public delegate void BuyRequestedEventHandler(string animalId);
@@ -65,13 +63,7 @@ public partial class ShopPanel : PanelContainer
     /// <summary>HUD 主题统一入口：标题、金币与关闭按钮。</summary>
     public void ApplyStyles()
     {
-        Color text = UiStyles.Ink;
-        _title.AddThemeColorOverride("font_color", text);
-        _title.AddThemeFontSizeOverride("font_size", 30);
-        _goldLabel.AddThemeColorOverride("font_color", text);
-        _goldLabel.AddThemeFontSizeOverride("font_size", 26);
-        UiStyles.ApplyButtonStyle(_closeButton);
-        _closeButton.AddThemeFontSizeOverride("font_size", 26);
+        PanelChrome.ApplyPanelChrome(_title, _goldLabel, _closeButton);
     }
 
     public void SetGold(long gold)
@@ -107,9 +99,7 @@ public partial class ShopPanel : PanelContainer
             return;
         }
 
-        _shown = true;
-        Visible = true;
-        RestartSlide(-PanelHeight + SlideDistance, 0f, -PanelHeight, 1f);
+        PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     /// <summary>0.15 秒下滑淡出，结束后才真正隐藏。</summary>
@@ -121,8 +111,7 @@ public partial class ShopPanel : PanelContainer
             return;
         }
 
-        _shown = false;
-        RestartSlide(Position.Y, Modulate.A, -PanelHeight + SlideDistance, 0f);
+        PanelChrome.Close(this, ref _slideTween, PanelHeight, ref _shown);
     }
 
     private void BuildRows()
@@ -145,6 +134,8 @@ public partial class ShopPanel : PanelContainer
             AnimalDef definition = animals[i];
             _rowBox.AddChild(MakeRow(definition, i));
         }
+
+        AddEmptyState();
     }
 
     private HBoxContainer MakeRow(AnimalDef definition, int handle)
@@ -163,8 +154,7 @@ public partial class ShopPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
         };
-        info.AddThemeFontSizeOverride("font_size", 26);
-        info.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyCaptionLabel(info);
         row.AddChild(info);
 
         var count = new Label
@@ -174,8 +164,7 @@ public partial class ShopPanel : PanelContainer
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        count.AddThemeFontSizeOverride("font_size", 24);
-        count.AddThemeColorOverride("font_color", UiStyles.Ink);
+        UiStyles.ApplyCaptionLabel(count);
         row.AddChild(count);
 
         var buy = new Button
@@ -183,8 +172,7 @@ public partial class ShopPanel : PanelContainer
             Text = "购买",
             CustomMinimumSize = new Vector2(150, 72),
         };
-        UiStyles.ApplyButtonStyle(buy);
-        buy.AddThemeFontSizeOverride("font_size", 26);
+        UiStyles.ApplyDenseButtonStyle(buy);
         buy.Pressed += () => EmitSignal(SignalName.BuyRequested, definition.Id);
         row.AddChild(buy);
 
@@ -207,33 +195,8 @@ public partial class ShopPanel : PanelContainer
             : productId;
     }
 
-    private void RestartSlide(float fromY, float fromAlpha, float toY, float toAlpha)
+    private void AddEmptyState()
     {
-        _slideTween?.Kill();
-        _slideTween = null;
-        Position = new Vector2(Position.X, fromY);
-        Modulate = new Color(1f, 1f, 1f, fromAlpha);
-
-        _slideTween = CreateTween();
-        _slideTween.SetParallel(true);
-        _slideTween.TweenProperty(this, "position:y", toY, SlideSeconds)
-            .SetTrans(Tween.TransitionType.Cubic)
-            .SetEase(Tween.EaseType.Out);
-        _slideTween.TweenProperty(this, "modulate:a", toAlpha, SlideSeconds);
-        _slideTween.Chain().TweenCallback(Callable.From(FinishSlide));
-    }
-
-    private void FinishSlide()
-    {
-        _slideTween = null;
-        if (_shown)
-        {
-            Position = new Vector2(Position.X, -PanelHeight);
-            Modulate = Colors.White;
-            return;
-        }
-
-        Visible = false;
-        Modulate = new Color(1f, 1f, 1f, 0f);
+        PanelChrome.AddEmptyState(_rowBox, "农场商店今天没有可卖的动物。");
     }
 }

@@ -94,6 +94,7 @@ public partial class Main : Node
             _audioService.SfxVolume,
             _audioService.MusicVolume);
         _audioService.AttachUi(_hud);
+        UiFeedback.Attach(_hud);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         _picker.Bind(_camera, WorldRoot.CellSize);
 
