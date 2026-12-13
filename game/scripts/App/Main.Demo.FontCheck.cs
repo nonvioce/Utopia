@@ -29,6 +29,11 @@ public partial class Main
         var report = new StringBuilder();
         report.AppendLine("== fontcheck ==");
 
+        // headless 的 dummy display 默认给正方形视口；强制回到设计分辨率，
+        // 让竖屏布局断言验证真机口径（1080×1920），而不是宽屏假绿。
+        GetTree().Root.Size = new Vector2I(1080, 1920);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
         Theme? theme = ResourceCatalog.Instance.UiTheme;
         Font? font = theme?.DefaultFont ?? ResourceCatalog.Instance.Font;
         int fontSize = theme?.DefaultFontSize ?? 0;

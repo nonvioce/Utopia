@@ -57,6 +57,36 @@ public partial class Main
             ok = false;
         }
 
+        // 第 42 批：顶栏 4 个 StatChip 必须落在顶栏内，不能被日期/天气文案撑出屏幕。
+        Control statsRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow");
+        bool statsInside = statsRow.Size.X > 0f
+            && statsRow.GlobalPosition.X >= topBar.GlobalPosition.X - 0.5f
+            && statsRow.GlobalPosition.X + statsRow.Size.X
+                <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f;
+        // 底栏 5 个主行动按钮（含图标）必须完整落在 ActionBar 内。
+        Control actionRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+        bool actionButtonsInside = true;
+        foreach (string buttonName in new[]
+        {
+            "CurrentSeedButton", "PlantButton", "WaterButton", "HarvestButton", "SellButton",
+        })
+        {
+            Control button = _hud.GetNode<Control>(
+                "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow/" + buttonName);
+            Rect2 rect = button.GetGlobalRect();
+            actionButtonsInside &= rect.Size.X > 0f
+                && rect.Position.X >= actionBar.GlobalPosition.X - 0.5f
+                && rect.End.X <= actionBar.GlobalPosition.X + actionBar.Size.X + 0.5f
+                && rect.End.Y <= actionBarBottom + 0.5f;
+        }
+
+        if (!statsInside || !actionButtonsInside)
+        {
+            ok = false;
+        }
+
         // 雨幕层必须在 UI 层下面，否则雨丝会盖住按钮和文字。
         var atmosphereLayer = GetNode<CanvasLayer>("Atmosphere");
         var uiLayer = GetNode<CanvasLayer>("UI");
@@ -266,7 +296,10 @@ public partial class Main
             "bars_inside=" + barsInside + " band_ok=" + bandOk
             + " bottom_gap=" + bottomGap.ToString("0.0") + "/" + BottomBarMinGap.ToString("0")
             + " bottom_gap_ok=" + bottomGapOk
-            + " title_inside=" + titleInside + " layers_ok=" + layersOk
+            + " title_inside=" + titleInside
+            + " stats_inside=" + statsInside
+            + " action_buttons_inside=" + actionButtonsInside
+            + " layers_ok=" + layersOk
             + " warehouse_fits=" + warehouseFits
             + " warehouse_rect=" + warehouseRect.Position.X.ToString("0.0") + ","
             + warehouseRect.Position.Y.ToString("0.0") + " "
