@@ -48,6 +48,7 @@ public partial class Hud
         CloseLog();
         SetMode(BottomMode.Action);
         _storyPanel.OpenPanel();
+        RefreshOpportunities();
     }
 
     /// <summary>剧情上架弹窗：只展示刚上架的那一条。</summary>

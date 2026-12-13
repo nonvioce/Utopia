@@ -446,6 +446,7 @@ public partial class Main
                 }
 
                 _hud.RefreshContests();
+                _hud.RefreshOpportunities();
                 return;
 
             case "story":
@@ -459,6 +460,7 @@ public partial class Main
                 AdvanceToDaytime(sim);
                 _simHost.StepTicks(20);
                 _hud.RefreshOrder();
+                _hud.RefreshOpportunities();
                 return;
 
             case "craft":

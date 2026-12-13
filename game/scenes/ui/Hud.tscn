@@ -109,6 +109,26 @@ text = "菜单"
 icon = ExtResource("i_gear")
 script = ExtResource("k_iconbtn")
 
+[node name="MenuBadge" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -46.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_logbadge")
+
+[node name="MenuBadgeLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton/MenuBadge"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
+
 [node name="SpeedButton" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow"]
 custom_minimum_size = Vector2(160, 96)
 layout_mode = 2
@@ -156,6 +176,26 @@ layout_mode = 2
 text = "事件"
 icon = ExtResource("i_chat")
 script = ExtResource("k_iconbtn")
+
+[node name="OppBadge" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -46.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_logbadge")
+
+[node name="OppBadgeLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton/OppBadge"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
 
 [node name="StatsRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 layout_mode = 2
@@ -1849,6 +1889,26 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "委托"
 
+[node name="OppBadge" type="PanelContainer" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons/RequestButton"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -46.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_logbadge")
+
+[node name="OppBadgeLabel" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons/RequestButton/OppBadge"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
+
 [node name="SkillShopButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
@@ -1902,6 +1962,26 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "评鉴"
+
+[node name="OppBadge" type="PanelContainer" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons/ContestButton"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -46.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_logbadge")
+
+[node name="OppBadgeLabel" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons/ContestButton/OppBadge"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
 
 [node name="ModsButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)

@@ -66,6 +66,7 @@ public partial class Hud : Control
         CloseLog();
         SetSystemInfo(info);
         _systemOverlay.Visible = true;
+        RefreshOpportunities();
     }
 
     public void CloseSystemPanel() => _systemOverlay.Visible = false;

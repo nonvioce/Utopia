@@ -286,6 +286,7 @@ public partial class Main : Node
         if (_content is not null && _content.Stories.Contains(storyHandle))
         {
             _hud.OpenStory(_content.Stories[storyHandle].Id);
+            _hud.RefreshOpportunities();
         }
     }
 

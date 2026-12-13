@@ -80,6 +80,7 @@ public partial class Main
         _simHost.VehicleUpgraded += (vehicleValue, level) => _hud.RefreshVehicles();
         _simHost.AnimalBought += OnAnimalBought;
         _simHost.RequestsChanged += _hud.RefreshRequests;
+        _simHost.RequestsChanged += _hud.RefreshOpportunities;
         _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
         _simHost.SkillShopRefreshed += (paid, cost, offers) => _hud.RefreshSkillShop();
         _simHost.LicensePurchased += licenseHandle => _hud.RefreshGrowth();
@@ -89,23 +90,49 @@ public partial class Main
         _simHost.TourDiscovered += tourHandle => _hud.RefreshTours();
         _simHost.TourExecuted += (tourHandle, score, gold, research, itemHandle, itemUnits) =>
             _hud.RefreshTours();
-        _simHost.ContestOpened += contestHandle => _hud.RefreshContests();
-        _simHost.ContestEntered += (contestHandle, fee) => _hud.RefreshContests();
-        _simHost.ContestJudged += (contestHandle, score, quality, rank, prize, rivalCount, won) =>
+        _simHost.ContestOpened += contestHandle =>
+        {
             _hud.RefreshContests();
+            _hud.RefreshOpportunities();
+        };
+        _simHost.ContestEntered += (contestHandle, fee) =>
+        {
+            _hud.RefreshContests();
+            _hud.RefreshOpportunities();
+        };
+        _simHost.ContestJudged += (contestHandle, score, quality, rank, prize, rivalCount, won) =>
+        {
+            _hud.RefreshContests();
+            _hud.RefreshOpportunities();
+        };
         _simHost.StoryAvailable += OnStoryAvailable;
         _simHost.StoryChoiceMade += (storyHandle, nodeIndex, choiceIndex, gold, gift, units, watered) =>
+        {
             _hud.RefreshStory();
+            _hud.RefreshOpportunities();
+        };
         _simHost.StoryResolved += storyHandle =>
         {
             // 选项执行完毕：先刷新，再关闭弹窗；当前节点仍可从「事件」入口回看。
             _hud.RefreshStory();
+            _hud.RefreshOpportunities();
             _hud.CloseStory();
         };
-        _simHost.DeliveryOrderCreated += (customerHandle, cropHandle, units) => _hud.RefreshOrder();
-        _simHost.DeliveryOrderExpired += customerHandle => _hud.RefreshOrder();
-        _simHost.DeliveryOrderFulfilled += (customerHandle, cropHandle, units, gold) =>
+        _simHost.DeliveryOrderCreated += (customerHandle, cropHandle, units) =>
+        {
             _hud.RefreshOrder();
+            _hud.RefreshOpportunities();
+        };
+        _simHost.DeliveryOrderExpired += customerHandle =>
+        {
+            _hud.RefreshOrder();
+            _hud.RefreshOpportunities();
+        };
+        _simHost.DeliveryOrderFulfilled += (customerHandle, cropHandle, units, gold) =>
+        {
+            _hud.RefreshOrder();
+            _hud.RefreshOpportunities();
+        };
         _simHost.BibleDiscovered += OnBibleDiscovered;
         _simHost.ItemBought += OnItemBought;
         _simHost.ItemUsed += OnItemUsed;

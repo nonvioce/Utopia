@@ -82,6 +82,7 @@ public partial class Main
         ok &= await CheckActionPanelsAsync(sim, report, viewport);
         ok &= await CheckGrowthPanelsAsync(sim, report, viewport);
         ok &= await CheckStoryAndPlotOpsAsync(sim, report, viewport);
+        ok &= await CheckOpportunitiesAsync(report, viewport);
 
         _hud.OpenActions();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

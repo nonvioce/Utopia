@@ -214,6 +214,7 @@ public partial class Hud : Control
         ReadyLog();
         ReadyOrder();
         ReadyHarvest();
+        ReadyOpportunities();
         ReadyAudio();
         ReadySlots();
         ReadyMods();
@@ -503,6 +504,7 @@ public partial class Hud : Control
         UpdateButtons();
         RefreshOrder();
         RefreshHarvestBadge();
+        RefreshOpportunities();
     }
 
     public void SetGold(long gold)
@@ -697,6 +699,7 @@ public partial class Hud : Control
         // 订单条每 10 tick 对账一次：跨天后的剩余天数与过期状态要跟着走。
         RefreshOrder();
         RefreshHarvestBadge();
+        RefreshOpportunities();
         _infoPanel.OnTicked();
         RefreshPlotTagFromWorld();
 
