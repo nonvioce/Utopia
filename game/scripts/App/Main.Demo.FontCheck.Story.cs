@@ -171,15 +171,37 @@ public partial class Main
 
         _hud.ClearSelection();
 
-        // --demo=build-place 的同一链路：点建筑 → 世界层按 Validate 逐格算高亮 → 退出。
+        // --demo=build-place 的同一链路：点建筑 → 世界层按 Validate 逐格算高亮 →
+        // 悬停出现半透明虚影/占地轮廓/红绿格 → 面板半收起 → 退出恢复。
+        _hud.OpenBuilds();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control buildPanelBody = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
         EnterBuildPlacementDemo();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         bool buildHighlightOk = _world.PlacementActive
             && _world.PlacementKind == BuildPlacementKind.Building
             && _world.PlacementHighlightCount > 0;
         int buildHighlightCount = _world.PlacementHighlightCount;
+        bool buildPreviewOk = _world.PlacementHoverActive
+            && _world.PlacementHoverValid
+            && _world.PlacementInvalidCount > 0;
+        int buildInvalidCount = _world.PlacementInvalidCount;
+        bool buildCompactOk = _hud.BuildCompact
+            && !_hud.BuildScrollVisible
+            && buildPanelBody.Size.Y <= BuildPanel.CompactHeight + 1f
+            && _hud.BuildModeLabel.Contains("放置", StringComparison.Ordinal)
+            && !_hud.BuildModeLabel.Contains("点左上角", StringComparison.Ordinal);
         _hud.CancelBuildMode();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         buildHighlightOk &= !_world.PlacementActive;
-        if (!buildHighlightOk)
+        bool buildRestoreOk = !_hud.BuildCompact
+            && _hud.BuildScrollVisible
+            && buildPanelBody.Size.Y >= BuildPanel.NormalHeight - 1f;
+        if (!buildHighlightOk || !buildPreviewOk || !buildCompactOk || !buildRestoreOk)
         {
             ok = false;
         }
@@ -207,6 +229,10 @@ public partial class Main
             + " plot_plan_items=" + plotPlanItemsSeen + "/" + expectedPlotPlanItems
             + " plot_worker_items=" + plotWorkerItemsSeen
             + " build_highlight=" + buildHighlightCount
+            + " build_invalid=" + buildInvalidCount
+            + " build_preview_ok=" + buildPreviewOk
+            + " build_compact_ok=" + buildCompactOk
+            + " build_restore_ok=" + buildRestoreOk
             + " build_highlight_ok=" + buildHighlightOk);
         return ok;
     }

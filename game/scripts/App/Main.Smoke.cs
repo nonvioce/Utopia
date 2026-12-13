@@ -1966,6 +1966,11 @@ public partial class Main
         bool buildPanelOk = false;
         bool buildModeOk = false;
         bool buildCancelOk = false;
+        bool buildCategoryOk = false;
+        bool buildDangerOk = false;
+        bool buildCompactOk = false;
+        bool buildPreviewOk = false;
+        int buildInvalidCount = 0;
         bool demolishOk = false;
         bool roadOk = false;
         bool roadRemoveOk = false;
@@ -2002,6 +2007,40 @@ public partial class Main
         buildRows = _hud.BuildRowCount;
         buildPanelOk = _hud.BuildPanelOpen && buildRows == buildSim.Content.Buildings.Count;
 
+        // 分类栏：4 个明确分类，默认「全部」，不再有「点左上角」占位文案。
+        buildCategoryOk = _hud.BuildCategoryCount == 4
+            && _hud.BuildSelectedCategory == "all"
+            && _hud.BuildCategoryText == "房屋/道路/装饰/全部";
+        _hud.SelectBuildCategory("house");
+        buildCategoryOk &= _hud.BuildSelectedCategory == "house";
+        _hud.SelectBuildCategory("road");
+        buildCategoryOk &= _hud.BuildSelectedCategory == "road";
+        _hud.SelectBuildCategory("decor");
+        buildCategoryOk &= _hud.BuildSelectedCategory == "decor";
+        _hud.SelectBuildCategory("all");
+        buildCategoryOk &= _hud.BuildSelectedCategory == "all";
+
+        // 危险操作：第一次只进入确认态，第二次才真正进入拆除模式。
+        _hud.PressBuildDemolish();
+        buildDangerOk = _hud.BuildDangerArmed && !_hud.BuildModeActive;
+        _hud.PressBuildDemolish();
+        buildDangerOk &= _hud.BuildModeActive
+            && _world.PlacementKind == BuildPlacementKind.DemolishBuilding
+            && !_hud.BuildDangerArmed;
+        _hud.CancelBuildMode();
+        buildDangerOk &= !_hud.BuildModeActive
+            && _world.PlacementKind == BuildPlacementKind.None;
+
+        _hud.PressBuildRemoveRoad();
+        buildDangerOk &= _hud.BuildDangerArmed && !_hud.BuildModeActive;
+        _hud.PressBuildRemoveRoad();
+        buildDangerOk &= _hud.BuildModeActive
+            && _world.PlacementKind == BuildPlacementKind.RemoveRoad
+            && !_hud.BuildDangerArmed;
+        _hud.CancelBuildMode();
+        buildDangerOk &= !_hud.BuildModeActive
+            && _world.PlacementKind == BuildPlacementKind.None;
+
         if (TryFindBuildCell(buildSim, out buildBuildingId, out buildCellX, out buildCellY))
         {
             buildSim.Content.Buildings.TryGet(buildBuildingId, out BuildingDef? buildDef, out int buildHandle);
@@ -2018,9 +2057,27 @@ public partial class Main
                 && _world.PlacementActive
                 && _world.PlacementKind == BuildPlacementKind.Building
                 && _world.PlacementBuildingId == buildBuildingId
-                && placeHighlights > 0;
+                && placeHighlights > 0
+                && !_hud.BuildModeLabel.Contains("点左上角", StringComparison.Ordinal);
+
+            // 悬停预览：虚影停在最近的可落子格，绿格/红格/占地轮廓都由 Validate 得出。
+            int mapCenterX = buildSim.Content.Map.Width / 2;
+            int mapCenterY = buildSim.Content.Map.Height / 2;
+            if (_world.TryGetPlacementHighlightNear(mapCenterX, mapCenterY, out Vector2I previewCell))
+            {
+                _world.SetPlacementHover(previewCell.X, previewCell.Y);
+                buildPreviewOk = _world.PlacementHoverActive && _world.PlacementHoverValid;
+            }
+
+            buildInvalidCount = _world.PlacementInvalidCount;
+            buildPreviewOk &= buildInvalidCount > 0;
+
+            // 放置模式半收起底栏：滚动区隐藏，退出后恢复。
+            buildCompactOk = _hud.BuildCompact && !_hud.BuildScrollVisible;
             _hud.CancelBuildMode();
             buildCancelOk = !_hud.BuildModeActive && !_world.PlacementActive;
+            buildCompactOk &= !_hud.BuildCompact && _hud.BuildScrollVisible;
+            buildPreviewOk &= !_world.PlacementHoverActive;
 
             buildOk = _simHost.TryPlaceBuilding(buildBuildingId, buildCellX, buildCellY);
             placeBuildingsAfterPlace = buildSim.World.Count<Building>();
@@ -2074,6 +2131,10 @@ public partial class Main
             && buildPanelOk
             && buildModeOk
             && buildCancelOk
+            && buildCategoryOk
+            && buildDangerOk
+            && buildCompactOk
+            && buildPreviewOk
             && demolishOk
             && roadOk
             && roadRemoveOk
@@ -4773,9 +4834,11 @@ public partial class Main
             + " world=" + placeWorldBuildingsBefore + "->" + placeWorldBuildingsAfter
             + " placeOk=" + buildOk + "\n"
             + "buildMode: rows=" + buildRows + "/" + buildSim.Content.Buildings.Count
-            + " highlights=" + placeHighlights
+            + " highlights=" + placeHighlights + " invalid=" + buildInvalidCount
             + " panelOk=" + buildPanelOk + " modeOk=" + buildModeOk
-            + " cancelOk=" + buildCancelOk + "\n"
+            + " cancelOk=" + buildCancelOk
+            + " categoryOk=" + buildCategoryOk + " dangerOk=" + buildDangerOk
+            + " compactOk=" + buildCompactOk + " previewOk=" + buildPreviewOk + "\n"
             + "demolish: buildings=" + placeBuildingsAfterDemolish
             + " world=" + _world.BuildingCount
             + " gold=" + buildGoldAfterDemolish + " removal=" + buildRemoval

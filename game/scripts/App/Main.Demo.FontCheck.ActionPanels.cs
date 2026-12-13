@@ -41,6 +41,12 @@ public partial class Main
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildRows");
         Control buildActions = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildActions");
+        Control buildCategories = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildCategories");
+        Control buildDanger = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildDanger");
+        Control buildEmpty = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildEmpty");
         Control buildScroll = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll");
         Rect2 buildRect = buildPanel.GetGlobalRect();
@@ -80,18 +86,18 @@ public partial class Main
             buildRowButtonsInside &= rowButtons == 1;
         }
 
-        int buildActionsSeen = 0;
-        bool buildActionsInside = true;
-        foreach (Node child in buildActions.GetChildren())
+        int categoryButtonsSeen = 0;
+        bool categoryButtonsInside = buildCategories.Visible;
+        foreach (Node child in buildCategories.GetChildren())
         {
-            if (child is not Button actionButton)
+            if (child is not Button categoryButton)
             {
                 continue;
             }
 
-            buildActionsSeen++;
-            Rect2 buttonRect = actionButton.GetGlobalRect();
-            buildActionsInside &= buttonRect.Size.X > 0f
+            categoryButtonsSeen++;
+            Rect2 buttonRect = categoryButton.GetGlobalRect();
+            categoryButtonsInside &= buttonRect.Size.X > 0f
                 && buttonRect.Size.Y > 0f
                 && buttonRect.Position.X >= buildRect.Position.X - 0.5f
                 && buttonRect.Position.Y >= buildRect.Position.Y - 0.5f
@@ -99,11 +105,85 @@ public partial class Main
                 && buttonRect.End.Y <= buildRect.End.Y + 0.5f;
         }
 
+        int dangerButtonsSeen = 0;
+        bool dangerButtonsInside = buildDanger.Visible;
+        foreach (Node child in buildDanger.GetChildren())
+        {
+            if (child is not Button dangerButton)
+            {
+                continue;
+            }
+
+            dangerButtonsSeen++;
+            Rect2 buttonRect = dangerButton.GetGlobalRect();
+            dangerButtonsInside &= buttonRect.Size.X > 0f
+                && buttonRect.Size.Y > 0f
+                && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                && buttonRect.Position.Y >= buildRect.Position.Y - 0.5f
+                && buttonRect.End.X <= buildRect.End.X + 0.5f
+                && buttonRect.End.Y <= buildRect.End.Y + 0.5f;
+        }
+
+        // 默认「全部」：分类栏 4 项、危险操作 2 项、铺路按钮只在「道路」分类出现。
+        Rect2 categoryRect = buildCategories.GetGlobalRect();
+        Rect2 dangerRect = buildDanger.GetGlobalRect();
+        bool categoriesInside = buildCategories.Visible
+            && categoryButtonsSeen == 4
+            && categoryButtonsInside
+            && categoryRect.Position.Y >= buildRect.Position.Y - 0.5f
+            && categoryRect.End.Y <= buildRect.End.Y + 0.5f;
+        bool dangerInside = buildDanger.Visible
+            && dangerButtonsSeen == 2
+            && dangerButtonsInside
+            && dangerRect.Position.Y >= buildRect.Position.Y - 0.5f
+            && dangerRect.End.Y <= buildRect.End.Y + 0.5f;
+        bool allCategoryOk = _hud.BuildCategoryCount == 4
+            && _hud.BuildSelectedCategory == "all"
+            && _hud.BuildCategoryText == "房屋/道路/装饰/全部"
+            && !buildActions.Visible
+            && !_hud.BuildModeLabel.Contains("点左上角", StringComparison.Ordinal);
+
+        _hud.SelectBuildCategory("road");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        int roadActionButtonsSeen = 0;
+        bool roadActionInside = buildActions.Visible;
+        foreach (Node child in buildActions.GetChildren())
+        {
+            if (child is not Button roadButton)
+            {
+                continue;
+            }
+
+            roadActionButtonsSeen++;
+            Rect2 buttonRect = roadButton.GetGlobalRect();
+            roadActionInside &= buttonRect.Size.X > 0f
+                && buttonRect.Size.Y > 0f
+                && buttonRect.Position.X >= buildRect.Position.X - 0.5f
+                && buttonRect.End.X <= buildRect.End.X + 0.5f;
+        }
+
+        bool roadCategoryOk = _hud.BuildSelectedCategory == "road"
+            && roadActionButtonsSeen == 1
+            && roadActionInside
+            && buildEmpty.Visible;
+
+        _hud.SelectBuildCategory("decor");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        bool decorCategoryOk = _hud.BuildSelectedCategory == "decor"
+            && buildEmpty.Visible
+            && ((Label)buildEmpty).Text.Contains("尚未", StringComparison.Ordinal);
+
+        _hud.SelectBuildCategory("all");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
         bool buildPanelOk = buildFits
             && buildRowsSeen == _hud.BuildRowCount
             && buildRowButtonsInside
-            && buildActionsSeen == 3
-            && buildActionsInside;
+            && categoriesInside
+            && dangerInside
+            && allCategoryOk
+            && roadCategoryOk
+            && decorCategoryOk;
 
         // 土地区：行数 = LandParcels.Count，购买/清障按钮不能横向出面板。
         Control buildLandBox = _hud.GetNode<Control>(
@@ -369,8 +449,13 @@ public partial class Main
             + " build_bottom=" + buildRect.End.Y.ToString("0.0")
             + " build_rows=" + buildRowsSeen + "/" + sim.Content.Buildings.Count
             + " build_row_buttons=" + buildRowButtonsInside
-            + " build_actions=" + buildActionsSeen
-            + " build_actions_inside=" + buildActionsInside
+            + " build_categories=" + categoryButtonsSeen
+            + " categories_inside=" + categoriesInside
+            + " build_danger=" + dangerButtonsSeen
+            + " danger_inside=" + dangerInside
+            + " build_all_category=" + allCategoryOk
+            + " build_road_category=" + roadCategoryOk
+            + " build_decor_category=" + decorCategoryOk
             + " build_ok=" + buildPanelOk
             + " land_rows=" + landRowsSeen + "/" + sim.Content.LandParcels.Count
             + " land_buttons_inside=" + landRowsInside

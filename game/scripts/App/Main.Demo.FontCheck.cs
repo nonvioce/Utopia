@@ -80,6 +80,10 @@ public partial class Main
 
         _hud.OpenActions();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        // 前面的 build-place 自检会把相机聚焦到虚影；这里按当前底栏重新 Fit，
+        // 保证最后的 cover 断言仍验证真实首屏口径。
+        FitCamera();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
         float zoom = _cameraRig.CurrentZoom;
         float coveredWidth = _world.WorldRect.Size.X * zoom;
@@ -129,7 +133,7 @@ public partial class Main
         sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
         sample.Append("全部农场市场动物商店没有这类记录");
         sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");
-        sample.Append("建造铺路拆路拆除建筑退出占地放置点左上角草地道路选择建筑或道路");
+        sample.Append("建造房屋道路装饰全部铺路拆路拆除建筑退出占地放置点地图落子确认再点一次危险操作暂无内容未随契约交付等待模拟层预览跟随可放置不可放置轮廓半收起");
         sample.Append("土地待售已购清障障碍碎石堆购买北边乱石坡后山空地无障碍已清障先清理山石才能买地这块地已经买过了这块地没有山石这块地已经清障了要先买前面的地块");
         sample.Append("买下");
         sample.Append("这栋建筑还没解锁超出地图范围这块地不能占用已被占用这里没有建筑不是道路不是草地地图上没有道路");
