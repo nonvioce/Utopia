@@ -146,6 +146,9 @@ internal static class UiStyles
     /// <summary>信息密集列表里的小按钮。</summary>
     public static void ApplyCompactButtonStyle(Button button) => button.ThemeTypeVariation = "CompactButton";
 
+    /// <summary>顶栏可点的信息 chip：与 StatChip 同钢蓝底，但保留按钮语义。</summary>
+    public static void ApplyChipButtonStyle(Button button) => button.ThemeTypeVariation = "ChipButton";
+
     /// <summary>密集列表主操作按钮（24 号字，比主按钮小一档）。</summary>
     public static void ApplyDenseButtonStyle(Button button) => button.ThemeTypeVariation = "DenseButton";
 
@@ -202,7 +205,7 @@ internal static class UiStyles
         };
     }
 
-    /// <summary>木框九宫格面板；角区 24/24/24/33，中心纯色。</summary>
+    /// <summary>木框九宫格面板；角区 24/24/24/33，中心纯色，底色 95% 不透明。</summary>
     public static StyleBoxTexture MakePanelStyle(
         int left = 24,
         int top = 16,
@@ -220,6 +223,7 @@ internal static class UiStyles
             ContentMarginTop = top,
             ContentMarginRight = right,
             ContentMarginBottom = bottom,
+            ModulateColor = new Color(1f, 1f, 1f, 0.95f),
         };
     }
 

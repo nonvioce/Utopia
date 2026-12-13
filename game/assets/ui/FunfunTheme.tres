@@ -29,6 +29,7 @@ content_margin_left = 24.0
 content_margin_top = 24.0
 content_margin_right = 24.0
 content_margin_bottom = 24.0
+modulate_color = Color(1, 1, 1, 0.95)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_gold"]
 texture = ExtResource("3_panel_gold")
@@ -50,6 +51,17 @@ texture_margin_bottom = 33.0
 content_margin_left = 16.0
 content_margin_top = 8.0
 content_margin_right = 16.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_chip_tight"]
+texture = ExtResource("4_chip")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 33.0
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_green"]
@@ -342,6 +354,7 @@ content_margin_left = 36.0
 content_margin_top = 28.0
 content_margin_right = 36.0
 content_margin_bottom = 28.0
+modulate_color = Color(1, 1, 1, 0.95)
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_story"]
 texture = ExtResource("2_panel")
 texture_margin_left = 24.0
@@ -352,6 +365,18 @@ content_margin_left = 40.0
 content_margin_top = 30.0
 content_margin_right = 40.0
 content_margin_bottom = 30.0
+modulate_color = Color(1, 1, 1, 0.95)
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_order_card"]
+texture = ExtResource("2_panel")
+texture_margin_left = 24.0
+texture_margin_top = 24.0
+texture_margin_right = 24.0
+texture_margin_bottom = 33.0
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+modulate_color = Color(1, 1, 1, 0.95)
 [resource]
 default_font = ExtResource("1_font")
 default_font_size = 32
@@ -449,8 +474,22 @@ GridCellButton/styles/disabled = SubResource("StyleBoxTexture_btn_disabled")
 GridCellButton/styles/focus = SubResource("StyleBoxTexture_btn_focus")
 Chip/base_type = &"PanelContainer"
 Chip/styles/panel = SubResource("StyleBoxTexture_chip")
+ChipButton/base_type = &"Button"
+ChipButton/colors/font_color = Color(0.247, 0.157, 0.196, 1)
+ChipButton/colors/font_hover_color = Color(0.247, 0.157, 0.196, 1)
+ChipButton/colors/font_pressed_color = Color(0.165, 0.102, 0.129, 1)
+ChipButton/colors/font_focus_color = Color(0.247, 0.157, 0.196, 1)
+ChipButton/colors/font_disabled_color = Color(0.451, 0.373, 0.404, 0.92)
+ChipButton/font_sizes/font_size = 24
+ChipButton/styles/normal = SubResource("StyleBoxTexture_chip_tight")
+ChipButton/styles/hover = SubResource("StyleBoxTexture_chip_tight")
+ChipButton/styles/pressed = SubResource("StyleBoxTexture_chip_tight")
+ChipButton/styles/disabled = SubResource("StyleBoxTexture_btn_disabled")
+ChipButton/styles/focus = SubResource("StyleBoxEmpty_focus")
 CardPanel/base_type = &"PanelContainer"
 CardPanel/styles/panel = SubResource("StyleBoxTexture_card")
+OrderCard/base_type = &"PanelContainer"
+OrderCard/styles/panel = SubResource("StyleBoxTexture_order_card")
 RibbonTitle/base_type = &"Label"
 RibbonTitle/colors/font_color = Color(0.247, 0.157, 0.196, 1)
 RibbonTitle/font_sizes/font_size = 32
