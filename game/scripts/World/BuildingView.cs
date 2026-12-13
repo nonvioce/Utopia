@@ -16,9 +16,10 @@ public partial class BuildingView : Node2D
 
     private Sprite2D _sprite = null!;
     private Sprite2D _shadow = null!;
+    private Sprite2D? _ao;
     private float _shadowStrength = 0.55f;
     private ProgressBar _progress = null!;
-    private Line2D? _highlight;
+    private SelectionCorners? _corners;
     private Sprite2D? _tower;
     private Sprite2D? _blades;
     private int _widthCells;
@@ -53,6 +54,14 @@ public partial class BuildingView : Node2D
             ZIndex = -1,
         };
         AddChild(_shadow);
+        _ao = new Sprite2D
+        {
+            Texture = ResourceCatalog.Instance.SoftShadow,
+            Centered = true,
+            Position = new Vector2(0f, -1f),
+            ZIndex = -1,
+        };
+        AddChild(_ao);
         UpdateShadow();
     }
 
@@ -111,38 +120,25 @@ public partial class BuildingView : Node2D
     /// <summary>选中框沿多格占地描边；节点原点是占地底边中点。</summary>
     private void ConfigureHighlight()
     {
-        if (_highlight is null)
+        if (_corners is null)
         {
-            _highlight = new Line2D
-            {
-                ZIndex = 6,
-                Width = 3,
-                DefaultColor = new Color(1f, 0.86f, 0.25f),
-                Visible = false,
-            };
-            AddChild(_highlight);
+            _corners = new SelectionCorners();
+            AddChild(_corners);
         }
 
         float halfWidth = _widthCells * _cellSize * 0.5f;
         float height = _heightCells * _cellSize;
-        _highlight.Points = new Vector2[]
-        {
-            new(-halfWidth, -height),
-            new(halfWidth, -height),
-            new(halfWidth, 0f),
-            new(-halfWidth, 0f),
-            new(-halfWidth, -height),
-        };
-        _highlight.Visible = _selected;
+        _corners.Configure(
+            new Rect2(-halfWidth + 2f, -height + 2f, halfWidth * 2f - 4f, height - 4f),
+            18f,
+            new Color(1f, 0.86f, 0.25f));
+        _corners.SetSelected(_selected, animated: false);
     }
 
     public void SetSelected(bool selected)
     {
         _selected = selected;
-        if (_highlight is not null)
-        {
-            _highlight.Visible = selected;
-        }
+        _corners?.SetSelected(selected);
     }
 
     private void ConfigureWindmill(float scale)
@@ -206,6 +202,15 @@ public partial class BuildingView : Node2D
         float radiusY = Mathf.Max(6f, _cellSize * 0.16f);
         _shadow.Scale = new Vector2(radiusX / ShadowTextureRadius, radiusY / ShadowTextureRadius);
         _shadow.Modulate = new Color(0.07f, 0.10f, 0.06f, _shadowStrength);
+
+        if (_ao is not null)
+        {
+            // 接触 AO：更小更深，压在建筑落地点。
+            _ao.Scale = new Vector2(
+                Mathf.Max(6f, radiusX * 0.45f) / ShadowTextureRadius,
+                Mathf.Max(3f, radiusY * 0.55f) / ShadowTextureRadius);
+            _ao.Modulate = new Color(0.05f, 0.07f, 0.04f, _shadowStrength * 0.55f);
+        }
     }
 
     public void SetProduction(float fraction, bool visible)

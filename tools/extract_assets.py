@@ -26,12 +26,18 @@ RPG_AUDIO = "Kenney_RPG_Audio_CC0.zip"
 # target relative path -> (archive, member)
 FILES = {
     "tiles/grass.png": (CUTE, "Cute_Fantasy/Tiles/Grass/Grass_1_Middle.png"),
+    # 草地变体：同一图集四张 16×16 中段砖，TerrainView 按位置哈希选变体。
+    "tiles/grass_2.png": (CUTE, "Cute_Fantasy/Tiles/Grass/Grass_2_Middle.png"),
+    "tiles/grass_3.png": (CUTE, "Cute_Fantasy/Tiles/Grass/Grass_3_Middle.png"),
+    "tiles/grass_4.png": (CUTE, "Cute_Fantasy/Tiles/Grass/Grass_4_Middle.png"),
     "tiles/farmland.png": (CUTE, "Cute_Fantasy/Tiles/FarmLand/FarmLand_Tile.png"),
     "tiles/farmland_wet.png": (CUTE, "Cute_Fantasy/Tiles/FarmLand/FarmLand_Wet_Tile.png"),
     "tiles/road.png": (CUTE, "Cute_Fantasy/Tiles/Cobble_Road/Cobble_Road_1.png"),
     # 土路/草地过渡砖：7×7 blob，按四邻接掩码取 tile（见 ResourceCatalog.RoadTile）。
     "tiles/path_blob.png": (CUTE, "Cute_Fantasy/Tiles/Grass/Grass_Tiles_1_Blob_TEST.png"),
     "tiles/water.png": (CUTE, "Cute_Fantasy/Tiles/Water/Water_Tile_1.png"),
+    # 水面中心砖：水岸过渡用 Water_Tile_1 的 3×3 池塘切片，内部大片水面用它。
+    "tiles/water_middle.png": (CUTE, "Cute_Fantasy/Tiles/Water/Water_Middle.png"),
     "crops/crops.png": (CUTE, "Cute_Fantasy/Crops/Crops.png"),
     "crops/crops2.png": (CUTE, "Cute_Fantasy/Crops/Crops_2.png"),
     "decor/tree_small.png": (CUTE, "Cute_Fantasy/Trees/Small_Oak_Tree.png"),
@@ -39,6 +45,17 @@ FILES = {
                        "Cute_Fantasy/Outdoor decoration/Outdoor_Decor_Animations/"
                        "Rock_Animations/Cave_Rock_1_Anim.png"),
     "decor/flowers.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Flowers.png"),
+    # 装饰簇素材：木箱/木桶、篱笆、干草垛，按簇摆放（DecorView）。
+    "decor/barrels.png": (CUTE, "Cute_Fantasy/Outdoor decoration/barrels.png"),
+    "decor/fences.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Fences.png"),
+    "decor/hay_bales.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Hay_Bales.png"),
+    # 草丛/花丛动画图集第一帧，用于草地细节（128×16 = 8 帧）。
+    "decor/grass_tufts.png": (CUTE,
+                              "Cute_Fantasy/Outdoor decoration/Outdoor_Decor_Animations/"
+                              "Grass_Animations/Grass_1_Anim.png"),
+    "decor/flower_tufts.png": (CUTE,
+                               "Cute_Fantasy/Outdoor decoration/Outdoor_Decor_Animations/"
+                               "Grass_Animations/Flower_Grass_1_Anim.png"),
     "vehicles/minecart.png": (CUTE, "Cute_Fantasy/Outdoor decoration/Minecrats.png"),
     "buildings/barn.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Unique_Buildings/Barn/Barn_Base_Red.png"),
     "buildings/house.png": (CUTE, "Cute_Fantasy/Buildings/Buildings/Houses/Wood/House_1_Wood_Base_Red.png"),

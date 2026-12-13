@@ -16,6 +16,13 @@ public sealed class ResourceCatalog
     private const int FarmlandSourceId = 1;
     private const int RoadSourceId = 2;
     private const int WaterSourceId = 3;
+    private const int Grass2SourceId = 4;
+    private const int Grass3SourceId = 5;
+    private const int Grass4SourceId = 6;
+    private const int WaterMiddleSourceId = 7;
+
+    /// <summary>草地变体数：Grass_1..4_Middle 四张 16×16 中段砖。</summary>
+    public const int GrassVariantCount = 4;
 
     private readonly Dictionary<string, Texture2D> _cache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Texture2D> _buildingCache = new(StringComparer.Ordinal);
@@ -24,6 +31,10 @@ public sealed class ResourceCatalog
     private ResourceCatalog()
     {
         Grass = Load("res://assets/tiles/grass.png");
+        Grass2 = Load("res://assets/tiles/grass_2.png");
+        Grass3 = Load("res://assets/tiles/grass_3.png");
+        Grass4 = Load("res://assets/tiles/grass_4.png");
+        WaterMiddle = Load("res://assets/tiles/water_middle.png");
         Farmland = Load("res://assets/tiles/farmland.png");
         FarmlandWet = Load("res://assets/tiles/farmland_wet.png");
         Road = Load("res://assets/tiles/road.png");
@@ -34,6 +45,11 @@ public sealed class ResourceCatalog
         Tree = Load("res://assets/decor/tree_small.png");
         Rock = Load("res://assets/decor/rock.png");
         Flowers = Load("res://assets/decor/flowers.png");
+        Barrels = Load("res://assets/decor/barrels.png");
+        Fences = Load("res://assets/decor/fences.png");
+        HayBales = Load("res://assets/decor/hay_bales.png");
+        GrassTufts = Load("res://assets/decor/grass_tufts.png");
+        FlowerTufts = Load("res://assets/decor/flower_tufts.png");
         Minecart = Load("res://assets/vehicles/minecart.png");
         Barn = Load("res://assets/buildings/barn.png");
         House = Load("res://assets/buildings/house.png");
@@ -73,6 +89,14 @@ public sealed class ResourceCatalog
 
     public Texture2D Grass { get; }
 
+    public Texture2D Grass2 { get; }
+
+    public Texture2D Grass3 { get; }
+
+    public Texture2D Grass4 { get; }
+
+    public Texture2D WaterMiddle { get; }
+
     public Texture2D Farmland { get; }
 
     public Texture2D FarmlandWet { get; }
@@ -93,6 +117,16 @@ public sealed class ResourceCatalog
     public Texture2D Rock { get; }
 
     public Texture2D Flowers { get; }
+
+    public Texture2D Barrels { get; }
+
+    public Texture2D Fences { get; }
+
+    public Texture2D HayBales { get; }
+
+    public Texture2D GrassTufts { get; }
+
+    public Texture2D FlowerTufts { get; }
 
     public Texture2D Minecart { get; }
 
@@ -204,9 +238,50 @@ public sealed class ResourceCatalog
     {
         TileKind.Tilled => (FarmlandSourceId, new Vector2I(1, 1)),
         TileKind.Road => RoadTile(0),
-        TileKind.Water => (WaterSourceId, new Vector2I(1, 2)),
-        _ => (GrassSourceId, Vector2I.Zero),
+        TileKind.Water => WaterShoreTile(0),
+        _ => GrassTile(0),
     };
+
+    /// <summary>草地变体：四张中段砖由位置哈希选择，避免大片重复。</summary>
+    public (int SourceId, Vector2I Coords) GrassTile(int variant)
+    {
+        int index = Mathf.PosMod(variant, GrassVariantCount);
+        int sourceId = index switch
+        {
+            1 => Grass2SourceId,
+            2 => Grass3SourceId,
+            3 => Grass4SourceId,
+            _ => GrassSourceId,
+        };
+        return (sourceId, Vector2I.Zero);
+    }
+
+    /// <summary>
+    /// 水岸过渡：掩码位 N=1/E=2/S=4/W=8，邻接非水时置位。
+    /// 3×3 池塘切片：左上(0,0) 上(1,0) 右上(2,0) / 左(0,1) 中(1,1) 右(2,1)
+    /// / 左下(0,2) 下(1,2) 右下(2,2)。四面环水用独立水面中心砖。
+    /// </summary>
+    public (int SourceId, Vector2I Coords) WaterShoreTile(int mask)
+    {
+        if (mask == 0)
+        {
+            return (WaterMiddleSourceId, Vector2I.Zero);
+        }
+
+        Vector2I coords = mask switch
+        {
+            1 => new Vector2I(1, 0),          // 上方是草：上边
+            2 => new Vector2I(2, 1),          // 右侧是草：右边
+            4 => new Vector2I(1, 2),          // 下方是草：下边
+            8 => new Vector2I(0, 1),          // 左侧是草：左边
+            1 | 2 => new Vector2I(2, 0),      // 上+右：右上角
+            1 | 8 => new Vector2I(0, 0),      // 上+左：左上角
+            4 | 2 => new Vector2I(2, 2),      // 下+右：右下角
+            4 | 8 => new Vector2I(0, 2),      // 下+左：左下角
+            _ => new Vector2I(1, 1),          // 窄水道/对角：退回水中心
+        };
+        return (WaterSourceId, coords);
+    }
 
     /// <summary>
     /// 土路四邻接掩码 → blob 图块坐标。掩码位：N=1、E=2、S=4、W=8，
@@ -244,9 +319,13 @@ public sealed class ResourceCatalog
     {
         var tileSet = new TileSet { TileSize = new Vector2I(16, 16) };
         AddTerrainSource(tileSet, GrassSourceId, Grass, new Vector2I(0, 0));
+        AddTerrainSource(tileSet, Grass2SourceId, Grass2, new Vector2I(0, 0));
+        AddTerrainSource(tileSet, Grass3SourceId, Grass3, new Vector2I(0, 0));
+        AddTerrainSource(tileSet, Grass4SourceId, Grass4, new Vector2I(0, 0));
         AddTerrainSource(tileSet, FarmlandSourceId, Farmland, new Vector2I(1, 1));
         AddTerrainSourceGrid(tileSet, RoadSourceId, PathBlob, new Vector2I(7, 7));
-        AddTerrainSource(tileSet, WaterSourceId, Water, new Vector2I(1, 2));
+        AddTerrainSourceGrid(tileSet, WaterSourceId, Water, new Vector2I(3, 5));
+        AddTerrainSource(tileSet, WaterMiddleSourceId, WaterMiddle, new Vector2I(0, 0));
         return tileSet;
     }
 
@@ -289,6 +368,29 @@ public sealed class ResourceCatalog
     public AtlasTexture RockSprite => Region(Rock, 0, 0, 16);
 
     public AtlasTexture FlowerSprite => Region(Flowers, 0, 0);
+
+    /// <summary>花色变体：10×10 切片，按 (col,row) 取一朵。</summary>
+    public AtlasTexture FlowerVariant(int index)
+    {
+        int col = Mathf.PosMod(index, 10);
+        int row = Mathf.PosMod(index / 10, 10);
+        return Region(Flowers, col, row);
+    }
+
+    /// <summary>草丛细节：8 帧 16×16，取一帧当静态装饰。</summary>
+    public AtlasTexture GrassTuft(int frame) => Region(GrassTufts, Mathf.PosMod(frame, 8), 0);
+
+    /// <summary>花丛细节：8 帧 16×16。</summary>
+    public AtlasTexture FlowerTuft(int frame) => Region(FlowerTufts, Mathf.PosMod(frame, 8), 0);
+
+    /// <summary>木桶/木箱：6×4 切片，取 16×16 一格。</summary>
+    public AtlasTexture BarrelSprite(int col, int row) => Region(Barrels, Mathf.PosMod(col, 6), Mathf.PosMod(row, 4));
+
+    /// <summary>篱笆：4×4 切片（横/竖/栅格）。</summary>
+    public AtlasTexture FenceSprite(int col, int row) => Region(Fences, Mathf.PosMod(col, 4), Mathf.PosMod(row, 4));
+
+    /// <summary>干草垛：3 帧，取 0–2。</summary>
+    public AtlasTexture HayBale(int frame) => Region(HayBales, Mathf.PosMod(frame, 3), 0);
 
     public AtlasTexture FarmerSprite => Region(Farmer, 0, 0, 64);
 

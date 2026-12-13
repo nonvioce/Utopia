@@ -76,9 +76,14 @@ public partial class TerrainView : TileMapLayer
                 TileKind kind = _tiles.TryGetValue((x, y), out TileKind value)
                     ? value
                     : TileKind.Grass;
-                (int sourceId, Vector2I coords) = kind == TileKind.Road
-                    ? assets.RoadTile(RoadMask(x, y))
-                    : assets.TerrainTile(kind);
+                (int sourceId, Vector2I coords) = kind switch
+                {
+                    TileKind.Road => assets.RoadTile(RoadMask(x, y)),
+                    TileKind.Water => assets.WaterShoreTile(WaterMask(x, y)),
+                    TileKind.Tilled => assets.TerrainTile(kind),
+                    // 草地四变体：位置哈希决定，地图外草地也参与，避免大片纯色。
+                    _ => assets.GrassTile(GrassVariant(x, y)),
+                };
                 SetCell(new Vector2I(x, y), sourceId, coords);
             }
         }
@@ -113,4 +118,44 @@ public partial class TerrainView : TileMapLayer
 
     private bool IsGrass(int x, int y) =>
         !_tiles.TryGetValue((x, y), out TileKind kind) || kind == TileKind.Grass;
+
+    /// <summary>水岸四邻接掩码：N=1、E=2、S=4、W=8；该侧不是水就置位。</summary>
+    private int WaterMask(int x, int y)
+    {
+        int mask = 0;
+        if (!IsWater(x, y - 1))
+        {
+            mask |= 1;
+        }
+
+        if (!IsWater(x + 1, y))
+        {
+            mask |= 2;
+        }
+
+        if (!IsWater(x, y + 1))
+        {
+            mask |= 4;
+        }
+
+        if (!IsWater(x - 1, y))
+        {
+            mask |= 8;
+        }
+
+        return mask;
+    }
+
+    private bool IsWater(int x, int y) =>
+        _tiles.TryGetValue((x, y), out TileKind kind) && kind == TileKind.Water;
+
+    /// <summary>位置哈希 → 草地变体 0..3；固定算法，读档/重开画面一致。</summary>
+    private static int GrassVariant(int x, int y)
+    {
+        unchecked
+        {
+            int hash = (x * 73856093) ^ (y * 19349663) ^ (x << 7);
+            return (hash & 0x7fffffff) % ResourceCatalog.GrassVariantCount;
+        }
+    }
 }

@@ -6,18 +6,18 @@ namespace Funfun.Game.World;
 /// <summary>
 /// 通用 actor 节点：脚底对齐节点原点，显示位置向逻辑目标平滑插值。
 /// 工人/游客用行走帧，动物用待机帧；节点本身不参与任何规则判断。
-/// 脚下椭圆阴影由节点自己绘制，不额外增加子节点。
+/// 脚下阴影是子精灵，选中用四角框（SelectionCorners），不画整圈描边。
 /// </summary>
 public partial class ActorView : Node2D
 {
     private const float WalkFps = 8f;
     private const float MoveSpeed = 340f;
-    private const int ShadowSegments = 24;
 
     private const float ShadowTextureRadius = 32f;
 
     private Sprite2D _sprite = null!;
     private Sprite2D _shadow = null!;
+    private SelectionCorners? _selection;
     private float _shadowStrength = 0.55f;
     private Texture2D? _sheet;
     private Vector2I _frameSize = new(64, 64);
@@ -59,6 +59,8 @@ public partial class ActorView : Node2D
             ZIndex = -1,
         };
         AddChild(_shadow);
+        _selection = new SelectionCorners();
+        AddChild(_selection);
         UpdateShadow();
     }
 
@@ -78,6 +80,13 @@ public partial class ActorView : Node2D
 
         _shadow.Scale = new Vector2(_shadowRadiusX / ShadowTextureRadius, _shadowRadiusY / ShadowTextureRadius);
         _shadow.Modulate = new Color(0.07f, 0.10f, 0.06f, _shadowStrength);
+
+        // 脚下四角选中框：宽度跟阴影半径走，高度收在脚踝附近，不画整圈。
+        float halfWidth = _shadowRadiusX + 9f;
+        _selection?.Configure(
+            new Rect2(-halfWidth, -16f, halfWidth * 2f, 20f),
+            9f,
+            new Color(1f, 0.86f, 0.25f));
     }
 
     /// <summary>
@@ -207,7 +216,7 @@ public partial class ActorView : Node2D
 
     public void SetTint(Color color) => _sprite.Modulate = color;
 
-    /// <summary>选中反馈：脚底画一圈金色椭圆，只改表现层绘制，不碰模拟状态。</summary>
+    /// <summary>选中反馈：脚底四角框淡入淡出，只改表现，不碰模拟状态。</summary>
     public void SetSelected(bool selected)
     {
         if (_selected == selected)
@@ -216,7 +225,7 @@ public partial class ActorView : Node2D
         }
 
         _selected = selected;
-        QueueRedraw();
+        _selection?.SetSelected(selected);
     }
 
     public override void _Process(double delta)
@@ -311,23 +320,4 @@ public partial class ActorView : Node2D
         _sprite.Position = new Vector2(-_frameSize.X * _scale * 0.5f, -_baselinePx * _scale);
     }
 
-    public override void _Draw()
-    {
-        // 柔和阴影由 _shadow 子精灵负责；这里只画选中环。
-        if (!_selected)
-        {
-            return;
-        }
-
-        var ring = new Vector2[ShadowSegments + 1];
-        for (int i = 0; i <= ShadowSegments; i++)
-        {
-            float angle = Mathf.Tau * i / ShadowSegments;
-            ring[i] = new Vector2(
-                Mathf.Cos(angle) * (_shadowRadiusX + 7f),
-                -2f + Mathf.Sin(angle) * (_shadowRadiusY + 5f));
-        }
-
-        DrawPolyline(ring, new Color(1f, 0.86f, 0.25f), 3f, true);
-    }
 }

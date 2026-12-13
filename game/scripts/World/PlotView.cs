@@ -11,12 +11,12 @@ public partial class PlotView : Node2D
 {
     private Sprite2D _base = null!;
     private Line2D _highlight = null!;
+    private SelectionCorners _corners = null!;
     private ISimulation? _sim;
     private IWorldView? _world;
     private EntityId _entity;
     private Tween? _selectTween;
     private float _baseScale = WorldMetrics.Scale;
-    private bool _selected;
 
     public int PlotValue => _entity.Value;
 
@@ -26,7 +26,10 @@ public partial class PlotView : Node2D
         _highlight = GetNode<Line2D>("Highlight");
         _base.Centered = false;
         _base.Texture = ResourceCatalog.Instance.FarmlandTile;
+        // 旧 Line2D 保留在场景里但不再使用；选中改画四角 L 形框。
         _highlight.Visible = false;
+        _corners = new SelectionCorners();
+        AddChild(_corners);
     }
 
     public void Bind(EntityId entity, ISimulation sim, IWorldView world, float cellSize)
@@ -34,7 +37,6 @@ public partial class PlotView : Node2D
         _entity = entity;
         _sim = sim;
         _world = world;
-        _selected = false;
         _selectTween?.Kill();
         _selectTween = null;
         _baseScale = WorldMetrics.Scale;
@@ -47,6 +49,10 @@ public partial class PlotView : Node2D
         _highlight.Width = 3;
         _highlight.DefaultColor = new Color(1f, 0.86f, 0.25f);
         _highlight.Visible = false;
+        _corners.Configure(
+            new Rect2(2f, 2f, cellSize - 4f, cellSize - 4f),
+            cellSize * 0.28f,
+            new Color(1f, 0.86f, 0.25f));
     }
 
     /// <summary>归还对象池前复位：停掉选中补间、隐藏节点，重建时再 Bind。</summary>
@@ -54,10 +60,10 @@ public partial class PlotView : Node2D
     {
         _selectTween?.Kill();
         _selectTween = null;
-        _selected = false;
         _base.Modulate = Colors.White;
         _base.Scale = new Vector2(_baseScale, _baseScale);
         _highlight.Visible = false;
+        _corners.SetSelected(false, animated: false);
         Visible = false;
     }
 
@@ -93,39 +99,27 @@ public partial class PlotView : Node2D
     /// </summary>
     public void SetSelected(bool selected)
     {
-        _selected = selected;
         _selectTween?.Kill();
         _selectTween = null;
 
         if (selected)
         {
-            _highlight.Visible = true;
-            _highlight.Modulate = new Color(1f, 1f, 1f, 0f);
+            _corners.SetSelected(true);
             _base.Scale = new Vector2(_baseScale * 1.04f, _baseScale * 1.04f);
 
             _selectTween = CreateTween();
-            _selectTween.SetParallel(true);
-            _selectTween.TweenProperty(_highlight, "modulate:a", 1f, 0.12f);
             _selectTween.TweenProperty(_base, "scale", new Vector2(_baseScale, _baseScale), 0.16f)
                 .SetTrans(Tween.TransitionType.Back)
                 .SetEase(Tween.EaseType.Out);
             return;
         }
 
-        if (!_highlight.Visible)
+        if (!_corners.Visible)
         {
             return;
         }
 
-        _selectTween = CreateTween();
-        _selectTween.TweenProperty(_highlight, "modulate:a", 0f, 0.1f);
-        _selectTween.TweenProperty(_base, "scale", new Vector2(_baseScale, _baseScale), 0.12f);
-        _selectTween.Chain().TweenCallback(Callable.From(() =>
-        {
-            if (!_selected)
-            {
-                _highlight.Visible = false;
-            }
-        }));
+        _corners.SetSelected(false);
+        _base.Scale = new Vector2(_baseScale, _baseScale);
     }
 }
