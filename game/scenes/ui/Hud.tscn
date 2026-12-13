@@ -1,4 +1,4 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=47 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -42,6 +42,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui/kit/icon_seed.png" id="i_seed"]
 [ext_resource type="Texture2D" path="res://assets/ui/kit/icon_book.png" id="i_book"]
 [ext_resource type="Texture2D" path="res://assets/ui/kit/icon_wrench.png" id="i_wrench"]
+[ext_resource type="Script" path="res://scripts/UI/Kit/TouchTarget.cs" id="k_touch"]
+[ext_resource type="Script" path="res://scripts/UI/Kit/TouchOptionTarget.cs" id="k_touch_option"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_logbadge"]
 bg_color = Color(1, 0.45, 0.4, 1)
@@ -199,7 +201,7 @@ mouse_filter = 2
 
 [node name="StatsRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="GoldChip" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
 layout_mode = 2
@@ -296,42 +298,69 @@ mouse_filter = 2
 
 [node name="HarvestBadge" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
 visible = false
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
+theme_type_variation = &"ChipButton"
 text = "待收获 0"
+script = ExtResource("k_touch")
 
 [node name="FeedBadge" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
 visible = false
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 disabled = true
+theme_type_variation = &"ChipButton"
 text = "喂食 0"
+script = ExtResource("k_touch")
 
 [node name="StatsSpacer" type="Control" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="OrderBar" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
+[node name="OrderBar" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 visible = false
+layout_mode = 2
+theme_type_variation = &"OrderCard"
+
+[node name="OrderRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="OrderLabel" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar"]
+[node name="OrderIcon" type="TextureRect" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+texture = ExtResource("i_seed")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="OrderTitle" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderRow"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "订单"
 vertical_alignment = 1
 text_overrun_behavior = 3
 
-[node name="OrderButton" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar"]
-custom_minimum_size = Vector2(140, 64)
+[node name="OrderMeta" type="Label" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "单价 -- 金 · 剩余 -- 天"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="OrderButton" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/OrderBar/OrderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 88)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "交付"
+script = ExtResource("k_touch")
 
 [node name="NoticeLabel" type="Label" parent="SafeMargin/VBox"]
 custom_minimum_size = Vector2(0, 72)
@@ -392,12 +421,14 @@ custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "复耕"
+script = ExtResource("k_touch")
 
 [node name="FallowButton" type="Button" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotButtonRow"]
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "撂荒"
+script = ExtResource("k_touch")
 
 [node name="PlotOptionRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps"]
 layout_mode = 2
@@ -408,12 +439,14 @@ custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "计划"
+script = ExtResource("k_touch_option")
 
 [node name="WorkerOption" type="OptionButton" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/PlotOps/PlotOptionRow"]
 custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "工人"
+script = ExtResource("k_touch_option")
 
 [node name="InfoProgress" type="ProgressBar" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 visible = false
@@ -427,6 +460,7 @@ visible = false
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 text = "开工"
+script = ExtResource("k_touch")
 
 [node name="ShopPanel" type="PanelContainer" parent="SafeMargin/VBox/InfoSlot"]
 visible = false
@@ -462,6 +496,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="ShopScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox"]
 layout_mode = 2
@@ -507,6 +542,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="WorkerScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox"]
 layout_mode = 2
@@ -568,6 +604,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="GatherScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]
 layout_mode = 2
@@ -613,6 +650,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="VehicleScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox"]
 layout_mode = 2
@@ -658,6 +696,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="GrowthScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox"]
 layout_mode = 2
@@ -719,6 +758,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="TownScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/TownPanel/TownVBox"]
 layout_mode = 2
@@ -780,11 +820,13 @@ text = "金币 0"
 custom_minimum_size = Vector2(170, 60)
 layout_mode = 2
 text = "发现观光点"
+script = ExtResource("k_touch")
 
 [node name="TourCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow"]
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="TourScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/TourPanel/TourVBox"]
 layout_mode = 2
@@ -834,6 +876,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="ContestScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox"]
 layout_mode = 2
@@ -883,6 +926,7 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="RequestScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox"]
 layout_mode = 2
@@ -932,11 +976,13 @@ text = "金币 0"
 custom_minimum_size = Vector2(170, 60)
 layout_mode = 2
 text = "刷新（0 金）"
+script = ExtResource("k_touch")
 
 [node name="SkillShopCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/HeaderRow"]
 custom_minimum_size = Vector2(110, 60)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="SkillShopScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox"]
 layout_mode = 2
@@ -978,6 +1024,7 @@ text = "图鉴 已发现 0/0"
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="BibleScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox"]
 layout_mode = 2
@@ -1019,6 +1066,7 @@ text = "日志"
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="FilterRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/LogPanel/LogVBox"]
 layout_mode = 2
@@ -1044,7 +1092,7 @@ theme_override_constants/separation = 8
 
 [node name="TabsRow" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="ActionTab" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/TabsRow"]
 custom_minimum_size = Vector2(120, 88)
@@ -1093,15 +1141,26 @@ icon = ExtResource("i_wrench")
 script = ExtResource("k_tab")
 
 [node name="PanelBody" type="Control" parent="SafeMargin/VBox/ActionBar/BottomVBox"]
-custom_minimum_size = Vector2(0, 258)
+custom_minimum_size = Vector2(0, 126)
 layout_mode = 2
+
+[node name="SelectionHint" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 126.0
+grow_horizontal = 2
+mouse_filter = 2
+text = "点地块进行操作"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ActionRow" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 62.0
-offset_bottom = 180.0
+offset_top = 4.0
+offset_bottom = 122.0
 grow_horizontal = 2
 theme_override_constants/separation = 12
 
@@ -1110,6 +1169,7 @@ custom_minimum_size = Vector2(210, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "种子"
+script = ExtResource("k_touch")
 
 [node name="PlantButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
 custom_minimum_size = Vector2(100, 118)
@@ -1117,24 +1177,28 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"PrimaryButton"
 text = "播种"
+script = ExtResource("k_touch")
 
 [node name="WaterButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
 custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "浇水"
+script = ExtResource("k_touch")
 
 [node name="HarvestButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
 custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "收获"
+script = ExtResource("k_touch")
 
 [node name="SellButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow"]
 custom_minimum_size = Vector2(100, 118)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "卖 1"
+script = ExtResource("k_touch")
 
 [node name="WarehousePanel" type="VBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody"]
 visible = false
@@ -1166,16 +1230,19 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
 text = "1"
+script = ExtResource("k_touch")
 
 [node name="QtyTenButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
 custom_minimum_size = Vector2(64, 56)
 layout_mode = 2
 text = "10"
+script = ExtResource("k_touch")
 
 [node name="QtyAllButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
 custom_minimum_size = Vector2(84, 56)
 layout_mode = 2
 text = "全部"
+script = ExtResource("k_touch")
 
 [node name="QuantitySlider" type="HSlider" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
 custom_minimum_size = Vector2(150, 40)
@@ -1190,6 +1257,7 @@ step = 1.0
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "卖出"
+script = ExtResource("k_touch")
 
 [node name="WarehouseScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2
@@ -1271,6 +1339,7 @@ text = "选择建筑或道路"
 custom_minimum_size = Vector2(96, 36)
 layout_mode = 2
 text = "退出"
+script = ExtResource("k_touch")
 
 [node name="BuildCategories" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
 layout_mode = 2
@@ -1282,6 +1351,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
 text = "房屋"
+script = ExtResource("k_touch")
 
 [node name="RoadCategory" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildCategories"]
 custom_minimum_size = Vector2(0, 34)
@@ -1289,6 +1359,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
 text = "道路"
+script = ExtResource("k_touch")
 
 [node name="DecorCategory" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildCategories"]
 custom_minimum_size = Vector2(0, 34)
@@ -1296,6 +1367,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 toggle_mode = true
 text = "装饰"
+script = ExtResource("k_touch")
 
 [node name="AllCategory" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildCategories"]
 custom_minimum_size = Vector2(0, 34)
@@ -1304,6 +1376,7 @@ size_flags_horizontal = 3
 toggle_mode = true
 button_pressed = true
 text = "全部"
+script = ExtResource("k_touch")
 
 [node name="BuildActions" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
 visible = false
@@ -1315,6 +1388,7 @@ custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "铺路"
+script = ExtResource("k_touch")
 
 [node name="BuildDanger" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
 layout_mode = 2
@@ -1330,11 +1404,13 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(110, 34)
 layout_mode = 2
 text = "拆路"
+script = ExtResource("k_touch")
 
 [node name="DemolishButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildDanger"]
 custom_minimum_size = Vector2(150, 34)
 layout_mode = 2
 text = "拆除建筑"
+script = ExtResource("k_touch")
 
 [node name="BuildScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel"]
 layout_mode = 2
@@ -1477,6 +1553,7 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="DetailScroll" type="ScrollContainer" parent="SkillDetailOverlay/SkillDetailPanel/DetailVBox"]
 layout_mode = 2
@@ -1557,6 +1634,7 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="BibleDetailScroll" type="ScrollContainer" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox"]
 layout_mode = 2
@@ -1630,6 +1708,7 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(96, 52)
 layout_mode = 2
 text = "稍后"
+script = ExtResource("k_touch")
 
 [node name="StoryScroll" type="ScrollContainer" parent="StoryOverlay/StoryPanel/StoryVBox"]
 layout_mode = 2
@@ -1719,18 +1798,21 @@ autowrap_mode = 2
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 text = "保存"
+script = ExtResource("k_touch")
 
 [node name="Slot1Load" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 disabled = true
 text = "读取"
+script = ExtResource("k_touch")
 
 [node name="Slot1Delete" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 disabled = true
 text = "删除"
+script = ExtResource("k_touch")
 
 [node name="Slot2Info" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(0, 60)
@@ -1746,18 +1828,21 @@ autowrap_mode = 2
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 text = "保存"
+script = ExtResource("k_touch")
 
 [node name="Slot2Load" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 disabled = true
 text = "读取"
+script = ExtResource("k_touch")
 
 [node name="Slot2Delete" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 disabled = true
 text = "删除"
+script = ExtResource("k_touch")
 
 [node name="Slot3Info" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(0, 60)
@@ -1773,18 +1858,21 @@ autowrap_mode = 2
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 text = "保存"
+script = ExtResource("k_touch")
 
 [node name="Slot3Load" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 disabled = true
 text = "读取"
+script = ExtResource("k_touch")
 
 [node name="Slot3Delete" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SlotGrid"]
 custom_minimum_size = Vector2(88, 60)
 layout_mode = 2
 disabled = true
 text = "删除"
+script = ExtResource("k_touch")
 
 [node name="AutoRow" type="HBoxContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
@@ -1805,6 +1893,7 @@ custom_minimum_size = Vector2(150, 52)
 layout_mode = 2
 disabled = true
 text = "读自动档"
+script = ExtResource("k_touch")
 
 [node name="AudioTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
@@ -1891,12 +1980,14 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "商店"
+script = ExtResource("k_touch")
 
 [node name="RequestButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "委托"
+script = ExtResource("k_touch")
 
 [node name="OppBadge" type="PanelContainer" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons/RequestButton"]
 visible = false
@@ -1923,54 +2014,63 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "技能"
+script = ExtResource("k_touch")
 
 [node name="BibleButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "图鉴"
+script = ExtResource("k_touch")
 
 [node name="WorkerButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "工人"
+script = ExtResource("k_touch")
 
 [node name="GatherButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "采集"
+script = ExtResource("k_touch")
 
 [node name="VehicleButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "车库"
+script = ExtResource("k_touch")
 
 [node name="GrowthButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "成长"
+script = ExtResource("k_touch")
 
 [node name="TownButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "城镇"
+script = ExtResource("k_touch")
 
 [node name="TourButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "观光"
+script = ExtResource("k_touch")
 
 [node name="ContestButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "评鉴"
+script = ExtResource("k_touch")
 
 [node name="OppBadge" type="PanelContainer" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons/ContestButton"]
 visible = false
@@ -1997,12 +2097,14 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Mod"
+script = ExtResource("k_touch")
 
 [node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="ResumeOverlay" type="Control" parent="."]
 visible = false
@@ -2066,12 +2168,14 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "继续自动存档"
+script = ExtResource("k_touch")
 
 [node name="NewGameButton" type="Button" parent="ResumeOverlay/ResumePanel/ResumeVBox/ResumeButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "开始新游戏"
+script = ExtResource("k_touch")
 
 [node name="WeatherOverlay" type="Control" parent="."]
 visible = false
@@ -2128,6 +2232,7 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="WeatherThisWeek" type="Label" parent="WeatherOverlay/WeatherPanel/WeatherVBox"]
 layout_mode = 2
@@ -2216,6 +2321,7 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
 
 [node name="ModsSummary" type="Label" parent="ModsOverlay/ModsPanel/ModsVBox"]
 layout_mode = 2

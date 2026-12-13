@@ -23,6 +23,12 @@ public partial class Hud : Control
         Build,
     }
 
+    /// <summary>操作栏未选中时的高度：5 个 tab + 一行提示，默认底栏 ≤ 屏幕 18%。</summary>
+    private const float BottomHintHeight = 126f;
+
+    /// <summary>仓库/种子/道具等内容面板的通用高度。</summary>
+    private const float BottomContentHeight = 258f;
+
     [Signal]
     public delegate void ActionRequestedEventHandler(string action);
 
@@ -95,6 +101,7 @@ public partial class Hud : Control
     private Button _warehouseTab = null!;
     private Button _seedTab = null!;
     private Control _actionRow = null!;
+    private Label _selectionHint = null!;
     private Control _panelBody = null!;
     private WarehousePanel _warehouse = null!;
     private Control _seedPanel = null!;
@@ -238,6 +245,8 @@ public partial class Hud : Control
         _closeButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/CloseButton");
         _actionRow = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+        _selectionHint = GetNode<Label>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SelectionHint");
         _panelBody = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody");
         _warehouse = GetNode<WarehousePanel>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel");
         _seedPanel = GetNode<Control>("SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel");
@@ -283,6 +292,8 @@ public partial class Hud : Control
             "SafeMargin/VBox/TopBar/TopVBox/TopRow/StoryButton");
 
         ApplyTheme();
+        ApplyBottomLayout();
+        UiChrome.AttachInnerStrokes(this);
         ReadyPlotTag();
         ReadyWeather();
         ReadySkills();
@@ -503,6 +514,7 @@ public partial class Hud : Control
             host.Simulation.Date.Hour,
             host.Simulation.Date.Minute);
         UpdateButtons();
+        ApplyBottomLayout();
         RefreshOrder();
         RefreshHarvestBadge();
         RefreshFeedBadge();
@@ -605,6 +617,7 @@ public partial class Hud : Control
         _itemPanel.SetTargetPlot(_selectedPlot);
         _infoPanel.ShowPlot(info);
         ShowPlotTag(info);
+        ApplyBottomLayout();
         UpdateButtons();
     }
 
@@ -627,6 +640,7 @@ public partial class Hud : Control
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowBuilding(info);
         HidePlotTag();
+        ApplyBottomLayout();
         UpdateButtons();
     }
 
@@ -649,6 +663,7 @@ public partial class Hud : Control
         _itemPanel.SetTargetPlot(0);
         _infoPanel.ShowAnimal(info);
         HidePlotTag();
+        ApplyBottomLayout();
         UpdateButtons();
     }
 
@@ -659,6 +674,7 @@ public partial class Hud : Control
         _itemPanel.SetTargetPlot(0);
         _infoPanel.Clear();
         HidePlotTag();
+        ApplyBottomLayout();
         UpdateButtons();
     }
 
@@ -704,6 +720,7 @@ public partial class Hud : Control
         RefreshFeedBadge();
         RefreshOpportunities();
         _infoPanel.OnTicked();
+        ApplyBottomLayout();
         RefreshPlotTagFromWorld();
 
         if (_shopPanel.Visible)

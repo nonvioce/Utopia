@@ -23,6 +23,7 @@ public partial class Hud : Control
         CancelBuildMode();
         CloseItems();
         _infoPanel.Clear();
+        ApplyBottomLayout();
         _skillShopPanel.ClosePanel();
         CloseBible();
         CloseWorkers();
@@ -291,7 +292,7 @@ public partial class Hud : Control
         _seedTab.ButtonPressed = mode == BottomMode.Seed;
         _itemTab.ButtonPressed = mode == BottomMode.Items;
         _buildTab.ButtonPressed = mode == BottomMode.Build;
-        ApplyBuildPanelHeight();
+        ApplyBottomLayout();
 
         if (mode == BottomMode.Warehouse)
         {
@@ -356,7 +357,7 @@ public partial class Hud : Control
                 continue;
             }
 
-            var button = new Button
+            var button = new TouchTarget
             {
                 Text = definition.Name,
                 Icon = ResourceCatalog.Instance.SeedIcon(definition.Id)
@@ -509,8 +510,9 @@ public partial class Hud : Control
         // 正文颜色由主题统一给 ink；这里只处理少量需要强调的 HUD 数值字号。
         UiStyles.ApplyLabel(_systemTitle, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_systemInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
-        UiStyles.ApplyLabel(_orderLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
-        UiStyles.ApplyDenseButtonStyle(_orderButton);
+        UiStyles.ApplyLabel(_orderTitle, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_orderMeta, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_selectionHint, UiStyles.LabelTier.Body, UiStyles.LabelRole.Muted);
         ApplySlotTheme();
 
         // 种子按钮的动态图标来自 16px 内容图集：整数 3x 展开到 48，保持像素锐利。

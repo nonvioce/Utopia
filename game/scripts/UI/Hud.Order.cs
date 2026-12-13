@@ -1,4 +1,5 @@
 using System;
+using Funfun.Game.Assets;
 using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
@@ -7,11 +8,16 @@ using Godot;
 
 namespace Funfun.Game.UI;
 
-/// <summary>Hud 的顾客订单部分：顶栏订单条、交付意图与可用性刷新。</summary>
+/// <summary>Hud 的顾客订单部分：顶栏订单卡、交付意图与可用性刷新。</summary>
 public partial class Hud
 {
-    private HBoxContainer _orderBar = null!;
-    private Label _orderLabel = null!;
+    private const float OrderButtonMinWidth = 240f;
+    private const float OrderButtonHeight = 88f;
+
+    private PanelContainer _orderBar = null!;
+    private TextureRect _orderIcon = null!;
+    private Label _orderTitle = null!;
+    private Label _orderMeta = null!;
     private Button _orderButton = null!;
 
     [Signal]
@@ -20,17 +26,20 @@ public partial class Hud
     /// <summary>订单条是否可见；smoke / fontcheck 断言用。</summary>
     public bool OrderBarVisible => _orderBar.Visible;
 
-    public string OrderText => _orderLabel.Text;
+    /// <summary>菜单/交付按钮读取的合并文案，仍包含顾客、作物、数量、单价与剩余。</summary>
+    public string OrderText => _orderTitle.Text + " · " + _orderMeta.Text;
 
     public bool OrderDeliverEnabled => !_orderButton.Disabled;
 
-    /// <summary>_Ready 期间取顶栏订单条节点；按钮只发意图，不执行命令。</summary>
+    /// <summary>_Ready 期间取顶栏订单卡节点；按钮只发意图，不执行命令。</summary>
     private void ReadyOrder()
     {
-        _orderBar = GetNode<HBoxContainer>(
+        _orderBar = GetNode<PanelContainer>(
             "SafeMargin/VBox/TopBar/TopVBox/OrderBar");
-        _orderLabel = _orderBar.GetNode<Label>("OrderLabel");
-        _orderButton = _orderBar.GetNode<Button>("OrderButton");
+        _orderIcon = _orderBar.GetNode<TextureRect>("OrderRow/OrderIcon");
+        _orderTitle = _orderBar.GetNode<Label>("OrderRow/OrderTitle");
+        _orderMeta = _orderBar.GetNode<Label>("OrderRow/OrderMeta");
+        _orderButton = _orderBar.GetNode<Button>("OrderRow/OrderButton");
         _orderBar.Visible = false;
         _orderButton.Pressed += () => EmitSignal(SignalName.DeliveryRequested);
     }
@@ -48,7 +57,8 @@ public partial class Hud
             || !_host.Simulation.Content.Customers.Contains(order.CustomerHandle))
         {
             _orderBar.Visible = false;
-            _orderLabel.Text = string.Empty;
+            _orderTitle.Text = string.Empty;
+            _orderMeta.Text = string.Empty;
             _orderButton.Disabled = true;
             return;
         }
@@ -58,11 +68,13 @@ public partial class Hud
         if (!content.Crops.TryGetHandle(customer.Crop, out int cropHandle))
         {
             _orderBar.Visible = false;
-            _orderLabel.Text = string.Empty;
+            _orderTitle.Text = string.Empty;
+            _orderMeta.Text = string.Empty;
             _orderButton.Disabled = true;
             return;
         }
 
+        CropDef crop = content.Crops[cropHandle];
         long unitPrice = _host.Simulation.Rules.Price.DeliveryPayout(
             order.CustomerHandle,
             cropHandle,
@@ -71,10 +83,20 @@ public partial class Hud
         int expireDays = Math.Max(1, content.Tuning.Delivery.ExpireDays);
         long remaining = Math.Max(0, order.DayIndex + expireDays - today);
 
-        _orderLabel.Text = "订单 · " + customer.Name + " · " + content.Crops[cropHandle].Name
-            + "×" + order.Required + " · 单价 " + unitPrice + " 金 · 剩余 " + remaining + " 天";
+        _orderIcon.Texture = ResourceCatalog.Instance.SeedIcon(crop.Id)
+            ?? ResourceCatalog.Instance.CropIcon(crop);
+        _orderTitle.Text = customer.Name + "·" + crop.Name + "×" + order.Required;
+        _orderMeta.Text = "单价 " + unitPrice + " 金 · 剩余 " + remaining + " 天";
         _orderButton.Disabled = !_host.CanFulfillDelivery();
         _orderBar.Visible = true;
+        ApplyOrderButtonWidth();
+    }
+
+    /// <summary>主按钮宽度不得小于订单卡的 1/4；布局完成后再按真实宽度补一次。</summary>
+    private void ApplyOrderButtonWidth()
+    {
+        float width = Mathf.Max(OrderButtonMinWidth, _orderBar.Size.X * 0.25f);
+        _orderButton.CustomMinimumSize = new Vector2(width, OrderButtonHeight);
     }
 
     /// <summary>smoke 用：走与点击「交付」完全相同的信号链路。</summary>

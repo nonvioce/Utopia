@@ -32,7 +32,8 @@ public partial class Hud
     {
         _harvestBadge = GetNode<Button>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/HarvestBadge");
-        UiStyles.ApplyCompactButtonStyle(_harvestBadge);
+        UiStyles.ApplyChipButtonStyle(_harvestBadge);
+        _harvestBadge.CustomMinimumSize = new Vector2(0f, 88f);
         _harvestBadge.Visible = false;
         _harvestBadge.Disabled = true;
         _harvestBadge.Pressed += OnHarvestBadgePressed;

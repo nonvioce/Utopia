@@ -107,22 +107,39 @@ public partial class Hud
     public void CancelBuildMode() => _buildPanel.Cancel();
 
     /// <summary>
-    /// 建造放置时半收起底栏，把地图让出来；切回其它 tab 恢复通用 258 高。
-    /// 只在建造 tab 活跃时改共享 PanelBody，避免影响仓库/道具面板。
+    /// 底栏高度与操作行显隐的唯一口径：操作 tab 默认只留一行提示，
+    /// 选中地块/建筑/动物后才展开操作行；仓库/种子/道具/建造各按自身高度。
     /// </summary>
-    private void ApplyBuildPanelHeight()
+    private void ApplyBottomLayout()
     {
-        float height = _mode == BottomMode.Build
-            ? (_buildPanel.CompactLayout ? BuildPanel.CompactHeight : BuildPanel.NormalHeight)
-            : 258f;
+        bool selected = HasSelection;
+        float height;
+        if (_mode == BottomMode.Build)
+        {
+            height = _buildPanel.CompactLayout ? BuildPanel.CompactHeight : BuildPanel.NormalHeight;
+        }
+        else if (_mode == BottomMode.Action)
+        {
+            height = BottomHintHeight;
+        }
+        else
+        {
+            height = BottomContentHeight;
+        }
+
         _panelBody.CustomMinimumSize = new Vector2(0f, height);
+        _actionRow.Visible = _mode == BottomMode.Action && selected;
+        _selectionHint.Visible = _mode == BottomMode.Action && !selected;
     }
+
+    private bool HasSelection =>
+        _infoPanel.PlotOpen || _infoPanel.BuildingOpen || _infoPanel.AnimalOpen;
 
     private void OnBuildCompactChanged(bool compact)
     {
         if (_mode == BottomMode.Build)
         {
-            ApplyBuildPanelHeight();
+            ApplyBottomLayout();
         }
     }
 }

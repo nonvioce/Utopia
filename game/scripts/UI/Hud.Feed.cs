@@ -37,7 +37,8 @@ public partial class Hud
     {
         _feedBadge = GetNode<Button>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/FeedBadge");
-        UiStyles.ApplyCompactButtonStyle(_feedBadge);
+        UiStyles.ApplyChipButtonStyle(_feedBadge);
+        _feedBadge.CustomMinimumSize = new Vector2(0f, 88f);
         _feedBadge.Visible = false;
         _feedBadge.Disabled = true;
         _feedBadge.Pressed += OnFeedBadgePressed;
