@@ -66,16 +66,25 @@ public partial class Main
                 <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f;
 
         // 第 46 批：待收获徽标必须落在顶栏横排内、竖屏不出界，且不压天气按钮/订单条。
+        // 第 50 批：饥饿动物徽标与待收获徽标同排出现时也不得重叠、不得撑出 StatsRow。
         _hud.PreviewHarvestBadge(9);
+        _hud.PreviewFeedBadge(2, 5);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Control harvestBadge = _hud.GetNode<Control>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/HarvestBadge");
+        Control feedBadge = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/FeedBadge");
         Control weatherChip = _hud.GetNode<Control>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip");
         Control orderBar = _hud.GetNode<Control>(
             "SafeMargin/VBox/TopBar/TopVBox/OrderBar");
+        Control topRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow");
         Rect2 badgeRect = harvestBadge.GetGlobalRect();
+        Rect2 feedRect = feedBadge.GetGlobalRect();
         Rect2 badgeWeatherRect = weatherChip.GetGlobalRect();
+        Rect2 topRowRect = topRow.GetGlobalRect();
+        float statsRight = statsRow.GlobalPosition.X + statsRow.Size.X;
         bool badgeInside = harvestBadge.Visible
             && badgeRect.Size.X > 0f
             && badgeRect.Size.Y > 0f
@@ -83,14 +92,35 @@ public partial class Main
             && badgeRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
             && badgeRect.End.X <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f
             && badgeRect.End.Y <= topBarBottom + 0.5f
-            && badgeRect.End.X <= statsRow.GlobalPosition.X + statsRow.Size.X + 0.5f
+            && badgeRect.End.X <= statsRight + 0.5f
             && badgeRect.Position.X >= 0f
             && badgeRect.Position.Y >= 0f
             && badgeRect.End.X <= viewport.X + 0.5f
             && badgeRect.End.Y <= viewport.Y + 0.5f;
+        bool feedInside = feedBadge.Visible
+            && feedRect.Size.X > 0f
+            && feedRect.Size.Y > 0f
+            && feedRect.Position.X >= topBar.GlobalPosition.X - 0.5f
+            && feedRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
+            && feedRect.End.X <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f
+            && feedRect.End.Y <= topBarBottom + 0.5f
+            && feedRect.End.X <= statsRight + 0.5f
+            && feedRect.Position.X >= 0f
+            && feedRect.Position.Y >= 0f
+            && feedRect.End.X <= viewport.X + 0.5f
+            && feedRect.End.Y <= viewport.Y + 0.5f;
+        bool badgesSameRow = Math.Abs(feedRect.Position.Y - badgeRect.Position.Y) <= 0.5f
+            && Math.Abs(feedRect.End.Y - badgeRect.End.Y) <= 0.5f;
+        bool badgesApart = !badgeRect.Intersects(feedRect);
+        bool badgesNoTopRow = !badgeRect.Intersects(topRowRect)
+            && !feedRect.Intersects(topRowRect);
         bool badgeWeatherOk = !badgeRect.Intersects(badgeWeatherRect);
+        bool feedWeatherOk = !feedRect.Intersects(badgeWeatherRect);
         bool badgeOrderOk = !orderBar.Visible || !badgeRect.Intersects(orderBar.GetGlobalRect());
-        if (!badgeInside || !badgeWeatherOk || !badgeOrderOk)
+        bool feedOrderOk = !orderBar.Visible || !feedRect.Intersects(orderBar.GetGlobalRect());
+        if (!badgeInside || !feedInside || !badgesSameRow || !badgesApart
+            || !badgesNoTopRow || !badgeWeatherOk || !feedWeatherOk
+            || !badgeOrderOk || !feedOrderOk)
         {
             ok = false;
         }
@@ -101,7 +131,17 @@ public partial class Main
             + badgeRect.Size.X.ToString("0.0") + "x" + badgeRect.Size.Y.ToString("0.0")
             + " inside=" + badgeInside + " weather_ok=" + badgeWeatherOk
             + " order_ok=" + badgeOrderOk);
+        report.AppendLine(
+            "feed_badge: rect=" + feedRect.Position.X.ToString("0.0") + ","
+            + feedRect.Position.Y.ToString("0.0") + " "
+            + feedRect.Size.X.ToString("0.0") + "x" + feedRect.Size.Y.ToString("0.0")
+            + " inside=" + feedInside + " same_row=" + badgesSameRow
+            + " apart=" + badgesApart + " no_top_row=" + badgesNoTopRow
+            + " stats_right=" + statsRight.ToString("0.0")
+            + " weather_ok=" + feedWeatherOk + " order_ok=" + feedOrderOk
+            + " both_inside=" + (badgeInside && feedInside));
         _hud.RefreshHarvestBadge();
+        _hud.RefreshFeedBadge();
 
         // 底栏 5 个主行动按钮（含图标）必须完整落在 ActionBar 内。
         Control actionRow = _hud.GetNode<Control>(

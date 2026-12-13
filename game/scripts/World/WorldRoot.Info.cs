@@ -273,4 +273,65 @@ public partial class WorldRoot
 
         return plots;
     }
+
+    /// <summary>
+    /// 饥饿动物模板句柄（去重、升序）：只收需要喂食且 FeedCycles == 0 的模板。
+    /// FeedCycles == -1 表示不需要喂食，必须排除；与信息面板的 hungry 口径一致。
+    /// </summary>
+    public IReadOnlyList<int> HungryAnimalTypes()
+    {
+        CollectHungryAnimals(out List<int> types);
+        return types;
+    }
+
+    /// <summary>饥饿动物头数；与 <see cref="HungryAnimalTypes"/> 共用一次遍历口径。</summary>
+    public int HungryAnimalCount()
+    {
+        return CollectHungryAnimals(out _);
+    }
+
+    /// <summary>
+    /// 一次遍历同时得到饥饿头数与去重升序模板句柄；供顶栏徽标复用，避免重复查 ECS。
+    /// </summary>
+    public int CollectHungryAnimals(out List<int> types)
+    {
+        types = new List<int>();
+        if (_sim is null)
+        {
+            return 0;
+        }
+
+        int heads = 0;
+        var seen = new HashSet<int>();
+        IReadOnlyList<EntityId> animals = _view.EntitiesWith<Animal, GridPosition>();
+        for (int i = 0; i < animals.Count; i++)
+        {
+            if (!_view.TryGet(animals[i], out Animal animal))
+            {
+                continue;
+            }
+
+            int handle = animal.AnimalHandle;
+            if (handle < 0 || !_sim.Content.Animals.Contains(handle))
+            {
+                continue;
+            }
+
+            AnimalDef definition = _sim.Content.Animals[handle];
+            bool needsFeed = !string.IsNullOrEmpty(definition.FeedCrop) && definition.FeedUnits > 0;
+            if (!needsFeed || animal.FeedCycles != 0)
+            {
+                continue;
+            }
+
+            heads++;
+            if (seen.Add(handle))
+            {
+                types.Add(handle);
+            }
+        }
+
+        types.Sort();
+        return heads;
+    }
 }

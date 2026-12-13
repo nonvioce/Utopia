@@ -182,6 +182,7 @@ public partial class Main
         _world.VehicleSelected += OnVehicleSelected;
         _hud.ActionRequested += OnActionRequested;
         _hud.HarvestAllRequested += OnHarvestAllRequested;
+        _hud.FeedAllRequested += OnFeedAllRequested;
         _hud.TillPlotRequested += OnTillPlotRequested;
         _hud.FallowPlotRequested += OnFallowPlotRequested;
         _hud.SetPlotPlanRequested += OnSetPlotPlanRequested;

@@ -4739,6 +4739,19 @@ public partial class Main
             opportunitiesDetail = "opportunities: exception=" + exception.Message + "\n";
         }
 
+        // —— 顶栏饥饿动物徽标与一键喂食（第 50 批）——
+        bool feedBadgeAllOk;
+        string feedBadgeDetail;
+        try
+        {
+            feedBadgeAllOk = RunFeedBadgeSmoke(out feedBadgeDetail);
+        }
+        catch (Exception exception)
+        {
+            feedBadgeAllOk = false;
+            feedBadgeDetail = "feedBadge: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -4845,7 +4858,8 @@ public partial class Main
             && harvestBadgeAllOk
             && plotGrowthAllOk
             && plotTagAllOk
-            && opportunitiesAllOk;
+            && opportunitiesAllOk
+            && feedBadgeAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -4871,6 +4885,7 @@ public partial class Main
             + plotGrowthDetail
             + plotTagDetail
             + opportunitiesDetail
+            + feedBadgeDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

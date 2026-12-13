@@ -102,6 +102,12 @@ public partial class SimHost
 
     public bool CanFeedAnimals(string animalId) => Can(new FeedAnimals(animalId));
 
+    /// <summary>只校验不执行：批量喂食时取单个模板的失败码，统一翻成一条红色飘字。</summary>
+    public CommandResult ValidateFeedAnimals(string animalId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new FeedAnimals(animalId));
+
     public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
 
     public bool CanBuyItem(string itemId) => Can(new BuyItem(itemId));

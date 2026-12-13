@@ -214,6 +214,7 @@ public partial class Hud : Control
         ReadyLog();
         ReadyOrder();
         ReadyHarvest();
+        ReadyFeed();
         ReadyOpportunities();
         ReadyAudio();
         ReadySlots();
@@ -504,6 +505,7 @@ public partial class Hud : Control
         UpdateButtons();
         RefreshOrder();
         RefreshHarvestBadge();
+        RefreshFeedBadge();
         RefreshOpportunities();
     }
 
@@ -699,6 +701,7 @@ public partial class Hud : Control
         // 订单条每 10 tick 对账一次：跨天后的剩余天数与过期状态要跟着走。
         RefreshOrder();
         RefreshHarvestBadge();
+        RefreshFeedBadge();
         RefreshOpportunities();
         _infoPanel.OnTicked();
         RefreshPlotTagFromWorld();
