@@ -83,6 +83,17 @@ public partial class Main
         MapDef map = sim.Content.Map;
         int expectedTerrainTiles = TerrainView.ExpectedTileCount(map);
         bool terrainOk = terrainNodes == 1 && terrainTiles == expectedTerrainTiles;
+
+        // 第 54 批：草地四变体、道路四向过渡、耕地四边过渡都必须被实际用到。
+        int grassVariantsUsed = _world.GrassVariantsUsed;
+        int roadMaskCoverage = _world.RoadMaskCoverage;
+        int farmlandMaskCoverage = _world.FarmlandMaskCoverage;
+        bool terrainMixOk = grassVariantsUsed == 0b1111
+            && (roadMaskCoverage & 0b1111) == 0b1111
+            && (farmlandMaskCoverage & 0b1111) == 0b1111;
+        // 树冠/建筑/采集树三层遮挡探针：每层都要能进入淡出目标。
+        int occlusionLayers = _world.DebugProbeOcclusion();
+        bool occlusionOk = occlusionLayers == 0b111;
         int wideBuildings = 0;
         foreach (EntityId entity in sim.World.EntitiesWith<Building, GridPosition>())
         {
@@ -4796,6 +4807,8 @@ public partial class Main
             && plotNodes == 64
             && startDaytime
             && terrainOk
+            && terrainMixOk
+            && occlusionOk
             && cropSprites >= 10
             && buildings >= 8
             && wideBuildings >= 5
@@ -4911,6 +4924,12 @@ public partial class Main
             + "plotNodes=" + plotNodes + "\n"
             + "terrainNodes=" + terrainNodes + " terrainTiles=" + terrainTiles
             + " expected=" + expectedTerrainTiles + " terrainOk=" + terrainOk + "\n"
+            + "terrainMix: grassVariants=" + grassVariantsUsed.ToString("b4")
+            + " roadMasks=" + roadMaskCoverage.ToString("b16")
+            + " farmlandMasks=" + farmlandMaskCoverage.ToString("b16")
+            + " mixOk=" + terrainMixOk + "\n"
+            + "occlusion: layers=" + occlusionLayers.ToString("b3") + " trees=" + _world.TreeDecorCount
+            + " ok=" + occlusionOk + "\n"
             + "cropSprites=" + cropSprites + "\n"
             + "buildings=" + buildings + " wide(>=4 cells)=" + wideBuildings + "\n"
             + "animals=" + animals + " idleAnimated=" + animalAnimations + "\n"
