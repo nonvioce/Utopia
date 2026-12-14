@@ -161,6 +161,13 @@ public partial class Main
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()：，。、；！？");
 
+        // 失败码文案全部进字形样本：任意一条 toast 都不能缺字。
+        foreach (CommandError error in Enum.GetValues<CommandError>())
+        {
+            sample.Append(CommandErrorText.Describe(CommandResult.Fail(error)));
+            sample.Append(CommandErrorText.Describe(CommandResult.Fail(error, 7)));
+        }
+
         for (int i = 0; i < sim.Content.Crops.Count; i++)
         {
             sample.Append(sim.Content.Crops[i].Name);

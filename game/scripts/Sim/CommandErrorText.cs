@@ -72,6 +72,26 @@ public static class CommandErrorText
             CommandError.RequestNotAccepted => "先接这条委托",
             CommandError.CropNotRequested => "这条委托不要这种作物",
             CommandError.NothingToDeliver => "这项已经交齐",
+            CommandError.HousingFull => "住房已满，住不下更多工人",
+            CommandError.AlreadyEquipped => "已经装备了同款装备",
+            CommandError.NotAWorker => "目标不是工人",
+            CommandError.NodeNotReady => "还没长好，稍后再采集",
+            CommandError.SeasonClosed => "这个季节采集不了",
+            CommandError.RequestNotAvailable => "这条委托现在不能接",
+            CommandError.ContestNotOpen => "这个赛事还没开放",
+            CommandError.NotEntered => "还没有报名这个赛事",
+            CommandError.AlreadyJudged => "这个赛事已经评过名次了",
+            CommandError.NotEnoughProduce => result.Required > 0
+                ? $"产物不够，还差 {result.Required}"
+                : "产物不够",
+            CommandError.NoActiveOrder => "今天没有进行中的订单",
+            CommandError.OrderAlreadyFulfilled => "这一单已经交付了",
+            CommandError.StoryNotAvailable => "这段剧情还没到",
+            CommandError.StoryResolved => "这段剧情已经结束",
+            CommandError.InvalidChoice => "这个选项不能选",
+            CommandError.AlreadyOwned => "已经拥有这辆车了",
+            CommandError.MaxLevel => "已经升到最高等级",
+            CommandError.NotAVehicle => "目标不是车辆",
             _ => $"操作失败（错误码 {(int)result.Error}）",
         };
     }

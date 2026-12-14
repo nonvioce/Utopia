@@ -4791,6 +4791,19 @@ public partial class Main
             backKeyReport = "backKey: exception=" + exception.Message + "\n";
         }
 
+        // —— 失败码中文文案全覆盖（第 59 批）——
+        bool errorTextAllOk;
+        string errorTextDetail;
+        try
+        {
+            errorTextAllOk = RunErrorTextSmoke(out errorTextDetail);
+        }
+        catch (Exception exception)
+        {
+            errorTextAllOk = false;
+            errorTextDetail = "error_text[smoke] exception=" + exception.Message + "\n";
+        }
+
         // —— mod features（第 40 批，逻辑在 Main.Smoke.Mods.cs）——
         bool modAllOk = RunModSmokeSafe(out string modReport);
 
@@ -5003,6 +5016,7 @@ public partial class Main
             && audioAllOk
             && slotAllOk
             && backKeyAllOk
+            && errorTextAllOk
             && modAllOk
             && harvestBadgeAllOk
             && plotGrowthAllOk
@@ -5456,6 +5470,7 @@ public partial class Main
             + "commands: " + commandCoverageDetail + "\n"
             + slotReport
             + backKeyReport
+            + errorTextDetail
             + modReport
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 

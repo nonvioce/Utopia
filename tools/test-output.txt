@@ -122,6 +122,9 @@ deleteConfirm: first=True cancel=True backdrop=True esc=True closePanel=True swi
 backKey: layers=True resume=True deleteConfirm=True system=True skillDetail=True skillShop=True bibleDetail=True bible=True build=True selection=True weather=True bottomPanel=True
 backKeyEsc: systemDelete=True skill=True bible=True build=True selection=True allOk=True
 backKeyDouble: firstToast=True noAutoOnFirst=True secondExit=True autoSaved=True timeoutReset=True timeoutNoAuto=True consumedReset=True consumedNoAuto=True otherToastReset=True otherToastNoAuto=True notify=True notifyNoExit=True resumeNotify=True doubleExit=True allOk=True
+error_text[smoke] enum=71 translated=70 missing=0 ok=True
+error_textRequired: InsufficientGold:[金币不够|金币不够，还差 7]=True NotEnoughStock:[库存不够|库存不够，还差 7]=True MissingIngredient:[原料不够|原料不够，还差 7]=True MissingFeed:[饲料不够|饲料不够，还差 7]=True ItemCapReached:[已达上限|已达上限，最多 7]=True NotEnoughProduce:[产物不够|产物不够，还差 7]=True allOk=True
+error_textChain: alreadyOwned=True[已经拥有这辆车了] notAVehicle=True[目标不是车辆] notEnoughProduce=True[产物不够，还差 2] invalidChoice=True[这个选项不能选] storyResolved=True[这段剧情已经结束] allOk=True
 mods: content=2 ids=smoke_good,smoke_types contentOk=True modLog=1 isolatedLogged=True
 modFeatures: mods=2 features=3 loaded=1 skipped=1 failed=1 scripts=1 countersOk=True
 modScript: ready=True configOk=True statusesOk=True
