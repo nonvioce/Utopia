@@ -24,8 +24,12 @@ public partial class PlotView : Node2D
     private EntityId _entity;
     private Tween? _selectTween;
     private float _baseScale = WorldMetrics.Scale;
+    private int _farmlandMask;
 
     public int PlotValue => _entity.Value;
+
+    /// <summary>当前耕地边角掩码；PlotLayerView 在买地后按邻格刷新。</summary>
+    public int FarmlandMask => _farmlandMask;
 
     /// <summary>当前四角框颜色（只读）；smoke 用它核对状态着色。</summary>
     public Color CornerColor => _corners.Color;
@@ -44,7 +48,7 @@ public partial class PlotView : Node2D
         _base = GetNode<Sprite2D>("Base");
         _highlight = GetNode<Line2D>("Highlight");
         _base.Centered = false;
-        _base.Texture = ResourceCatalog.Instance.FarmlandTile;
+        _base.Texture = ResourceCatalog.Instance.FarmlandTexture(0);
         // 旧 Line2D 保留在场景里但不再使用；选中改画四角 L 形框。
         _highlight.Visible = false;
         _corners = new SelectionCorners();
@@ -75,6 +79,16 @@ public partial class PlotView : Node2D
             new Rect2(2f, 2f, cellSize - 4f, cellSize - 4f),
             cellSize * 0.28f,
             CornerMature);
+    }
+
+    /// <summary>按四邻接掩码换耕地边角砖；只换贴图，不动地块状态。</summary>
+    public void SetFarmlandMask(int mask)
+    {
+        _farmlandMask = mask;
+        if (_base is not null)
+        {
+            _base.Texture = ResourceCatalog.Instance.FarmlandTexture(mask);
+        }
     }
 
     /// <summary>归还对象池前复位：停掉选中补间、隐藏节点，重建时再 Bind。</summary>

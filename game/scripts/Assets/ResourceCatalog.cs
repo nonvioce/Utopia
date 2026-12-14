@@ -219,8 +219,6 @@ public sealed class ResourceCatalog
         };
     }
 
-    public Texture2D FarmlandTile => Region(Farmland, 1, 1);
-
     public Texture2D FarmlandWetTile => Region(FarmlandWet, 1, 1);
 
     public Texture2D WaterTile => Region(Water, 1, 2);
@@ -236,7 +234,7 @@ public sealed class ResourceCatalog
     /// <summary>地块类型 → TileSet source + 图集坐标，表现层其它地方不再硬编码。</summary>
     public (int SourceId, Vector2I Coords) TerrainTile(TileKind kind) => kind switch
     {
-        TileKind.Tilled => (FarmlandSourceId, new Vector2I(1, 1)),
+        TileKind.Tilled => FarmlandTile(0),
         TileKind.Road => RoadTile(0),
         TileKind.Water => WaterShoreTile(0),
         _ => GrassTile(0),
@@ -285,9 +283,10 @@ public sealed class ResourceCatalog
 
     /// <summary>
     /// 土路四邻接掩码 → blob 图块坐标。掩码位：N=1、E=2、S=4、W=8，
-    /// 置位表示该侧邻接草地，需要画草地过渡边。表由 Cute_Fantasy 的
-    /// Grass_Tiles_1_Blob_TEST.png 逐 tile 边缘采样得到，TerrainView 只查表。
-    /// 15（四侧都是草）在源包里没有独立土路心，退回竖直路心，避免出现石板方块。
+    /// 置位表示该侧邻接草地，需要画草地过渡边。表按 path_blob.png 每个 tile
+    /// 四边实际路径开口逐格采样得到（16 项全部核对），TerrainView 只查表。
+    /// 15（四侧都是草）在源包里没有孤立小土块，退回四面全开的中心砖，
+    /// 宁可画一块完整沙地，也不再用竖直路心硬切。
     /// </summary>
     public (int SourceId, Vector2I Coords) RoadTile(int mask)
     {
@@ -297,22 +296,61 @@ public sealed class ResourceCatalog
 
     private static readonly Vector2I[] RoadTileCoords =
     {
-        new(3, 1),  // 0000 四面接路
-        new(2, 0),  // 0001 N 草
-        new(4, 1),  // 0010 E 草
-        new(5, 0),  // 0011 N+E 草
-        new(3, 2),  // 0100 S 草
+        new(4, 4),  // 0000 四面接路（中心）
+        new(3, 0),  // 0001 N 草（上边）
+        new(4, 1),  // 0010 E 草（右边）
+        new(6, 2),  // 0011 N+E 草（右上角）
+        new(1, 4),  // 0100 S 草（下边）
         new(5, 6),  // 0101 N+S 草（横向路）
-        new(4, 2),  // 0110 E+S 草
+        new(5, 5),  // 0110 E+S 草（右下角）
         new(6, 1),  // 0111 N+E+S 草（向西开口）
-        new(0, 3),  // 1000 W 草
-        new(5, 1),  // 1001 N+W 草
+        new(0, 3),  // 1000 W 草（左边）
+        new(3, 3),  // 1001 N+W 草（左上角）
         new(6, 5),  // 1010 E+W 草（纵向路）
         new(0, 1),  // 1011 N+E+W 草（向南开口）
-        new(0, 5),  // 1100 S+W 草
+        new(2, 6),  // 1100 S+W 草（左下角）
         new(1, 0),  // 1101 N+S+W 草（向东开口）
         new(1, 6),  // 1110 E+S+W 草（向北开口）
-        new(6, 5),  // 1111 单格土路退回纵向路心
+        new(4, 4),  // 1111 孤立单格：完整沙地，不做直砖硬切
+    };
+
+    /// <summary>
+    /// 耕地四邻接掩码 → farmland.png 图块坐标。掩码语义同土路：置位表示该侧
+    /// 不是耕地，需要土色过渡边。内部 (2,1) 为无重复边线的纯土砖；四边与
+    /// 四角取图集外缘的圆角砖，成片耕地因此有自然的土色收边，而不是每格
+    /// 一条同向边线拼成的网格。
+    /// </summary>
+    public (int SourceId, Vector2I Coords) FarmlandTile(int mask)
+    {
+        Vector2I coords = FarmlandTileCoords[Mathf.Clamp(mask, 0, FarmlandTileCoords.Length - 1)];
+        return (FarmlandSourceId, coords);
+    }
+
+    /// <summary>耕地边角掩码 → 可直接给 Sprite2D 用的 16×16 图块（PlotView 专用）。</summary>
+    public AtlasTexture FarmlandTexture(int mask)
+    {
+        (_, Vector2I coords) = FarmlandTile(mask);
+        return Region(Farmland, coords.X, coords.Y);
+    }
+
+    private static readonly Vector2I[] FarmlandTileCoords =
+    {
+        new(2, 1),  // 0000 内部：纯土，无重复边线
+        new(2, 0),  // 0001 N 草地：上边
+        new(3, 1),  // 0010 E 草地：右边
+        new(3, 0),  // 0011 N+E 草地：右上角
+        new(2, 2),  // 0100 S 草地：下边
+        new(2, 3),  // 0101 N+S 草地：竖向窄条
+        new(3, 2),  // 0110 E+S 草地：右下角
+        new(3, 3),  // 0111 N+E+S 草地：向西开口
+        new(1, 1),  // 1000 W 草地：左边
+        new(1, 0),  // 1001 N+W 草地：左上角
+        new(0, 2),  // 1010 E+W 草地：横向窄条
+        new(0, 1),  // 1011 N+E+W 草地：向南开口
+        new(1, 2),  // 1100 S+W 草地：左下角
+        new(1, 3),  // 1101 N+S+W 草地：向东开口
+        new(0, 3),  // 1110 E+S+W 草地：向北开口
+        new(0, 0),  // 1111 孤立单格：四角圆角土块
     };
 
     private TileSet BuildTerrainTileSet()
@@ -322,7 +360,7 @@ public sealed class ResourceCatalog
         AddTerrainSource(tileSet, Grass2SourceId, Grass2, new Vector2I(0, 0));
         AddTerrainSource(tileSet, Grass3SourceId, Grass3, new Vector2I(0, 0));
         AddTerrainSource(tileSet, Grass4SourceId, Grass4, new Vector2I(0, 0));
-        AddTerrainSource(tileSet, FarmlandSourceId, Farmland, new Vector2I(1, 1));
+        AddTerrainSourceGrid(tileSet, FarmlandSourceId, Farmland, new Vector2I(7, 8));
         AddTerrainSourceGrid(tileSet, RoadSourceId, PathBlob, new Vector2I(7, 7));
         AddTerrainSourceGrid(tileSet, WaterSourceId, Water, new Vector2I(3, 5));
         AddTerrainSource(tileSet, WaterMiddleSourceId, WaterMiddle, new Vector2I(0, 0));

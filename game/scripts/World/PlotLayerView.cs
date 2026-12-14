@@ -9,6 +9,7 @@ namespace Funfun.Game.World;
 public partial class PlotLayerView : Node2D
 {
     private readonly Dictionary<int, PlotView> _plots = new();
+    private readonly Dictionary<(int X, int Y), PlotView> _cells = new();
     private readonly Stack<PlotView> _pool = new();
     private readonly HashSet<int> _planMarked = new();
     private readonly List<int> _planScratch = new();
@@ -18,6 +19,21 @@ public partial class PlotLayerView : Node2D
     public int Count => _plots.Count;
 
     public int Selected => _selected;
+
+    /// <summary>当前所有地块耕地掩码的并集；smoke 断言四边过渡砖都被用到。</summary>
+    public int FarmlandMaskCoverage
+    {
+        get
+        {
+            int coverage = 0;
+            foreach (PlotView view in _plots.Values)
+            {
+                coverage |= 1 << view.FarmlandMask;
+            }
+
+            return coverage;
+        }
+    }
 
     /// <summary>当前显示计划图标的地块数；smoke 只读断言。</summary>
     public int PlanMarkVisibleCount
@@ -69,7 +85,53 @@ public partial class PlotLayerView : Node2D
         view.Bind(entity, sim, world, cellSize);
         view.Refresh();
         _plots[entity.Value] = view;
+        _cells[(position.X, position.Y)] = view;
         TrackPlanMark(entity.Value, view);
+        RefreshFarmlandMasksAround(position.X, position.Y);
+    }
+
+    /// <summary>
+    /// 新地块加入后刷新自身与四邻的耕地掩码：成片地块的边/角砖会即时重算，
+    /// 买地不会留下旧的直边砖。只改贴图，不触发任何模拟查询或状态写入。
+    /// </summary>
+    private void RefreshFarmlandMasksAround(int x, int y)
+    {
+        ApplyFarmlandMask(x, y);
+        ApplyFarmlandMask(x + 1, y);
+        ApplyFarmlandMask(x - 1, y);
+        ApplyFarmlandMask(x, y + 1);
+        ApplyFarmlandMask(x, y - 1);
+    }
+
+    private void ApplyFarmlandMask(int x, int y)
+    {
+        if (!_cells.TryGetValue((x, y), out PlotView? view))
+        {
+            return;
+        }
+
+        int mask = 0;
+        if (!_cells.ContainsKey((x, y - 1)))
+        {
+            mask |= 1;
+        }
+
+        if (!_cells.ContainsKey((x + 1, y)))
+        {
+            mask |= 2;
+        }
+
+        if (!_cells.ContainsKey((x, y + 1)))
+        {
+            mask |= 4;
+        }
+
+        if (!_cells.ContainsKey((x - 1, y)))
+        {
+            mask |= 8;
+        }
+
+        view.SetFarmlandMask(mask);
     }
 
     /// <summary>某地块计划图标是否可见；smoke 只读断言。</summary>
@@ -98,6 +160,7 @@ public partial class PlotLayerView : Node2D
         }
 
         _plots.Clear();
+        _cells.Clear();
         _planMarked.Clear();
         _planScratch.Clear();
         _selected = 0;
