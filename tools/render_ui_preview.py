@@ -33,7 +33,7 @@ WARNING = (247, 118, 34, 255)
 DANGER = (228, 59, 68, 255)
 INFO = (0, 149, 233, 255)
 RARE = (181, 80, 136, 255)
-MUTED = (116, 63, 57, 255)
+MUTED = (83, 55, 58, 255)
 
 # Theme CardPanel modulate_color = Color(1, 1, 1, 0.95).
 CARD_ALPHA = 242
