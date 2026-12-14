@@ -28,6 +28,8 @@ public partial class Hud
 
     public string HarvestBadgeText => _harvestBadge.Text;
 
+    public string HarvestBadgeTooltip => _harvestBadge.TooltipText;
+
     private void ReadyHarvest()
     {
         _harvestBadge = GetNode<Button>(
@@ -43,7 +45,7 @@ public partial class Hud
     public void RefreshHarvestBadge()
     {
         _harvestBadgeCount = _world?.MaturePlotCount() ?? 0;
-        _harvestBadge.Text = "待收获 " + _harvestBadgeCount;
+        ApplyHarvestBadgeText();
         _harvestBadge.Visible = _harvestBadgeCount > 0;
         _harvestBadge.Disabled = _harvesting || _harvestBadgeCount <= 0;
     }
@@ -63,9 +65,19 @@ public partial class Hud
     public void PreviewHarvestBadge(int count)
     {
         _harvestBadgeCount = Mathf.Max(0, count);
-        _harvestBadge.Text = "待收获 " + _harvestBadgeCount;
+        ApplyHarvestBadgeText();
         _harvestBadge.Visible = true;
         _harvestBadge.Disabled = false;
+    }
+
+    /// <summary>
+    /// 顶栏宽度收口（第 56 批）：按钮只显示「收N」紧凑文案，完整语义放 Tooltip，
+    /// 避免双徽标同现时把 4 个 StatChip 挤出顶栏。这里只拼文案，不碰任何规则判断。
+    /// </summary>
+    private void ApplyHarvestBadgeText()
+    {
+        _harvestBadge.Text = "收" + _harvestBadgeCount;
+        _harvestBadge.TooltipText = "待收获 " + _harvestBadgeCount + " 块地";
     }
 
     private void OnHarvestBadgePressed()

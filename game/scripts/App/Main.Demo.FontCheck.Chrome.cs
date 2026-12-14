@@ -168,6 +168,25 @@ public partial class Main
             + " stats_right=" + statsRight.ToString("0.0")
             + " weather_ok=" + feedWeatherOk + " order_ok=" + feedOrderOk
             + " both_inside=" + (badgeInside && feedInside));
+        var safeArea = _hud.GetNode<SafeArea>("SafeMargin");
+        Rect2 safeRect = new(
+            safeArea.Applied.Left,
+            safeArea.Applied.Top,
+            viewport.X - safeArea.Applied.Left - safeArea.Applied.Right,
+            viewport.Y - safeArea.Applied.Top - safeArea.Applied.Bottom);
+        bool statsRowOk = CheckStatsRowLayout(
+            topBar,
+            statsRow,
+            topRow,
+            orderBar,
+            safeRect,
+            report,
+            "1080x1920 both 9/2");
+        if (!statsRowOk)
+        {
+            ok = false;
+        }
+
         _hud.RefreshHarvestBadge();
         _hud.RefreshFeedBadge();
 

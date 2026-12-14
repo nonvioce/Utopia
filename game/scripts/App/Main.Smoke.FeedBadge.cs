@@ -53,6 +53,8 @@ public partial class Main
         int chickenBefore = FeedCyclesOf(simA, chickenHandle);
         string badgeTextA = _hud.FeedBadgeText;
         string badgeTipA = _hud.FeedBadgeTooltip;
+        bool tooltipOk = badgeTipA == "待喂食 " + typeA + " 种 · 共 " + headsA + " 头饥饿动物"
+            && badgeTipA.Contains("共 " + headsA + " 头饥饿动物", StringComparison.Ordinal);
         bool badgeA = _hud.FeedBadgeVisible
             && _hud.FeedBadgeInteractable
             && _hud.FeedBadgeTypeCount == typeA
@@ -63,8 +65,8 @@ public partial class Main
             && headsA == expectedHeadsA
             && negativeA == 0
             && chickenBefore == 0
-            && badgeTextA == "喂食 " + typeA
-            && badgeTipA == "共 " + headsA + " 头";
+            && badgeTextA == "喂" + typeA
+            && tooltipOk;
 
         int cornA = StockOf(simA, "corn");
         _hud.ClearNotices();
@@ -155,6 +157,7 @@ public partial class Main
         int typeBeforeSave = _hud.FeedBadgeTypeCount;
         int headsBeforeSave = _hud.FeedBadgeHeadCount;
         string textBeforeSave = _hud.FeedBadgeText;
+        string tipBeforeSave = _hud.FeedBadgeTooltip;
         string saved = _simHost.Simulation.Save();
         SimulationLoadResult loadedFeed = factory.Load(content, saved, now);
         bool saveOk = loadedFeed.IsSuccess && loadedFeed.Simulation is not null;
@@ -164,13 +167,15 @@ public partial class Main
             _hud.RefreshFeedBadge();
             saveOk = _hud.FeedBadgeTypeCount == typeBeforeSave
                 && _hud.FeedBadgeHeadCount == headsBeforeSave
-                && _hud.FeedBadgeText == textBeforeSave;
+                && _hud.FeedBadgeText == textBeforeSave
+                && _hud.FeedBadgeTooltip == tipBeforeSave;
         }
 
         bool ok = badgeA && feedA && reentrantA && partialOk && saveOk;
         detail = "feedBadge: type=" + typeA + " heads=" + headsA
             + " expected=" + expectedTypesA + "/" + expectedHeadsA
             + " text=[" + badgeTextA + "] tooltip=[" + badgeTipA + "]"
+            + " tooltipOk=" + tooltipOk
             + " badgeOk=" + badgeA
             + " chickenCycles=" + chickenBefore + "->" + chickenAfter
             + " corn=" + cornA + "->" + cornAfter

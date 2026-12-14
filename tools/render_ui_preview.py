@@ -197,9 +197,9 @@ def top_bar(dst, order: bool = False):
     for icon_name, label, w in chips:
         chip(dst, (x, 180, x + w, 276), icon_name, label, 20)
         x += w + 8
-    chip_text(dst, (x, 180, x + 108, 276), "待收获 9", 20)
-    x += 108 + 8
-    chip_text(dst, (x, 180, x + 86, 276), "喂食 2", 20)
+    chip_text(dst, (x, 180, x + 68, 276), "收9", 20)
+    x += 68 + 8
+    chip_text(dst, (x, 180, x + 68, 276), "喂2", 20)
 
     if order:
         ord_rect = (64, 292, 1032, 396)

@@ -25,12 +25,18 @@ public partial class Main
         int expected = _world.MaturePlotCount();
         int markers = _world.MatureMarkerCount;
         int badgeCount = _hud.HarvestBadgeCount;
+        string badgeText = _hud.HarvestBadgeText;
+        string badgeTooltip = _hud.HarvestBadgeTooltip;
+        bool tooltipOk = badgeTooltip == "待收获 " + badgeCount + " 块地"
+            && badgeTooltip.Contains(badgeCount + " 块地", StringComparison.Ordinal);
         bool countOk = planted >= 2
             && expected >= planted
             && markers == expected
             && _hud.HarvestBadgeVisible
             && badgeCount == expected
-            && _hud.HarvestBadgeInteractable;
+            && _hud.HarvestBadgeInteractable
+            && badgeText == "收" + badgeCount
+            && tooltipOk;
 
         int stockBefore = TotalStock(live);
         long goldBefore = GoldOf(live);
@@ -66,6 +72,8 @@ public partial class Main
             + " expected=" + expected
             + " markers=" + markers
             + " badge=" + badgeCount
+            + " text=[" + badgeText + "] tooltip=[" + badgeTooltip + "]"
+            + " tooltipOk=" + tooltipOk
             + " visibleBefore=" + badgeVisibleBefore
             + " visibleAfter=" + _hud.HarvestBadgeVisible
             + " countOk=" + countOk

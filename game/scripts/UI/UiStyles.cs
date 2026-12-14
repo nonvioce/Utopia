@@ -186,7 +186,7 @@ internal static class UiStyles
 
     /// <summary>
     /// 顶栏可点的信息 chip：与 StatChip 同钢蓝底，但保留按钮语义。
-    /// 徽标文本长度就是它的自然宽度（如「待收获 9」），不能设 ClipText，
+    /// 徽标文本长度就是它的自然宽度（如「收9」「喂2」），不能设 ClipText，
     /// 否则最小宽度会塌成装饰边距只显示省略号。
     /// </summary>
     public static void ApplyChipButtonStyle(Button button) => button.ThemeTypeVariation = "ChipButton";

@@ -98,6 +98,7 @@ public partial class Main
             && viewport.Y - actionRect.End.Y >= 72f
             && chromeButtons.Count >= 10;
         bool mainOk = safeNodeOk && buttonsInside && buttonsNoOverlap && labelsInside && barsOk;
+        bool statsRowOk = await CheckTierStatsRowAsync(tier, safeRect, report);
 
         // —— 模拟刘海/挖孔/手势条：走 SafeArea.ApplySafeArea 同一路径 ——
         int physicalTop = tier.Height == 2532 ? 150 : 120;
@@ -151,7 +152,8 @@ public partial class Main
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
 
-        bool tierOk = viewportOk && defaultSafeOk && mainOk && notchOk && warehouseOk && requestsOk;
+        bool tierOk = viewportOk && defaultSafeOk && mainOk && statsRowOk
+            && notchOk && warehouseOk && requestsOk;
         report.AppendLine(
             "layout[" + tier.Name + "]"
             + " viewport=" + viewport.X.ToString("0.##") + "x" + viewport.Y.ToString("0.##")
@@ -182,6 +184,44 @@ public partial class Main
         }
 
         return tierOk;
+    }
+
+    /// <summary>
+    /// 第 56 批：三档分辨率下用「双徽标同现 + 999 + 金币 6 位」极限文案压顶栏，
+    /// 验证 StatsRow 6 项同排、在安全区内、不重叠且文字不裁切。
+    /// </summary>
+    private async Task<bool> CheckTierStatsRowAsync(
+        LayoutTier tier,
+        Rect2 safeRect,
+        StringBuilder report)
+    {
+        Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
+        Control statsRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow");
+        Control topRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/TopRow");
+        Control orderBar = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/OrderBar");
+        Label gold = _hud.GetNode<Label>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldChip/Row/Value");
+        string originalGold = gold.Text;
+        gold.Text = "金币 999999";
+        _hud.PreviewHarvestBadge(999);
+        _hud.PreviewFeedBadge(999, 999);
+        await TwoLayoutFramesAsync();
+        bool ok = CheckStatsRowLayout(
+            topBar,
+            statsRow,
+            topRow,
+            orderBar,
+            safeRect,
+            report,
+            tier.Name + " both 999/999");
+        gold.Text = originalGold;
+        _hud.RefreshHarvestBadge();
+        _hud.RefreshFeedBadge();
+        await TwoLayoutFramesAsync();
+        return ok;
     }
 
     private async Task<(bool Ok, string Detail)> CheckTierWarehouseAsync(Rect2 safeRect, Rect2 topRect)

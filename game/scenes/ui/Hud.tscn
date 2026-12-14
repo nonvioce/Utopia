@@ -202,7 +202,7 @@ mouse_filter = 2
 
 [node name="StatsRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="GoldChip" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
 layout_mode = 2
@@ -211,11 +211,11 @@ script = ExtResource("k_chip")
 
 [node name="Row" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldChip"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 mouse_filter = 2
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldChip/Row"]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 texture = ExtResource("i_coin")
 expand_mode = 1
@@ -235,11 +235,11 @@ script = ExtResource("k_chip")
 
 [node name="Row" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateChip"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 mouse_filter = 2
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/DateChip/Row"]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 texture = ExtResource("i_clock")
 expand_mode = 1
@@ -258,11 +258,11 @@ script = ExtResource("k_chip")
 
 [node name="Row" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 mouse_filter = 2
 
 [node name="WeatherIcon" type="Control" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip/Row"]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("3_weather")
@@ -280,11 +280,11 @@ script = ExtResource("k_chip")
 
 [node name="Row" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonChip"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 mouse_filter = 2
 
 [node name="Icon" type="TextureRect" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow/SeasonChip/Row"]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(40, 40)
 layout_mode = 2
 texture = ExtResource("i_star")
 expand_mode = 1
@@ -304,7 +304,7 @@ layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 theme_type_variation = &"ChipButton"
-text = "待收获 0"
+text = "收0"
 script = ExtResource("k_touch")
 
 [node name="FeedBadge" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
@@ -315,12 +315,8 @@ size_flags_vertical = 4
 focus_mode = 0
 disabled = true
 theme_type_variation = &"ChipButton"
-text = "喂食 0"
+text = "喂0"
 script = ExtResource("k_touch")
-
-[node name="StatsSpacer" type="Control" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
-layout_mode = 2
-size_flags_horizontal = 3
 
 [node name="OrderBar" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 visible = false

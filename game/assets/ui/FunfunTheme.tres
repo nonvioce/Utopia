@@ -48,9 +48,9 @@ texture_margin_left = 24.0
 texture_margin_top = 24.0
 texture_margin_right = 24.0
 texture_margin_bottom = 33.0
-content_margin_left = 12.0
+content_margin_left = 8.0
 content_margin_top = 8.0
-content_margin_right = 12.0
+content_margin_right = 8.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_chip_tight"]
@@ -59,9 +59,9 @@ texture_margin_left = 24.0
 texture_margin_top = 24.0
 texture_margin_right = 24.0
 texture_margin_bottom = 33.0
-content_margin_left = 10.0
+content_margin_left = 8.0
 content_margin_top = 8.0
-content_margin_right = 10.0
+content_margin_right = 8.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_card_green"]
