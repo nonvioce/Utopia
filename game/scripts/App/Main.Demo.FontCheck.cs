@@ -156,6 +156,7 @@ public partial class Main
         sample.Append("全部卖出数量数量选择");
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
         sample.Append("音量主音效音乐百分比减少动效开关");
+        sample.Append("重置默认删除槽位确认不可恢复取消");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()：，。、；！？");
 

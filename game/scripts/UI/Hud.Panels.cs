@@ -51,6 +51,7 @@ public partial class Hud : Control
     /// <summary>打开系统面板并刷新槽位元数据；面板打开期间挡住底层点击。</summary>
     public void OpenSystemPanel(string info)
     {
+        CancelDeleteConfirm();
         CancelBuildMode();
         CloseItems();
         CloseShop();
@@ -79,6 +80,7 @@ public partial class Hud : Control
 
     public void CloseSystemPanel()
     {
+        CancelDeleteConfirm();
         if (!_systemOpen && !_systemOverlay.Visible)
         {
             return;
@@ -172,6 +174,17 @@ public partial class Hud : Control
         }
 
         // 系统面板是模态层：Esc 只关面板，不会穿透去取消选中或暂停。
+        // 删档确认叠在系统面板之上：Esc 先取消确认，不关系统面板。
+        if (_deleteConfirmOverlay.Visible)
+        {
+            if (key.Keycode == Key.Escape)
+            {
+                CancelDeleteConfirm();
+            }
+
+            return;
+        }
+
         if (_systemOverlay.Visible)
         {
             if (key.Keycode == Key.Escape)
@@ -567,6 +580,8 @@ public partial class Hud : Control
             .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(36, 28, 36, 28));
         GetNode<PanelContainer>("ResumeOverlay/ResumePanel")
             .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(36, 28, 36, 28));
+        GetNode<PanelContainer>("DeleteConfirmOverlay/DeleteConfirmPanel")
+            .AddThemeStyleboxOverride("panel", UiStyles.MakePanelStyle(36, 28, 36, 28));
 
         // 主行动按钮保持 32px 主题字号；槽位/系统按钮用 28 避免密集区溢出。
         foreach (Button slotButton in _slotSaves)
@@ -587,6 +602,8 @@ public partial class Hud : Control
         UiStyles.ApplyButtonStyle(_autoLoadButton);
         UiStyles.ApplyButtonStyle(_resumeContinueButton);
         UiStyles.ApplyButtonStyle(_resumeNewGameButton);
+        UiStyles.ApplyButtonStyle(_deleteConfirmCancelButton);
+        UiStyles.ApplyDangerButtonStyle(_deleteConfirmDeleteButton);
 
         _infoPanel.ApplyStyles();
         _shopPanel.ApplyStyles();

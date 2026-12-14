@@ -1941,10 +1941,22 @@ disabled = true
 text = "读自动档"
 script = ExtResource("k_touch")
 
-[node name="AudioTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
+[node name="AudioHeader" type="HBoxContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AudioTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox/AudioHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "音量"
 horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResetAudioButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/AudioHeader"]
+custom_minimum_size = Vector2(190, 76)
+layout_mode = 2
+text = "重置默认"
+script = ExtResource("k_touch")
 
 [node name="AudioGrid" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
@@ -2157,6 +2169,78 @@ custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "关闭"
+script = ExtResource("k_touch")
+
+[node name="DeleteConfirmOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 23
+
+[node name="DeleteConfirmBackdrop" type="ColorRect" parent="DeleteConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="DeleteConfirmPanel" type="PanelContainer" parent="DeleteConfirmOverlay"]
+custom_minimum_size = Vector2(660, 360)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -330.0
+offset_top = -180.0
+offset_right = 330.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DeleteConfirmVBox" type="VBoxContainer" parent="DeleteConfirmOverlay/DeleteConfirmPanel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="DeleteConfirmTitle" type="Label" parent="DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox"]
+layout_mode = 2
+text = "删除槽位 2？"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="DeleteConfirmInfo" type="Label" parent="DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox"]
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+text = "删除后不可恢复"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="DeleteConfirmButtons" type="HBoxContainer" parent="DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="CancelButton" type="Button" parent="DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "取消"
+script = ExtResource("k_touch")
+
+[node name="DeleteButton" type="Button" parent="DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "删除"
 script = ExtResource("k_touch")
 
 [node name="ResumeOverlay" type="Control" parent="."]

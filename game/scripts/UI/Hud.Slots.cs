@@ -42,10 +42,27 @@ public partial class Hud
     private Button _resumeContinueButton = null!;
     private Button _resumeNewGameButton = null!;
     private bool _resumeOpen;
+    private Control _deleteConfirmOverlay = null!;
+    private ColorRect _deleteConfirmBackdrop = null!;
+    private PanelContainer _deleteConfirmPanel = null!;
+    private Label _deleteConfirmTitle = null!;
+    private Label _deleteConfirmInfo = null!;
+    private Button _deleteConfirmCancelButton = null!;
+    private Button _deleteConfirmDeleteButton = null!;
+    private bool _deleteConfirmOpen;
+    private int _deleteConfirmIndex = -1;
 
     public int SlotRowCount => SaveService.SlotCount;
 
     public bool ResumePromptOpen => _resumeOpen;
+
+    public bool DeleteConfirmOpen => _deleteConfirmOpen;
+
+    public int DeleteConfirmSlotIndex => _deleteConfirmIndex;
+
+    public string DeleteConfirmTitle => _deleteConfirmTitle?.Text ?? string.Empty;
+
+    public string DeleteConfirmInfo => _deleteConfirmInfo?.Text ?? string.Empty;
 
     public string AutoSummary => _autoInfo.Text;
 
@@ -93,6 +110,24 @@ public partial class Hud
             () => EmitSignal(SignalName.ResumeNewGameRequested);
         _resumeOverlay.Visible = false;
         _resumeOpen = false;
+
+        _deleteConfirmOverlay = GetNode<Control>("DeleteConfirmOverlay");
+        _deleteConfirmBackdrop = GetNode<ColorRect>("DeleteConfirmOverlay/DeleteConfirmBackdrop");
+        _deleteConfirmPanel = GetNode<PanelContainer>("DeleteConfirmOverlay/DeleteConfirmPanel");
+        _deleteConfirmTitle = GetNode<Label>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmTitle");
+        _deleteConfirmInfo = GetNode<Label>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmInfo");
+        _deleteConfirmCancelButton = GetNode<Button>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmButtons/CancelButton");
+        _deleteConfirmDeleteButton = GetNode<Button>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmButtons/DeleteButton");
+        _deleteConfirmCancelButton.Pressed += CancelDeleteConfirm;
+        _deleteConfirmDeleteButton.Pressed += PressConfirmDelete;
+        _deleteConfirmBackdrop.GuiInput += OnDeleteConfirmBackdropInput;
+        _deleteConfirmOverlay.Visible = false;
+        _deleteConfirmOpen = false;
+        _deleteConfirmIndex = -1;
     }
 
     /// <summary>
@@ -117,6 +152,15 @@ public partial class Hud
         _autoInfo.Text = autoSummary ?? string.Empty;
         _autoLoadButton.Disabled = !hasAuto;
         _systemInfo.Text = autoSummary ?? string.Empty;
+
+        if (_deleteConfirmOpen
+            && (_deleteConfirmIndex < 0
+                || _deleteConfirmIndex >= SaveService.SlotCount
+                || _deleteConfirmIndex >= hasSave.Count
+                || !hasSave[_deleteConfirmIndex]))
+        {
+            CancelDeleteConfirm();
+        }
     }
 
     public void ShowResumePrompt(string info)
@@ -155,6 +199,7 @@ public partial class Hud
             return;
         }
 
+        CancelDeleteConfirm();
         EmitSignal(SignalName.SaveSlotRequested, SaveService.SlotName(index));
     }
 
@@ -165,9 +210,14 @@ public partial class Hud
             return;
         }
 
+        CancelDeleteConfirm();
         EmitSignal(SignalName.LoadSlotRequested, SaveService.SlotName(index));
     }
 
+    /// <summary>
+    /// 首点只进入确认态，不发 DeleteSlotRequested；确认浮层里再点「删除」才真正删除。
+    /// 已打开时再点别的槽位只切换目标并刷新标题，不把两个槽位的确认混在一起。
+    /// </summary>
     public void PressDeleteSlot(int index)
     {
         if (index < 0 || index >= SaveService.SlotCount || _slotDeletes[index].Disabled)
@@ -175,14 +225,106 @@ public partial class Hud
             return;
         }
 
-        EmitSignal(SignalName.DeleteSlotRequested, SaveService.SlotName(index));
+        if (_deleteConfirmOpen)
+        {
+            if (index == _deleteConfirmIndex)
+            {
+                return;
+            }
+
+            _deleteConfirmIndex = index;
+            UpdateDeleteConfirmText();
+            return;
+        }
+
+        OpenDeleteConfirm(index);
     }
+
+    /// <summary>smoke/演示用：走与确认按钮相同的公开入口，确认后发出删除信号。</summary>
+    public void PressConfirmDelete()
+    {
+        if (!_deleteConfirmOpen
+            || _deleteConfirmIndex < 0
+            || _deleteConfirmIndex >= SaveService.SlotCount
+            || _slotDeletes[_deleteConfirmIndex].Disabled)
+        {
+            return;
+        }
+
+        string slot = SaveService.SlotName(_deleteConfirmIndex);
+        CancelDeleteConfirm();
+        EmitSignal(SignalName.DeleteSlotRequested, slot);
+    }
+
+    /// <summary>smoke/演示用：与点击「取消」按钮相同的取消路径。</summary>
+    public void PressCancelDelete() => CancelDeleteConfirm();
+
+    /// <summary>取消确认：不打文件、不发删除信号、不刷新槽位。</summary>
+    public void CancelDeleteConfirm()
+    {
+        if (!_deleteConfirmOpen && !_deleteConfirmOverlay.Visible)
+        {
+            _deleteConfirmIndex = -1;
+            return;
+        }
+
+        _deleteConfirmOpen = false;
+        _deleteConfirmIndex = -1;
+        if (_deleteConfirmOverlay.Visible)
+        {
+            UiMotionHost.For(_deleteConfirmOverlay).HideOverlay(
+                _deleteConfirmOverlay,
+                _deleteConfirmPanel,
+                () => _deleteConfirmOverlay.Visible = false);
+            return;
+        }
+
+        _deleteConfirmOverlay.Visible = false;
+    }
+
+    /// <summary>smoke/演示用：走与点击遮罩相同的取消路径。</summary>
+    public void PressDeleteConfirmBackdrop() =>
+        OnDeleteConfirmBackdropInput(new InputEventMouseButton
+        {
+            Pressed = true,
+            ButtonIndex = MouseButton.Left,
+        });
 
     public void PressAutoLoad()
     {
         if (!_autoLoadButton.Disabled)
         {
+            CancelDeleteConfirm();
             EmitSignal(SignalName.AutoLoadRequested);
+        }
+    }
+
+    private void OpenDeleteConfirm(int index)
+    {
+        _deleteConfirmIndex = index;
+        _deleteConfirmOpen = true;
+        UpdateDeleteConfirmText();
+        _deleteConfirmOverlay.Visible = true;
+        UiMotionHost.For(_deleteConfirmOverlay).ShowOverlay(
+            _deleteConfirmOverlay,
+            _deleteConfirmPanel);
+    }
+
+    private void UpdateDeleteConfirmText()
+    {
+        string slot = SaveService.SlotName(_deleteConfirmIndex);
+        _deleteConfirmTitle.Text = "删除" + SaveService.SlotLabel(slot) + "？";
+        _deleteConfirmInfo.Text = "删除后不可恢复";
+    }
+
+    private void OnDeleteConfirmBackdropInput(InputEvent @event)
+    {
+        if ((@event is InputEventMouseButton mouse
+                && mouse.Pressed
+                && mouse.ButtonIndex == MouseButton.Left)
+            || (@event is InputEventScreenTouch touch && touch.Pressed))
+        {
+            CancelDeleteConfirm();
         }
     }
 
@@ -207,5 +349,7 @@ public partial class Hud
         UiStyles.ApplyLabel(_autoInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_resumeTitle, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_resumeInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_deleteConfirmTitle, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_deleteConfirmInfo, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
     }
 }

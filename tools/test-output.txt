@@ -14,7 +14,7 @@ workers=3
 visitors=2
 animations: buildings=3 shadowActors=10 animationsOk=True
 maturePlots=9
-harvestBadge: planted=3 expected=15 markers=15 badge=15 text=[收15] tooltip=[待收获 15 块地] tooltipOk=True visibleBefore=True visibleAfter=False countOk=True stock=107->176 gained=69 gold=1012013->1012013 matureAfter=0 badgeAfter=0 notice=[买入 鸡] queue=108 summaryOk=True harvestOk=True repeatOk=True allOk=True
+harvestBadge: planted=3 expected=15 markers=15 badge=15 text=[收15] tooltip=[待收获 15 块地] tooltipOk=True visibleBefore=True visibleAfter=False countOk=True stock=107->176 gained=69 gold=1012013->1012013 matureAfter=0 badgeAfter=0 notice=[买入 鸡] queue=109 summaryOk=True harvestOk=True repeatOk=True allOk=True
 plotGrowth: emptyVisible=True emptyPlot=3 growthPlot=3 progress=0/1000000 percent=0 expected=0 percentAfterCompost=0 percentAfterTick=20 compostDetail=ready=True err=None progress=0->40->200020 stage=0->0 percent=0->20 state=[阶段 1/4 · 本轮 20% · 水分 50] matureValue=100 emptyOk=True growOk=True compostOk=True matureOk=True buildingVisible=True allOk=True
 plotTag: empty=66 text=[可播种] corner=0.55/0.84/0.42 emptyOk=True grow=66 crop=胡萝卜 stage=1 text=[胡萝卜 · 阶段 2/4] corner=1.00/0.95/0.85 growOk=True matureText=[胡萝卜 · 可收获] corner=1.00/0.86/0.25 gap=11.9 centerDx=-0.4 aboveOk=True matureOk=True clearOk=True building=708 buildingOk=True animal=716 animalOk=True gathering=731 gatheringOk=True vehicle=849 vehicleOk=True allOk=True
 opportunities: initial@135 hud=7(d1,c3,r2,s1) exp=7(1,3,2,1) menu=[7] ok=True; initialOk=True; clearRequests ok=True; strawberry buy=True plant=True mature=True harvest=True ok=True; eggs fed=True ok=True; keepFestival resolvedOthers=0; setup@925 hud=5(d1,c3,r0,s1) exp=5(1,3,0,1) menu=[5] ok=True; setupOk=True; delivered@925 hud=4(d0,c3,r0,s1) exp=4(0,3,0,1) menu=[4] ok=True; deliveryOk=True; contestTry berry_show open=True entered=False submitted=True deltaOk=True before=4 after=3; contest:berry_show@925 hud=3(d0,c2,r0,s1) exp=3(0,2,0,1) menu=[3] ok=True; contestTry egg_expo open=True entered=False submitted=True deltaOk=True before=3 after=2; contest:egg_expo@925 hud=2(d0,c1,r0,s1) exp=2(0,1,0,1) menu=[2] ok=True; contestTry egg_show open=True entered=False submitted=True deltaOk=True before=2 after=1; contest:egg_show@925 hud=1(d0,c0,r0,s1) exp=1(0,0,0,1) menu=[1] ok=True; contestsCleared=3 expectedAfterContest=1 contestsTotalOk=True; storyResolved=1 before=1; story@925 hud=0(d0,c0,r0,s0) exp=0(0,0,0,0) menu=[] ok=True; storyOk=True; zero total=0 menuVisible=False ok=True; nextDay@1285 hud=1(d1,c0,r0,s0) exp=1(1,0,0,0) menu=[1] ok=True; day=2->3 nextDayDelivery=1 regenerated=True; restored@6193 hud=6(d1,c3,r1,s1) exp=6(1,3,1,1) menu=[6] ok=True; allOk=True
@@ -114,10 +114,11 @@ contestProduce: berryEntered=False error=NotEnoughProduce required=2 produceOk=T
 story: count=2 started=2 rows=1 initialOk=True panelOk=True failuresOk=True
 storyChoice: events=2/1 node=1 choice=0 goldDelta=120 gift=1x2 watered=0 nodeOk=True choiceOk=True lockedOk=True saveOk=True
 storyMonth: ok=True waterOk=True truncateOk=True allOk=True
-audio: buses=True(0/1/2) streams=True file=True saved=0.35/0.45/0.25 reload=True sliders=True silent=True confirm=True allOk=True
+audio: buses=True(0/1/2) streams=True file=True saved=0.35/0.45/0.25 reload=True sliders=True silent=True confirm=True reset=True(sliders=True file=True reload=True repeat=True) allOk=True
 commands: water=True freeBuild=True roadAny=True feed=True upgrade=True license=True grantSkill=True discoverTours=True speed=True delayed=True appendLog=True allOk=True
-slots: rows=3 filled=3/3 info=True load=True delete=True ui=True auto=True clock=True prompt=True allOk=True
+slots: rows=3 filled=3/3 info=True load=True delete=True ui=True confirm=True auto=True clock=True prompt=True allOk=True
 slotDetail: s1=3963/1012017 s2=3983/1013017 s3=4003/1014017
+deleteConfirm: first=True cancel=True backdrop=True esc=True closePanel=True switchSlot=True slotAction=True armed=True signals=1
 mods: content=2 ids=smoke_good,smoke_types contentOk=True modLog=1 isolatedLogged=True
 modFeatures: mods=2 features=3 loaded=1 skipped=1 failed=1 scripts=1 countersOk=True
 modScript: ready=True configOk=True statusesOk=True

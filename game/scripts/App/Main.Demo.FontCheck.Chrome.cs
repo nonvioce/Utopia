@@ -345,7 +345,8 @@ public partial class Main
             && systemRect.Position.X >= -0.5f
             && systemRect.Position.Y >= -0.5f
             && systemRect.End.X <= viewport.X + 0.5f
-            && systemRect.End.Y <= viewport.Y + 0.5f;
+            && systemRect.End.Y <= viewport.Y + 0.5f
+            && Mathf.Abs(systemRect.Size.X - 660f) <= 0.5f;
         // 系统面板菜单改成 3 列 13 按钮后，所有按钮矩形都必须仍在面板内。
         string[] systemButtonNames =
         {
@@ -391,6 +392,14 @@ public partial class Main
             systemPanel,
             systemRect,
             out slotLayoutDetail);
+
+        // 音量「重置默认」按钮与音频区一起落在系统面板内。
+        Control resetAudio = _hud.GetNode<Control>(
+            "SystemOverlay/SystemPanel/SystemVBox/AudioHeader/ResetAudioButton");
+        systemAudioInside &= _hud.ResetAudioReady && Inside(resetAudio, systemRect);
+
+        // 删档确认浮层：标题/说明/取消/删除完整在面板与竖屏内，取消后收起。
+        bool deleteConfirmInside = await MeasureDeleteConfirmLayoutAsync(viewport);
         _hud.CloseSystemPanel();
 
         // Mod 面板：摘要/列表/关闭按钮必须完整落在竖屏内，且可正常开合。
@@ -416,7 +425,8 @@ public partial class Main
 
         bool resumePromptInside = await MeasureResumePromptLayoutAsync();
         if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
-            || !systemAudioInside || !systemSlotsInside || !resumePromptInside
+            || !systemAudioInside || !systemSlotsInside || !deleteConfirmInside
+            || !resumePromptInside
             || !modsPanelInside || !modsRows || !modsClosed)
         {
             ok = false;
@@ -451,6 +461,7 @@ public partial class Main
             + " system_buttons_inside=" + systemButtonsInside
             + " system_audio_inside=" + systemAudioInside
             + " system_slots_inside=" + systemSlotsInside
+            + " delete_confirm_inside=" + deleteConfirmInside
             + " mods_panel_inside=" + modsPanelInside
             + " mods_rows=" + modsRows
             + " mods_closed=" + modsClosed

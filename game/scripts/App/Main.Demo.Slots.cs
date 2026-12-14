@@ -78,7 +78,8 @@ public partial class Main
             // 同一行内：信息标签在按钮左侧，三按钮从左到右不重叠。
             inside &= info.GetGlobalRect().End.X <= save.GetGlobalRect().Position.X + 0.5f
                 && save.GetGlobalRect().End.X <= load.GetGlobalRect().Position.X + 0.5f
-                && load.GetGlobalRect().End.X <= delete.GetGlobalRect().Position.X + 0.5f;
+                && load.GetGlobalRect().End.X <= delete.GetGlobalRect().Position.X + 0.5f
+                && Mathf.Abs(delete.GetGlobalRect().Size.X - 88f) <= 0.5f;
             controls += 4;
         }
 
@@ -89,6 +90,55 @@ public partial class Main
         detail = "slot_controls=" + controls;
         return inside;
     }
+
+    /// <summary>fontcheck：删档确认浮层与按钮完整在竖屏/面板内，文案不截断，取消后收起。</summary>
+    private async System.Threading.Tasks.Task<bool> MeasureDeleteConfirmLayoutAsync(Vector2 viewport)
+    {
+        _hud.PressDeleteSlot(0);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Control overlay = _hud.GetNode<Control>("DeleteConfirmOverlay");
+        Control panel = _hud.GetNode<Control>("DeleteConfirmOverlay/DeleteConfirmPanel");
+        Label title = _hud.GetNode<Label>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmTitle");
+        Label info = _hud.GetNode<Label>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmInfo");
+        Control cancelButton = _hud.GetNode<Control>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmButtons/CancelButton");
+        Control deleteButton = _hud.GetNode<Control>(
+            "DeleteConfirmOverlay/DeleteConfirmPanel/DeleteConfirmVBox/DeleteConfirmButtons/DeleteButton");
+        Rect2 panelRect = panel.GetGlobalRect();
+        bool textNotClipped = !title.ClipText
+            && title.TextOverrunBehavior == TextServer.OverrunBehavior.NoTrimming
+            && title.AutowrapMode != TextServer.AutowrapMode.Off
+            && title.Size.Y + 0.5f >= title.GetCombinedMinimumSize().Y
+            && !info.ClipText
+            && info.TextOverrunBehavior == TextServer.OverrunBehavior.NoTrimming
+            && info.AutowrapMode != TextServer.AutowrapMode.Off
+            && info.Size.Y + 0.5f >= info.GetCombinedMinimumSize().Y;
+        bool inside = _hud.DeleteConfirmOpen
+            && overlay.Visible
+            && _hud.DeleteConfirmTitle == "删除槽位 1？"
+            && _hud.DeleteConfirmInfo == "删除后不可恢复"
+            && panelRect.Size.X > 0f
+            && panelRect.Size.X <= 660.5f
+            && panelRect.Size.Y > 0f
+            && panelRect.Position.X >= -0.5f
+            && panelRect.Position.Y >= -0.5f
+            && panelRect.End.X <= viewport.X + 0.5f
+            && panelRect.End.Y <= viewport.Y + 0.5f
+            && Inside(title, panelRect)
+            && Inside(info, panelRect)
+            && Inside(cancelButton, panelRect)
+            && Inside(deleteButton, panelRect)
+            && Inside(cancelButton, viewportRect(viewport))
+            && Inside(deleteButton, viewportRect(viewport))
+            && textNotClipped;
+        _hud.PressCancelDelete();
+        bool closed = !_hud.DeleteConfirmOpen && !overlay.Visible;
+        return inside && closed;
+    }
+
+    private static Rect2 viewportRect(Vector2 viewport) => new(Vector2.Zero, viewport);
 
     /// <summary>fontcheck：续档提示面板与两个按钮都在竖屏内，关闭后不残留模态层。</summary>
     private async System.Threading.Tasks.Task<bool> MeasureResumePromptLayoutAsync()

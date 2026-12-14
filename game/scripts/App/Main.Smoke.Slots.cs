@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Funfun.Game.UI;
 using Funfun.Sim;
 using Funfun.Sim.Commands;
 using Godot;
@@ -63,6 +64,17 @@ public partial class Main
         bool autoOk = false;
         bool clockOk = false;
         bool promptOk = false;
+        bool confirmOk = false;
+        bool confirmFirstOk = false;
+        bool confirmCancelOk = false;
+        bool confirmBackdropOk = false;
+        bool confirmEscOk = false;
+        bool confirmCloseOk = false;
+        bool confirmSwitchOk = false;
+        bool confirmActionOk = false;
+        bool confirmArmedOk = false;
+        int deleteSignals = 0;
+        Hud.DeleteSlotRequestedEventHandler? deleteCounter = null;
         int filledCount = 0;
         var ticks = new long[SaveService.SlotCount];
         var golds = new long[SaveService.SlotCount];
@@ -179,9 +191,93 @@ public partial class Main
             _hud.PressSaveSlot(0);
             uiOk &= _saveService.HasSave(SaveService.SlotName(0))
                 && _hud.SlotSummary(0).Contains("保存时间", StringComparison.Ordinal);
+
+            // 5a) 删档二次确认：首点不删、取消不删、确认才删；关闭面板/切槽位会收起浮层。
+            string slot0 = SaveService.SlotName(0);
+            string summaryBeforeDelete = _hud.SlotSummary(0);
+            deleteCounter = _ => deleteSignals++;
+            _hud.DeleteSlotRequested += deleteCounter;
+            _hud.OpenSystemPanel(_saveService.DescribeSlot(SaveService.AutoSlot));
+            Control deleteOverlay = _hud.GetNode<Control>("DeleteConfirmOverlay");
+
             _hud.PressDeleteSlot(0);
+            confirmFirstOk = _hud.DeleteConfirmOpen
+                && deleteOverlay.Visible
+                && _hud.DeleteConfirmSlotIndex == 0
+                && _hud.DeleteConfirmTitle == "删除槽位 1？"
+                && _hud.DeleteConfirmInfo == "删除后不可恢复"
+                && _saveService.HasSave(slot0)
+                && _hud.SlotSummary(0) == summaryBeforeDelete
+                && _hud.SlotDeleteEnabled(0)
+                && deleteSignals == 0;
+
+            _hud.PressCancelDelete();
+            confirmCancelOk = !_hud.DeleteConfirmOpen
+                && !deleteOverlay.Visible
+                && _saveService.HasSave(slot0)
+                && _hud.SlotSummary(0) == summaryBeforeDelete
+                && _hud.SlotDeleteEnabled(0)
+                && deleteSignals == 0;
+
+            _hud.PressDeleteSlot(0);
+            _hud.PressDeleteConfirmBackdrop();
+            confirmBackdropOk = !_hud.DeleteConfirmOpen
+                && !deleteOverlay.Visible
+                && _saveService.HasSave(slot0)
+                && deleteSignals == 0;
+
+            _hud.PressDeleteSlot(0);
+            _hud._UnhandledInput(new InputEventKey { Keycode = Key.Escape, Pressed = true });
+            confirmEscOk = !_hud.DeleteConfirmOpen
+                && !deleteOverlay.Visible
+                && _hud.SystemPanelOpen
+                && _saveService.HasSave(slot0)
+                && deleteSignals == 0;
+
+            _hud.PressDeleteSlot(0);
+            _hud.CloseSystemPanel();
+            confirmCloseOk = !_hud.DeleteConfirmOpen
+                && !deleteOverlay.Visible
+                && !_hud.SystemPanelOpen
+                && _saveService.HasSave(slot0)
+                && deleteSignals == 0;
+
+            _hud.OpenSystemPanel(_saveService.DescribeSlot(SaveService.AutoSlot));
+            _hud.PressDeleteSlot(0);
+            _hud.PressDeleteSlot(2);
+            confirmSwitchOk = _hud.DeleteConfirmOpen
+                && _hud.DeleteConfirmSlotIndex == 2
+                && _hud.DeleteConfirmTitle == "删除槽位 3？"
+                && _saveService.HasSave(slot0)
+                && _saveService.HasSave(SaveService.SlotName(2))
+                && deleteSignals == 0;
+
+            _hud.PressSaveSlot(0);
+            confirmActionOk = !_hud.DeleteConfirmOpen
+                && !deleteOverlay.Visible
+                && _saveService.HasSave(slot0)
+                && deleteSignals == 0;
+
+            _hud.PressDeleteSlot(0);
+            confirmArmedOk = _hud.DeleteConfirmOpen
+                && _hud.DeleteConfirmSlotIndex == 0
+                && _hud.DeleteConfirmTitle == "删除槽位 1？";
+            _hud.PressConfirmDelete();
             uiOk &= !_saveService.HasSave(SaveService.SlotName(0))
                 && _hud.SlotSummary(0).Contains("空档", StringComparison.Ordinal);
+            confirmOk = confirmFirstOk
+                && confirmCancelOk
+                && confirmBackdropOk
+                && confirmEscOk
+                && confirmCloseOk
+                && confirmSwitchOk
+                && confirmActionOk
+                && confirmArmedOk
+                && !_hud.DeleteConfirmOpen
+                && !deleteOverlay.Visible
+                && deleteSignals == 1
+                && !_hud.SlotDeleteEnabled(0)
+                && !_hud.SlotLoadEnabled(0);
 
             // 6) 自动档：写 slot_auto 后可读回，HUD 自动档入口启用。
             autoOk = AutoSaveNow(showNotice: false)
@@ -224,6 +320,11 @@ public partial class Main
         {
             _autoSaveEnabled = false;
             _autoSaveElapsed = 0;
+            if (deleteCounter is not null)
+            {
+                _hud.DeleteSlotRequested -= deleteCounter;
+            }
+
             _hud.CloseResumePrompt();
             _hud.CloseSystemPanel();
             for (int i = 0; i < SaveService.SlotCount; i++)
@@ -235,13 +336,14 @@ public partial class Main
         }
 
         bool allOk = filledOk && infoOk && loadOk && deleteOk && uiOk
-            && autoOk && clockOk && promptOk;
+            && confirmOk && autoOk && clockOk && promptOk;
         sb.Append("slots: rows=").Append(SaveService.SlotCount)
             .Append(" filled=").Append(filledCount).Append('/').Append(SaveService.SlotCount)
             .Append(" info=").Append(infoOk)
             .Append(" load=").Append(loadOk)
             .Append(" delete=").Append(deleteOk)
             .Append(" ui=").Append(uiOk)
+            .Append(" confirm=").Append(confirmOk)
             .Append(" auto=").Append(autoOk)
             .Append(" clock=").Append(clockOk)
             .Append(" prompt=").Append(promptOk)
@@ -253,6 +355,17 @@ public partial class Main
         {
             sb.Append(" detail=").Append(detail);
         }
+
+        sb.Append('\n');
+        sb.Append("deleteConfirm: first=").Append(confirmFirstOk)
+            .Append(" cancel=").Append(confirmCancelOk)
+            .Append(" backdrop=").Append(confirmBackdropOk)
+            .Append(" esc=").Append(confirmEscOk)
+            .Append(" closePanel=").Append(confirmCloseOk)
+            .Append(" switchSlot=").Append(confirmSwitchOk)
+            .Append(" slotAction=").Append(confirmActionOk)
+            .Append(" armed=").Append(confirmArmedOk)
+            .Append(" signals=").Append(deleteSignals);
 
         sb.Append('\n');
         report = sb.ToString();

@@ -14,6 +14,7 @@ public partial class Hud
     public delegate void AudioVolumeChangedEventHandler(string bus, float linear);
 
     private Label _audioTitle = null!;
+    private Button _resetAudioButton = null!;
     private HSlider _masterSlider = null!;
     private HSlider _sfxSlider = null!;
     private HSlider _musicSlider = null!;
@@ -23,6 +24,9 @@ public partial class Hud
 
     /// <summary>系统面板音量滑条是否已就绪；fontcheck 用。</summary>
     public bool AudioControlsReady => _masterSlider is not null && _sfxSlider is not null;
+
+    /// <summary>系统面板「重置默认」按钮是否已就绪；fontcheck 用。</summary>
+    public bool ResetAudioReady => _resetAudioButton is not null;
 
     public float MasterVolumeValue => (float)(_masterSlider.Value / 100d);
 
@@ -36,7 +40,11 @@ public partial class Hud
     private void ReadyAudio()
     {
         _audioTitle = GetNode<Label>(
-            "SystemOverlay/SystemPanel/SystemVBox/AudioTitle");
+            "SystemOverlay/SystemPanel/SystemVBox/AudioHeader/AudioTitle");
+        _resetAudioButton = GetNode<Button>(
+            "SystemOverlay/SystemPanel/SystemVBox/AudioHeader/ResetAudioButton");
+        _resetAudioButton.Pressed += PressResetAudio;
+        UiStyles.ApplyButtonStyle(_resetAudioButton);
         _masterSlider = GetNode<HSlider>(AudioGridPath + "/MasterSlider");
         _sfxSlider = GetNode<HSlider>(AudioGridPath + "/SfxSlider");
         _musicSlider = GetNode<HSlider>(AudioGridPath + "/MusicSlider");
@@ -67,6 +75,17 @@ public partial class Hud
         SetSliderNoSignal(AudioService.MasterBus, master);
         SetSliderNoSignal(AudioService.SfxBus, sfx);
         SetSliderNoSignal(AudioService.MusicBus, music);
+    }
+
+    /// <summary>
+    /// 一键恢复三条总线的默认音量：直接复用 SetAudioVolume 的信号链路，
+    /// 不绕过 AudioVolumeChanged / AudioService 的防抖落盘，也不触发 BindAudio 回填路径。
+    /// </summary>
+    public void PressResetAudio()
+    {
+        SetAudioVolume(AudioService.MasterBus, AudioService.DefaultMaster);
+        SetAudioVolume(AudioService.SfxBus, AudioService.DefaultSfx);
+        SetAudioVolume(AudioService.MusicBus, AudioService.DefaultMusic);
     }
 
     /// <summary>smoke / 截图专用：与拖动滑条走同一条信号链路。</summary>

@@ -4673,6 +4673,74 @@ public partial class Main
             && _hud.VolumeText(AudioService.SfxBus) == "45%"
             && _hud.VolumeText(AudioService.MusicBus) == "25%";
 
+        // 重置默认：滑条与百分比回到 AudioService 常量，经同一信号链路落盘/重载后一致。
+        _hud.PressResetAudio();
+        bool audioResetSlidersOk =
+            Mathf.Abs(_hud.MasterVolumeValue - AudioService.DefaultMaster) < 0.001f
+            && Mathf.Abs(_hud.SfxVolumeValue - AudioService.DefaultSfx) < 0.001f
+            && Mathf.Abs(_hud.MusicVolumeValue - AudioService.DefaultMusic) < 0.001f
+            && _hud.VolumeText(AudioService.MasterBus) == "80%"
+            && _hud.VolumeText(AudioService.SfxBus) == "80%"
+            && _hud.VolumeText(AudioService.MusicBus) == "50%";
+        _audioService.FlushSave();
+        bool audioResetFileOk = _audioService.TryReadSavedVolumes(
+                out float resetMaster,
+                out float resetSfx,
+                out float resetMusic)
+            && Mathf.Abs(resetMaster - AudioService.DefaultMaster) < 0.001f
+            && Mathf.Abs(resetSfx - AudioService.DefaultSfx) < 0.001f
+            && Mathf.Abs(resetMusic - AudioService.DefaultMusic) < 0.001f;
+
+        if (audioMasterIndex >= 0)
+        {
+            AudioServer.SetBusVolumeDb(audioMasterIndex, 0f);
+        }
+
+        if (audioSfxIndex >= 0)
+        {
+            AudioServer.SetBusVolumeDb(audioSfxIndex, 0f);
+        }
+
+        if (audioMusicIndex >= 0)
+        {
+            AudioServer.SetBusVolumeDb(audioMusicIndex, 0f);
+        }
+
+        _audioService.ReloadSettings();
+        bool audioResetReloadOk = audioBusesOk
+            && Mathf.Abs(
+                AudioServer.GetBusVolumeDb(audioMasterIndex)
+                - Mathf.LinearToDb(AudioService.DefaultMaster)) < 0.01f
+            && Mathf.Abs(
+                AudioServer.GetBusVolumeDb(audioSfxIndex)
+                - Mathf.LinearToDb(AudioService.DefaultSfx)) < 0.01f
+            && Mathf.Abs(
+                AudioServer.GetBusVolumeDb(audioMusicIndex)
+                - Mathf.LinearToDb(AudioService.DefaultMusic)) < 0.01f
+            && Mathf.Abs(_audioService.MasterVolume - AudioService.DefaultMaster) < 0.001f
+            && Mathf.Abs(_audioService.SfxVolume - AudioService.DefaultSfx) < 0.001f
+            && Mathf.Abs(_audioService.MusicVolume - AudioService.DefaultMusic) < 0.001f;
+
+        // 重复点击已默认值：不出错，滑条/标签/文件保持默认。
+        _hud.PressResetAudio();
+        _audioService.FlushSave();
+        bool audioResetRepeatOk =
+            Mathf.Abs(_hud.MasterVolumeValue - AudioService.DefaultMaster) < 0.001f
+            && Mathf.Abs(_hud.SfxVolumeValue - AudioService.DefaultSfx) < 0.001f
+            && Mathf.Abs(_hud.MusicVolumeValue - AudioService.DefaultMusic) < 0.001f
+            && _hud.VolumeText(AudioService.MasterBus) == "80%"
+            && _hud.VolumeText(AudioService.SfxBus) == "80%"
+            && _hud.VolumeText(AudioService.MusicBus) == "50%"
+            && _audioService.TryReadSavedVolumes(
+                out float repeatMaster,
+                out float repeatSfx,
+                out float repeatMusic)
+            && Mathf.Abs(repeatMaster - AudioService.DefaultMaster) < 0.001f
+            && Mathf.Abs(repeatSfx - AudioService.DefaultSfx) < 0.001f
+            && Mathf.Abs(repeatMusic - AudioService.DefaultMusic) < 0.001f;
+        bool audioResetOk = audioResetSlidersOk && audioResetFileOk
+            && audioResetReloadOk && audioResetRepeatOk;
+
         // 恢复 smoke 前的用户设置，避免在本机用户目录留下 35/45/25。
         if (audioSettingsBackup is not null)
         {
@@ -4684,8 +4752,13 @@ public partial class Main
         }
 
         _audioService.ReloadSettings();
+        _hud.BindAudio(
+            _audioService.MasterVolume,
+            _audioService.SfxVolume,
+            _audioService.MusicVolume);
         bool audioAllOk = audioBusesOk && audioStreamsOk && audioFileOk
-            && audioReloadOk && audioSlidersOk && audioSilentOk && audioConfirmOk;
+            && audioReloadOk && audioSlidersOk && audioSilentOk && audioConfirmOk
+            && audioResetOk;
 
         // —— 多存档槽位与自动存档（第 36 批）——
         // 槽位测试会真实写 user://；无论成败都恢复 smoke 启动前的用户存档。
@@ -5360,6 +5433,11 @@ public partial class Main
             + " sliders=" + audioSlidersOk
             + " silent=" + audioSilentOk
             + " confirm=" + audioConfirmOk
+            + " reset=" + audioResetOk
+            + "(sliders=" + audioResetSlidersOk
+            + " file=" + audioResetFileOk
+            + " reload=" + audioResetReloadOk
+            + " repeat=" + audioResetRepeatOk + ")"
             + " allOk=" + audioAllOk + "\n"
             + "commands: " + commandCoverageDetail + "\n"
             + slotReport
