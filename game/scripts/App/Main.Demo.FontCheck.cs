@@ -85,6 +85,7 @@ public partial class Main
         ok &= await CheckGrowthPanelsAsync(sim, report, viewport);
         ok &= await CheckStoryAndPlotOpsAsync(sim, report, viewport);
         ok &= await CheckOpportunitiesAsync(report, viewport);
+        ok &= await CheckTextEllipsisAsync(report);
 
         _hud.OpenActions();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -109,6 +110,7 @@ public partial class Main
         report.AppendLine(
             "cameraZoom=" + zoom.ToString("0.###")
             + " covered=" + coveredWidth.ToString("0.0") + "x" + coveredHeight.ToString("0.0"));
+        ok &= await CheckThreeResolutionLayoutsAsync(report);
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
 
         GD.Print(report.ToString());
