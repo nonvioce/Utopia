@@ -43,8 +43,31 @@ public partial class ActorView : Node2D
     private Vector2 _target;
     private bool _hasTarget;
     private bool _selected;
+    private float _occlusionAlpha = 1f;
+    private float _occlusionTarget = 1f;
 
     public bool IsMoving => _hasTarget && Position.DistanceTo(_target) > 0.5f;
+
+    /// <summary>遮挡淡出的目标值；采集树探针读取。</summary>
+    public float OcclusionTarget => _occlusionTarget;
+
+    /// <summary>脚底世界 Y：遮挡探针判断角色是否在树后。</summary>
+    public float FeetY => Position.Y;
+
+    /// <summary>当前贴图在世界中的矩形（脚底对齐后的实际绘制范围）。</summary>
+    public Rect2 SpriteWorldRect
+    {
+        get
+        {
+            if (_sprite?.Texture is null)
+            {
+                return new Rect2(Position, Vector2.Zero);
+            }
+
+            Vector2 size = _sprite.Texture.GetSize() * _sprite.Scale;
+            return new Rect2(Position + _sprite.Position, size);
+        }
+    }
 
     public override void _Ready()
     {
@@ -216,6 +239,12 @@ public partial class ActorView : Node2D
 
     public void SetTint(Color color) => _sprite.Modulate = color;
 
+    /// <summary>遮挡淡出目标：只给采集树这类高物件用，角色本体不调用。</summary>
+    public void SetOcclusionTarget(float alpha)
+    {
+        _occlusionTarget = Mathf.Clamp(alpha, 0f, 1f);
+    }
+
     /// <summary>选中反馈：脚底四角框淡入淡出，只改表现，不碰模拟状态。</summary>
     public void SetSelected(bool selected)
     {
@@ -230,6 +259,13 @@ public partial class ActorView : Node2D
 
     public override void _Process(double delta)
     {
+        // 遮挡淡出与行走插值互不干扰：先平滑 alpha，再处理移动。
+        if (!Mathf.IsEqualApprox(_occlusionAlpha, _occlusionTarget))
+        {
+            _occlusionAlpha = Mathf.MoveToward(_occlusionAlpha, _occlusionTarget, 5f * (float)delta);
+            _sprite.Modulate = new Color(1f, 1f, 1f, _occlusionAlpha);
+        }
+
         if (!_hasTarget)
         {
             return;

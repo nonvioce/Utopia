@@ -1,3 +1,4 @@
+using System;
 using Funfun.Sim;
 using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
@@ -16,6 +17,7 @@ public partial class BuildingLayerView : Node
     private readonly Dictionary<int, BuildingView> _views = new();
     private readonly Dictionary<int, GridPosition> _origins = new();
     private readonly Dictionary<int, int> _jobs = new();
+    private readonly Dictionary<int, float> _occlusionTargets = new();
     private readonly Stack<BuildingView> _pool = new();
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
@@ -144,6 +146,7 @@ public partial class BuildingLayerView : Node
         _views.Clear();
         _origins.Clear();
         _jobs.Clear();
+        _occlusionTargets.Clear();
     }
 
     /// <summary>
@@ -192,6 +195,107 @@ public partial class BuildingLayerView : Node
         foreach (BuildingView view in _views.Values)
         {
             view.SetShadowStrength(strength);
+        }
+    }
+
+    /// <summary>当前目标为淡出的建筑数；smoke 探针读取。</summary>
+    public int OccludedBuildingCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (float target in _occlusionTargets.Values)
+            {
+                if (target < 1f)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>
+    /// 角色脚底在建筑身后（脚底 Y 不高于建筑落地点）且身体矩形压到建筑主体时，
+    /// 建筑淡出；只改视觉 alpha，不参与拾取与规则。
+    /// </summary>
+    public void UpdateOcclusion(IReadOnlyList<Vector2> feet)
+    {
+        foreach ((int id, BuildingView view) in _views)
+        {
+            bool fade = false;
+            if (feet.Count > 0)
+            {
+                Rect2 canopy = view.CanopyWorldRect;
+                for (int i = 0; i < feet.Count; i++)
+                {
+                    Vector2 foot = feet[i];
+                    if (foot.Y <= view.FeetY + 2f
+                        && canopy.Intersects(WorldMetrics.ActorBodyRect(foot, _cellSize)))
+                    {
+                        fade = true;
+                        break;
+                    }
+                }
+            }
+
+            _occlusionTargets[id] = fade ? WorldMetrics.OccludedAlpha : 1f;
+        }
+    }
+
+    /// <summary>smoke 专用：合成脚底放进首栋建筑主体，验证淡出目标生效后恢复。</summary>
+    public bool ProbeOcclusion()
+    {
+        if (_views.Count == 0)
+        {
+            return false;
+        }
+
+        int probeId = 0;
+        bool found = false;
+        Rect2 rect = default;
+        foreach ((int id, BuildingView view) in _views)
+        {
+            Rect2 candidate = view.CanopyWorldRect;
+            if (candidate.Size.X > 0f && candidate.Size.Y > 0f)
+            {
+                probeId = id;
+                rect = candidate;
+                found = true;
+                break;
+            }
+        }
+
+        if (!found)
+        {
+            return false;
+        }
+
+        // 脚底在建筑落地点上方（角色站在建筑身后）才能触发淡出。
+        Vector2 foot = new(rect.GetCenter().X, rect.End.Y - _cellSize * 0.3f);
+        UpdateOcclusion(new[] { foot });
+        bool faded = _occlusionTargets.TryGetValue(probeId, out float target)
+            && target < 1f;
+        UpdateOcclusion(Array.Empty<Vector2>());
+        return faded;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_views.Count == 0)
+        {
+            return;
+        }
+
+        float step = 6f * (float)delta;
+        foreach ((int id, BuildingView view) in _views)
+        {
+            float target = _occlusionTargets.TryGetValue(id, out float value) ? value : 1f;
+            if (!Mathf.IsEqualApprox(view.OcclusionAlpha, target))
+            {
+                view.SetOcclusionAlpha(Mathf.MoveToward(view.OcclusionAlpha, target, step));
+            }
         }
     }
 
@@ -250,5 +354,6 @@ public partial class BuildingLayerView : Node
         view.SetSelected(false);
         view.Visible = false;
         _pool.Push(view);
+        _occlusionTargets.Remove(id);
     }
 }

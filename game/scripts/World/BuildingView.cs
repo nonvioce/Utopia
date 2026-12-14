@@ -35,6 +35,28 @@ public partial class BuildingView : Node2D
 
     public bool IsAnimated => _blades is { Visible: true } || _smokeEnabled;
 
+    /// <summary>当前遮挡淡出不透明度；BuildingLayerView 每帧插值。</summary>
+    public float OcclusionAlpha { get; private set; } = 1f;
+
+    /// <summary>建筑落地点（脚底）的世界 Y；角色脚底更低时视为站在建筑前面。</summary>
+    public float FeetY => GlobalPosition.Y;
+
+    /// <summary>建筑可见主体的世界矩形；风车用塔身，普通建筑用主贴图。</summary>
+    public Rect2 CanopyWorldRect
+    {
+        get
+        {
+            Sprite2D? sprite = _sprite is { Visible: true } ? _sprite : _tower;
+            if (sprite?.Texture is null)
+            {
+                return new Rect2(GlobalPosition, Vector2.Zero);
+            }
+
+            Vector2 size = sprite.Texture.GetSize() * sprite.Scale;
+            return new Rect2(GlobalPosition + sprite.Position, size);
+        }
+    }
+
     public override void _Ready()
     {
         _sprite = GetNode<Sprite2D>("Sprite");
@@ -80,6 +102,7 @@ public partial class BuildingView : Node2D
         _heightCells = heightCells;
         _cellSize = cellSize;
         _selected = false;
+        SetOcclusionAlpha(1f);
         UpdateShadow();
         ConfigureHighlight();
         float scale = WorldMetrics.Scale;
@@ -139,6 +162,28 @@ public partial class BuildingView : Node2D
     {
         _selected = selected;
         _corners?.SetSelected(selected);
+    }
+
+    /// <summary>遮挡淡出：只改主体贴图 alpha，阴影/进度条/选中框保持清晰。</summary>
+    public void SetOcclusionAlpha(float alpha)
+    {
+        alpha = Mathf.Clamp(alpha, 0f, 1f);
+        OcclusionAlpha = alpha;
+        Color modulate = new(1f, 1f, 1f, alpha);
+        if (_sprite is not null)
+        {
+            _sprite.Modulate = modulate;
+        }
+
+        if (_tower is not null)
+        {
+            _tower.Modulate = modulate;
+        }
+
+        if (_blades is not null)
+        {
+            _blades.Modulate = modulate;
+        }
     }
 
     private void ConfigureWindmill(float scale)

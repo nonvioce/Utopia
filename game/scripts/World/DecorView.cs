@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Funfun.Sim;
 using Funfun.Sim.Content;
@@ -21,6 +22,7 @@ public partial class DecorView : Node2D
     private readonly List<Sprite2D> _sprites = new();
     private readonly List<Sprite2D> _shadows = new();
     private readonly List<Sprite2D> _ao = new();
+    private readonly List<TreeProp> _trees = new();
     private readonly HashSet<(int X, int Y)> _occupied = new();
     private readonly HashSet<(int X, int Y)> _farmland = new();
     private readonly HashSet<(int X, int Y)> _road = new();
@@ -30,6 +32,27 @@ public partial class DecorView : Node2D
     private float _cellSize = WorldMetrics.CellSize;
 
     public int DecorCount => _sprites.Count;
+
+    /// <summary>树冠装饰数量；smoke 与遮挡探针读取。</summary>
+    public int TreeCount => _trees.Count;
+
+    /// <summary>当前目标为淡出的树数量（目标值，不等动画）。</summary>
+    public int OccludedTreeCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (TreeProp tree in _trees)
+            {
+                if (tree.Target < 1f)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
 
     public void Bind(
         ISimulation sim,
@@ -187,33 +210,54 @@ public partial class DecorView : Node2D
         }
     }
 
-    /// <summary>地图边缘树带：沿四边按固定步长和哈希决定，读档后位置不变。</summary>
+    /// <summary>
+    /// 地图边缘树带：步长 2–4 格、位置按哈希抖动，四角再补树丛；
+    /// 不再用等距点阵，相机贴边时边缘是自然树墙而不是直角。
+    /// </summary>
     private void AddEdgeTreeBelt(MapDef map)
     {
-        for (int y = 2; y < map.Height - 2; y += 3)
+        AddVerticalBelt(map, 1, 11);
+        AddVerticalBelt(map, map.Width - 2, 12);
+        AddHorizontalBelt(map, 1, 13);
+        AddHorizontalBelt(map, map.Height - 2, 14);
+
+        AddTreeCluster(1, 1, 2);
+        AddTreeCluster(map.Width - 2, 1, 2);
+        AddTreeCluster(1, map.Height - 2, 2);
+        AddTreeCluster(map.Width - 2, map.Height - 2, 2);
+    }
+
+    private void AddVerticalBelt(MapDef map, int x, int salt)
+    {
+        int y = 2;
+        while (y < map.Height - 2)
         {
-            if (Hash(1, y, 11) % 4 is 0 or 1 or 2)
+            int roll = Hash(x, y, salt);
+            if (roll % 5 != 0)
             {
-                AddTreeCluster(1, y, 2);
+                int jitterX = x + (roll >> 8) % 2;
+                int jitterY = y + (roll >> 12) % 2;
+                AddTreeCluster(jitterX, jitterY, 2);
             }
 
-            if (Hash(map.Width - 2, y, 12) % 4 is 0 or 1 or 2)
-            {
-                AddTreeCluster(map.Width - 2, y, 2);
-            }
+            y += 2 + (roll >> 16) % 3;
         }
+    }
 
-        for (int x = 2; x < map.Width - 2; x += 3)
+    private void AddHorizontalBelt(MapDef map, int y, int salt)
+    {
+        int x = 2;
+        while (x < map.Width - 2)
         {
-            if (Hash(x, 1, 13) % 4 is 0 or 1)
+            int roll = Hash(x, y, salt);
+            if (roll % 5 != 0)
             {
-                AddTreeCluster(x, 1, 2);
+                int jitterX = x + (roll >> 8) % 2;
+                int jitterY = y + (roll >> 12) % 2;
+                AddTreeCluster(jitterX, jitterY, 2);
             }
 
-            if (Hash(x, map.Height - 2, 14) % 4 is 0 or 1)
-            {
-                AddTreeCluster(x, map.Height - 2, 2);
-            }
+            x += 2 + (roll >> 16) % 3;
         }
     }
 
@@ -222,7 +266,9 @@ public partial class DecorView : Node2D
     {
         for (int y = 3; y < map.Height - 3; y += 3)
         {
-            for (int x = 3; x < map.Width - 3; x += 3)
+            // 每行错开扫描起点，避免 3×3 规则点阵。
+            int shift = Hash(0, y, 19) % 3;
+            for (int x = 3 + shift; x < map.Width - 3; x += 3)
             {
                 if (_occupied.Contains((x, y)))
                 {
@@ -232,7 +278,7 @@ public partial class DecorView : Node2D
                 bool nearFarm = Near(_farmland, x, y, 3);
                 bool nearRoad = Near(_road, x, y, 2);
                 int roll = Hash(x, y, 21) % 100;
-                int chance = nearFarm ? 55 : (nearRoad ? 12 : 26);
+                int chance = nearFarm ? 65 : (nearRoad ? 8 : 24);
                 if (roll >= chance)
                 {
                     continue;
@@ -334,9 +380,27 @@ public partial class DecorView : Node2D
                 continue;
             }
 
-            Add(ResourceCatalog.Instance.TreeSprite, cx, cy, WorldMetrics.Scale, withShadow: true, withAO: true);
+            AddTree(cx, cy);
             Reserve(cx, cy, 1);
         }
+    }
+
+    /// <summary>种一棵树并登记树冠矩形，供遮挡淡出使用。</summary>
+    private void AddTree(int cellX, int cellY)
+    {
+        Sprite2D sprite = Add(
+            ResourceCatalog.Instance.TreeSprite,
+            cellX,
+            cellY,
+            WorldMetrics.Scale,
+            withShadow: true,
+            withAO: true);
+        Vector2 size = sprite.Texture.GetSize() * sprite.Scale;
+        _trees.Add(new TreeProp
+        {
+            Sprite = sprite,
+            Rect = new Rect2(sprite.Position, size),
+        });
     }
 
     private void AddFlowerCluster(int x, int y, int count)
@@ -506,7 +570,7 @@ public partial class DecorView : Node2D
         }
     }
 
-    private void Add(Texture2D texture, int cellX, int cellY, float scale, bool withShadow, bool withAO = false)
+    private Sprite2D Add(Texture2D texture, int cellX, int cellY, float scale, bool withShadow, bool withAO = false)
     {
         float width = texture.GetWidth() * scale;
         float height = texture.GetHeight() * scale;
@@ -558,6 +622,70 @@ public partial class DecorView : Node2D
         };
         AddChild(sprite);
         _sprites.Add(sprite);
+        return sprite;
+    }
+
+    /// <summary>
+    /// 用角色脚底位置更新树冠遮挡目标：树冠矩形与角色身体矩形相交时淡出。
+    /// 只改 Modulate 目标，真正的插值在 <see cref="_Process"/>，避免频繁建 Tween。
+    /// </summary>
+    public void UpdateOcclusion(IReadOnlyList<Vector2> feet)
+    {
+        if (_trees.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _trees.Count; i++)
+        {
+            TreeProp tree = _trees[i];
+            tree.Target = 1f;
+            for (int f = 0; f < feet.Count; f++)
+            {
+                if (tree.Rect.Intersects(WorldMetrics.ActorBodyRect(feet[f], _cellSize)))
+                {
+                    tree.Target = WorldMetrics.OccludedAlpha;
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <summary>smoke 专用：把合成脚底放进首棵树的树冠，验证淡出目标确实生效。</summary>
+    public bool ProbeOcclusion()
+    {
+        if (_trees.Count == 0)
+        {
+            return false;
+        }
+
+        TreeProp tree = _trees[_trees.Count / 2];
+        Vector2 foot = new(tree.Rect.GetCenter().X, tree.Rect.End.Y + _cellSize * 0.3f);
+        UpdateOcclusion(new[] { foot });
+        bool faded = tree.Target < 1f;
+        UpdateOcclusion(Array.Empty<Vector2>());
+        return faded;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_trees.Count == 0)
+        {
+            return;
+        }
+
+        float step = 5f * (float)delta;
+        for (int i = 0; i < _trees.Count; i++)
+        {
+            TreeProp tree = _trees[i];
+            if (Mathf.IsEqualApprox(tree.Alpha, tree.Target))
+            {
+                continue;
+            }
+
+            tree.Alpha = Mathf.MoveToward(tree.Alpha, tree.Target, step);
+            tree.Sprite.Modulate = new Color(1f, 1f, 1f, tree.Alpha);
+        }
     }
 
     /// <summary>世界层统一调节阴影/AO 浓度：白天可见，夜里变淡。</summary>
@@ -601,6 +729,15 @@ public partial class DecorView : Node2D
         _sprites.Clear();
         _shadows.Clear();
         _ao.Clear();
+        _trees.Clear();
+    }
+
+    private sealed class TreeProp
+    {
+        public Sprite2D Sprite = null!;
+        public Rect2 Rect;
+        public float Alpha = 1f;
+        public float Target = 1f;
     }
 
     /// <summary>固定种子哈希：同一格永远得到同一结果，读档/重开不跳变。</summary>

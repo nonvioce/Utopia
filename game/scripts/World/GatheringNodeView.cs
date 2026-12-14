@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Funfun.Game.Assets;
 using Funfun.Sim;
@@ -15,6 +16,7 @@ namespace Funfun.Game.World;
 public partial class GatheringNodeView : Node
 {
     private readonly Dictionary<int, ActorView> _views = new();
+    private readonly HashSet<int> _trees = new();
     private readonly Stack<ActorView> _pool = new();
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
@@ -67,6 +69,81 @@ public partial class GatheringNodeView : Node
         }
     }
 
+    /// <summary>当前目标为淡出的采集树数量；smoke 探针读取。</summary>
+    public int OccludedTreeCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (int handle in _trees)
+            {
+                if (_views.TryGetValue(handle, out ActorView? view) && view.OcclusionTarget < 1f)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>采集树冠遮住身后角色时淡出；山石不参与。</summary>
+    public void UpdateOcclusion(IReadOnlyList<Vector2> feet)
+    {
+        foreach (int handle in _trees)
+        {
+            if (!_views.TryGetValue(handle, out ActorView? view))
+            {
+                continue;
+            }
+
+            bool fade = false;
+            if (feet.Count > 0)
+            {
+                Rect2 canopy = view.SpriteWorldRect;
+                for (int i = 0; i < feet.Count; i++)
+                {
+                    Vector2 foot = feet[i];
+                    if (foot.Y <= view.FeetY + 2f
+                        && canopy.Intersects(WorldMetrics.ActorBodyRect(foot, _cellSize)))
+                    {
+                        fade = true;
+                        break;
+                    }
+                }
+            }
+
+            view.SetOcclusionTarget(fade ? WorldMetrics.OccludedAlpha : 1f);
+        }
+    }
+
+    /// <summary>smoke 专用：合成脚底放进首棵采集树树冠，验证淡出目标生效后恢复。</summary>
+    public bool ProbeOcclusion()
+    {
+        foreach (int handle in _trees)
+        {
+            if (!_views.TryGetValue(handle, out ActorView? view))
+            {
+                continue;
+            }
+
+            Rect2 canopy = view.SpriteWorldRect;
+            if (canopy.Size.X <= 0f || canopy.Size.Y <= 0f)
+            {
+                continue;
+            }
+
+            // 脚底在树冠落地点上方（角色站在树后）才能触发淡出。
+            Vector2 foot = new(canopy.GetCenter().X, canopy.End.Y - _cellSize * 0.3f);
+            UpdateOcclusion(new[] { foot });
+            bool faded = view.OcclusionTarget < 1f;
+            UpdateOcclusion(Array.Empty<Vector2>());
+            return faded;
+        }
+
+        return false;
+    }
+
     public void Clear()
     {
         foreach (ActorView view in _views.Values)
@@ -77,6 +154,7 @@ public partial class GatheringNodeView : Node
         }
 
         _views.Clear();
+        _trees.Clear();
     }
 
     private void Sync()
@@ -109,6 +187,10 @@ public partial class GatheringNodeView : Node
             shadowRadiusY: tree ? 7f : 5f);
         view.SetTarget(Feet(definition.X, definition.Y), instant: true);
         _views[handle] = view;
+        if (tree)
+        {
+            _trees.Add(handle);
+        }
     }
 
     private Vector2 Feet(int x, int y) =>
