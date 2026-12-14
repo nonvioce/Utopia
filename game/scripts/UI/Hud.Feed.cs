@@ -83,14 +83,15 @@ public partial class Hud
     }
 
     /// <summary>
-    /// 顶栏宽度收口（第 56 批）：按钮只显示「喂N」紧凑文案，Tooltip 保留
-    /// 「待喂食 N 种 · 共 M 头饥饿动物」完整数量语义，避免双徽标同现时挤爆顶栏。
+    /// 顶栏宽度收口（第 56 / 57 批）：按钮只显示「喂N」；计数超过 99 收成「喂99+」，
+    /// Tooltip 保留「待喂食 N 种 · 共 M 头饥饿动物」完整数量语义，避免 4 位计数挤爆顶栏。
     /// </summary>
     private void ApplyFeedBadgeText()
     {
-        _feedBadge.Text = "喂" + _feedBadgeTypeCount;
-        _feedBadge.TooltipText =
-            "待喂食 " + _feedBadgeTypeCount + " 种 · 共 " + _feedBadgeHeadCount + " 头饥饿动物";
+        _feedBadge.Text = TopBarText.FeedBadge(_feedBadgeTypeCount);
+        _feedBadge.TooltipText = TopBarText.FeedTooltip(
+            _feedBadgeTypeCount,
+            _feedBadgeHeadCount);
     }
 
     private void OnFeedBadgePressed()

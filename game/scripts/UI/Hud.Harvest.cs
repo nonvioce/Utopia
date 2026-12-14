@@ -71,13 +71,13 @@ public partial class Hud
     }
 
     /// <summary>
-    /// 顶栏宽度收口（第 56 批）：按钮只显示「收N」紧凑文案，完整语义放 Tooltip，
-    /// 避免双徽标同现时把 4 个 StatChip 挤出顶栏。这里只拼文案，不碰任何规则判断。
+    /// 顶栏宽度收口（第 56 / 57 批）：按钮只显示「收N」；计数超过 99 收成「收99+」，
+    /// 保证 4 位及以上计数不比 999 态更宽。完整数字只放 Tooltip，不碰任何规则判断。
     /// </summary>
     private void ApplyHarvestBadgeText()
     {
-        _harvestBadge.Text = "收" + _harvestBadgeCount;
-        _harvestBadge.TooltipText = "待收获 " + _harvestBadgeCount + " 块地";
+        _harvestBadge.Text = TopBarText.HarvestBadge(_harvestBadgeCount);
+        _harvestBadge.TooltipText = TopBarText.HarvestTooltip(_harvestBadgeCount);
     }
 
     private void OnHarvestBadgePressed()

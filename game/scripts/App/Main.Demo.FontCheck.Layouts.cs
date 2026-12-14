@@ -186,10 +186,21 @@ public partial class Main
         return tierOk;
     }
 
+    private readonly record struct StatsRowCase(string Label, int Count, string? WeatherName);
+
     /// <summary>
-    /// 第 56 批：三档分辨率下用「双徽标同现 + 999 + 金币 6 位」极限文案压顶栏，
-    /// 验证 StatsRow 6 项同排、在安全区内、不重叠且文字不裁切。
+    /// 第 56 / 57 批：三档分辨率下用「双徽标同现 + 金币 6 位」极限文案压顶栏。
+    /// 除旧 999 态外，再加 4 位计数（1000）、固件上限量级（99999）与 2 字天气名「多云」，
+    /// 验证 StatsRow 6 项同排、在安全区内、不重叠、正文不裁切且总量不超过顶栏可用宽。
+    /// 所有预览只改显示，结束后从当前模拟恢复日期/天气/徽标。
     /// </summary>
+    private static readonly StatsRowCase[] StatsRowCases =
+    {
+        new("both 999/999", 999, null),
+        new("both 1000/1000", 1000, null),
+        new("both 99999/99999 weather=多云", 99999, "多云"),
+    };
+
     private async Task<bool> CheckTierStatsRowAsync(
         LayoutTier tier,
         Rect2 safeRect,
@@ -205,23 +216,55 @@ public partial class Main
         Label gold = _hud.GetNode<Label>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/GoldChip/Row/Value");
         string originalGold = gold.Text;
-        gold.Text = "金币 999999";
-        _hud.PreviewHarvestBadge(999);
-        _hud.PreviewFeedBadge(999, 999);
-        await TwoLayoutFramesAsync();
-        bool ok = CheckStatsRowLayout(
-            topBar,
-            statsRow,
-            topRow,
-            orderBar,
-            safeRect,
-            report,
-            tier.Name + " both 999/999");
-        gold.Text = originalGold;
-        _hud.RefreshHarvestBadge();
-        _hud.RefreshFeedBadge();
-        await TwoLayoutFramesAsync();
-        return ok;
+        string originalWeatherLabel = _hud.WeatherLabelText;
+        string originalWeatherTooltip = _hud.WeatherChipTooltip;
+
+        bool ok = true;
+        try
+        {
+            gold.Text = "金币 999999";
+            foreach (StatsRowCase testCase in StatsRowCases)
+            {
+                _hud.PreviewHarvestBadge(testCase.Count);
+                _hud.PreviewFeedBadge(testCase.Count, testCase.Count);
+                if (testCase.WeatherName is null)
+                {
+                    _hud.RefreshWeather();
+                }
+                else
+                {
+                    _hud.PreviewWeatherName(testCase.WeatherName);
+                }
+
+                await TwoLayoutFramesAsync();
+                ok &= CheckStatsRowLayout(
+                    topBar,
+                    statsRow,
+                    topRow,
+                    orderBar,
+                    safeRect,
+                    report,
+                    tier.Name + " " + testCase.Label);
+            }
+        }
+        finally
+        {
+            gold.Text = originalGold;
+            _hud.RefreshWeather();
+            _hud.RefreshHarvestBadge();
+            _hud.RefreshFeedBadge();
+            await TwoLayoutFramesAsync();
+        }
+
+        // 恢复现场必须精确回到预览前的顶栏文案，避免污染后续截图/uiaudit 断言。
+        bool restored = _hud.WeatherLabelText == originalWeatherLabel
+            && _hud.WeatherChipTooltip == originalWeatherTooltip;
+        report.AppendLine(
+            "statsrow_restore[" + tier.Name + "]"
+            + " weather=[" + _hud.WeatherLabelText + "]"
+            + " tooltip=[" + _hud.WeatherChipTooltip + "]"
+            + " restored=" + restored);
+        return ok && restored;
     }
 
     private async Task<(bool Ok, string Detail)> CheckTierWarehouseAsync(Rect2 safeRect, Rect2 topRect)

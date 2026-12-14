@@ -1,11 +1,64 @@
 using System.Collections.Generic;
 using System.Text;
+using Funfun.Game.UI;
 using Godot;
 
 namespace Funfun.Game.App;
 
 public partial class Main
 {
+    /// <summary>
+    /// 第 57 批：紧凑徽标文案的自然宽硬门槛。
+    /// 以「收999 / 喂999」为基线，遍历 0 / 9 / 99 / 100 / 999 / 1000 / 99999 / int.MaxValue，
+    /// 断言任意非负计数下的显示文本都不会比 999 态更宽；完整数字仍在 Tooltip（smoke 断言）。
+    /// </summary>
+    private bool CheckBadgeTextCompaction(StringBuilder report)
+    {
+        Button harvestBadge = _hud.GetNode<Button>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/HarvestBadge");
+        Button feedBadge = _hud.GetNode<Button>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/FeedBadge");
+        Font? font = harvestBadge.GetThemeFont("font");
+        int fontSize = harvestBadge.GetThemeFontSize("font_size");
+        if (font is null)
+        {
+            report.AppendLine("badge_text[compact] font=<null> ok=False");
+            return false;
+        }
+
+        int[] counts = { 0, 9, 99, 100, 999, 1000, 99999, int.MaxValue };
+        float harvestBaseline = TextWidth(font, TopBarText.HarvestBadge(999), fontSize);
+        float feedBaseline = TextWidth(font, TopBarText.FeedBadge(999), fontSize);
+        bool harvestOk = true;
+        bool feedOk = true;
+        var harvestParts = new List<string>();
+        var feedParts = new List<string>();
+        foreach (int count in counts)
+        {
+            string harvestText = TopBarText.HarvestBadge(count);
+            string feedText = TopBarText.FeedBadge(count);
+            float harvestWidth = TextWidth(font, harvestText, fontSize);
+            float feedWidth = TextWidth(font, feedText, fontSize);
+            harvestOk &= harvestWidth <= harvestBaseline + 0.5f;
+            feedOk &= feedWidth <= feedBaseline + 0.5f;
+            harvestParts.Add(count + ":" + harvestText + "=" + harvestWidth.ToString("0.0"));
+            feedParts.Add(count + ":" + feedText + "=" + feedWidth.ToString("0.0"));
+        }
+
+        bool ok = harvestOk && feedOk;
+        report.AppendLine(
+            "badge_text[compact] font_size=" + fontSize
+            + " harvest_baseline=[收999]=" + harvestBaseline.ToString("0.0")
+            + " harvest=[" + string.Join(", ", harvestParts) + "]"
+            + " feed_baseline=[喂999]=" + feedBaseline.ToString("0.0")
+            + " feed=[" + string.Join(", ", feedParts) + "]"
+            + " max_ok=" + ok);
+        return ok;
+    }
+
+    private static float TextWidth(Font font, string text, int fontSize) =>
+        font.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X;
+
     /// <summary>
     /// 第 56 批：顶栏 StatsRow 宽度/文字收口门禁。
     /// 4 个 StatChip + 2 个徽标必须同排落在 StatsRow 与安全区内、互不重叠、

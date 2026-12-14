@@ -4773,6 +4773,19 @@ public partial class Main
             feedBadgeDetail = "feedBadge: exception=" + exception.Message + "\n";
         }
 
+        // —— 顶栏极限文案兜底：4 位徽标 / 多字天气（第 57 批）——
+        bool topBarTextAllOk;
+        string topBarTextDetail;
+        try
+        {
+            topBarTextAllOk = RunTopBarTextSmoke(out topBarTextDetail);
+        }
+        catch (Exception exception)
+        {
+            topBarTextAllOk = false;
+            topBarTextDetail = "topBarText: exception=" + exception.Message + "\n";
+        }
+
         // —— 地块种植计划世界层图标（第 51 批）——
         bool plotPlanMarkAllOk;
         string plotPlanMarkDetail;
@@ -4909,6 +4922,7 @@ public partial class Main
             && plotTagAllOk
             && opportunitiesAllOk
             && feedBadgeAllOk
+            && topBarTextAllOk
             && plotPlanMarkAllOk
             && motionAllOk;
 
@@ -4943,6 +4957,7 @@ public partial class Main
             + plotTagDetail
             + opportunitiesDetail
             + feedBadgeDetail
+            + topBarTextDetail
             + plotPlanMarkDetail
             + motionDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")

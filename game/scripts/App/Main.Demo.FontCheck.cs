@@ -77,6 +77,7 @@ public partial class Main
             report.AppendLine("missing_chars=" + string.Join(" ", missing));
             ok = false;
         }
+        ok &= CheckBadgeTextCompaction(report);
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         (float bandTop, float bandBottom) = _hud.GetSafeBand();
         ok &= await CheckChromeAndWarehouseAsync(sim, report, viewport, bandTop, bandBottom);
@@ -150,7 +151,7 @@ public partial class Main
         sample.Append("这栋建筑还没解锁超出地图范围这块地不能占用已被占用这里没有建筑不是道路不是草地地图上没有道路");
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
-        sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬");
+        sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬多云");
         sample.Append("本周下周预告当季可种天气效果生长水分灾害周逐时日历未配置");
         sample.Append("全部卖出数量数量选择");
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
