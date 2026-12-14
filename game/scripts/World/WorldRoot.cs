@@ -58,6 +58,8 @@ public partial class WorldRoot : Node2D
     private IWorldView _view = null!;
     private WorldQueryStats _queryStats = null!;
     private bool _stressMode;
+    private readonly List<Vector2> _occludeeScratch = new();
+    private float _occlusionTimer;
 
     /// <summary>视图层世界查询计数；调试 HUD 与压测 smoke 读取。</summary>
     public WorldQueryStats QueryStats => _queryStats;
@@ -72,6 +74,26 @@ public partial class WorldRoot : Node2D
     public int TerrainNodeCount => _terrain?.NodeCount ?? 0;
 
     public int TerrainTileCount => _terrain?.TileCount ?? 0;
+
+    /// <summary>本次地形重建用到的草地变体位集；smoke 断言四种变体都参与。</summary>
+    public int GrassVariantsUsed => _terrain?.GrassVariantsUsed ?? 0;
+
+    /// <summary>本次地形重建用到的道路掩码位集；smoke 断言四向过渡都出现。</summary>
+    public int RoadMaskCoverage => _terrain?.RoadMaskCoverage ?? 0;
+
+    /// <summary>地块层与地形层耕地掩码并集；smoke 断言四边过渡砖都出现。</summary>
+    public int FarmlandMaskCoverage =>
+        (_plots?.FarmlandMaskCoverage ?? 0) | (_terrain?.FarmlandMaskCoverage ?? 0);
+
+    /// <summary>装饰树数量；遮挡探针与 smoke 读取。</summary>
+    public int TreeDecorCount => _decor?.TreeCount ?? 0;
+
+    /// <summary>当前目标为淡出的树（装饰树 + 采集树）数量。</summary>
+    public int OccludedTreeCount =>
+        (_decor?.OccludedTreeCount ?? 0) + (_gatheringNodes?.OccludedTreeCount ?? 0);
+
+    /// <summary>当前目标为淡出的建筑数量。</summary>
+    public int OccludedBuildingCount => _buildings?.OccludedBuildingCount ?? 0;
 
     public int BuildingAnimationCount => _buildings?.AnimatedCount ?? 0;
 
@@ -169,6 +191,58 @@ public partial class WorldRoot : Node2D
         _decor = GetNode<DecorView>("Decor");
         _landObstacles = GetNode<LandObstacleView>("LandObstacles");
         _placement = GetNode<BuildPlacementView>("Placement");
+    }
+
+    /// <summary>
+    /// 遮挡淡出低频采样（10Hz）：只读 actor 节点位置，不做世界查询。
+    /// 树冠/建筑/采集树在角色身后且身体矩形相交时淡出，离开后自行恢复。
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        _occlusionTimer -= (float)delta;
+        if (_occlusionTimer > 0f)
+        {
+            return;
+        }
+
+        _occlusionTimer = 0.1f;
+        _occludeeScratch.Clear();
+        _animals?.CollectFeet(_occludeeScratch);
+        _workers?.CollectFeet(_occludeeScratch);
+        _visitors?.CollectFeet(_occludeeScratch);
+        _decor?.UpdateOcclusion(_occludeeScratch);
+        _buildings?.UpdateOcclusion(_occludeeScratch);
+        _gatheringNodes?.UpdateOcclusion(_occludeeScratch);
+    }
+
+    /// <summary>
+    /// smoke 专用：依次把合成脚底放进树/建筑/采集树，返回通过淡出探针的位集
+    /// （bit0 装饰树、bit1 建筑、bit2 采集树）。
+    /// </summary>
+    public int DebugProbeOcclusion()
+    {
+        int passed = 0;
+        if (_decor?.ProbeOcclusion() == true)
+        {
+            passed |= 1;
+        }
+
+        if (_buildings?.ProbeOcclusion() == true)
+        {
+            passed |= 2;
+        }
+
+        if (_gatheringNodes?.ProbeOcclusion() == true)
+        {
+            passed |= 4;
+        }
+
+        return passed;
     }
 
     public void Bind(ISimulation sim, SimHost host, bool stress = false)

@@ -22,6 +22,18 @@ public partial class WorkerLayerView : Node
 
     public int Count => _views.Count;
 
+    /// <summary>收集可见工人脚底位置，供树冠/建筑遮挡淡出判定。</summary>
+    public void CollectFeet(List<Vector2> buffer)
+    {
+        foreach (ActorView view in _views.Values)
+        {
+            if (view.Visible)
+            {
+                buffer.Add(view.Position);
+            }
+        }
+    }
+
     public override void _Ready()
     {
         _scene = GD.Load<PackedScene>("res://scenes/world/ActorView.tscn");

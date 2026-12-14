@@ -20,6 +20,18 @@ public partial class AnimalLayerView : Node
 
     public int Count => _views.Count;
 
+    /// <summary>收集可见动物脚底位置，供树冠/建筑遮挡淡出判定。</summary>
+    public void CollectFeet(List<Vector2> buffer)
+    {
+        foreach (ActorView view in _views.Values)
+        {
+            if (view.Visible)
+            {
+                buffer.Add(view.Position);
+            }
+        }
+    }
+
     public int AnimatedCount => _views.Count;
 
     public int ShadowCount => _views.Count;
