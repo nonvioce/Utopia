@@ -4925,6 +4925,20 @@ public partial class Main
             motionDetail = "motion: exception=" + exception.Message + "\n";
         }
 
+        // —— 系统面板帮助入口与玩法说明浮层（本批）——
+        bool helpAllOk;
+        string helpDetail;
+        try
+        {
+            helpAllOk = RunHelpSmoke(out helpDetail);
+        }
+        catch (Exception exception)
+        {
+            helpAllOk = false;
+            helpDetail = "help[smoke] sections=0 rows=0 close_btn=False back=False dim=False ok=False\n"
+                + "helpDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5040,7 +5054,8 @@ public partial class Main
             && topBarTextAllOk
             && seedsAllOk
             && plotPlanMarkAllOk
-            && motionAllOk;
+            && motionAllOk
+            && helpAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5077,6 +5092,7 @@ public partial class Main
             + seedsDetail
             + plotPlanMarkDetail
             + motionDetail
+            + helpDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

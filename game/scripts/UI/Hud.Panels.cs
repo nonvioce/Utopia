@@ -193,6 +193,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 帮助浮层是独立模态层：只关它，不穿透到选中或底栏。
+        if (HelpOpen)
+        {
+            CloseHelp();
+            return true;
+        }
+
         // 删档确认叠在系统面板之上：先取消确认，系统面板保持打开。
         if (_deleteConfirmOverlay.Visible)
         {

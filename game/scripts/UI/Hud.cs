@@ -79,6 +79,9 @@ public partial class Hud : Control
     [Signal]
     public delegate void ModsRequestedEventHandler();
 
+    [Signal]
+    public delegate void HelpRequestedEventHandler();
+
     private readonly List<string> _cropIds = new();
     private readonly Queue<(string Text, ToastKind Kind)> _notices = new();
 
@@ -266,6 +269,7 @@ public partial class Hud : Control
         ReadyMotion();
         ReadySlots();
         ReadyMods();
+        ReadyHelp();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");

@@ -163,6 +163,19 @@ public partial class Main
         sample.Append("·×「」（）,./:;!?()：，。、；！？");
         sample.Append("金 当季 非当季 未解锁 需要解锁 种子 售价 生长 按株扣费 选择种子 需研究");
 
+        // 帮助浮层静态文案：标题、关闭按钮与四段说明全部进字形样本。
+        sample.Append(HelpText.OverlayTitle);
+        sample.Append(HelpText.CloseButtonText);
+        for (int i = 0; i < HelpText.Sections.Length; i++)
+        {
+            HelpText.HelpSection section = HelpText.Sections[i];
+            sample.Append(section.Title);
+            for (int row = 0; row < section.Rows.Length; row++)
+            {
+                sample.Append(section.Rows[row]);
+            }
+        }
+
         // 失败码文案全部进字形样本：任意一条 toast 都不能缺字。
         foreach (CommandError error in Enum.GetValues<CommandError>())
         {

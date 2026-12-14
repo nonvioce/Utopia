@@ -2164,6 +2164,13 @@ size_flags_horizontal = 3
 text = "Mod"
 script = ExtResource("k_touch")
 
+[node name="HelpButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "帮助"
+script = ExtResource("k_touch")
+
 [node name="CloseButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/SystemButtons"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
@@ -2481,3 +2488,69 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "仅加载 Type=gdscript 的包内 .gd 脚本；单个功能失败只隔离它自己。不做沙箱。"
 autowrap_mode = 2
+
+[node name="HelpOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 23
+
+[node name="HelpDim" type="ColorRect" parent="HelpOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="HelpPanel" type="PanelContainer" parent="HelpOverlay"]
+custom_minimum_size = Vector2(720, 980)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -490.0
+offset_right = 360.0
+offset_bottom = 490.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HelpVBox" type="VBoxContainer" parent="HelpOverlay/HelpPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="HelpOverlay/HelpPanel/HelpVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HelpTitle" type="Label" parent="HelpOverlay/HelpPanel/HelpVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "帮助"
+vertical_alignment = 1
+
+[node name="HelpCloseButton" type="Button" parent="HelpOverlay/HelpPanel/HelpVBox/HeaderRow"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+script = ExtResource("k_touch")
+
+[node name="HelpScroll" type="ScrollContainer" parent="HelpOverlay/HelpPanel/HelpVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="HelpRows" type="VBoxContainer" parent="HelpOverlay/HelpPanel/HelpVBox/HelpScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8

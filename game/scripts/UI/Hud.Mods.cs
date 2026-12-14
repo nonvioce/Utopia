@@ -67,6 +67,7 @@ public partial class Hud
         CloseSystemPanel();
         CloseStory();
         CloseWeatherDetail();
+        CloseHelp();
         RefreshMods();
         if (_modsOpen)
         {

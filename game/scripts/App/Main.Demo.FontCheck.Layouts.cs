@@ -149,12 +149,13 @@ public partial class Main
         (bool warehouseOk, string warehouseDetail) = await CheckTierWarehouseAsync(safeRect, topRect);
         (bool requestsOk, string requestsDetail) = await CheckTierRequestsAsync(safeRect, topRect);
         bool seedGridOk = await CheckTierSeedGridAsync(tier.Name, safeRect, report);
+        bool helpOk = await CheckTierHelpAsync(tier, safeRect, report);
 
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
 
         bool tierOk = viewportOk && defaultSafeOk && mainOk && statsRowOk
-            && notchOk && warehouseOk && requestsOk && seedGridOk;
+            && notchOk && warehouseOk && requestsOk && seedGridOk && helpOk;
         report.AppendLine(
             "layout[" + tier.Name + "]"
             + " viewport=" + viewport.X.ToString("0.##") + "x" + viewport.Y.ToString("0.##")

@@ -347,12 +347,12 @@ public partial class Main
             && systemRect.End.X <= viewport.X + 0.5f
             && systemRect.End.Y <= viewport.Y + 0.5f
             && Mathf.Abs(systemRect.Size.X - 660f) <= 0.5f;
-        // 系统面板菜单改成 3 列 13 按钮后，所有按钮矩形都必须仍在面板内。
+        // 系统面板菜单 3 列 14 按钮后，所有按钮矩形都必须仍在面板内。
         string[] systemButtonNames =
         {
             "ShopButton", "RequestButton", "SkillShopButton", "BibleButton", "WorkerButton",
             "GatherButton", "VehicleButton", "GrowthButton", "TownButton", "TourButton",
-            "ContestButton", "ModsButton", "CloseButton",
+            "ContestButton", "ModsButton", "HelpButton", "CloseButton",
         };
         bool systemButtonsInside = true;
         foreach (string buttonName in systemButtonNames)
