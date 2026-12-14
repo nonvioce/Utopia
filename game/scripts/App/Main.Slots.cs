@@ -13,8 +13,25 @@ public partial class Main
 {
     private const double AutoSaveIntervalSeconds = 300.0;
 
+    /// <summary>双击返回退出窗口；超窗重新从第一次计时。</summary>
+    public const double BackExitWindowMs = 2000.0;
+
+    private const string BackExitNoticeText = "再按一次返回退出";
+
     private bool _autoSaveEnabled;
     private double _autoSaveElapsed;
+    private double _lastBackPressMs = double.NegativeInfinity;
+    private long _backExitNoticeStamp = -1;
+    private int _exitRequestedCount;
+    private bool _exitAutoSaved;
+
+    /// <summary>smoke 可观测：双击返回是否触发过退出请求（测试模式不真的 Quit）。</summary>
+    public int ExitRequestedCount => _exitRequestedCount;
+
+    public bool ExitRequested => _exitRequestedCount > 0;
+
+    /// <summary>最近一次退出请求在退出前是否成功写入自动档。</summary>
+    public bool ExitAutoSaved => _exitAutoSaved;
 
     /// <summary>真实时间累计到 5 分钟就写一次自动档；截图/自测/续档提示期间不写。</summary>
     private void UpdateAutoSaveClock(double delta)
@@ -64,9 +81,84 @@ public partial class Main
         return false;
     }
 
+    /// <summary>
+    /// 返回键统一入口：先让 HUD 逐层关闭；无层可关时双击退出。
+    /// nowMs 由调用方注入（真机取 Time.GetTicksMsec，smoke 传固定毫秒）。
+    /// 返回 true 表示本次请求触发了退出。
+    /// </summary>
+    public bool HandleBackRequest(double nowMs)
+    {
+        if (_hud.TryHandleBack())
+        {
+            ResetBackExitArm();
+            return false;
+        }
+
+        // 两次返回必须是连续按下的同一次等待：期间弹过别的提示就重新从第一次开始。
+        bool withinWindow = !double.IsNegativeInfinity(_lastBackPressMs)
+            && nowMs >= _lastBackPressMs
+            && nowMs - _lastBackPressMs <= BackExitWindowMs
+            && _hud.NoticeTotal == _backExitNoticeStamp;
+        if (withinWindow)
+        {
+            ResetBackExitArm();
+            RequestExitAfterAutoSave();
+            return true;
+        }
+
+        _lastBackPressMs = nowMs;
+        _hud.ShowNotice(BackExitNoticeText, ToastKind.Info);
+        _backExitNoticeStamp = _hud.NoticeTotal;
+        return false;
+    }
+
+    private void ResetBackExitArm()
+    {
+        _lastBackPressMs = double.NegativeInfinity;
+        _backExitNoticeStamp = -1;
+    }
+
+    private void RequestExitAfterAutoSave()
+    {
+        _exitRequestedCount++;
+        _exitAutoSaved = false;
+        if (_autoSaveEnabled)
+        {
+            _exitAutoSaved = AutoSaveNow(showNotice: false);
+        }
+
+        // 自测/截图/演示模式禁止真的 Quit，否则会杀掉测试进程。
+        if (IsQuitSuppressedForTests())
+        {
+            return;
+        }
+
+        GetTree().Quit();
+    }
+
+    private bool IsQuitSuppressedForTests()
+    {
+        return HasUserArg("--smoke")
+            || HasUserArg("--fontcheck")
+            || HasUserArg("--uiaudit")
+            || _fontCheckRequested
+            || _uiAuditRequested
+            || _shotPath.Length > 0
+            || _demoMode.Length > 0
+            || HasUserArg("--demo")
+            || _stressMode;
+    }
+
     /// <summary>退出/切后台时补一次自动档；截图、自测与续档提示期间不写。</summary>
     public override void _Notification(int what)
     {
+        // 返回键必须在自动档早退之前处理：续档提示开着时也要先交给 HUD 消费。
+        if (what == NotificationWMGoBackRequest)
+        {
+            HandleBackRequest(Time.GetTicksMsec());
+            return;
+        }
+
         if (!_autoSaveEnabled || _hud.ResumePromptOpen)
         {
             return;

@@ -4778,6 +4778,19 @@ public partial class Main
             RestoreSaveSlotBackup(saveBackup);
         }
 
+        // —— Android 返回键逐层关闭与双击退出（第 58 批）——
+        bool backKeyAllOk;
+        string backKeyReport;
+        try
+        {
+            backKeyAllOk = RunBackKeySmoke(out backKeyReport);
+        }
+        catch (Exception exception)
+        {
+            backKeyAllOk = false;
+            backKeyReport = "backKey: exception=" + exception.Message + "\n";
+        }
+
         // —— mod features（第 40 批，逻辑在 Main.Smoke.Mods.cs）——
         bool modAllOk = RunModSmokeSafe(out string modReport);
 
@@ -4989,6 +5002,7 @@ public partial class Main
             && storiesAllOk
             && audioAllOk
             && slotAllOk
+            && backKeyAllOk
             && modAllOk
             && harvestBadgeAllOk
             && plotGrowthAllOk
@@ -5441,6 +5455,7 @@ public partial class Main
             + " allOk=" + audioAllOk + "\n"
             + "commands: " + commandCoverageDetail + "\n"
             + slotReport
+            + backKeyReport
             + modReport
             + "result=" + (ok ? "PASS" : "FAIL") + "\n";
 

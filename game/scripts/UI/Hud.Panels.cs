@@ -134,6 +134,157 @@ public partial class Hud : Control
 
     public string SelectedWarehouseCropId => _warehouse.SelectedCropId;
 
+    /// <summary>
+    /// 唯一「返回」层级判定：Android 返回键与桌面 Esc 共用。
+    /// 返回 true 表示消费并关掉某一层（或取消选中）；false 表示当前没有层可关。
+    /// </summary>
+    public bool TryHandleBack()
+    {
+        // 续档提示是启动时最高层模态：返回与 Esc 都等同「开始新游戏」。
+        if (_resumeOverlay.Visible)
+        {
+            EmitSignal(SignalName.ResumeNewGameRequested);
+            return true;
+        }
+
+        // 天气/季节详情是顶栏浮层：只关它，不穿透到选中或暂停。
+        if (_weatherPanel.IsOpen)
+        {
+            CloseWeatherDetail();
+            return true;
+        }
+
+        // 剧情弹窗盖在系统面板之上：先关它。
+        if (_storyPanel.IsOpen)
+        {
+            CloseStory();
+            return true;
+        }
+
+        // mod 面板是独立模态层：只关它。
+        if (ModsOpen)
+        {
+            CloseMods();
+            return true;
+        }
+
+        // 删档确认叠在系统面板之上：先取消确认，系统面板保持打开。
+        if (_deleteConfirmOverlay.Visible)
+        {
+            CancelDeleteConfirm();
+            return true;
+        }
+
+        // 系统面板是模态层：只关面板，不穿透去取消选中或暂停。
+        if (_systemOverlay.Visible)
+        {
+            CloseSystemPanel();
+            return true;
+        }
+
+        // 技能详情浮在技能商店之上：先关详情，商店保持打开。
+        if (SkillDetailOpen)
+        {
+            CloseSkillDetail();
+            return true;
+        }
+
+        if (_skillShopPanel.Visible)
+        {
+            CloseSkillShop();
+            return true;
+        }
+
+        // 条目详情盖在图鉴面板之上：先关浮层，图鉴保持打开。
+        if (BibleDetailOpen)
+        {
+            CloseBibleDetail();
+            return true;
+        }
+
+        if (_biblePanel.Visible)
+        {
+            CloseBible();
+            return true;
+        }
+
+        if (_logPanel.Visible)
+        {
+            CloseLog();
+            return true;
+        }
+
+        if (_requestPanel.Visible)
+        {
+            CloseRequests();
+            return true;
+        }
+
+        if (_workerPanel.Visible)
+        {
+            CloseWorkers();
+            return true;
+        }
+
+        if (_gatherPanel.Visible)
+        {
+            CloseGathering();
+            return true;
+        }
+
+        if (_vehiclePanel.Visible)
+        {
+            CloseVehicles();
+            return true;
+        }
+
+        if (_growthPanel.Visible)
+        {
+            CloseGrowth();
+            return true;
+        }
+
+        if (_townPanel.Visible)
+        {
+            CloseTown();
+            return true;
+        }
+
+        if (_tourPanel.Visible)
+        {
+            CloseTours();
+            return true;
+        }
+
+        if (_contestPanel.Visible)
+        {
+            CloseContests();
+            return true;
+        }
+
+        if (_shopPanel.Visible)
+        {
+            CloseShop();
+            return true;
+        }
+
+        // 建造放置模式：只退出放置，不穿透去取消世界选中。
+        if (BuildModeActive)
+        {
+            CancelBuildMode();
+            return true;
+        }
+
+        // 所有层都关完后还有世界选中：取消选中。
+        if (HasSelection)
+        {
+            EmitSignal(SignalName.ActionRequested, "deselect");
+            return true;
+        }
+
+        return false;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo)
@@ -141,143 +292,32 @@ public partial class Hud : Control
             return;
         }
 
-        // 续档提示是启动时最高层模态：Esc 等同「开始新游戏」。
+        // 续档提示是启动时最高层模态：Esc 等同「开始新游戏」，其它键一律吞掉。
         if (_resumeOverlay.Visible)
         {
             if (key.Keycode == Key.Escape)
             {
-                EmitSignal(SignalName.ResumeNewGameRequested);
+                TryHandleBack();
             }
 
             return;
         }
 
-        // 天气/季节详情是顶栏浮层：Esc 只关它，不穿透到选中或暂停。
-        if (_weatherPanel.IsOpen && key.Keycode == Key.Escape)
-        {
-            CloseWeatherDetail();
-            return;
-        }
-
-        // 剧情弹窗盖在系统面板之上：Esc 先关它。
-        if (_storyPanel.IsOpen && key.Keycode == Key.Escape)
-        {
-            CloseStory();
-            return;
-        }
-
-        // mod 面板是独立模态层：Esc 只关它。
-        if (ModsOpen && key.Keycode == Key.Escape)
-        {
-            CloseMods();
-            return;
-        }
-
-        // 系统面板是模态层：Esc 只关面板，不会穿透去取消选中或暂停。
-        // 删档确认叠在系统面板之上：Esc 先取消确认，不关系统面板。
-        if (_deleteConfirmOverlay.Visible)
+        // 系统面板/删档确认是模态层：Esc 逐层关闭，其它键一律吞掉。
+        if (_deleteConfirmOverlay.Visible || _systemOverlay.Visible)
         {
             if (key.Keycode == Key.Escape)
             {
-                CancelDeleteConfirm();
+                TryHandleBack();
             }
 
             return;
         }
 
-        if (_systemOverlay.Visible)
+        // Esc 与 Android 返回键走同一份层级判定，避免两套顺序漂移。
+        if (key.Keycode == Key.Escape)
         {
-            if (key.Keycode == Key.Escape)
-            {
-                CloseSystemPanel();
-            }
-
-            return;
-        }
-
-        if (_skillShopPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseSkillShop();
-            return;
-        }
-
-        // 条目详情盖在图鉴面板之上：Esc 先关浮层，图鉴保持打开。
-        if (BibleDetailOpen && key.Keycode == Key.Escape)
-        {
-            CloseBibleDetail();
-            return;
-        }
-
-        if (_biblePanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseBible();
-            return;
-        }
-
-        if (_logPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseLog();
-            return;
-        }
-
-        if (_requestPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseRequests();
-            return;
-        }
-
-        if (_workerPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseWorkers();
-            return;
-        }
-
-        if (_gatherPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseGathering();
-            return;
-        }
-
-        if (_vehiclePanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseVehicles();
-            return;
-        }
-
-        if (_growthPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseGrowth();
-            return;
-        }
-
-        if (_townPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseTown();
-            return;
-        }
-
-        if (_tourPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseTours();
-            return;
-        }
-
-        if (_contestPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseContests();
-            return;
-        }
-
-        if (_shopPanel.Visible && key.Keycode == Key.Escape)
-        {
-            CloseShop();
-            return;
-        }
-
-        // 建造放置模式：Esc 只退出放置，不再穿透去取消世界选中。
-        if (BuildModeActive && key.Keycode == Key.Escape)
-        {
-            CancelBuildMode();
+            TryHandleBack();
             return;
         }
 
@@ -285,10 +325,6 @@ public partial class Hud : Control
         {
             case Key.Space:
                 OnPausePressed();
-                break;
-
-            case Key.Escape:
-                EmitSignal(SignalName.ActionRequested, "deselect");
                 break;
 
             case Key.Key1:

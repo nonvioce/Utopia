@@ -9,6 +9,7 @@ config_version=5
 config/name="Funfun 表现层"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+config/quit_on_go_back=false
 boot_splash/bg_color=Color(0.290196, 0.45098, 0.258824, 1)
 
 [audio]
