@@ -15,5 +15,6 @@ public partial class TabButton : Button
         CustomMinimumSize = new Vector2(88f, 88f);
         // 字号走 TabButton 变体（24），icon_max_width 走主题全局常量 48。
         Alignment = HorizontalAlignment.Center;
+        UiStyles.ApplyEllipsis(this);
     }
 }

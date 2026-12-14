@@ -107,8 +107,9 @@ internal static class UiStyles
     public static readonly Color Danger = new(0.894f, 0.231f, 0.267f);
     public static readonly Color Info = new(0f, 0.584f, 0.914f);
     public static readonly Color Rare = new(0.710f, 0.314f, 0.533f);
-    // 浅色面板上的次级文字：用深木色而不是浅灰蓝，保证 4.5:1 以上对比。
-    public static readonly Color Muted = WoodDark;
+    // 浅色面板上的次级文字：墨水色加深档（#53373A），在 95% 卡片底上仍 >4.8:1；
+    // 原 wood_dark #743F39 在面板上只有 3.98:1。
+    public static readonly Color Muted = new(0.325f, 0.216f, 0.227f);
     public static readonly Color MutedCool = new(0.545f, 0.608f, 0.706f);
 
     /// <summary>素材按 3x 抽取，运行时不再对 UI 节点做非整数缩放。</summary>
@@ -152,26 +153,94 @@ internal static class UiStyles
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
     }
 
+    /// <summary>
+    /// 单行文本容器超出宽度时裁切并以省略号结尾，避免长作物名/长委托名
+    /// 把列表行或面板撑出屏幕。多行正文（Autowrap）不要调用此方法。
+    /// </summary>
+    public static void ApplyEllipsis(Label label)
+    {
+        label.ClipText = true;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+    }
+
+    /// <summary>按钮文字同样单行省略：长文案不改变按钮最小宽度、不撑破所在行。</summary>
+    public static void ApplyEllipsis(Button button)
+    {
+        button.ClipText = true;
+        button.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+    }
+
     /// <summary>普通按钮走主题次按钮；不再单独改字号。</summary>
-    public static void ApplyButtonStyle(Button button) => button.ThemeTypeVariation = "SecondaryButton";
+    public static void ApplyButtonStyle(Button button)
+    {
+        button.ThemeTypeVariation = "SecondaryButton";
+        ApplyEllipsis(button);
+    }
 
     /// <summary>信息密集列表里的小按钮。</summary>
-    public static void ApplyCompactButtonStyle(Button button) => button.ThemeTypeVariation = "CompactButton";
+    public static void ApplyCompactButtonStyle(Button button)
+    {
+        button.ThemeTypeVariation = "CompactButton";
+        ApplyEllipsis(button);
+    }
 
-    /// <summary>顶栏可点的信息 chip：与 StatChip 同钢蓝底，但保留按钮语义。</summary>
+    /// <summary>
+    /// 顶栏可点的信息 chip：与 StatChip 同钢蓝底，但保留按钮语义。
+    /// 徽标文本长度就是它的自然宽度（如「待收获 9」），不能设 ClipText，
+    /// 否则最小宽度会塌成装饰边距只显示省略号。
+    /// </summary>
     public static void ApplyChipButtonStyle(Button button) => button.ThemeTypeVariation = "ChipButton";
 
     /// <summary>密集列表主操作按钮（24 号字，比主按钮小一档）。</summary>
-    public static void ApplyDenseButtonStyle(Button button) => button.ThemeTypeVariation = "DenseButton";
+    public static void ApplyDenseButtonStyle(Button button)
+    {
+        button.ThemeTypeVariation = "DenseButton";
+        ApplyEllipsis(button);
+    }
 
     /// <summary>危险操作（拆除/拆路/删档）。</summary>
-    public static void ApplyDangerButtonStyle(Button button) => button.ThemeTypeVariation = "DangerButton";
+    public static void ApplyDangerButtonStyle(Button button)
+    {
+        button.ThemeTypeVariation = "DangerButton";
+        ApplyEllipsis(button);
+    }
 
     /// <summary>主行动按钮：金色。</summary>
-    public static void ApplyPrimaryButtonStyle(Button button) => button.ThemeTypeVariation = "PrimaryButton";
+    public static void ApplyPrimaryButtonStyle(Button button)
+    {
+        button.ThemeTypeVariation = "PrimaryButton";
+        ApplyEllipsis(button);
+    }
 
     /// <summary>面板右上角关闭：红底浅字，和危险操作同一语义。</summary>
-    public static void ApplyCloseButton(Button button) => button.ThemeTypeVariation = "CloseButton";
+    public static void ApplyCloseButton(Button button)
+    {
+        button.ThemeTypeVariation = "CloseButton";
+        ApplyEllipsis(button);
+    }
+
+    /// <summary>
+    /// 给场景里已有的静态控件补齐省略号：按钮全部单行省略；
+    /// 已经 ClipText 的单行 Label 从硬裁切升级为省略号。
+    /// 动态创建的行由构造处的 <see cref="ApplyEllipsis(Label)"/> 单独负责。
+    /// </summary>
+    public static void ApplyEllipsisToSceneTree(Node root)
+    {
+        if (root is Button button && root is not OptionButton
+            && button.ThemeTypeVariation != "ChipButton")
+        {
+            ApplyEllipsis(button);
+        }
+        else if (root is Label label && label.ClipText && label.AutowrapMode == TextServer.AutowrapMode.Off)
+        {
+            label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        }
+
+        foreach (Node child in root.GetChildren())
+        {
+            ApplyEllipsisToSceneTree(child);
+        }
+    }
 
     /// <summary>统一卡片头：标题 + 金币 + 关闭 + 可选分组标题。</summary>
     public static void ApplyPanelChrome(Label title, Label? gold, Button? close, Label? section = null)

@@ -790,6 +790,7 @@ public partial class BuildPanel : VBoxContainer
             VerticalAlignment = VerticalAlignment.Center,
         };
         UiStyles.ApplyLabel(label, fontSize <= 22 ? UiStyles.LabelTier.Dense : UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(label);
         return label;
     }
 

@@ -14,5 +14,6 @@ public partial class IconButton : Button
         CustomMinimumSize = new Vector2(96f, 96f);
         // 字号走 IconButton 变体（22），icon_max_width 走主题全局常量 48。
         Alignment = HorizontalAlignment.Center;
+        UiStyles.ApplyEllipsis(this);
     }
 }

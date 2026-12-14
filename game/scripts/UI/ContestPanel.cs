@@ -245,11 +245,13 @@ public partial class ContestPanel : PanelContainer
             ClipText = true,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        UiStyles.ApplyEllipsis(title);
         var detail = new Label
         {
             ClipText = true,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        UiStyles.ApplyEllipsis(detail);
         info.AddChild(title);
         info.AddChild(detail);
 

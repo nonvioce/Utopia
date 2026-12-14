@@ -56,8 +56,8 @@ public partial class WarehousePanel : VBoxContainer
     public void ApplyStyles()
     {
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
-        // 估值 + 作物 + 单价挤在一行：裁切，避免撑高底栏或盖住数量控件。
-        _title.ClipText = true;
+        // 估值 + 作物 + 单价挤在一行：省略号裁切，避免撑高底栏或盖住数量控件。
+        UiStyles.ApplyEllipsis(_title);
         UiStyles.ApplyLabel(_quantityValue, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCompactButtonStyle(_qtyOne);
         UiStyles.ApplyCompactButtonStyle(_qtyTen);
@@ -279,6 +279,7 @@ public partial class WarehousePanel : VBoxContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         UiStyles.ApplyCaptionLabel(name);
+        UiStyles.ApplyEllipsis(name);
         content.AddChild(name);
 
         var count = new Label

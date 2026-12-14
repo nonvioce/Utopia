@@ -258,6 +258,7 @@ public partial class GrowthPanel : PanelContainer
             ClipText = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
+        UiStyles.ApplyEllipsis(info);
         var action = new TouchTarget { Text = "购买", CustomMinimumSize = new Vector2(112, 48) };
         action.Pressed += () =>
         {

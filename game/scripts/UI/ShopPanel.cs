@@ -155,6 +155,7 @@ public partial class ShopPanel : PanelContainer
             ClipText = true,
         };
         UiStyles.ApplyCaptionLabel(info);
+        UiStyles.ApplyEllipsis(info);
         row.AddChild(info);
 
         var count = new Label

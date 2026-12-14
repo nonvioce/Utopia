@@ -219,7 +219,9 @@ public partial class ItemPanel : VBoxContainer
             UseAt = MakeButton("用在此地块", 104),
         };
         row.Description.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.Description.ClipText = true;
+        UiStyles.ApplyEllipsis(row.Description);
+        UiStyles.ApplyEllipsis(row.Name);
+        UiStyles.ApplyEllipsis(row.Effect);
         row.Hold.HorizontalAlignment = HorizontalAlignment.Right;
         row.Price.HorizontalAlignment = HorizontalAlignment.Right;
 

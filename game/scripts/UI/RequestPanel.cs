@@ -320,6 +320,7 @@ public partial class RequestPanel : PanelContainer
             ClipText = true,
         };
         UiStyles.ApplyCaptionLabel(info);
+        UiStyles.ApplyEllipsis(info);
         row.AddChild(info);
 
         var status = new Label
@@ -331,6 +332,7 @@ public partial class RequestPanel : PanelContainer
             ClipText = true,
         };
         UiStyles.ApplyCaptionLabel(status);
+        UiStyles.ApplyEllipsis(status);
         row.AddChild(status);
 
         var action = new TouchTarget
@@ -369,6 +371,7 @@ public partial class RequestPanel : PanelContainer
                 ClipText = true,
             };
             UiStyles.ApplyDenseLabel(progress);
+            UiStyles.ApplyEllipsis(progress);
             cropLine.AddChild(progress);
 
             var handIn = new TouchTarget

@@ -25,7 +25,7 @@ public partial class EventLogPanel : PanelContainer
 
     // 复用 HUD 正文金与仓库/图鉴面板的灰色，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
-    private static readonly Color MutedColor = new(0.45f, 0.40f, 0.36f);
+    private static readonly Color MutedColor = UiStyles.Muted;
 
     /// <summary>
     /// Kind → tab 标签的固定映射；未收录的 Kind 原样显示，不翻译、不猜测业务含义。
@@ -319,6 +319,7 @@ public partial class EventLogPanel : PanelContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         UiStyles.ApplyStateLabel(label, color);
+        UiStyles.ApplyEllipsis(label);
         _rowBox.AddChild(label);
         _rows.Add(label);
     }

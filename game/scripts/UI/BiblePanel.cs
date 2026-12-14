@@ -20,7 +20,7 @@ public partial class BiblePanel : PanelContainer
 
     // 复用 HUD 正文金与仓库面板的灰色，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
-    private static readonly Color MutedColor = new(0.45f, 0.40f, 0.36f);
+    private static readonly Color MutedColor = UiStyles.Muted;
 
     [Signal]
     public delegate void CloseRequestedEventHandler();
@@ -226,6 +226,7 @@ public partial class BiblePanel : PanelContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         UiStyles.ApplyLabel(name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(name);
         outer.AddChild(name);
 
         var kind = new Label

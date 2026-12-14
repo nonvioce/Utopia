@@ -553,6 +553,9 @@ public partial class Hud : Control
         UiStyles.ApplyLabel(_orderTitle, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_orderMeta, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_selectionHint, UiStyles.LabelTier.Body, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyEllipsis(_orderTitle);
+        UiStyles.ApplyEllipsis(_orderMeta);
+        UiStyles.ApplyEllipsis(_selectionHint);
         ApplySlotTheme();
 
         // 种子按钮的动态图标来自 16px 内容图集：整数 3x 展开到 48，保持像素锐利。
@@ -596,6 +599,9 @@ public partial class Hud : Control
         _itemPanel.ApplyStyles();
         _buildPanel.ApplyStyles();
         _workerPanel.ApplyStyles();
+
+        // 场景内静态按钮/单行裁切标签统一升级为省略号，长文案不撑破布局。
+        UiStyles.ApplyEllipsisToSceneTree(this);
     }
 
     /// <summary>

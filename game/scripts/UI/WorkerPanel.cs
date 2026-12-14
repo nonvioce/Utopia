@@ -483,12 +483,14 @@ public partial class WorkerPanel : PanelContainer
             ClipText = true,
         };
         UiStyles.ApplyLabel(label, fontSize <= 22 ? UiStyles.LabelTier.Dense : UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(label);
         return label;
     }
 
     private static void ApplyCompactLabel(Label label, int fontSize)
     {
         UiStyles.ApplyLabel(label, fontSize <= 22 ? UiStyles.LabelTier.Dense : UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(label);
     }
 
 }

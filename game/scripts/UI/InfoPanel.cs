@@ -145,6 +145,9 @@ public partial class InfoPanel : PanelContainer
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_state, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_value, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(_title);
+        UiStyles.ApplyEllipsis(_state);
+        UiStyles.ApplyEllipsis(_value);
         UiStyles.ApplyDenseButtonStyle(_action);
         UiStyles.ApplyDenseButtonStyle(_tillButton);
         UiStyles.ApplyDenseButtonStyle(_fallowButton);

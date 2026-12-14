@@ -233,6 +233,7 @@ public partial class SkillShopPanel : PanelContainer
             ClipText = true,
         };
         UiStyles.ApplyLabel(name, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(name);
         titleLine.AddChild(name);
 
         var rarity = new Label
@@ -263,6 +264,7 @@ public partial class SkillShopPanel : PanelContainer
             VerticalAlignment = VerticalAlignment.Center,
         };
         UiStyles.ApplyLabel(description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyEllipsis(description);
         info.AddChild(description);
         outer.AddChild(info);
 
