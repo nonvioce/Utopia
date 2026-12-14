@@ -23,6 +23,7 @@ public partial class Main : Node
 {
     private const string ShotArgumentPrefix = "--shot=";
     private const string DemoArgumentPrefix = "--demo=";
+    private const string ViewArgumentPrefix = "--view=";
     private const string FontCheckArgument = "--fontcheck";
     private const string UiAuditArgument = "--uiaudit";
 
@@ -41,6 +42,7 @@ public partial class Main : Node
     private string _shotPath = string.Empty;
     private int _shotFramesLeft = -1;
     private string _demoMode = string.Empty;
+    private Vector2I _viewSize = Vector2I.Zero;
     private bool _fontCheckRequested;
     private bool _uiAuditRequested;
     private bool _stressMode;

@@ -81,6 +81,10 @@ jobs:
       - name: Assert pixel-perfect texture imports
         run: python3 -I tools/check_pixel_imports.py
 
+      # 视觉审计：正文/按钮/禁用态文字与主题/九宫格取样底色对比 >= 4.5:1。
+      - name: Assert UI contrast ratios
+        run: python3 -I tools/check_contrast.py
+
       # 演示入口与截图清单必须一一对应：新增 --demo 忘记加截图会在这里红。
       - name: Assert every --demo has a screenshot capture
         run: python3 -I tools/check_demo_coverage.py
@@ -147,25 +151,42 @@ jobs:
           # 每张图都走真实的 Main 启动：--shot= 等 30 帧后 SavePng + Quit。
           # --demo= 只驱动表现层（选中地块、打开面板、推进到夜晚/雨天），
           # 不重算任何规则数值。
+          # 默认强制 1080x1920 物理窗口；多分辨率图用 --view=WxH 指定。
           capture() {
             name="$1"
             shift
+            view="1080x1920"
+            demo_args=()
+            for arg in "$@"; do
+              case "$arg" in
+                --view=*) view="${arg#--view=}" ;;
+                *) demo_args+=("$arg") ;;
+              esac
+            done
+            case "$view" in
+              [0-9]*x[0-9]*) ;;
+              *) echo "::error::invalid --view=$view for $name"; exit 1 ;;
+            esac
+            expect_w="${view%x*}"
+            expect_h="${view#*x}"
             shot="$shots/$name.png"
             rm -f "$shot"
             LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
-              timeout 300 xvfb-run -a -s "-screen 0 1280x1920x24" \
-              godot --path game --quit-after 900 -- "--shot=$shot" "$@" 2>&1 | tee -a "$log"
+              timeout 300 xvfb-run -a -s "-screen 0 1600x2640x24" \
+              godot --path game --quit-after 900 -- "--shot=$shot" "--view=$view" "${demo_args[@]}" 2>&1 | tee -a "$log"
             test -s "$shot" || {
               echo "::error::screenshot missing: $shot"
               exit 1
             }
 
-            # 只做 PNG 结构检查（无 Pillow）：签名 + IHDR 宽高 + 非空体积。
-            python3 -I - "$shot" <<'PY'
+            # 只做 PNG 结构检查（无 Pillow）：签名 + IHDR 宽高 + 非空体积 + 档位尺寸。
+            python3 -I - "$shot" "$expect_w" "$expect_h" <<'PY'
           import struct
           import sys
 
           path = sys.argv[1]
+          expected_w = int(sys.argv[2])
+          expected_h = int(sys.argv[3])
           with open(path, "rb") as handle:
               data = handle.read()
           if not data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -174,6 +195,11 @@ jobs:
           print("screenshot:", path, width, "x", height, len(data), "bytes")
           if width <= 0 or height <= 0:
               raise SystemExit("invalid PNG dimensions")
+          if width != expected_w or height != expected_h:
+              raise SystemExit(
+                  "screenshot size mismatch: %s is %dx%d, expected %dx%d"
+                  % (path, width, height, expected_w, expected_h)
+              )
           if len(data) < 1024:
               raise SystemExit("screenshot suspiciously small")
           PY
@@ -184,6 +210,13 @@ jobs:
           # 成熟地块：600 tick 后选中成熟作物，验证成熟态精灵与选中框同帧可见。
           capture mature --demo=mature
           capture warehouse --demo=warehouse
+          # 多分辨率三档：1080x1920 基准（main/warehouse 已覆盖）、
+          # 1170x2532（19.5:9）与 1536x2048（4:3）各补主界面 + 仓库面板。
+          # 布局/安全区/溢出断言由前面的 --fontcheck 以同尺寸执行。
+          capture main-1170x2532 --view=1170x2532
+          capture warehouse-1170x2532 --demo=warehouse --view=1170x2532
+          capture main-1536x2048 --view=1536x2048
+          capture warehouse-1536x2048 --demo=warehouse --view=1536x2048
           # 数量选择：仓库滑条设为 10，1/10/全部 预设、×10 与卖出按钮同帧可见。
           capture quantity --demo=quantity
           # 天气/季节详情：本周天气、下周逐时预告与当季可种作物同帧可见。
@@ -278,7 +311,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods stress; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -292,7 +325,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 50 screenshots are pairwise distinct"
+          echo "all 54 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

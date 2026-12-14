@@ -24,6 +24,7 @@ public partial class Main
     /// 读取用户参数：
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
+    /// <item><c>--view=1080x1920</c>：强制窗口物理尺寸（CI 三档分辨率截图）。</item>
     /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|plot-plan|gather|vehicle|license|research|place|invest|tours|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// <item><c>--uiaudit</c>：遍历 UI 树，断言整数缩放/整数尺寸/最近邻纹理/触控热区。</item>
@@ -50,6 +51,10 @@ public partial class Main
             {
                 _demoMode = value.Substring(DemoArgumentPrefix.Length);
             }
+            else if (value.StartsWith(ViewArgumentPrefix, StringComparison.Ordinal))
+            {
+                TryParseViewSize(value.Substring(ViewArgumentPrefix.Length), out _viewSize);
+            }
             else if (value == FontCheckArgument)
             {
                 _fontCheckRequested = true;
@@ -59,6 +64,40 @@ public partial class Main
                 _uiAuditRequested = true;
             }
         }
+
+        if (_viewSize.X > 0 && _viewSize.Y > 0)
+        {
+            GetTree().Root.Size = _viewSize;
+            DisplayServer.WindowSetSize(_viewSize);
+        }
+    }
+
+    private static bool TryParseViewSize(string text, out Vector2I size)
+    {
+        size = Vector2I.Zero;
+        int separator = text.IndexOf('x', StringComparison.Ordinal);
+        if (separator <= 0 || separator >= text.Length - 1)
+        {
+            separator = text.IndexOf('X', StringComparison.Ordinal);
+        }
+
+        if (separator <= 0 || separator >= text.Length - 1)
+        {
+            GD.PushWarning("[Funfun] --view= 需要形如 1170x2532 的尺寸，已忽略：" + text);
+            return false;
+        }
+
+        if (!int.TryParse(text.AsSpan(0, separator), out int width)
+            || !int.TryParse(text.AsSpan(separator + 1), out int height)
+            || width <= 0
+            || height <= 0)
+        {
+            GD.PushWarning("[Funfun] --view= 尺寸非法，已忽略：" + text);
+            return false;
+        }
+
+        size = new Vector2I(width, height);
+        return true;
     }
 
     /// <summary>截图专用演示状态：只做选中/快进/相机聚焦，不重算任何规则数值。</summary>

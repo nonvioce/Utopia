@@ -191,8 +191,12 @@ result=PASS
 统一入口（Debug 构建；`--demo=` 只驱动表现层，不重算规则）：
 
 ```bash
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--demo=<demo>] [--stress]
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--view=<W>x<H>] [--demo=<demo>] [--stress]
 ```
+
+`--view=` 强制窗口物理尺寸（默认 CI 截图口径 1080x1920）；三档截图为
+`1080x1920`（基准）、`1170x2532`（19.5:9）、`1536x2048`（4:3），CI 会对每张 PNG
+断言实际宽高。
 
 | 截图名 | `--demo` | 画面证据 |
 |---|---|---|
@@ -246,6 +250,10 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--d
 | `slots` | `slots` | 三档存档保存/读取/删除 |
 | `mods` | `mods` | 已加载/跳过/失败/隔离与 Mod 面板 |
 | `stress` | `stress` + `--stress` | 30×30 压测世界与调试 HUD |
+| `main-1170x2532` | —（`--view=1170x2532`） | 19.5:9 首屏 |
+| `warehouse-1170x2532` | `warehouse`（`--view=1170x2532`） | 19.5:9 仓库面板 |
+| `main-1536x2048` | —（`--view=1536x2048`） | 4:3 首屏 |
+| `warehouse-1536x2048` | `warehouse`（`--view=1536x2048`） | 4:3 仓库面板 |
 
 `tools/check_demo_coverage.py` 会断言上表与 `Main.Demo.cs` 的 `case` 一一对应；
 CI 的 `screenshots` job 逐张产出并做 md5 两两去重，任何一张缺失或重复都会红。
