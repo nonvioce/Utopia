@@ -136,6 +136,9 @@ public partial class Hud : Control
     private int _noticeTotal;
     private long _lastGold = long.MinValue;
     private string _currentCropId = string.Empty;
+    private int _seedGridSeasonIndex = -1;
+    private string _seedGridUnlockSignature = string.Empty;
+    private readonly Dictionary<string, (TouchTarget Button, Label Sub)> _seedCells = new();
 
     public int NoticeQueueLength => _notices.Count;
 
@@ -846,6 +849,7 @@ public partial class Hud : Control
         RefreshHarvestBadge();
         RefreshFeedBadge();
         RefreshOpportunities();
+        RefreshSeedGridIfNeeded();
         _infoPanel.OnTicked();
         ApplyBottomLayout();
         RefreshPlotTagFromWorld();

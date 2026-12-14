@@ -87,6 +87,7 @@ public partial class Main
         ok &= await CheckStoryAndPlotOpsAsync(sim, report, viewport);
         ok &= await CheckOpportunitiesAsync(report, viewport);
         ok &= await CheckTextEllipsisAsync(report);
+        ok &= await CheckSeedGridLongNameAsync(report);
 
         _hud.OpenActions();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -160,6 +161,7 @@ public partial class Main
         sample.Append("再按一次返回退出");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()：，。、；！？");
+        sample.Append("金 当季 非当季 未解锁 需要解锁 种子 售价 生长 按株扣费 选择种子 需研究");
 
         // 失败码文案全部进字形样本：任意一条 toast 都不能缺字。
         foreach (CommandError error in Enum.GetValues<CommandError>())

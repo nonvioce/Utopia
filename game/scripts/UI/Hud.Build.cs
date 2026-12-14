@@ -122,6 +122,12 @@ public partial class Hud
         {
             height = BottomHintHeight;
         }
+        else if (_mode == BottomMode.Seed)
+        {
+            // 4 列 × 180×140 的种子格两行 + 标题超过通用 258 高度，按实际内容撑开，
+            // 保证网格整块落在安全区与底栏面板内。
+            height = Mathf.Max(BottomContentHeight, _seedPanel.GetCombinedMinimumSize().Y);
+        }
         else
         {
             height = BottomContentHeight;

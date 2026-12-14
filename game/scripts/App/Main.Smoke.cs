@@ -4885,6 +4885,20 @@ public partial class Main
             topBarTextDetail = "topBarText: exception=" + exception.Message + "\n";
         }
 
+        // —— 种子面板信息补齐：种子价 / 当季 / 未解锁（本批）——
+        bool seedsAllOk;
+        string seedsDetail;
+        try
+        {
+            seedsAllOk = RunSeedsSmoke(out seedsDetail);
+        }
+        catch (Exception exception)
+        {
+            seedsAllOk = false;
+            seedsDetail = "seeds[smoke] cells=0 locked=0 ok=False\n"
+                + "seedsDetail: exception=" + exception.Message + "\n";
+        }
+
         // —— 地块种植计划世界层图标（第 51 批）——
         bool plotPlanMarkAllOk;
         string plotPlanMarkDetail;
@@ -5024,6 +5038,7 @@ public partial class Main
             && opportunitiesAllOk
             && feedBadgeAllOk
             && topBarTextAllOk
+            && seedsAllOk
             && plotPlanMarkAllOk
             && motionAllOk;
 
@@ -5059,6 +5074,7 @@ public partial class Main
             + opportunitiesDetail
             + feedBadgeDetail
             + topBarTextDetail
+            + seedsDetail
             + plotPlanMarkDetail
             + motionDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
