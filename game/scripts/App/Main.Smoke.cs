@@ -4969,6 +4969,21 @@ public partial class Main
                 + "tourdetailDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 采集点详情浮层（本批）——
+        bool gatherDetailAllOk;
+        string gatherDetailDetail;
+        try
+        {
+            gatherDetailAllOk = RunGatherDetailSmoke(out gatherDetailDetail);
+        }
+        catch (Exception exception)
+        {
+            gatherDetailAllOk = false;
+            gatherDetailDetail = "gatherdetail[smoke] nodes=0"
+                + " close=False back=False dim=True ok=False\n"
+                + "gatherdetailDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5087,7 +5102,8 @@ public partial class Main
             && motionAllOk
             && helpAllOk
             && townDetailAllOk
-            && tourDetailAllOk;
+            && tourDetailAllOk
+            && gatherDetailAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5127,6 +5143,7 @@ public partial class Main
             + helpDetail
             + townDetailDetail
             + tourDetailDetail
+            + gatherDetailDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

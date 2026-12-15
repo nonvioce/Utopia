@@ -353,7 +353,8 @@ public partial class Main
             && workerButtonsInside;
         _hud.CloseWorkers();
 
-        // 采集/车库面板：与工人面板同一停靠位；行数与内容表一致，每行 1 个按钮且不出面板。
+        // 采集/车库面板：与工人面板同一停靠位；行数与内容表一致，
+        // 采集每行 2 个按钮（详情 + 采集）、车库每行 1 个按钮且不出面板。
         _hud.OpenGathering();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
         Control gatherPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/GatherPanel");
@@ -361,6 +362,7 @@ public partial class Main
             "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherScroll/GatherRows");
         Rect2 gatherRect = gatherPanel.GetGlobalRect();
         int gatherRowsSeen = 0;
+        int gatherButtonsSeen = 0;
         bool gatherRowsInside = gatherPanel.Visible
             && gatherRect.Size.Y > 0f
             && gatherRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
@@ -378,6 +380,7 @@ public partial class Main
                 }
 
                 rowButtons++;
+                gatherButtonsSeen++;
                 Rect2 buttonRect = gatherButton.GetGlobalRect();
                 gatherRowsInside &= buttonRect.Size.X > 0f
                     && buttonRect.Size.Y > 0f
@@ -387,10 +390,11 @@ public partial class Main
                     && buttonRect.End.Y <= gatherRect.End.Y + 0.5f;
             }
 
-            gatherRowsInside &= rowButtons == 1;
+            gatherRowsInside &= rowButtons == 2;
         }
 
         bool gatherPanelOk = gatherRowsInside
+            && gatherButtonsSeen == _hud.GatherRowCount * 2
             && gatherRowsSeen == _hud.GatherRowCount
             && _hud.GatherRowCount == sim.Content.GatheringNodes.Count;
         _hud.CloseGathering();

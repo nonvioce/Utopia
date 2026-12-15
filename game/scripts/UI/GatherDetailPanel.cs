@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using Funfun.Sim.Content;
+using Godot;
+
+namespace Funfun.Game.UI;
+
+/// <summary>
+/// 采集点详情浮层：只读 GatheringNodeDef / ValidateGather / Rules.Production，
+/// 文案全部来自 GatherDetailText；面板只负责节点重建与单行显示，不改模拟状态。
+/// </summary>
+public partial class GatherDetailPanel : PanelContainer
+{
+    /// <summary>浮层宽度（设计像素）；高度由场景固定 420，内容超出走滚动。</summary>
+    public const float PanelWidth = 760f;
+
+    private const float LabelColumnWidth = 150f;
+
+    [Signal]
+    public delegate void CloseRequestedEventHandler();
+
+    private readonly List<GatherDetailText.DetailRow> _rows = new();
+    private Label _title = null!;
+    private Label _kind = null!;
+    private Button _closeButton = null!;
+    private VBoxContainer _body = null!;
+
+    public bool IsOpen => Visible;
+
+    public string TitleText => _title.Text;
+
+    public string KindText => _kind.Text;
+
+    public int RowCount => _rows.Count;
+
+    public string RowTextAt(int index) =>
+        index >= 0 && index < _rows.Count
+            ? _rows[index].Label + " " + _rows[index].Value
+            : string.Empty;
+
+    public override void _Ready()
+    {
+        _title = GetNode<Label>("GatherDetailVBox/GatherDetailHeader/GatherDetailTitle");
+        _kind = GetNode<Label>("GatherDetailVBox/GatherDetailHeader/GatherDetailKind");
+        _closeButton = GetNode<Button>("GatherDetailVBox/GatherDetailHeader/GatherDetailCloseButton");
+        _body = GetNode<VBoxContainer>("GatherDetailVBox/GatherDetailScroll/GatherDetailBody");
+        Modulate = new Color(1f, 1f, 1f, 0f);
+        _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+    }
+
+    /// <summary>HUD 主题统一入口：只设字号/颜色与换行，不引入新字体。</summary>
+    public void ApplyStyles()
+    {
+        UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyLabel(_kind, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyCloseButton(_closeButton);
+    }
+
+    public void Show(
+        GatheringNodeDef definition,
+        IReadOnlyList<GatherDetailText.DetailRow> rows)
+    {
+        _title.Text = definition.Name ?? string.Empty;
+        _kind.Text = GatherDetailText.KindText;
+        RebuildBody(rows);
+        Reveal();
+    }
+
+    /// <summary>隐藏浮层；淡出与遮罩由 Hud 的浮层编排同步收口。</summary>
+    public new void Hide()
+    {
+        Modulate = Colors.White;
+        Visible = false;
+    }
+
+    /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
+    public void PressClose() => _closeButton.EmitSignal(BaseButton.SignalName.Pressed);
+
+    private void Reveal()
+    {
+        Visible = true;
+        Modulate = Colors.White;
+    }
+
+    private void RebuildBody(IReadOnlyList<GatherDetailText.DetailRow> rows)
+    {
+        foreach (Node child in _body.GetChildren())
+        {
+            _body.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _rows.Clear();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            _rows.Add(rows[i]);
+            AddRow(rows[i]);
+        }
+    }
+
+    private void AddRow(GatherDetailText.DetailRow row)
+    {
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 12);
+
+        var name = new Label
+        {
+            Text = row.Label,
+            CustomMinimumSize = new Vector2(LabelColumnWidth, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        UiStyles.ApplyLabel(name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyEllipsis(name);
+
+        var value = new Label
+        {
+            Text = row.Value,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        UiStyles.ApplyLabel(value, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(value);
+
+        line.AddChild(name);
+        line.AddChild(value);
+        _body.AddChild(line);
+    }
+}

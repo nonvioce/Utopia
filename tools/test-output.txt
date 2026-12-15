@@ -33,6 +33,40 @@ towndetail[smoke] places=3 investments=3 close=True back=True dim=True ok=True
 towndetailDetail: initial=True | placeOk=True title=农夫市集 kind=场所 rows=5 | placeRow0: 说明 把农产品摆到集市上卖，提升全局售价。 | placeRow1: 开放费 300 金 | placeRow2: 开放条件 建成任意 3 栋建筑（已满足） | placeRow3: 当前状态 未开放 | placeRow4: 效果 全局售价 +200（万分比） | investmentPanelOk=True title=面包坊债券 kind=投资 rows=7 | investmentRow0: 说明 面包坊的分红债券，可以追加份额。 | investmentRow1: 首次入股 260 金 | investmentRow2: 追加涨价 每次 +25% | investmentRow3: 月分红 40 金 | investmentRow4: 分红波动 ±1000（万分比） | investmentRow5: 售价加成 +50（万分比） | investmentRow6: 当前份额 0 | investmentBuyOk=True dividend=42 expected=42 cost=325 | investmentAfterRow0: 说明 面包坊的分红债券，可以追加份额。 | investmentAfterRow1: 首次入股 260 金 | investmentAfterRow2: 追加涨价 每次 +25% | investmentAfterRow3: 月分红 40 金 | investmentAfterRow4: 分红波动 ±1000（万分比） | investmentAfterRow5: 售价加成 +50（万分比） | investmentAfterRow6: 当前份额 1 | investmentAfterRow7: 当前追加价 325 金 | investmentAfterRow8: 本月分红 42 金 | close=True back=True dim=True closeTown=True | state=True mutexBible=True mutexGrowth=True | pure silo=True empty=True
 tourdetail[smoke] tours=3 close=True back=True dim=True ok=True
 tourdetailDetail: initial=True | starOk=True title=星光露营 kind=观光 rows=13 | starRow0: 当前评分 194 | starRow1: 主持角色 无 | starRow2: 到访人数 12 人 | starRow3: 评分基数 140 | starRow4: 吸引力 8 | starRow5: 人气 6 | starRow6: 执行费 45 金 | starRow7: 冷却月数 2 个月 | starRow8: 发现条件 发现：仓库有 草莓 | starRow9: 金币奖励 80–120 金 | starRow10: 研究点奖励 1–2 | starRow11: 道具掉落 堆肥（最多 60%）、增产喷剂（最多 100%） | starRow12: 当前状态 未发现 | barnOk=True title=谷仓品鉴 rows=13 | barnRow0: 当前评分 170 | barnRow1: 主持角色 无 | barnRow2: 到访人数 8 人 | barnRow3: 评分基数 120 | barnRow4: 吸引力 6 | barnRow5: 人气 4 | barnRow6: 执行费 30 金 | barnRow7: 冷却月数 1 个月 | barnRow8: 发现条件 发现：畜舍 | barnRow9: 金币奖励 60–90 金 | barnRow10: 研究点奖励 无 | barnRow11: 道具掉落 肥料（最多 100%） | barnRow12: 当前状态 未发现 | barnAfterOk=True execNum=1 best=170 rows=13 | barnAfterRow0: 当前评分 170 | barnAfterRow1: 主持角色 无 | barnAfterRow2: 到访人数 8 人 | barnAfterRow3: 评分基数 120 | barnAfterRow4: 吸引力 6 | barnAfterRow5: 人气 4 | barnAfterRow6: 执行费 30 金 | barnAfterRow7: 冷却月数 1 个月 | barnAfterRow8: 发现条件 发现：畜舍 | barnAfterRow9: 金币奖励 60–90 金 | barnAfterRow10: 研究点奖励 无 | barnAfterRow11: 道具掉落 肥料（最多 100%） | barnAfterRow12: 当前状态 冷却中 · 已执行 1 次 · 最佳 170 | close=True back=True dim=True closeTours=True | state=True mutexTown=True | pure probe=True drop=True
+gatherdetail[smoke] nodes=3 close=True back=True dim=True ok=True
+gatherdetailDetail: initial=True
+oakOk=True title=老橡树 rows=8
+oakRow0: 类型 树木
+oakRow1: 产出物品 苹果
+oakRow2: 每次金币 2 金
+oakRow3: 每轮次数 3 次
+oakRow4: 再生间隔 240 tick
+oakRow5: 开放季节 全季开放
+oakRow6: 位置 第 4 列 · 第 2 行
+oakRow7: 当前状态 可采 3/3
+stoneOk=True title=碎石坡 rows=8
+stoneRow0: 类型 山石
+stoneRow1: 产出物品 石料
+stoneRow2: 每次金币 0 金
+stoneRow3: 每轮次数 2 次
+stoneRow4: 再生间隔 360 tick
+stoneRow5: 开放季节 全季开放
+stoneRow6: 位置 第 8 列 · 第 4 行
+stoneRow7: 当前状态 可采 2/2
+mapleOk=True title=红叶林 rows=8
+mapleRow0: 类型 树木
+mapleRow1: 产出物品 苹果
+mapleRow2: 每次金币 4 金
+mapleRow3: 每轮次数 2 次
+mapleRow4: 再生间隔 480 tick
+mapleRow5: 开放季节 秋
+mapleRow6: 位置 第 1 列 · 第 20 行
+mapleRow7: 当前状态 季节关闭
+afterOneOk=True remaining=2
+cooldownOk=True ticks=240
+close=True back=True dim=True noopClose=True closeGathering=True
+closedPanel=True unknownId=True state=True mutexTown=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

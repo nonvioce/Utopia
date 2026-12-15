@@ -22,12 +22,16 @@ public partial class GatherPanel : PanelContainer
     public delegate void GatherRequestedEventHandler(string nodeId);
 
     [Signal]
+    public delegate void GatherDetailRequestedEventHandler(string nodeId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     private sealed class Row
     {
         public string NodeId = string.Empty;
         public Label Info = null!;
+        public Button Detail = null!;
         public Button Gather = null!;
     }
 
@@ -96,7 +100,7 @@ public partial class GatherPanel : PanelContainer
             }
 
             row.Info.Text = definition.Name
-                + " · " + KindText(definition.Kind)
+                + " · " + GatherDetailText.KindTextOf(definition.Kind)
                 + " · " + StateText(check, definition, handle);
             row.Gather.Disabled = !check.IsSuccess;
         }
@@ -106,7 +110,13 @@ public partial class GatherPanel : PanelContainer
 
     public bool GatherEnabled(string nodeId) => FindRow(nodeId)?.Gather.Disabled == false;
 
+    /// <summary>行内详情按钮永远可看，不随采集可用性禁用。</summary>
+    public bool GatherDetailEnabled(string nodeId) => true;
+
     public void PressGather(string nodeId) => EmitSignal(SignalName.GatherRequested, nodeId);
+
+    public void PressGatherDetail(string nodeId) =>
+        EmitSignal(SignalName.GatherDetailRequested, nodeId);
 
     public string RowText(string nodeId) => FindRow(nodeId)?.Info.Text ?? string.Empty;
 
@@ -155,9 +165,6 @@ public partial class GatherPanel : PanelContainer
         return CommandErrorText.Describe(check);
     }
 
-    private static string KindText(GatheringKind kind) =>
-        kind == GatheringKind.Mountain ? "山石" : "树木";
-
     private void BuildRows()
     {
         foreach (Node child in _rowBox.GetChildren())
@@ -192,13 +199,22 @@ public partial class GatherPanel : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         UiStyles.ApplyEllipsis(info);
-        var gather = new TouchTarget { Text = "采集", CustomMinimumSize = new Vector2(104, 48) };
         string nodeId = definition.Id;
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 48) };
+        detail.Pressed += () => EmitSignal(SignalName.GatherDetailRequested, nodeId);
+        var gather = new TouchTarget { Text = "采集", CustomMinimumSize = new Vector2(104, 48) };
         gather.Pressed += () => PressGather(nodeId);
 
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(gather);
-        _rows.Add(new Row { NodeId = nodeId, Info = info, Gather = gather });
+        _rows.Add(new Row
+        {
+            NodeId = nodeId,
+            Info = info,
+            Detail = detail,
+            Gather = gather,
+        });
         return parent;
     }
 
@@ -225,6 +241,7 @@ public partial class GatherPanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             UiStyles.ApplyLabel(_rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyCompactButtonStyle(_rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Gather);
         }
     }

@@ -272,6 +272,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 采集详情盖在采集面板之上：先关浮层，采集保持打开。
+        if (GatherDetailOpen)
+        {
+            CloseGatherDetail();
+            return true;
+        }
+
         if (_gatherPanel.Visible)
         {
             CloseGathering();
