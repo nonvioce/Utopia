@@ -27,6 +27,9 @@ public partial class RequestPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void RequestDetailRequestedEventHandler(string requestId);
+
     private sealed class CropRow
     {
         public string CropId = string.Empty;
@@ -42,6 +45,7 @@ public partial class RequestPanel : PanelContainer
         public Label Info = null!;
         public Label Status = null!;
         public Button Action = null!;
+        public Button Detail = null!;
         public readonly List<CropRow> Crops = new();
     }
 
@@ -84,6 +88,32 @@ public partial class RequestPanel : PanelContainer
     public string HandInText(string requestId, string cropId)
     {
         return TryFindCropRow(requestId, cropId, out CropRow? crop) ? crop!.Progress.Text : string.Empty;
+    }
+
+    private Row? FindRow(string requestId)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            Row row = _rows[i];
+            if (string.Equals(row.RequestId, requestId, System.StringComparison.Ordinal))
+            {
+                return row;
+            }
+        }
+
+        return null;
+    }
+
+    public bool RequestDetailEnabled(string requestId) => FindRow(requestId) is not null;
+
+    public void PressRequestDetail(string requestId)
+    {
+        if (FindRow(requestId) is null)
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.RequestDetailRequested, requestId);
     }
 
     private bool TryFindCropRow(string requestId, string cropId, out CropRow? crop)
@@ -345,6 +375,15 @@ public partial class RequestPanel : PanelContainer
         action.Pressed += () => OnActionPressed(requestId);
         row.AddChild(action);
 
+        var detail = new TouchTarget
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(96, 48),
+        };
+        UiStyles.ApplyCompactButtonStyle(detail);
+        detail.Pressed += () => EmitSignal(SignalName.RequestDetailRequested, requestId);
+        row.AddChild(detail);
+
         var entry = new Row
         {
             RequestId = definition.Id,
@@ -352,6 +391,7 @@ public partial class RequestPanel : PanelContainer
             Info = info,
             Status = status,
             Action = action,
+            Detail = detail,
         };
 
         for (int i = 0; i < definition.Requirements.Count; i++)

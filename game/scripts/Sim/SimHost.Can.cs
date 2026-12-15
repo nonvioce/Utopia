@@ -83,6 +83,18 @@ public partial class SimHost
     public bool CanDeliverRequest(string requestId, string cropId, int units) =>
         Can(new DeliverRequest(requestId, cropId, units));
 
+    /// <summary>只校验不执行：委托详情据此展示接单状态与失败原因。</summary>
+    public CommandResult ValidateAcceptRequest(string requestId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new AcceptRequest(requestId));
+
+    /// <summary>只校验不执行：委托详情据此展示交付状态与失败原因。</summary>
+    public CommandResult ValidateDeliverRequestAll(string requestId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new DeliverRequestAll(requestId));
+
     public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
 
     /// <summary>只校验不执行：配方详情据此展示当前状态与失败原因。</summary>

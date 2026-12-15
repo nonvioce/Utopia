@@ -39,7 +39,11 @@ public partial class Hud
         _requestPanel.OpenPanel();
     }
 
-    public void CloseRequests() => _requestPanel.ClosePanel();
+    public void CloseRequests()
+    {
+        CloseRequestDetail();
+        _requestPanel.ClosePanel();
+    }
 
     public void RefreshRequests() => _requestPanel.Refresh();
 

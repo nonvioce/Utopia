@@ -264,6 +264,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 委托详情盖在委托面板之上：先关浮层，委托面板保持打开。
+        if (RequestDetailOpen)
+        {
+            CloseRequestDetail();
+            return true;
+        }
+
         if (_requestPanel.Visible)
         {
             CloseRequests();
@@ -439,6 +446,7 @@ public partial class Hud : Control
         CloseRecipeDetail();
         CloseAnimalDetail();
         CloseContestDetail();
+        CloseRequestDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。

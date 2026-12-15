@@ -272,6 +272,60 @@ repeatOk=True
 close=True back=True dim=True mode=True contests=True
 closedPanel=True unknownId=True state=True mutexGathering=True
 pure probe=True
+requestdetail[smoke] requests=2 close=True back=True dim=True ok=True
+requestdetailDetail: initial=True
+carrotOk=True title=农场早餐 kind=委托 rows=11
+carrotRow0: 状态 待接单
+carrotRow1: 需求 胡萝卜 × 6 · 玉米 × 4
+carrotRow2: 进度 0%
+carrotRow3: 剩余期限 未接单
+carrotRow4: 期限 1 月
+carrotRow5: 奖励 150 金
+carrotRow6: 复接间隔 不复接
+carrotRow7: 上架 开局可接
+carrotRow8: 说明 早餐店要一批胡萝卜和玉米，接单后一个月内交齐。
+carrotRow9: 接单状态 可接单
+carrotRow10: 交付状态 不可交付 · 先接这条委托
+harvestOk=True title=丰收集市 rows=11
+harvestRow0: 状态 待接单
+harvestRow1: 需求 南瓜 × 3 · 番茄 × 6
+harvestRow2: 进度 0%
+harvestRow3: 剩余期限 未接单
+harvestRow4: 期限 2 月
+harvestRow5: 奖励 220 金
+harvestRow6: 复接间隔 不复接
+harvestRow7: 上架 开局可接
+harvestRow8: 说明 丰收集市需要南瓜和番茄装点摊位，期限两个月。
+harvestRow9: 接单状态 可接单
+harvestRow10: 交付状态 不可交付 · 先接这条委托
+acceptedOk=True accept=接单状态 不可接单 · 这条委托现在不能接 deliver=交付状态 可交付
+acceptedRow0: 状态 进行中
+acceptedRow1: 需求 胡萝卜 × 6 · 玉米 × 4
+acceptedRow2: 进度 0%
+acceptedRow3: 剩余期限 1 月
+acceptedRow4: 期限 1 月
+acceptedRow5: 奖励 150 金
+acceptedRow6: 复接间隔 不复接
+acceptedRow7: 上架 开局可接
+acceptedRow8: 说明 早餐店要一批胡萝卜和玉米，接单后一个月内交齐。
+acceptedRow9: 接单状态 不可接单 · 这条委托现在不能接
+acceptedRow10: 交付状态 可交付
+deliveredOk=True accept=接单状态 不可接单 · 这条委托现在不能接 deliver=交付状态 不可交付 · 这项已经交齐
+deliveredRow0: 状态 已完成
+deliveredRow1: 需求 胡萝卜 × 6 · 玉米 × 4
+deliveredRow2: 进度 100%
+deliveredRow3: 剩余期限 已交齐
+deliveredRow4: 期限 1 月
+deliveredRow5: 奖励 150 金
+deliveredRow6: 复接间隔 不复接
+deliveredRow7: 上架 开局可接
+deliveredRow8: 说明 早餐店要一批胡萝卜和玉米，接单后一个月内交齐。
+deliveredRow9: 接单状态 不可接单 · 这条委托现在不能接
+deliveredRow10: 交付状态 不可交付 · 这项已经交齐
+repeatOk=True
+close=True back=True dim=True mode=True requests=True
+closedPanel=True unknownId=True state=True mutexGathering=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30
