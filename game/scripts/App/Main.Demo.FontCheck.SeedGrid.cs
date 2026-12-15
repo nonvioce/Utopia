@@ -26,10 +26,16 @@ public partial class Main
         Control grid = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedGrid");
         Label title = _hud.GetNode<Label>(
-            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedTitle");
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedHeader/SeedTitle");
+        Control header = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedHeader");
+        Control detailButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedHeader/SeedDetailButton");
         Rect2 actionRect = actionBar.GetGlobalRect();
         Rect2 panelRect = panel.GetGlobalRect();
         Rect2 gridRect = grid.GetGlobalRect();
+        Rect2 headerRect = header.GetGlobalRect();
+        Rect2 detailRect = detailButton.GetGlobalRect();
 
         int expectedCells = 0;
         IContentTable<CropDef> crops = _simHost.Simulation.Content.Crops;
@@ -147,7 +153,23 @@ public partial class Main
             }
         }
 
-        bool ok = inside && titleOk && gridOk && subOk && cellOk && cells == expectedCells;
+        bool seedHeaderInside = RectInside(headerRect, panelRect, 0.5f)
+            && RectInside(detailRect, panelRect, 0.5f)
+            && RectInside(detailRect, headerRect, 0.5f)
+            && gridRect.Position.Y >= headerRect.End.Y - 0.5f;
+        bool detailBtnOk = detailButton.Visible
+            && detailButton is TouchTarget detailTouch
+            && detailRect.Size.X >= 110f - 0.5f
+            && detailTouch._HasPoint(new Vector2(
+                detailRect.Size.X * 0.5f,
+                detailRect.Size.Y * 0.5f - 43f))
+            && detailTouch._HasPoint(new Vector2(
+                detailRect.Size.X * 0.5f,
+                detailRect.Size.Y * 0.5f + 43f));
+        bool seedHeaderOk = seedHeaderInside && detailBtnOk;
+
+        bool ok = inside && titleOk && gridOk && subOk && cellOk && cells == expectedCells
+            && seedHeaderOk;
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
         report.AppendLine(
@@ -155,6 +177,10 @@ public partial class Main
             + " sub_ok=" + subOk
             + " inside=" + inside
             + " ok=" + ok);
+        report.AppendLine(
+            "seedheader[" + tierName + "] detail_btn=" + detailBtnOk
+            + " inside=" + seedHeaderInside
+            + " ok=" + seedHeaderOk);
         if (!ok)
         {
             report.AppendLine(
@@ -162,9 +188,12 @@ public partial class Main
                 + " title_ok=" + titleOk
                 + " grid_ok=" + gridOk
                 + " cell_ok=" + cellOk
+                + " header_ok=" + seedHeaderOk
                 + " min_touch=" + minTouchHeight.ToString("0.0")
                 + " panel=" + panelRect
                 + " grid=" + gridRect
+                + " header=" + headerRect
+                + " detail_btn=" + detailRect
                 + " detail=" + detail);
         }
 

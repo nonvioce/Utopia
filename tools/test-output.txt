@@ -364,6 +364,52 @@ repeatOk=True
 close=True back=True dim=True mode=True actions=True
 closedPanel=True unknownId=True roadCategory=True allCategory=True state=True mutexGathering=True placement=True afterCancel=True
 pure probe=True value=True helper=True
+cropdetail[smoke] crops=5 close=True back=True dim=True ok=True
+cropdetailDetail: initial=True
+carrotOk=True title=胡萝卜 kind=作物 rows=12
+carrotRow0: 可播种 是
+carrotRow1: 种子价 8 金
+carrotRow2: 基础售价 30 金
+carrotRow3: 生长时长 40 小时
+carrotRow4: 生长阶段 4
+carrotRow5: 单次产量 5
+carrotRow6: 最多收获 1
+carrotRow7: 可种季节 全季
+carrotRow8: 需水区间 10 ~ 90
+carrotRow9: 丰收概率 无
+carrotRow10: 解锁 已解锁
+carrotRow11: 四维口味 12 · 8 · 6 · 10
+cornOk=True title=玉米 rows=12
+cornRow0: 可播种 是
+cornRow1: 种子价 14 金
+cornRow2: 基础售价 55 金
+cornRow3: 生长时长 40 小时
+cornRow4: 生长阶段 4
+cornRow5: 单次产量 7
+cornRow6: 最多收获 1
+cornRow7: 可种季节 全季
+cornRow8: 需水区间 10 ~ 90
+cornRow9: 丰收概率 无
+cornRow10: 解锁 已解锁
+cornRow11: 四维口味 9 · 11 · 7 · 6
+strawberryOk=True title=草莓 rows=12
+strawberryRow0: 可播种 是
+strawberryRow1: 种子价 22 金
+strawberryRow2: 基础售价 95 金
+strawberryRow3: 生长时长 40 小时
+strawberryRow4: 生长阶段 4
+strawberryRow5: 单次产量 9
+strawberryRow6: 最多收获 1
+strawberryRow7: 可种季节 全季
+strawberryRow8: 需水区间 10 ~ 90
+strawberryRow9: 丰收概率 无
+strawberryRow10: 解锁 草莓执照（160 金）
+strawberryRow11: 四维口味 20 · 15 · 13 · 22
+switchBack=True title=玉米 rows=12
+repeatOk=True
+close=True back=True dim=True mode=True actions=True
+closedPanel=True unknownId=True state=True mutexGathering=True mutexBuilds=True
+pure probe=True product=True value=True helper=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30
@@ -470,6 +516,3 @@ modFeatures: mods=2 features=3 loaded=1 skipped=1 failed=1 scripts=1 countersOk=
 modScript: ready=True configOk=True statusesOk=True
 modPanel: open=True rows=6 summaryOk=True closed=True panelOk=True allOk=True
 result=PASS
-
-
-[exited with code 0]

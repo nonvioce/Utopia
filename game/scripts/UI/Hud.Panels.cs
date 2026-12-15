@@ -374,6 +374,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 作物详情盖在种子面板之上：先关浮层，种子面板保持打开。
+        if (CropDetailOpen)
+        {
+            CloseCropDetail();
+            return true;
+        }
+
         // 建造放置模式：只退出放置，不穿透去取消世界选中。
         if (BuildModeActive)
         {
@@ -455,6 +462,7 @@ public partial class Hud : Control
         CloseContestDetail();
         CloseRequestDetail();
         CloseBuildDetail();
+        CloseCropDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。

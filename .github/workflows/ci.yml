@@ -228,6 +228,8 @@ jobs:
           # 仓库卖光番茄：验证卖货提示、库存归零与金币变化能同时出现在画面里。
           capture sold --demo=sold
           capture seeds --demo=seeds
+          # 作物详情浮层：种子面板上方居中 760×420 浮层，胡萝卜 12 行只读字段同帧可见。
+          capture crop-detail --demo=crop-detail
           # 道具商店：6 行内容与持有数；item-used 图验证买/用后的金币、持有数与飘字。
           capture items --demo=items
           capture item-used --demo=item-used
@@ -337,7 +339,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity weather sold seeds crop-detail items item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
