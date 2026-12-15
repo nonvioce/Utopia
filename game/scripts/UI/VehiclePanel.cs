@@ -26,6 +26,9 @@ public partial class VehiclePanel : PanelContainer
     public delegate void UpgradeRequestedEventHandler(int vehicleValue);
 
     [Signal]
+    public delegate void VehicleDetailRequestedEventHandler(string vehicleId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     private sealed class Row
@@ -33,6 +36,7 @@ public partial class VehiclePanel : PanelContainer
         public string VehicleId = string.Empty;
         public int OwnedValue;
         public Label Info = null!;
+        public Button Detail = null!;
         public Button Action = null!;
     }
 
@@ -144,7 +148,13 @@ public partial class VehiclePanel : PanelContainer
 
     public int OwnedValue(string vehicleId) => FindRow(vehicleId)?.OwnedValue ?? 0;
 
+    /// <summary>行内详情按钮永远可看，不随未拥有/满级禁用。</summary>
+    public bool VehicleDetailEnabled(string vehicleId) => true;
+
     public void PressBuy(string vehicleId) => EmitSignal(SignalName.BuyRequested, vehicleId);
+
+    public void PressVehicleDetail(string vehicleId) =>
+        EmitSignal(SignalName.VehicleDetailRequested, vehicleId);
 
     public void PressUpgrade(string vehicleId)
     {
@@ -214,11 +224,15 @@ public partial class VehiclePanel : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         UiStyles.ApplyEllipsis(info);
+        string vehicleId = definition.Id;
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 52) };
+        detail.Pressed += () => EmitSignal(SignalName.VehicleDetailRequested, vehicleId);
         var action = new TouchTarget { Text = "购买", CustomMinimumSize = new Vector2(104, 52) };
         var row = new Row
         {
             VehicleId = definition.Id,
             Info = info,
+            Detail = detail,
             Action = action,
         };
         action.Pressed += () =>
@@ -234,6 +248,7 @@ public partial class VehiclePanel : PanelContainer
         };
 
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(action);
         _rows.Add(row);
         return parent;
@@ -261,6 +276,7 @@ public partial class VehiclePanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             UiStyles.ApplyLabel(_rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyCompactButtonStyle(_rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Action);
         }
     }

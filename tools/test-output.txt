@@ -67,6 +67,64 @@ cooldownOk=True ticks=240
 close=True back=True dim=True noopClose=True closeGathering=True
 closedPanel=True unknownId=True state=True mutexTown=True
 pure probe=True
+vehicledetail[smoke] vehicles=2 close=True back=True dim=True ok=True
+vehicledetailDetail: initial=True
+handcartOk=True title=手推车 kind=车辆 rows=12
+handcartRow0: 购车费 160 金
+handcartRow1: 基础载重 4 单位
+handcartRow2: 速度 9000（万分比）
+handcartRow3: 装运加成 无
+handcartRow4: 升级费 120 金
+handcartRow5: 每级载重 +3 单位
+handcartRow6: 最高等级 3 级
+handcartRow7: 当前等级 无
+handcartRow8: 当前载重 无
+handcartRow9: 下一级费用 无
+handcartRow10: 所在位置 无
+handcartRow11: 当前状态 未拥有
+wagonOk=True title=货运马车 rows=12
+wagonRow0: 购车费 320 金
+wagonRow1: 基础载重 8 单位
+wagonRow2: 速度 8000（万分比）
+wagonRow3: 装运加成 +1000（万分比）
+wagonRow4: 升级费 200 金
+wagonRow5: 每级载重 +4 单位
+wagonRow6: 最高等级 2 级
+wagonRow7: 当前等级 无
+wagonRow8: 当前载重 无
+wagonRow9: 下一级费用 无
+wagonRow10: 所在位置 无
+wagonRow11: 当前状态 未拥有
+ownedOk=True title=手推车 rows=12
+handcartOwnedRow0: 购车费 160 金
+handcartOwnedRow1: 基础载重 4 单位
+handcartOwnedRow2: 速度 9000（万分比）
+handcartOwnedRow3: 装运加成 无
+handcartOwnedRow4: 升级费 120 金
+handcartOwnedRow5: 每级载重 +3 单位
+handcartOwnedRow6: 最高等级 3 级
+handcartOwnedRow7: 当前等级 1 级
+handcartOwnedRow8: 当前载重 4 单位
+handcartOwnedRow9: 下一级费用 120 金
+handcartOwnedRow10: 所在位置 第 14 列 · 第 28 行
+handcartOwnedRow11: 当前状态 空闲
+level2Ok=True level=2 capacity=7 cost=240
+maxOk=True level=3 capacity=10
+handcartMaxRow0: 购车费 160 金
+handcartMaxRow1: 基础载重 4 单位
+handcartMaxRow2: 速度 9000（万分比）
+handcartMaxRow3: 装运加成 无
+handcartMaxRow4: 升级费 120 金
+handcartMaxRow5: 每级载重 +3 单位
+handcartMaxRow6: 最高等级 3 级
+handcartMaxRow7: 当前等级 3 级
+handcartMaxRow8: 当前载重 10 单位
+handcartMaxRow9: 下一级费用 已满级
+handcartMaxRow10: 所在位置 第 14 列 · 第 28 行
+handcartMaxRow11: 当前状态 空闲
+close=True back=True dim=True closeVehicles=True
+closedPanel=True unknownId=True state=True mutexGathering=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

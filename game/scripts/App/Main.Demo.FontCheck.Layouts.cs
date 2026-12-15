@@ -153,13 +153,14 @@ public partial class Main
         bool townDetailOk = await CheckTierTownDetailAsync(tier, safeRect, report);
         bool tourDetailOk = await CheckTierTourDetailAsync(tier, safeRect, report);
         bool gatherDetailOk = await CheckTierGatherDetailAsync(tier, safeRect, report);
+        bool vehicleDetailOk = await CheckTierVehicleDetailAsync(tier, safeRect, report);
 
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
 
         bool tierOk = viewportOk && defaultSafeOk && mainOk && statsRowOk
             && notchOk && warehouseOk && requestsOk && seedGridOk && helpOk
-            && townDetailOk && tourDetailOk && gatherDetailOk;
+            && townDetailOk && tourDetailOk && gatherDetailOk && vehicleDetailOk;
         report.AppendLine(
             "layout[" + tier.Name + "]"
             + " viewport=" + viewport.X.ToString("0.##") + "x" + viewport.Y.ToString("0.##")

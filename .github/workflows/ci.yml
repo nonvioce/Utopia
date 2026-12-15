@@ -246,6 +246,8 @@ jobs:
           capture gather-detail --demo=gather-detail
           # 车库：买手推车并升到 2 级，载重与升级按钮同帧可见。
           capture vehicle --demo=vehicle
+          # 车辆详情浮层：买下手推车后打开详情，标题/类型与 12 行只读字段同帧可见。
+          capture vehicle-detail --demo=vehicle-detail
           # 工人：面板雇佣列表/在岗工人/装备下拉同帧可见；demo 会雇 1 人、
           # 买 1 件装备并把相机定位到新工人头像对应的位置。
           capture workers --demo=workers
@@ -323,7 +325,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather gather-detail vehicle workers plot-plan license research place invest town-detail tours tour-detail contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather gather-detail vehicle vehicle-detail workers plot-plan license research place invest town-detail tours tour-detail contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"

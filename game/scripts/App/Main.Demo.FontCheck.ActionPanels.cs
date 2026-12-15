@@ -406,6 +406,7 @@ public partial class Main
             "SafeMargin/VBox/InfoSlot/VehiclePanel/VehicleVBox/VehicleScroll/VehicleRows");
         Rect2 vehicleRect = vehiclePanel.GetGlobalRect();
         int vehicleRowsSeen = 0;
+        int vehicleButtonsSeen = 0;
         bool vehicleRowsInside = vehiclePanel.Visible
             && vehicleRect.Size.Y > 0f
             && vehicleRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
@@ -423,6 +424,7 @@ public partial class Main
                 }
 
                 rowButtons++;
+                vehicleButtonsSeen++;
                 Rect2 buttonRect = vehicleButton.GetGlobalRect();
                 vehicleRowsInside &= buttonRect.Size.X > 0f
                     && buttonRect.Size.Y > 0f
@@ -432,10 +434,11 @@ public partial class Main
                     && buttonRect.End.Y <= vehicleRect.End.Y + 0.5f;
             }
 
-            vehicleRowsInside &= rowButtons == 1;
+            vehicleRowsInside &= rowButtons == 2;
         }
 
         bool vehiclePanelOk = vehicleRowsInside
+            && vehicleButtonsSeen == _hud.VehicleRowCount * 2
             && vehicleRowsSeen == _hud.VehicleRowCount
             && _hud.VehicleRowCount == sim.Content.Vehicles.Count;
         _hud.CloseVehicles();

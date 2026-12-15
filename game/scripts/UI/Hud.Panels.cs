@@ -285,6 +285,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 车辆详情盖在车库面板之上：先关浮层，车库保持打开。
+        if (VehicleDetailOpen)
+        {
+            CloseVehicleDetail();
+            return true;
+        }
+
         if (_vehiclePanel.Visible)
         {
             CloseVehicles();
