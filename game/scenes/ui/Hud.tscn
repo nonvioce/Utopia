@@ -1,4 +1,4 @@
-[gd_scene load_steps=48 format=3]
+[gd_scene load_steps=49 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -29,6 +29,7 @@
 [ext_resource type="Script" path="res://scripts/UI/VehicleDetailPanel.cs" id="27_vehicle_detail"]
 [ext_resource type="Script" path="res://scripts/UI/WorkerDetailPanel.cs" id="28_worker_detail"]
 [ext_resource type="Script" path="res://scripts/UI/RecipeDetailPanel.cs" id="29_recipe_detail"]
+[ext_resource type="Script" path="res://scripts/UI/AnimalDetailPanel.cs" id="30_animal_detail"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/PanelCard.cs" id="k_card"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/StatChip.cs" id="k_chip"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/IconButton.cs" id="k_iconbtn"]
@@ -2153,6 +2154,82 @@ size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
 [node name="RecipeDetailBody" type="VBoxContainer" parent="RecipeDetailOverlay/RecipeDetailPanel/RecipeDetailVBox/RecipeDetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="AnimalDetailOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 21
+
+[node name="AnimalDetailBackdrop" type="ColorRect" parent="AnimalDetailOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="AnimalDetailPanel" type="PanelContainer" parent="AnimalDetailOverlay"]
+visible = false
+custom_minimum_size = Vector2(760, 420)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -210.0
+offset_right = 380.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("30_animal_detail")
+
+[node name="AnimalDetailVBox" type="VBoxContainer" parent="AnimalDetailOverlay/AnimalDetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AnimalDetailHeader" type="HBoxContainer" parent="AnimalDetailOverlay/AnimalDetailPanel/AnimalDetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AnimalDetailTitle" type="Label" parent="AnimalDetailOverlay/AnimalDetailPanel/AnimalDetailVBox/AnimalDetailHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "动物详情"
+vertical_alignment = 1
+clip_text = true
+
+[node name="AnimalDetailKind" type="Label" parent="AnimalDetailOverlay/AnimalDetailPanel/AnimalDetailVBox/AnimalDetailHeader"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "动物"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="AnimalDetailCloseButton" type="Button" parent="AnimalDetailOverlay/AnimalDetailPanel/AnimalDetailVBox/AnimalDetailHeader"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+script = ExtResource("k_touch")
+
+[node name="AnimalDetailScroll" type="ScrollContainer" parent="AnimalDetailOverlay/AnimalDetailPanel/AnimalDetailVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="AnimalDetailBody" type="VBoxContainer" parent="AnimalDetailOverlay/AnimalDetailPanel/AnimalDetailVBox/AnimalDetailScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8

@@ -122,6 +122,12 @@ public partial class SimHost
 
     public bool CanBuyAnimal(string animalId) => Can(new BuyAnimal(animalId));
 
+    /// <summary>只校验不执行：动物详情据此展示当前状态与失败原因。</summary>
+    public CommandResult ValidateBuyAnimal(string animalId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new BuyAnimal(animalId));
+
     public bool CanBuyItem(string itemId) => Can(new BuyItem(itemId));
 
     public bool CanUseItem(string itemId) => Can(new UseItem(itemId));

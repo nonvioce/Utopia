@@ -200,6 +200,44 @@ combineDoneOk=True status=当前状态 不可开工 · 原料不够，还差 3
 close=True back=True dim=True mode=True
 closedPanel=True unknownId=True state=True mutexGathering=True
 pure probe=True
+animaldetail[smoke] animals=2 close=True back=True dim=True ok=True
+animaldetailDetail: initial=True
+cowOk=True title=奶牛 kind=动物 rows=7
+cowRow0: 产物 牛奶 × 5
+cowRow1: 买价 320 金
+cowRow2: 饲料 玉米 × 2
+cowRow3: 成长时长 立即
+cowRow4: 产出间隔 40 小时
+cowRow5: 已养 2
+cowRow6: 当前状态 可购买
+chickenOk=True title=鸡 kind=动物 rows=7
+chickenRow0: 产物 鸡蛋 × 3
+chickenRow1: 买价 120 金
+chickenRow2: 饲料 玉米 × 1
+chickenRow3: 成长时长 立即
+chickenRow4: 产出间隔 28 小时
+chickenRow5: 已养 3
+chickenRow6: 当前状态 可购买
+poorChickenOk=True status=当前状态 不可购买 · 金币不够，还差 60
+poorChickenRow0: 产物 鸡蛋 × 3
+poorChickenRow1: 买价 120 金
+poorChickenRow2: 饲料 玉米 × 1
+poorChickenRow3: 成长时长 立即
+poorChickenRow4: 产出间隔 28 小时
+poorChickenRow5: 已养 4
+poorChickenRow6: 当前状态 不可购买 · 金币不够，还差 60
+poorCowOk=True status=当前状态 不可购买 · 金币不够，还差 260
+poorCowRow0: 产物 牛奶 × 5
+poorCowRow1: 买价 320 金
+poorCowRow2: 饲料 玉米 × 2
+poorCowRow3: 成长时长 立即
+poorCowRow4: 产出间隔 40 小时
+poorCowRow5: 已养 3
+poorCowRow6: 当前状态 不可购买 · 金币不够，还差 260
+repeatOk=True
+close=True back=True dim=True mode=True shop=True
+closedPanel=True unknownId=True state=True mutexGathering=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

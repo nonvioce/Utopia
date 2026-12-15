@@ -40,7 +40,11 @@ public partial class Hud : Control
         _shopPanel.OpenPanel();
     }
 
-    public void CloseShop() => _shopPanel.ClosePanel();
+    public void CloseShop()
+    {
+        CloseAnimalDetail();
+        _shopPanel.ClosePanel();
+    }
 
     public void RefreshShop() => _shopPanel.Refresh();
 
@@ -329,6 +333,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 动物详情盖在动物商店之上：先关浮层，商店保持打开。
+        if (AnimalDetailOpen)
+        {
+            CloseAnimalDetail();
+            return true;
+        }
+
         if (_shopPanel.Visible)
         {
             CloseShop();
@@ -419,6 +430,7 @@ public partial class Hud : Control
         }
 
         CloseRecipeDetail();
+        CloseAnimalDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。

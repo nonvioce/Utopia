@@ -19,6 +19,9 @@ public partial class ShopPanel : PanelContainer
     public delegate void BuyRequestedEventHandler(string animalId);
 
     [Signal]
+    public delegate void AnimalDetailRequestedEventHandler(string animalId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     private sealed class Row
@@ -26,6 +29,7 @@ public partial class ShopPanel : PanelContainer
         public string AnimalId = string.Empty;
         public int AnimalHandle;
         public Button Buy = null!;
+        public Button Detail = null!;
         public Label Count = null!;
     }
 
@@ -168,6 +172,15 @@ public partial class ShopPanel : PanelContainer
         UiStyles.ApplyCaptionLabel(count);
         row.AddChild(count);
 
+        var detail = new TouchTarget
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(96, 48),
+        };
+        UiStyles.ApplyCompactButtonStyle(detail);
+        detail.Pressed += () => EmitSignal(SignalName.AnimalDetailRequested, definition.Id);
+        row.AddChild(detail);
+
         var buy = new TouchTarget
         {
             Text = "购买",
@@ -182,9 +195,37 @@ public partial class ShopPanel : PanelContainer
             AnimalId = definition.Id,
             AnimalHandle = handle,
             Buy = buy,
+            Detail = detail,
             Count = count,
         });
         return row;
+    }
+
+    private Row? FindAnimalRow(string animalId)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].AnimalId == animalId)
+            {
+                return _rows[i];
+            }
+        }
+
+        return null;
+    }
+
+    public bool AnimalDetailEnabled(string animalId) =>
+        FindAnimalRow(animalId) is not null;
+
+    /// <summary>smoke/演示用：走与点击「详情」按钮相同的信号链路，不受购买按钮禁用影响。</summary>
+    public void PressAnimalDetail(string animalId)
+    {
+        if (FindAnimalRow(animalId) is null)
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.AnimalDetailRequested, animalId);
     }
 
     private string ProductName(string productId)
