@@ -234,6 +234,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 观光详情盖在观光面板之上：先关浮层，观光保持打开。
+        if (TourDetailOpen)
+        {
+            CloseTourDetail();
+            return true;
+        }
+
         // 条目详情盖在图鉴面板之上：先关浮层，图鉴保持打开。
         if (BibleDetailOpen)
         {

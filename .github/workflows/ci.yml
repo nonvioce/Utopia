@@ -259,6 +259,8 @@ jobs:
           capture town-detail --demo=town-detail
           # 观光：发现两处观光点并执行农场巡游；已发现/冷却中/未发现行与奖励飘字同帧可见。
           capture tours --demo=tours
+          # 观光详情浮层：打开星光露营详情，标题/各字段行与滚动区同帧可见。
+          capture tour-detail --demo=tour-detail
           # 评鉴：提交鲜蛋品鉴后夺冠，再报名草莓品鉴；已评/开放/已报名三行与奖金飘字同帧可见。
           capture contest --demo=contest
           # 剧情：打开事件弹窗；标题、正文与选项按钮同帧可见。
@@ -319,7 +321,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest town-detail tours contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft gather vehicle workers plot-plan license research place invest town-detail tours tour-detail contest story order building animal shop bought requests request-delivered request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"

@@ -160,7 +160,7 @@ public partial class Main
 
         bool tourPanelOk = tourRowsInside
             && _hud.TourRowCount == sim.Content.Tours.Count
-            && tourButtonsSeen == _hud.TourRowCount
+            && tourButtonsSeen == _hud.TourRowCount * 2
             && _hud.TourRowText("farm_walk").Contains("建筑 3 栋", StringComparison.Ordinal)
             && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
         _hud.CloseTours();

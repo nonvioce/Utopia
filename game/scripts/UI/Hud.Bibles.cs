@@ -58,6 +58,7 @@ public partial class Hud
     {
         CloseBibleDetail();
         CloseTownDetail();
+        CloseTourDetail();
         _infoPanel.Clear();
         _shopPanel.ClosePanel();
         _requestPanel.ClosePanel();

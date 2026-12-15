@@ -4954,6 +4954,21 @@ public partial class Main
                 + "towndetailDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 观光点详情浮层（本批）——
+        bool tourDetailAllOk;
+        string tourDetailDetail;
+        try
+        {
+            tourDetailAllOk = RunTourDetailSmoke(out tourDetailDetail);
+        }
+        catch (Exception exception)
+        {
+            tourDetailAllOk = false;
+            tourDetailDetail = "tourdetail[smoke] tours=0"
+                + " close=False back=False dim=True ok=False\n"
+                + "tourdetailDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5071,7 +5086,8 @@ public partial class Main
             && plotPlanMarkAllOk
             && motionAllOk
             && helpAllOk
-            && townDetailAllOk;
+            && townDetailAllOk
+            && tourDetailAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5110,6 +5126,7 @@ public partial class Main
             + motionDetail
             + helpDetail
             + townDetailDetail
+            + tourDetailDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

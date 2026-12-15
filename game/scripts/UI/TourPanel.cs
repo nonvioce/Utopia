@@ -27,12 +27,16 @@ public partial class TourPanel : PanelContainer
     public delegate void TourRequestedEventHandler(string tourId);
 
     [Signal]
+    public delegate void TourDetailRequestedEventHandler(string tourId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     private sealed class Row
     {
         public string Id = string.Empty;
         public Label Info = null!;
+        public Button Detail = null!;
         public Button Action = null!;
     }
 
@@ -136,11 +140,22 @@ public partial class TourPanel : PanelContainer
     public bool TourActionEnabled(string tourId) =>
         FindRow(tourId)?.Action.Disabled == false;
 
+    /// <summary>行内详情按钮永远可看，只要该行存在就不禁用。</summary>
+    public bool TourDetailEnabled(string tourId) => FindRow(tourId) is not null;
+
     public void PressTour(string tourId)
     {
         if (FindRow(tourId) is not null)
         {
             EmitSignal(SignalName.TourRequested, tourId);
+        }
+    }
+
+    public void PressTourDetail(string tourId)
+    {
+        if (FindRow(tourId) is not null)
+        {
+            EmitSignal(SignalName.TourDetailRequested, tourId);
         }
     }
 
@@ -204,22 +219,26 @@ public partial class TourPanel : PanelContainer
 
         var info = new Label
         {
+            CustomMinimumSize = new Vector2(0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             ClipText = true,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         UiStyles.ApplyEllipsis(info);
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 48) };
+        detail.Pressed += () => EmitSignal(SignalName.TourDetailRequested, id);
         var action = new TouchTarget { Text = "观光", CustomMinimumSize = new Vector2(112, 48) };
         action.Pressed += () => EmitSignal(SignalName.TourRequested, id);
 
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(action);
-        _rows.Add(new Row { Id = id, Info = info, Action = action });
+        _rows.Add(new Row { Id = id, Info = info, Detail = detail, Action = action });
         return parent;
     }
 
     /// <summary>显示用的执行次数与最佳评分；从不参与可用性判定。</summary>
-    private static TourState StateOf(ISimulation simulation, int tourHandle)
+    internal static TourState StateOf(ISimulation simulation, int tourHandle)
     {
         IReadOnlyList<EntityId> entities = simulation.World.EntitiesWith<TourState>();
         for (int i = 0; i < entities.Count; i++)
@@ -234,7 +253,7 @@ public partial class TourPanel : PanelContainer
         return default;
     }
 
-    private static string ConditionText(IContent content, TourDef definition)
+    public static string ConditionText(IContent content, TourDef definition)
     {
         var parts = new List<string>();
         if (definition.MinBuildings > 0)
@@ -290,6 +309,7 @@ public partial class TourPanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             UiStyles.ApplyLabel(_rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyCompactButtonStyle(_rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Action);
         }
     }
