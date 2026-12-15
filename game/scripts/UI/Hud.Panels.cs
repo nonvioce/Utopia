@@ -266,6 +266,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 工人详情盖在工人面板之上：先关浮层，工人面板保持打开。
+        if (WorkerDetailOpen)
+        {
+            CloseWorkerDetail();
+            return true;
+        }
+
         if (_workerPanel.Visible)
         {
             CloseWorkers();

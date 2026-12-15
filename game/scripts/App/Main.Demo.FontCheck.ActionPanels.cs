@@ -287,7 +287,8 @@ public partial class Main
             && _hud.CombinationRecipeRowCount == sim.Content.CombinationRecipes.Count
             && craftRowsInside;
 
-        // 工人面板：与商店同一停靠位；雇佣行 = 模板数，在岗行 = 工人数，行内按钮不出面板。
+        // 工人面板：与商店同一停靠位；雇佣行 = 模板数（每行 2 个按钮：详情 + 雇），
+        // 在岗行 = 工人数（每行 4 个按钮：头像 / 详情 / 装备 / 解雇），行内按钮不出面板。
         _hud.OpenWorkers();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
         Control workerPanel = _hud.GetNode<Control>(
@@ -303,10 +304,12 @@ public partial class Main
             && workerRect.Position.X >= -0.5f
             && workerRect.End.X <= viewport.X + 0.5f;
         int workerHireRowsSeen = 0;
+        int workerHireButtonsSeen = 0;
         bool workerButtonsInside = true;
         foreach (Node rowNode in hireList.GetChildren())
         {
             workerHireRowsSeen++;
+            int hireRowButtons = 0;
             foreach (Node child in rowNode.GetChildren())
             {
                 if (child is not Button hireButton)
@@ -314,12 +317,16 @@ public partial class Main
                     continue;
                 }
 
+                hireRowButtons++;
+                workerHireButtonsSeen++;
                 Rect2 buttonRect = hireButton.GetGlobalRect();
                 workerButtonsInside &= buttonRect.Size.X > 0f
                     && buttonRect.Size.Y > 0f
                     && buttonRect.Position.X >= workerRect.Position.X - 0.5f
                     && buttonRect.End.X <= workerRect.End.X + 0.5f;
             }
+
+            workerButtonsInside &= hireRowButtons == 2;
         }
 
         int workerRowsSeen = 0;
@@ -342,12 +349,13 @@ public partial class Main
                     && buttonRect.End.X <= workerRect.End.X + 0.5f;
             }
 
-            workerButtonsInside &= rowButtons == 3;
+            workerButtonsInside &= rowButtons == 4;
         }
 
         bool workerPanelOk = workerPanelFits
             && workerHireRowsSeen == _hud.WorkerHireRowCount
             && _hud.WorkerHireRowCount == sim.Content.Workers.Count
+            && workerHireButtonsSeen == workerHireRowsSeen * 2
             && workerRowsSeen == _hud.WorkerRowCount
             && _hud.WorkerRowCount == sim.Rules.Workers.WorkerCount()
             && workerButtonsInside;

@@ -53,6 +53,7 @@ public partial class Hud
 
     public void OpenWorkers()
     {
+        CloseWorkerDetail();
         CancelBuildMode();
         CloseItems();
         _infoPanel.Clear();
@@ -70,7 +71,11 @@ public partial class Hud
         _workerPanel.OpenPanel();
     }
 
-    public void CloseWorkers() => _workerPanel.ClosePanel();
+    public void CloseWorkers()
+    {
+        CloseWorkerDetail();
+        _workerPanel.ClosePanel();
+    }
 
     public void RefreshWorkers() => _workerPanel.Refresh();
 

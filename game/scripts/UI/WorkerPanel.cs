@@ -23,6 +23,12 @@ public partial class WorkerPanel : PanelContainer
     public delegate void HireRequestedEventHandler(string workerId);
 
     [Signal]
+    public delegate void DetailRequestedEventHandler(string workerId);
+
+    [Signal]
+    public delegate void EntityDetailRequestedEventHandler(int workerId);
+
+    [Signal]
     public delegate void FireRequestedEventHandler(int workerId);
 
     [Signal]
@@ -38,6 +44,7 @@ public partial class WorkerPanel : PanelContainer
     {
         public string WorkerId = string.Empty;
         public Label Info = null!;
+        public Button Detail = null!;
         public Button Hire = null!;
     }
 
@@ -45,6 +52,7 @@ public partial class WorkerPanel : PanelContainer
     {
         public int WorkerId;
         public Label Info = null!;
+        public Button Detail = null!;
         public OptionButton Equip = null!;
         public Button Fire = null!;
         public readonly List<string> EquipmentIds = new();
@@ -166,6 +174,14 @@ public partial class WorkerPanel : PanelContainer
 
     public void PressHire(string workerId) => EmitSignal(SignalName.HireRequested, workerId);
 
+    public bool WorkerDetailEnabled(string workerId) => true;
+
+    public void PressDetail(string workerId) =>
+        EmitSignal(SignalName.DetailRequested, workerId);
+
+    public void PressEntityDetail(int workerId) =>
+        EmitSignal(SignalName.EntityDetailRequested, workerId);
+
     public bool FireEnabled(int workerId) => FindWorkerRow(workerId)?.Fire.Disabled == false;
 
     public void PressFire(int workerId) => EmitSignal(SignalName.FireRequested, workerId);
@@ -231,12 +247,14 @@ public partial class WorkerPanel : PanelContainer
         for (int i = 0; i < _hireRows.Count; i++)
         {
             ApplyCompactLabel(_hireRows[i].Info, 20);
+            UiStyles.ApplyCompactButtonStyle(_hireRows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_hireRows[i].Hire);
         }
 
         for (int i = 0; i < _workerRows.Count; i++)
         {
             ApplyCompactLabel(_workerRows[i].Info, 20);
+            UiStyles.ApplyCompactButtonStyle(_workerRows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_workerRows[i].Fire);
         }
     }
@@ -270,16 +288,20 @@ public partial class WorkerPanel : PanelContainer
 
         var info = MakeLabel(0, 20);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var hire = new TouchTarget { Text = "雇", CustomMinimumSize = new Vector2(96, 40) };
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 40) };
         string workerId = definition.Id;
+        detail.Pressed += () => PressDetail(workerId);
+        var hire = new TouchTarget { Text = "雇", CustomMinimumSize = new Vector2(96, 40) };
         hire.Pressed += () => PressHire(workerId);
 
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(hire);
         _hireRows.Add(new HireRow
         {
             WorkerId = workerId,
             Info = info,
+            Detail = detail,
             Hire = hire,
         });
         return parent;
@@ -334,6 +356,9 @@ public partial class WorkerPanel : PanelContainer
         var info = MakeLabel(0, 20);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 56) };
+        detail.Pressed += () => PressEntityDetail(workerId);
+
         var equip = new TouchOptionTarget { CustomMinimumSize = new Vector2(180, 56) };
         equip.AddItem("装备", 0);
         equip.SetItemDisabled(0, true);
@@ -367,11 +392,13 @@ public partial class WorkerPanel : PanelContainer
 
         ApplyCompactLabel(info, 20);
         UiStyles.ApplyCompactButtonStyle(portrait);
+        UiStyles.ApplyCompactButtonStyle(detail);
         UiStyles.ApplyCompactButtonStyle(equip);
         UiStyles.ApplyCompactButtonStyle(fire);
 
         parent.AddChild(portrait);
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(equip);
         parent.AddChild(fire);
 
@@ -379,6 +406,7 @@ public partial class WorkerPanel : PanelContainer
         {
             WorkerId = workerId,
             Info = info,
+            Detail = detail,
             Equip = equip,
             Fire = fire,
         };

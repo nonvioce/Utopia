@@ -4999,6 +4999,21 @@ public partial class Main
                 + "vehicledetailDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 工人详情浮层（本批）——
+        bool workerDetailAllOk;
+        string workerDetailDetail;
+        try
+        {
+            workerDetailAllOk = RunWorkerDetailSmoke(out workerDetailDetail);
+        }
+        catch (Exception exception)
+        {
+            workerDetailAllOk = false;
+            workerDetailDetail = "workerdetail[smoke] workers=0"
+                + " close=False back=False dim=True ok=False\n"
+                + "workerdetailDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5119,7 +5134,8 @@ public partial class Main
             && townDetailAllOk
             && tourDetailAllOk
             && gatherDetailAllOk
-            && vehicleDetailAllOk;
+            && vehicleDetailAllOk
+            && workerDetailAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5161,6 +5177,7 @@ public partial class Main
             + tourDetailDetail
             + gatherDetailDetail
             + vehicleDetailDetail
+            + workerDetailDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

@@ -125,6 +125,47 @@ handcartMaxRow11: 当前状态 空闲
 close=True back=True dim=True closeVehicles=True
 closedPanel=True unknownId=True state=True mutexGathering=True
 pure probe=True
+workerdetail[smoke] workers=3 close=True back=True dim=True ok=True
+workerdetailDetail: initial=True
+farmerOk=True title=农夫 kind=工人 rows=7
+farmerRow0: 类型 工人
+farmerRow1: 初始力量 100
+farmerRow2: 初始脑力 10
+farmerRow3: 体力上限 100
+farmerRow4: 雇佣费 120 金
+farmerRow5: 月薪 30 金
+farmerRow6: 午饭 玉米 × 1 · 12 时
+robotOk=True title=机器人 rows=7
+robotRow0: 类型 机器人
+robotRow1: 初始力量 80
+robotRow2: 初始脑力 40
+robotRow3: 体力上限 100
+robotRow4: 雇佣费 300 金
+robotRow5: 月薪 无
+robotRow6: 午饭 不吃午饭
+strongOk=True title=壮农夫 rows=7
+ownedOk=True title=农夫 rows=16
+farmerOwnedRow0: 类型 工人
+farmerOwnedRow1: 初始力量 100
+farmerOwnedRow2: 初始脑力 10
+farmerOwnedRow3: 体力上限 100
+farmerOwnedRow4: 雇佣费 120 金
+farmerOwnedRow5: 月薪 30 金
+farmerOwnedRow6: 午饭 玉米 × 1 · 12 时
+farmerOwnedRow7: 当前力量 100
+farmerOwnedRow8: 当前脑力 10
+farmerOwnedRow9: 满意度 80
+farmerOwnedRow10: 当前体力 100 / 100
+farmerOwnedRow11: 行为状态 空闲
+farmerOwnedRow12: 所在位置 第 1 列 · 第 5 行
+farmerOwnedRow13: 当前装备 无装备
+farmerOwnedRow14: 当前作业 无
+farmerOwnedRow15: 当前地块 无
+entityOk=True
+equipOk=True equip=当前装备 手推车 +3000（万分比）
+close=True back=True dim=True closeWorkers=True
+closedPanel=True unknownId=True state=True mutexGathering=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30
