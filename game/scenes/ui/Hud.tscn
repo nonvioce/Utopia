@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://scripts/UI/StoryPanel.cs" id="21_story"]
 [ext_resource type="Script" path="res://scripts/UI/WeatherPanel.cs" id="22_weather"]
 [ext_resource type="Script" path="res://scripts/UI/BibleDetailPanel.cs" id="23_bible_detail"]
+[ext_resource type="Script" path="res://scripts/UI/TownDetailPanel.cs" id="24_town_detail"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/PanelCard.cs" id="k_card"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/StatChip.cs" id="k_chip"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/IconButton.cs" id="k_iconbtn"]
@@ -1694,6 +1695,82 @@ theme_override_constants/separation = 8
 [node name="BibleDetailCount" type="Label" parent="BibleDetailOverlay/BibleDetailPanel/BibleDetailVBox"]
 layout_mode = 2
 text = "累计发现：0 次"
+
+[node name="TownDetailOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 21
+
+[node name="TownDetailBackdrop" type="ColorRect" parent="TownDetailOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="TownDetailPanel" type="PanelContainer" parent="TownDetailOverlay"]
+visible = false
+custom_minimum_size = Vector2(760, 420)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -210.0
+offset_right = 380.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("24_town_detail")
+
+[node name="TownDetailVBox" type="VBoxContainer" parent="TownDetailOverlay/TownDetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TownDetailHeader" type="HBoxContainer" parent="TownDetailOverlay/TownDetailPanel/TownDetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TownDetailTitle" type="Label" parent="TownDetailOverlay/TownDetailPanel/TownDetailVBox/TownDetailHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "场所详情"
+vertical_alignment = 1
+clip_text = true
+
+[node name="TownDetailKind" type="Label" parent="TownDetailOverlay/TownDetailPanel/TownDetailVBox/TownDetailHeader"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "场所"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="TownDetailCloseButton" type="Button" parent="TownDetailOverlay/TownDetailPanel/TownDetailVBox/TownDetailHeader"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+script = ExtResource("k_touch")
+
+[node name="TownDetailScroll" type="ScrollContainer" parent="TownDetailOverlay/TownDetailPanel/TownDetailVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="TownDetailBody" type="VBoxContainer" parent="TownDetailOverlay/TownDetailPanel/TownDetailVBox/TownDetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
 
 [node name="StoryOverlay" type="Control" parent="."]
 visible = false

@@ -227,6 +227,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 城镇详情盖在城镇面板之上：先关浮层，城镇保持打开。
+        if (TownDetailOpen)
+        {
+            CloseTownDetail();
+            return true;
+        }
+
         // 条目详情盖在图鉴面板之上：先关浮层，图鉴保持打开。
         if (BibleDetailOpen)
         {

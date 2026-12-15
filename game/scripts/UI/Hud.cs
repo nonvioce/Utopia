@@ -320,6 +320,7 @@ public partial class Hud : Control
         _vehiclePanel = GetNode<VehiclePanel>("SafeMargin/VBox/InfoSlot/VehiclePanel");
         _growthPanel = GetNode<GrowthPanel>("SafeMargin/VBox/InfoSlot/GrowthPanel");
         _townPanel = GetNode<TownPanel>("SafeMargin/VBox/InfoSlot/TownPanel");
+        ReadyTownDetail();
         _tourPanel = GetNode<TourPanel>("SafeMargin/VBox/InfoSlot/TourPanel");
         _contestPanel = GetNode<ContestPanel>("SafeMargin/VBox/InfoSlot/ContestPanel");
         _storyPanel = GetNode<StoryPanel>("StoryOverlay");

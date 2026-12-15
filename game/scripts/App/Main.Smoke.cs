@@ -4939,6 +4939,21 @@ public partial class Main
                 + "helpDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 城镇场所 / 投资详情浮层（本批）——
+        bool townDetailAllOk;
+        string townDetailDetail;
+        try
+        {
+            townDetailAllOk = RunTownDetailSmoke(out townDetailDetail);
+        }
+        catch (Exception exception)
+        {
+            townDetailAllOk = false;
+            townDetailDetail = "towndetail[smoke] places=0 investments=0"
+                + " close=False back=False dim=True ok=False\n"
+                + "towndetailDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5055,7 +5070,8 @@ public partial class Main
             && seedsAllOk
             && plotPlanMarkAllOk
             && motionAllOk
-            && helpAllOk;
+            && helpAllOk
+            && townDetailAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5093,6 +5109,7 @@ public partial class Main
             + plotPlanMarkDetail
             + motionDetail
             + helpDetail
+            + townDetailDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

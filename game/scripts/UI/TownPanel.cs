@@ -27,12 +27,19 @@ public partial class TownPanel : PanelContainer
     public delegate void BuyInvestmentRequestedEventHandler(string investmentId);
 
     [Signal]
+    public delegate void PlaceDetailRequestedEventHandler(string placeId);
+
+    [Signal]
+    public delegate void InvestmentDetailRequestedEventHandler(string investmentId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     private sealed class Row
     {
         public string Id = string.Empty;
         public Label Info = null!;
+        public Button Detail = null!;
         public Button Action = null!;
     }
 
@@ -183,6 +190,12 @@ public partial class TownPanel : PanelContainer
     public bool InvestmentBuyEnabled(string investmentId) =>
         FindRow(_investmentRows, investmentId)?.Action.Disabled == false;
 
+    /// <summary>行内详情按钮永远可看，只要该行存在就不禁用。</summary>
+    public bool PlaceDetailEnabled(string placeId) => FindRow(_placeRows, placeId) is not null;
+
+    public bool InvestmentDetailEnabled(string investmentId) =>
+        FindRow(_investmentRows, investmentId) is not null;
+
     public void PressPlaceOpen(string placeId)
     {
         if (FindRow(_placeRows, placeId) is not null)
@@ -196,6 +209,22 @@ public partial class TownPanel : PanelContainer
         if (FindRow(_investmentRows, investmentId) is not null)
         {
             EmitSignal(SignalName.BuyInvestmentRequested, investmentId);
+        }
+    }
+
+    public void PressPlaceDetail(string placeId)
+    {
+        if (FindRow(_placeRows, placeId) is not null)
+        {
+            EmitSignal(SignalName.PlaceDetailRequested, placeId);
+        }
+    }
+
+    public void PressInvestmentDetail(string investmentId)
+    {
+        if (FindRow(_investmentRows, investmentId) is not null)
+        {
+            EmitSignal(SignalName.InvestmentDetailRequested, investmentId);
         }
     }
 
@@ -275,6 +304,18 @@ public partial class TownPanel : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         UiStyles.ApplyEllipsis(info);
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 48) };
+        detail.Pressed += () =>
+        {
+            if (investment)
+            {
+                EmitSignal(SignalName.InvestmentDetailRequested, id);
+            }
+            else
+            {
+                EmitSignal(SignalName.PlaceDetailRequested, id);
+            }
+        };
         var action = new TouchTarget { Text = investment ? "入股" : "开放", CustomMinimumSize = new Vector2(112, 48) };
         action.Pressed += () =>
         {
@@ -289,21 +330,22 @@ public partial class TownPanel : PanelContainer
         };
 
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(action);
         if (investment)
         {
-            _investmentRows.Add(new Row { Id = id, Info = info, Action = action });
+            _investmentRows.Add(new Row { Id = id, Info = info, Detail = detail, Action = action });
         }
         else
         {
-            _placeRows.Add(new Row { Id = id, Info = info, Action = action });
+            _placeRows.Add(new Row { Id = id, Info = info, Detail = detail, Action = action });
         }
 
         return parent;
     }
 
     /// <summary>份额直接读契约 InvestmentState 组件；不在表现层算股份规则。</summary>
-    private static int SharesOf(ISimulation simulation, int investmentHandle)
+    internal static int SharesOf(ISimulation simulation, int investmentHandle)
     {
         IReadOnlyList<EntityId> entities = simulation.World.EntitiesWith<InvestmentState>();
         for (int i = 0; i < entities.Count; i++)
@@ -318,7 +360,7 @@ public partial class TownPanel : PanelContainer
         return 0;
     }
 
-    private static string ConditionText(IContent content, PlaceDef definition)
+    internal static string ConditionText(IContent content, PlaceDef definition)
     {
         var parts = new List<string>();
         if (definition.RequiresBuildings > 0)
@@ -381,6 +423,7 @@ public partial class TownPanel : PanelContainer
         for (int i = 0; i < rows.Count; i++)
         {
             UiStyles.ApplyLabel(rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyCompactButtonStyle(rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(rows[i].Action);
         }
     }

@@ -116,7 +116,7 @@ public partial class Main
         bool townPanelOk = townRowsInside
             && _hud.PlaceRowCount == sim.Content.Places.Count
             && _hud.InvestmentRowCount == sim.Content.Investments.Count
-            && townButtonsSeen == _hud.PlaceRowCount + _hud.InvestmentRowCount
+            && townButtonsSeen == (_hud.PlaceRowCount + _hud.InvestmentRowCount) * 2
             && _hud.PlaceRowText("farmers_market").Contains(
                 "建成任意 3 栋建筑",
                 StringComparison.Ordinal)

@@ -162,6 +162,7 @@ public partial class Main
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");
         sample.Append("·×「」（）,./:;!?()：，。、；！？");
         sample.Append("金 当季 非当季 未解锁 需要解锁 种子 售价 生长 按株扣费 选择种子 需研究");
+        sample.Append("说明 开放费 当前状态 未开放 类型 数值 点值 万分比 满意度 观光吸引力 首次入股 涨价 不可追加 波动 本月分红 +-%±");
 
         // 帮助浮层静态文案：标题、关闭按钮与四段说明全部进字形样本。
         sample.Append(HelpText.OverlayTitle);
