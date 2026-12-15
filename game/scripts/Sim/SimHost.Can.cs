@@ -128,6 +128,18 @@ public partial class SimHost
             ? CommandResult.Fail(CommandError.UnknownEntity)
             : _sim.Validate(new BuyAnimal(animalId));
 
+    /// <summary>只校验不执行：评鉴详情据此展示报名状态与失败原因。</summary>
+    public CommandResult ValidateEnterContest(string contestId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new EnterContest(contestId));
+
+    /// <summary>只校验不执行：评鉴详情据此展示提交状态与失败原因。</summary>
+    public CommandResult ValidateSubmitContest(string contestId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new SubmitContest(contestId));
+
     public bool CanBuyItem(string itemId) => Can(new BuyItem(itemId));
 
     public bool CanUseItem(string itemId) => Can(new UseItem(itemId));

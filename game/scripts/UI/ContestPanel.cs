@@ -29,11 +29,15 @@ public partial class ContestPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void ContestDetailRequestedEventHandler(string contestId);
+
     private sealed class Row
     {
         public string Id = string.Empty;
         public Label Title = null!;
-        public Label Detail = null!;
+        public Label DetailLabel = null!;
+        public Button Detail = null!;
         public Button Enter = null!;
         public Button Submit = null!;
     }
@@ -97,7 +101,7 @@ public partial class ContestPanel : PanelContainer
                 || definition is null)
             {
                 row.Title.Text = "—";
-                row.Detail.Text = string.Empty;
+                row.DetailLabel.Text = string.Empty;
                 row.Enter.Disabled = true;
                 row.Submit.Disabled = true;
                 continue;
@@ -146,7 +150,7 @@ public partial class ContestPanel : PanelContainer
                 }
             }
 
-            row.Detail.Text = detail;
+            row.DetailLabel.Text = detail;
             row.Enter.Disabled = !_host.CanEnterContest(definition.Id);
             row.Submit.Disabled = !_host.CanSubmitContest(definition.Id);
             // 按钮置灰由 Validate 决定；文案只反映阶段，不代替拒绝原因。
@@ -158,13 +162,26 @@ public partial class ContestPanel : PanelContainer
     }
 
     public string ContestRowText(string contestId) =>
-        FindRow(contestId) is { } row ? row.Title.Text + " · " + row.Detail.Text : string.Empty;
+        FindRow(contestId) is { } row ? row.Title.Text + " · " + row.DetailLabel.Text : string.Empty;
 
     public bool ContestEnterEnabled(string contestId) =>
         FindRow(contestId)?.Enter.Disabled == false;
 
     public bool ContestSubmitEnabled(string contestId) =>
         FindRow(contestId)?.Submit.Disabled == false;
+
+    public bool ContestDetailEnabled(string contestId) =>
+        FindRow(contestId) is not null;
+
+    public void PressContestDetail(string contestId)
+    {
+        if (FindRow(contestId) is null)
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.ContestDetailRequested, contestId);
+    }
 
     public void PressContestEnter(string contestId)
     {
@@ -257,16 +274,27 @@ public partial class ContestPanel : PanelContainer
 
         var actions = new HBoxContainer();
         actions.AddThemeConstantOverride("separation", 6);
+        var detailButton = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(88, 48) };
         var enter = new TouchTarget { Text = "报名", CustomMinimumSize = new Vector2(88, 48) };
         var submit = new TouchTarget { Text = "提交", CustomMinimumSize = new Vector2(88, 48) };
+        detailButton.Pressed += () => EmitSignal(SignalName.ContestDetailRequested, id);
         enter.Pressed += () => EmitSignal(SignalName.EnterRequested, id);
         submit.Pressed += () => EmitSignal(SignalName.SubmitRequested, id);
+        actions.AddChild(detailButton);
         actions.AddChild(enter);
         actions.AddChild(submit);
 
         parent.AddChild(info);
         parent.AddChild(actions);
-        _rows.Add(new Row { Id = id, Title = title, Detail = detail, Enter = enter, Submit = submit });
+        _rows.Add(new Row
+        {
+            Id = id,
+            Title = title,
+            DetailLabel = detail,
+            Detail = detailButton,
+            Enter = enter,
+            Submit = submit,
+        });
         return parent;
     }
 
@@ -308,7 +336,8 @@ public partial class ContestPanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             UiStyles.ApplyLabel(_rows[i].Title, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
-            UiStyles.ApplyLabel(_rows[i].Detail, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyLabel(_rows[i].DetailLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyCompactButtonStyle(_rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Enter);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Submit);
         }

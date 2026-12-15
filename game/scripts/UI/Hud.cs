@@ -329,6 +329,7 @@ public partial class Hud : Control
         ReadyRecipeDetail();
         ReadyAnimalDetail();
         _contestPanel = GetNode<ContestPanel>("SafeMargin/VBox/InfoSlot/ContestPanel");
+        ReadyContestDetail();
         _storyPanel = GetNode<StoryPanel>("StoryOverlay");
         _workerButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/WorkerButton");

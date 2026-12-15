@@ -238,6 +238,40 @@ repeatOk=True
 close=True back=True dim=True mode=True shop=True
 closedPanel=True unknownId=True state=True mutexGathering=True
 pure probe=True
+contestdetail[smoke] contests=3 close=True back=True dim=True ok=True
+contestdetailDetail: initial=True
+eggOk=True title=鲜蛋品鉴 kind=评鉴 rows=12
+eggRow0: 参赛 鸡蛋 × 2
+eggRow1: 报名费 20 金
+eggRow2: 头名奖金 220 金
+eggRow3: 二三名奖金 亚军 6000 · 季军 3000（万分比）
+eggRow4: 每单位得分 25
+eggRow5: 品质加成 2000（万分比）
+eggRow6: 获奖线 60
+eggRow7: 夺冠加成 售价 25% · 人气 3%
+eggRow8: 对手 2 人 · 底分 40 · 浮动 8
+eggRow9: 计分方式 四维口味之和
+eggRow10: 报名状态 可报名
+eggRow11: 提交状态 不可提交 · 还没有报名这个赛事
+berryOk=True title=草莓品鉴会 rows=12
+berryRow0: 参赛 草莓 × 2
+berryRow1: 报名费 10 金
+berryRow2: 头名奖金 180 金
+berryRow3: 二三名奖金 亚军 6000 · 季军 3000（万分比）
+berryRow4: 每单位得分 30
+berryRow5: 品质加成 0（万分比）
+berryRow6: 获奖线 80
+berryRow7: 夺冠加成 售价 3% · 人气 2%
+berryRow8: 对手 1 人 · 底分 90 · 浮动 5
+berryRow9: 计分方式 四维口味之和
+berryRow10: 报名状态 可报名
+berryRow11: 提交状态 不可提交 · 还没有报名这个赛事
+enteredOk=True enter=报名状态 不可报名 · 这个赛事还没开放 submit=提交状态 可提交
+judgedOk=True enter=报名状态 不可报名 · 这个赛事还没开放 submit=提交状态 不可提交 · 这个赛事已经评过名次了
+repeatOk=True
+close=True back=True dim=True mode=True contests=True
+closedPanel=True unknownId=True state=True mutexGathering=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

@@ -165,7 +165,7 @@ public partial class Main
             && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
         _hud.CloseTours();
 
-        // 评鉴面板：3 行赛事、每行 2 个按钮，行/按钮都不出面板；
+        // 评鉴面板：3 行赛事、每行 3 个按钮，行/按钮都不出面板；
         // 文案里同时有参赛作物与数量、报名费与头名奖金。
         _hud.OpenContests();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
@@ -210,7 +210,7 @@ public partial class Main
         bool contestPanelOk = contestRowsInside
             && _hud.ContestRowCount == sim.Content.Contests.Count
             && _hud.ContestRowCount == 3
-            && contestButtonsSeen == _hud.ContestRowCount * 2
+            && contestButtonsSeen == _hud.ContestRowCount * 3
             && _hud.ContestRowText("egg_show").Contains("鸡蛋×2", StringComparison.Ordinal)
             && _hud.ContestRowText("egg_show").Contains("头名 220 金", StringComparison.Ordinal)
             && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal)

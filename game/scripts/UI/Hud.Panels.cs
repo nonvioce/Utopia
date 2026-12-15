@@ -327,6 +327,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 评鉴详情盖在评鉴面板之上：先关浮层，评鉴面板保持打开。
+        if (ContestDetailOpen)
+        {
+            CloseContestDetail();
+            return true;
+        }
+
         if (_contestPanel.Visible)
         {
             CloseContests();
@@ -431,6 +438,7 @@ public partial class Hud : Control
 
         CloseRecipeDetail();
         CloseAnimalDetail();
+        CloseContestDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。

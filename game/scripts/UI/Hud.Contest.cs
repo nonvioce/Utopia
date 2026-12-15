@@ -56,7 +56,11 @@ public partial class Hud
         _contestPanel.OpenPanel();
     }
 
-    public void CloseContests() => _contestPanel.ClosePanel();
+    public void CloseContests()
+    {
+        CloseContestDetail();
+        _contestPanel.ClosePanel();
+    }
 
     public void RefreshContests() => _contestPanel.Refresh();
 
