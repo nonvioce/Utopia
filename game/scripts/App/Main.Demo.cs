@@ -25,7 +25,7 @@ public partial class Main
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
     /// <item><c>--view=1080x1920</c>：强制窗口物理尺寸（CI 三档分辨率截图）。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|place|invest|town-detail|tours|tour-detail|contest|story|order|craft|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|place|invest|town-detail|tours|tour-detail|contest|story|order|craft|recipe-detail|building|animal|shop|bought|requests|request-delivered|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// <item><c>--uiaudit</c>：遍历 UI 树，断言整数缩放/整数尺寸/最近邻纹理/触控热区。</item>
     /// </list>
@@ -587,6 +587,27 @@ public partial class Main
 
                 return;
 
+            case "recipe-detail":
+                // 配方详情浮层：清空胡萝卜/南瓜库存后打开炖菜预制详情，
+                // 标题/类型与 8 行只读字段（含「不可开工 · 原料不够」）同帧可见。
+                AdvanceToDaytime(sim);
+                string[] clearRecipesCrops = { "carrot", "pumpkin" };
+                for (int i = 0; i < clearRecipesCrops.Length; i++)
+                {
+                    if (sim.Content.Crops.TryGetHandle(clearRecipesCrops[i], out int clearHandle))
+                    {
+                        int units = sim.Rules.Inventory.CountUnits(clearHandle);
+                        if (units > 0)
+                        {
+                            _simHost.TrySell(clearRecipesCrops[i], units);
+                        }
+                    }
+                }
+
+                _hud.OpenBuilds();
+                _hud.OpenFactoryRecipeDetail("stew_pot");
+                return;
+
             case "building":
                 // 点加工坊 → 面板开工 → 推进 90 tick，截图里同时有选中框、进度条和按钮。
                 AdvanceToDaytime(sim);
@@ -935,7 +956,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / place / invest / town-detail / tours / tour-detail / contest / story / order / craft / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / place / invest / town-detail / tours / tour-detail / contest / story / order / craft / recipe-detail / building / animal / shop / bought / requests / request-delivered / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / stress）");
                 return;
         }
     }

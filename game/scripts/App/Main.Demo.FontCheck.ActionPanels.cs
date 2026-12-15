@@ -217,7 +217,7 @@ public partial class Main
             && _hud.LandRowCount == sim.Content.LandParcels.Count
             && landRowsInside;
 
-        // 加工/组合配方：行数与内容表一致，每行恰好 1 个按钮且横向不出面板。
+        // 加工/组合配方：行数与内容表一致，每行恰好 2 个按钮（详情 + 开工/组合）且横向不出面板。
         Control factoryRowsBox = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/FactoryRows");
         Control combineRowsBox = _hud.GetNode<Control>(
@@ -249,7 +249,7 @@ public partial class Main
                     && buttonRect.End.X <= buildRect.End.X + 0.5f;
             }
 
-            craftRowsInside &= factoryButtons == 1;
+            craftRowsInside &= factoryButtons == 2;
         }
 
         int combineRowsSeen = 0;
@@ -278,7 +278,7 @@ public partial class Main
                     && buttonRect.End.X <= buildRect.End.X + 0.5f;
             }
 
-            craftRowsInside &= combineButtons == 1;
+            craftRowsInside &= combineButtons == 2;
         }
 
         bool craftPanelOk = factoryRowsSeen == _hud.FactoryRecipeRowCount

@@ -66,6 +66,7 @@ public partial class Hud
     public void OpenGathering()
     {
         CloseGatherDetail();
+        CloseRecipeDetail();
         CancelBuildMode();
         CloseItems();
         _infoPanel.Clear();

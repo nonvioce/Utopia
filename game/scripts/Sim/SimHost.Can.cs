@@ -85,7 +85,19 @@ public partial class SimHost
 
     public bool CanStartFactoryJob(string recipeId) => Can(new StartFactoryJob(recipeId));
 
+    /// <summary>只校验不执行：配方详情据此展示当前状态与失败原因。</summary>
+    public CommandResult ValidateStartFactoryJob(string recipeId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new StartFactoryJob(recipeId));
+
     public bool CanCombine(string recipeId) => Can(new Combine(recipeId));
+
+    /// <summary>只校验不执行：组合配方详情据此展示当前状态与失败原因。</summary>
+    public CommandResult ValidateCombine(string recipeId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new Combine(recipeId));
 
     public bool CanGather(string nodeId) => Can(new Gather(nodeId));
 

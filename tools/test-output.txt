@@ -166,6 +166,40 @@ equipOk=True equip=当前装备 手推车 +3000（万分比）
 close=True back=True dim=True closeWorkers=True
 closedPanel=True unknownId=True state=True mutexGathering=True
 pure probe=True
+recipedetail[smoke] factory=2 combine=1 close=True back=True dim=True ok=True
+recipedetailDetail: initial=True
+stewOk=True title=炖菜预制 kind=加工 rows=8
+stewRow0: 类型 加工
+stewRow1: 所需建筑 加工坊
+stewRow2: 原料 胡萝卜 × 2 + 南瓜 × 1
+stewRow3: 成品 炖菜 × 1
+stewRow4: 加工时长 8 小时
+stewRow5: 元素权重 甜 5000 · 酸 5000（万分比）
+stewRow6: 说明 胡萝卜和南瓜在加工坊里慢炖成一份炖菜。
+stewRow7: 当前状态 不可开工 · 原料不够，还差 2
+millOk=True title=磨面粉 kind=加工 rows=8
+millRow0: 类型 加工
+millRow1: 所需建筑 加工坊
+millRow2: 原料 玉米 × 1
+millRow3: 成品 面粉 × 1
+millRow4: 加工时长 16 小时
+millRow5: 元素权重 甜 10000（万分比）
+millRow6: 说明 把玉米磨成面粉。
+millRow7: 当前状态 不可开工 · 原料不够，还差 1
+veggieOk=True title=蔬菜炖锅 kind=组合 rows=6
+veggieRow0: 类型 组合
+veggieRow1: 原料 胡萝卜 × 3 + 南瓜 × 2
+veggieRow2: 成品 炖菜 × 1
+veggieRow3: 手续费 20 金
+veggieRow4: 说明 胡萝卜和南瓜慢炖成一锅热菜。
+veggieRow5: 当前状态 不可开工 · 原料不够，还差 3
+restockFactoryOk=True carrots=5 pumpkins=8
+factoryBusyOk=True status=当前状态 不可开工 · 配方未解锁或加工坊正忙
+combineReadyOk=True
+combineDoneOk=True status=当前状态 不可开工 · 原料不够，还差 3
+close=True back=True dim=True mode=True
+closedPanel=True unknownId=True state=True mutexGathering=True
+pure probe=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

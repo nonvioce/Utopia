@@ -20,6 +20,7 @@ public partial class BuildPanel
         public Label Name = null!;
         public Label Flow = null!;
         public Label Extra = null!;
+        public Button Detail = null!;
         public Button Action = null!;
     }
 
@@ -28,6 +29,12 @@ public partial class BuildPanel
 
     [Signal]
     public delegate void CombineRequestedEventHandler(string recipeId);
+
+    [Signal]
+    public delegate void FactoryDetailRequestedEventHandler(string recipeId);
+
+    [Signal]
+    public delegate void CombineDetailRequestedEventHandler(string recipeId);
 
     private readonly List<RecipeRow> _factoryRows = new();
     private readonly List<RecipeRow> _combineRows = new();
@@ -55,6 +62,18 @@ public partial class BuildPanel
     public void PressFactoryRecipe(string recipeId) => PressRecipe(_factoryRows, recipeId, true);
 
     public void PressCombineRecipe(string recipeId) => PressRecipe(_combineRows, recipeId, false);
+
+    public bool FactoryRecipeDetailEnabled(string recipeId) =>
+        FindRecipeRow(_factoryRows, recipeId) is not null;
+
+    public bool CombinationRecipeDetailEnabled(string recipeId) =>
+        FindRecipeRow(_combineRows, recipeId) is not null;
+
+    public void PressFactoryRecipeDetail(string recipeId) =>
+        PressRecipeDetail(_factoryRows, recipeId, true);
+
+    public void PressCombinationRecipeDetail(string recipeId) =>
+        PressRecipeDetail(_combineRows, recipeId, false);
 
     private void BuildCraftRows()
     {
@@ -127,6 +146,11 @@ public partial class BuildPanel
             Name = MakeLabel(150, 18),
             Flow = MakeLabel(0, 17),
             Extra = MakeLabel(96, 16),
+            Detail = new TouchTarget
+            {
+                Text = "详情",
+                CustomMinimumSize = new Vector2(56, 30),
+            },
             Action = new TouchTarget
             {
                 Text = factory ? "开工" : "组合",
@@ -136,6 +160,17 @@ public partial class BuildPanel
         row.Name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.Flow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.Extra.HorizontalAlignment = HorizontalAlignment.Right;
+        row.Detail.Pressed += () =>
+        {
+            if (factory)
+            {
+                EmitSignal(SignalName.FactoryDetailRequested, recipeId);
+            }
+            else
+            {
+                EmitSignal(SignalName.CombineDetailRequested, recipeId);
+            }
+        };
         row.Action.Pressed += () =>
         {
             if (factory)
@@ -151,6 +186,7 @@ public partial class BuildPanel
         parent.AddChild(row.Name);
         parent.AddChild(row.Flow);
         parent.AddChild(row.Extra);
+        parent.AddChild(row.Detail);
         parent.AddChild(row.Action);
         row.Parent = parent;
         return row;
@@ -275,6 +311,7 @@ public partial class BuildPanel
             UiStyles.ApplyLabel(row.Name, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
             UiStyles.ApplyLabel(row.Flow, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyLabel(row.Extra, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
+            UiStyles.ApplyCompactButtonStyle(row.Detail);
             UiStyles.ApplyCompactButtonStyle(row.Action);
         }
     }
@@ -294,6 +331,24 @@ public partial class BuildPanel
         else
         {
             EmitSignal(SignalName.CombineRequested, recipeId);
+        }
+    }
+
+    private void PressRecipeDetail(List<RecipeRow> rows, string recipeId, bool factory)
+    {
+        RecipeRow? row = FindRecipeRow(rows, recipeId);
+        if (row is null)
+        {
+            return;
+        }
+
+        if (factory)
+        {
+            EmitSignal(SignalName.FactoryDetailRequested, recipeId);
+        }
+        else
+        {
+            EmitSignal(SignalName.CombineDetailRequested, recipeId);
         }
     }
 
