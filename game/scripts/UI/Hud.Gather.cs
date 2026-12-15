@@ -67,6 +67,7 @@ public partial class Hud
     {
         CloseGatherDetail();
         CloseRecipeDetail();
+        CloseBuildDetail();
         CancelBuildMode();
         CloseItems();
         _infoPanel.Clear();

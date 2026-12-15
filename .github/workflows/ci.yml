@@ -236,6 +236,8 @@ jobs:
           # 建造：面板 8 栋建筑；build-place 同帧出现地图绿色可放格高亮。
           capture build --demo=build
           capture build-place --demo=build-place
+          # 建筑详情浮层：建造面板上方居中 760×420 浮层，住宅 15 行只读字段同帧可见。
+          capture build-detail --demo=build-detail
           # 土地：面板土地区的已购置灰/待售/清障按钮同帧可见，地图出现新买的地块。
           capture land --demo=land
           # 加工/组合：建造 tab 的加工配方与组合配方列表同帧可见，并开工一条加工配方。
@@ -335,7 +337,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity weather sold seeds items item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"

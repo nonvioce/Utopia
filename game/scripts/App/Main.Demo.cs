@@ -25,7 +25,7 @@ public partial class Main
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
     /// <item><c>--view=1080x1920</c>：强制窗口物理尺寸（CI 三档分辨率截图）。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|items|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help</c>：截图前驱动对应表现层状态。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// <item><c>--uiaudit</c>：遍历 UI 树，断言整数缩放/整数尺寸/最近邻纹理/触控热区。</item>
     /// </list>
@@ -195,6 +195,13 @@ public partial class Main
                 AdvanceToDaytime(sim);
                 _hud.OpenBuilds();
                 EnterBuildPlacementDemo();
+                return;
+
+            case "build-detail":
+                // 建筑详情浮层：建造面板上方居中打开住宅详情，15 行只读字段同帧可见。
+                AdvanceToDaytime(sim);
+                _hud.OpenBuilds();
+                _hud.OpenBuildDetail("house_a");
                 return;
 
             case "land":
@@ -977,7 +984,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / items / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / stress）");
                 return;
         }
     }

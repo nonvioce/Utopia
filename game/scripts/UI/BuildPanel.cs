@@ -40,6 +40,7 @@ public partial class BuildPanel : VBoxContainer
         public Label Size = null!;
         public Label Price = null!;
         public Button Place = null!;
+        public Button Detail = null!;
     }
 
     private sealed class LandRow
@@ -62,6 +63,9 @@ public partial class BuildPanel : VBoxContainer
 
     [Signal]
     public delegate void BuildRequestedEventHandler(string buildingId);
+
+    [Signal]
+    public delegate void BuildDetailRequestedEventHandler(string buildingId);
 
     [Signal]
     public delegate void BuyLandRequestedEventHandler(string landId);
@@ -297,6 +301,21 @@ public partial class BuildPanel : VBoxContainer
 
     public bool BuildEnabled(string buildingId) => FindRow(buildingId)?.Place.Disabled == false;
 
+    /// <summary>详情按钮只对当前分类下可见的建筑行可点；按钮本身永不禁用。</summary>
+    public bool BuildDetailEnabled(string buildingId) =>
+        (_category == Category.All || _category == Category.House)
+        && FindRow(buildingId) is not null;
+
+    public void PressBuildDetail(string buildingId)
+    {
+        if (!BuildDetailEnabled(buildingId))
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.BuildDetailRequested, buildingId);
+    }
+
     public bool LandBuyEnabled(string landId) => FindLandRow(landId)?.Buy.Disabled == false;
 
     public bool LandClearVisible(string landId) => FindLandRow(landId)?.Clear.Visible == true;
@@ -376,6 +395,7 @@ public partial class BuildPanel : VBoxContainer
             UiStyles.ApplyLabel(row.Size, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyLabel(row.Price, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyCompactButtonStyle(row.Place);
+            UiStyles.ApplyCompactButtonStyle(row.Detail);
         }
 
         UiStyles.ApplyCompactButtonStyle(_roadButton);
@@ -640,6 +660,17 @@ public partial class BuildPanel : VBoxContainer
         parent.AddChild(row.Size);
         parent.AddChild(row.Price);
         parent.AddChild(row.Place);
+
+        var detail = new TouchTarget
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(84, 32),
+        };
+        detail.Pressed += () =>
+            EmitSignal(SignalName.BuildDetailRequested, buildingId);
+        parent.AddChild(detail);
+        row.Detail = detail;
+
         row.Parent = parent;
         return row;
     }

@@ -1,4 +1,4 @@
-[gd_scene load_steps=51 format=3]
+[gd_scene load_steps=52 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://scripts/UI/AnimalDetailPanel.cs" id="30_animal_detail"]
 [ext_resource type="Script" path="res://scripts/UI/ContestDetailPanel.cs" id="31_contest_detail"]
 [ext_resource type="Script" path="res://scripts/UI/RequestDetailPanel.cs" id="32_request_detail"]
+[ext_resource type="Script" path="res://scripts/UI/BuildDetailPanel.cs" id="33_build_detail"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/PanelCard.cs" id="k_card"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/StatChip.cs" id="k_chip"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/IconButton.cs" id="k_iconbtn"]
@@ -2384,6 +2385,82 @@ size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
 [node name="RequestDetailBody" type="VBoxContainer" parent="RequestDetailOverlay/RequestDetailPanel/RequestDetailVBox/RequestDetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="BuildDetailOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+z_index = 21
+
+[node name="BuildDetailBackdrop" type="ColorRect" parent="BuildDetailOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="BuildDetailPanel" type="PanelContainer" parent="BuildDetailOverlay"]
+visible = false
+custom_minimum_size = Vector2(760, 420)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -210.0
+offset_right = 380.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("33_build_detail")
+
+[node name="BuildDetailVBox" type="VBoxContainer" parent="BuildDetailOverlay/BuildDetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BuildDetailHeader" type="HBoxContainer" parent="BuildDetailOverlay/BuildDetailPanel/BuildDetailVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BuildDetailTitle" type="Label" parent="BuildDetailOverlay/BuildDetailPanel/BuildDetailVBox/BuildDetailHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "建筑详情"
+vertical_alignment = 1
+clip_text = true
+
+[node name="BuildDetailKind" type="Label" parent="BuildDetailOverlay/BuildDetailPanel/BuildDetailVBox/BuildDetailHeader"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "建筑"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="BuildDetailCloseButton" type="Button" parent="BuildDetailOverlay/BuildDetailPanel/BuildDetailVBox/BuildDetailHeader"]
+custom_minimum_size = Vector2(110, 56)
+layout_mode = 2
+text = "关闭"
+script = ExtResource("k_touch")
+
+[node name="BuildDetailScroll" type="ScrollContainer" parent="BuildDetailOverlay/BuildDetailPanel/BuildDetailVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BuildDetailBody" type="VBoxContainer" parent="BuildDetailOverlay/BuildDetailPanel/BuildDetailVBox/BuildDetailScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8

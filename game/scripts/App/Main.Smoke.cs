@@ -5074,6 +5074,20 @@ public partial class Main
                 + "requestdetailDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 建筑详情浮层 ——
+        bool buildDetailAllOk;
+        string buildDetailDetail;
+        try
+        {
+            buildDetailAllOk = RunBuildDetailSmoke(out buildDetailDetail);
+        }
+        catch (Exception exception)
+        {
+            buildDetailAllOk = false;
+            buildDetailDetail = "builddetail[smoke] buildings=0 close=False back=False dim=True ok=False\n"
+                + "builddetailDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5199,7 +5213,8 @@ public partial class Main
             && recipeDetailAllOk
             && animalDetailAllOk
             && contestDetailAllOk
-            && requestDetailAllOk;
+            && requestDetailAllOk
+            && buildDetailAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5246,6 +5261,7 @@ public partial class Main
             + animalDetailDetail
             + contestDetailDetail
             + requestDetailDetail
+            + buildDetailDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

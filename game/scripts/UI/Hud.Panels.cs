@@ -367,6 +367,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 建筑详情盖在建造面板之上：先关浮层，建造 tab 保持打开。
+        if (BuildDetailOpen)
+        {
+            CloseBuildDetail();
+            return true;
+        }
+
         // 建造放置模式：只退出放置，不穿透去取消世界选中。
         if (BuildModeActive)
         {
@@ -447,6 +454,7 @@ public partial class Hud : Control
         CloseAnimalDetail();
         CloseContestDetail();
         CloseRequestDetail();
+        CloseBuildDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。

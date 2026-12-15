@@ -159,6 +159,7 @@ public partial class Main
         bool animalDetailOk = await CheckTierAnimalDetailAsync(tier, safeRect, report);
         bool contestDetailOk = await CheckTierContestDetailAsync(tier, safeRect, report);
         bool requestDetailOk = await CheckTierRequestDetailAsync(tier, safeRect, report);
+        bool buildDetailOk = await CheckTierBuildDetailAsync(tier, safeRect, report);
 
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
@@ -167,7 +168,7 @@ public partial class Main
             && notchOk && warehouseOk && requestsOk && seedGridOk && helpOk
             && townDetailOk && tourDetailOk && gatherDetailOk && vehicleDetailOk
             && workerDetailOk && recipeDetailOk && animalDetailOk && contestDetailOk
-            && requestDetailOk;
+            && requestDetailOk && buildDetailOk;
         report.AppendLine(
             "layout[" + tier.Name + "]"
             + " viewport=" + viewport.X.ToString("0.##") + "x" + viewport.Y.ToString("0.##")

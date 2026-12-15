@@ -68,6 +68,7 @@ public partial class Main
         {
             buildRowsSeen++;
             int rowButtons = 0;
+            // 每行「放置」+「详情」两个按钮，都必须落在建造面板内。
             foreach (Node child in rowNode.GetChildren())
             {
                 if (child is not Button rowButton)
@@ -83,7 +84,7 @@ public partial class Main
                     && buttonRect.End.X <= buildRect.End.X + 0.5f;
             }
 
-            buildRowButtonsInside &= rowButtons == 1;
+            buildRowButtonsInside &= rowButtons == 2;
         }
 
         int categoryButtonsSeen = 0;

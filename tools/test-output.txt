@@ -326,6 +326,44 @@ repeatOk=True
 close=True back=True dim=True mode=True requests=True
 closedPanel=True unknownId=True state=True mutexGathering=True
 pure probe=True
+builddetail[smoke] buildings=8 close=True back=True dim=True ok=True
+builddetailDetail: initial=True
+houseOk=True title=住宅 kind=建筑 rows=15
+houseRow0: 说明 无
+houseRow1: 造价 100 金
+houseRow2: 工期 立即
+houseRow3: 占地 5 × 8
+houseRow4: 住房 2
+houseRow5: 月维护 0 金
+houseRow6: 拆除费 0 金
+houseRow7: 特殊效果 无
+houseRow8: 移动加成 无
+houseRow9: 收获加成 无
+houseRow10: 人气 0
+houseRow11: 吸引力 0
+houseRow12: 地力 0
+houseRow13: 四季产量 无
+houseRow14: 内置物件 无
+workshopOk=True title=加工坊 rows=15
+workshopRow0: 说明 无
+workshopRow1: 造价 100 金
+workshopRow2: 工期 立即
+workshopRow3: 占地 4 × 8
+workshopRow4: 住房 无
+workshopRow5: 月维护 0 金
+workshopRow6: 拆除费 0 金
+workshopRow7: 特殊效果 无
+workshopRow8: 移动加成 无
+workshopRow9: 收获加成 无
+workshopRow10: 人气 0
+workshopRow11: 吸引力 0
+workshopRow12: 地力 0
+workshopRow13: 四季产量 无
+workshopRow14: 内置物件 无
+repeatOk=True
+close=True back=True dim=True mode=True actions=True
+closedPanel=True unknownId=True roadCategory=True allCategory=True state=True mutexGathering=True placement=True afterCancel=True
+pure probe=True value=True helper=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30
@@ -432,3 +470,6 @@ modFeatures: mods=2 features=3 loaded=1 skipped=1 failed=1 scripts=1 countersOk=
 modScript: ready=True configOk=True statusesOk=True
 modPanel: open=True rows=6 summaryOk=True closed=True panelOk=True allOk=True
 result=PASS
+
+
+[exited with code 0]

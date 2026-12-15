@@ -331,6 +331,7 @@ public partial class Hud : Control
         _contestPanel = GetNode<ContestPanel>("SafeMargin/VBox/InfoSlot/ContestPanel");
         ReadyContestDetail();
         ReadyRequestDetail();
+        ReadyBuildDetail();
         _storyPanel = GetNode<StoryPanel>("StoryOverlay");
         _workerButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/WorkerButton");
