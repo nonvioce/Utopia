@@ -232,6 +232,8 @@ jobs:
           capture crop-detail --demo=crop-detail
           # 道具商店：6 行内容与持有数；item-used 图验证买/用后的金币、持有数与飘字。
           capture items --demo=items
+          # 道具详情浮层：道具面板上方居中 760×420 浮层，肥料 6 行只读字段同帧可见。
+          capture item-detail --demo=item-detail
           capture item-used --demo=item-used
           # 单地块使用：选中地块高亮、面板目标 #N、单地块使用飘字同时可见。
           capture item-plot --demo=item-plot
@@ -341,7 +343,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds crop-detail items item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity weather sold seeds crop-detail items item-detail item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"

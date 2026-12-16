@@ -388,6 +388,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 道具详情盖在道具面板之上：先关浮层，道具面板保持打开。
+        if (ItemDetailOpen)
+        {
+            CloseItemDetail();
+            return true;
+        }
+
         // 建造放置模式：只退出放置，不穿透去取消世界选中。
         if (BuildModeActive)
         {
@@ -471,6 +478,7 @@ public partial class Hud : Control
         CloseBuildDetail();
         CloseCropDetail();
         CloseGrowthDetail();
+        CloseItemDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。

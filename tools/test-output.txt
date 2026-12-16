@@ -487,6 +487,69 @@ close=True back=True dim=True town=True warehouse=True
 closedPanel=True unknownId=True mutexGather=True mutexSeeds=True mutexBuilds=True
 state=True gold=2060 tick=135 paused=False speed=1 selection=3 totalStock=36
 pure license=True license2=True research=True research2Met=True research2Done=True unlock=True missingPrereq=True helper=True
+itemdetail[smoke] items=6 close=True back=True dim=True ok=True
+itemdetailDetail: initial=True
+fertOk=True title=肥料 kind=道具 rows=6
+fertRow0: 效果 工量+20
+fertRow1: 说明 给全田作物追加生长进度
+fertRow2: 购买价 60 金
+fertRow3: 当前持有 1
+fertRow4: 持有上限 9
+fertRow5: 开局持有 1
+wateringOk=True title=洒水壶 rows=6
+wateringRow0: 效果 浇水
+wateringRow1: 说明 补满全田水分
+wateringRow2: 购买价 30 金
+wateringRow3: 当前持有 2
+wateringRow4: 持有上限 10
+wateringRow5: 开局持有 2
+priceTagOk=True title=加价牌 rows=6
+priceTagRow0: 效果 加价+5/单位
+priceTagRow1: 说明 全田作物每单位加价 5 金
+priceTagRow2: 购买价 80 金
+priceTagRow3: 当前持有 0
+priceTagRow4: 持有上限 5
+priceTagRow5: 开局持有 0
+growSprayOk=True title=增产喷剂 rows=6
+growSprayRow0: 效果 增产+1
+growSprayRow1: 说明 全田作物额外增产 1 单位
+growSprayRow2: 购买价 120 金
+growSprayRow3: 当前持有 0
+growSprayRow4: 持有上限 3
+growSprayRow5: 开局持有 0
+compostOk=True title=堆肥 rows=6
+compostRow0: 效果 工量+40
+compostRow1: 说明 大幅追加全田作物生长进度
+compostRow2: 购买价 100 金
+compostRow3: 当前持有 0
+compostRow4: 持有上限 3
+compostRow5: 开局持有 0
+sprinklerOk=True title=自动喷灌 rows=6
+sprinklerRow0: 效果 浇水
+sprinklerRow1: 说明 补满全田水分
+sprinklerRow2: 购买价 150 金
+sprinklerRow3: 当前持有 0
+sprinklerRow4: 持有上限 2
+sprinklerRow5: 开局持有 0
+priceBoughtOk=True title=加价牌 rows=6 goldAfterSupplement=2500
+priceBoughtRow0: 效果 加价+5/单位
+priceBoughtRow1: 说明 全田作物每单位加价 5 金
+priceBoughtRow2: 购买价 80 金
+priceBoughtRow3: 当前持有 1
+priceBoughtRow4: 持有上限 5
+priceBoughtRow5: 开局持有 0
+priceUsedOk=True useOk=True useError=None title=加价牌 rows=6 units=0
+priceUsedRow0: 效果 加价+5/单位
+priceUsedRow1: 说明 全田作物每单位加价 5 金
+priceUsedRow2: 购买价 80 金
+priceUsedRow3: 当前持有 0
+priceUsedRow4: 持有上限 5
+priceUsedRow5: 开局持有 0
+repeatOk=True title=肥料 rows=6
+close=True back=True dim=True builds=True actions=True warehouse=True
+closedPanel=True unknownId=True mutexSeeds=True mutexGather=True
+state=True gold=2420 tick=135 paused=False speed=1 selection=3 totalStock=3
+pure probe=True probe2=True work=True quantity=True unknownKind=True helper=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

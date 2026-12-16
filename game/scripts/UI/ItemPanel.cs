@@ -21,6 +21,9 @@ public partial class ItemPanel : VBoxContainer
     [Signal]
     public delegate void ItemUseAtRequestedEventHandler(string itemId, int plotValue);
 
+    [Signal]
+    public delegate void ItemDetailRequestedEventHandler(string itemId);
+
     private sealed class Row
     {
         public HBoxContainer Parent = null!;
@@ -33,6 +36,7 @@ public partial class ItemPanel : VBoxContainer
         public Button Buy = null!;
         public Button Use = null!;
         public Button UseAt = null!;
+        public Button Detail = null!;
     }
 
     private const string NoTargetText = "未选中地块";
@@ -106,6 +110,7 @@ public partial class ItemPanel : VBoxContainer
             UiStyles.ApplyLabel(row.Description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
             UiStyles.ApplyLabel(row.Hold, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
             UiStyles.ApplyLabel(row.Price, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+            UiStyles.ApplyCompactButtonStyle(row.Detail);
             UiStyles.ApplyCompactButtonStyle(row.Buy);
             UiStyles.ApplyCompactButtonStyle(row.Use);
             UiStyles.ApplyCompactButtonStyle(row.UseAt);
@@ -160,6 +165,17 @@ public partial class ItemPanel : VBoxContainer
 
     public bool UseAtEnabled(string itemId) => FindRow(itemId)?.UseAt.Disabled == false;
 
+    public bool ItemDetailEnabled(string itemId) => FindRow(itemId) is not null;
+
+    public void PressItemDetail(string itemId)
+    {
+        Row? row = FindRow(itemId);
+        if (row is not null)
+        {
+            EmitSignal(SignalName.ItemDetailRequested, row.ItemId);
+        }
+    }
+
     public string InventoryLabel(string itemId) => FindRow(itemId)?.Hold.Text ?? string.Empty;
 
     private Row? FindRow(string itemId)
@@ -209,11 +225,12 @@ public partial class ItemPanel : VBoxContainer
         var row = new Row
         {
             ItemId = itemId,
-            Name = MakeLabel(140, 20),
-            Effect = MakeLabel(130, 16),
+            Name = MakeLabel(120, 20),
+            Effect = MakeLabel(110, 16),
             Description = MakeLabel(0, 16),
-            Hold = MakeLabel(120, 18),
-            Price = MakeLabel(100, 18),
+            Hold = MakeLabel(100, 18),
+            Price = MakeLabel(90, 18),
+            Detail = MakeButton("详情", 96),
             Buy = MakeButton("买"),
             Use = MakeButton("用"),
             UseAt = MakeButton("用在此地块", 104),
@@ -230,11 +247,13 @@ public partial class ItemPanel : VBoxContainer
         parent.AddChild(row.Description);
         parent.AddChild(row.Hold);
         parent.AddChild(row.Price);
+        parent.AddChild(row.Detail);
         parent.AddChild(row.Buy);
         parent.AddChild(row.Use);
         parent.AddChild(row.UseAt);
 
         string id = itemId;
+        row.Detail.Pressed += () => EmitSignal(SignalName.ItemDetailRequested, id);
         row.Buy.Pressed += () => EmitSignal(SignalName.ItemBuyRequested, id);
         row.Use.Pressed += () => EmitSignal(SignalName.ItemUseRequested, id);
         row.UseAt.Pressed += () => EmitSignal(SignalName.ItemUseAtRequested, id, _targetPlot);
@@ -264,13 +283,6 @@ public partial class ItemPanel : VBoxContainer
 
     private static string EffectLabel(ItemDef definition)
     {
-        return definition.Kind switch
-        {
-            ItemKind.Water => "浇水",
-            ItemKind.Work => "工量+" + definition.Value,
-            ItemKind.Price => "加价+" + definition.Value + "/单位",
-            ItemKind.Quantity => "增产+" + definition.Value,
-            _ => definition.Kind.ToString(),
-        };
+        return ItemDetailText.EffectText(definition.Kind, definition.Value);
     }
 }

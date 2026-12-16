@@ -518,11 +518,15 @@ public partial class Main
         bool itemButtonsInside = itemPanel.Visible;
         bool itemButtonsSeparated = itemPanel.Visible;
         int itemButtonsSeen = 0;
+        int itemDetailButtonsSeen = 0;
+        bool itemDetailRowsOk = true;
+        bool itemDescriptionsVisible = true;
         string itemButtonsDetail = string.Empty;
         foreach (Node rowNode in itemRows.GetChildren())
         {
             int rowButtonCount = 0;
-            var rowButtonRects = new List<Rect2>(3);
+            int rowDetailButtons = 0;
+            var rowButtonRects = new List<Rect2>(4);
             foreach (Node child in rowNode.GetChildren())
             {
                 if (child is not Button button)
@@ -534,6 +538,15 @@ public partial class Main
                 rowButtonCount++;
                 Rect2 buttonRect = button.GetGlobalRect();
                 rowButtonRects.Add(buttonRect);
+                if (button.Text == "详情")
+                {
+                    rowDetailButtons++;
+                    if (button is TouchTarget && buttonRect.Size.X >= 96f - 0.5f)
+                    {
+                        itemDetailButtonsSeen++;
+                    }
+                }
+
                 bool inside = buttonRect.Size.X > 0f
                     && buttonRect.Size.Y > 0f
                     && buttonRect.Position.X >= itemRect.Position.X - 0.5f
@@ -552,7 +565,19 @@ public partial class Main
                 itemButtonsInside &= inside;
             }
 
-            itemButtonsSeparated &= rowButtonCount == 3;
+            itemButtonsSeparated &= rowButtonCount == 4;
+            itemDetailRowsOk &= rowDetailButtons == 1;
+            if (rowNode.GetChildCount() > 2
+                && rowNode.GetChild(2) is Label descriptionLabel)
+            {
+                itemDescriptionsVisible &=
+                    descriptionLabel.GetGlobalRect().Size.X > 0f;
+            }
+            else
+            {
+                itemDescriptionsVisible = false;
+            }
+
             for (int a = 0; a < rowButtonRects.Count; a++)
             {
                 for (int b = a + 1; b < rowButtonRects.Count; b++)
@@ -611,7 +636,9 @@ public partial class Main
             }
         }
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
-            || !itemTargetInside || !itemTargetSeparated || !tabsInside)
+            || !itemTargetInside || !itemTargetSeparated || !tabsInside
+            || itemDetailButtonsSeen != sim.Content.Items.Count
+            || !itemDetailRowsOk || !itemDescriptionsVisible)
         {
             ok = false;
         }
@@ -672,6 +699,7 @@ public partial class Main
             + " item_target_separated=" + itemTargetSeparated
             + " item_target=" + _hud.ItemTargetLabel
             + " item_bad=" + itemButtonsDetail
+            + " item_detail_buttons=" + itemDetailButtonsSeen + "/" + sim.Content.Items.Count
             + " tabs_inside=" + tabsInside
             + " plot_info_fits=" + plotInfoFits
             + " plot_info_rect=" + plotInfoRect.Position.X.ToString("0.0") + ","

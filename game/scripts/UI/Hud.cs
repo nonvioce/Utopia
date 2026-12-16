@@ -334,6 +334,7 @@ public partial class Hud : Control
         ReadyBuildDetail();
         ReadyCropDetail();
         ReadyGrowthDetail();
+        ReadyItemDetail();
         _storyPanel = GetNode<StoryPanel>("StoryOverlay");
         _workerButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/WorkerButton");
@@ -756,6 +757,7 @@ public partial class Hud : Control
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
         CloseGrowthDetail();
+        CloseItemDetail();
         _growthPanel.ClosePanel();
         _townPanel.ClosePanel();
         _tourPanel.ClosePanel();
@@ -780,6 +782,7 @@ public partial class Hud : Control
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
         CloseGrowthDetail();
+        CloseItemDetail();
         _growthPanel.ClosePanel();
         _townPanel.ClosePanel();
         _tourPanel.ClosePanel();
@@ -804,6 +807,7 @@ public partial class Hud : Control
         _logPanel.ClosePanel();
         _workerPanel.ClosePanel();
         CloseGrowthDetail();
+        CloseItemDetail();
         _growthPanel.ClosePanel();
         _townPanel.ClosePanel();
         _tourPanel.ClosePanel();
