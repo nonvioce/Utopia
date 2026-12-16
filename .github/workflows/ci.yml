@@ -266,6 +266,8 @@ jobs:
           # 成长：执照买下后显示已解锁；研究树显示前置未满足而禁用的下一层。
           capture license --demo=license
           capture research --demo=research
+          # 成长详情浮层：成长面板上方居中 760×420 浮层，展示「胡萝卜育种」6 行只读字段。
+          capture growth-detail --demo=growth-detail
           # 城镇：场所开放条件/已开放；投资份额/分红/追加/已满额同帧可见。
           capture place --demo=place
           capture invest --demo=invest
@@ -339,7 +341,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds crop-detail items item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity weather sold seeds crop-detail items item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"

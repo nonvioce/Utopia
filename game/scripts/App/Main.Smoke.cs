@@ -5102,6 +5102,20 @@ public partial class Main
                 + "cropdetailDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 成长详情浮层 ——
+        bool growthDetailAllOk;
+        string growthDetailDetail;
+        try
+        {
+            growthDetailAllOk = RunGrowthDetailSmoke(out growthDetailDetail);
+        }
+        catch (Exception exception)
+        {
+            growthDetailAllOk = false;
+            growthDetailDetail = "growthdetail[smoke] licenses=0 research=0 close=False back=False dim=True ok=False\n"
+                + "growthdetailDetail: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -5229,7 +5243,8 @@ public partial class Main
             && contestDetailAllOk
             && requestDetailAllOk
             && buildDetailAllOk
-            && cropDetailAllOk;
+            && cropDetailAllOk
+            && growthDetailAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -5278,6 +5293,7 @@ public partial class Main
             + requestDetailDetail
             + buildDetailDetail
             + cropDetailDetail
+            + growthDetailDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

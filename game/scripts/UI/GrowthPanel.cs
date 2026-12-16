@@ -25,6 +25,12 @@ public partial class GrowthPanel : PanelContainer
     public delegate void BuyResearchRequestedEventHandler(string researchId);
 
     [Signal]
+    public delegate void LicenseDetailRequestedEventHandler(string licenseId);
+
+    [Signal]
+    public delegate void ResearchDetailRequestedEventHandler(string researchId);
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     private sealed class Row
@@ -32,6 +38,7 @@ public partial class GrowthPanel : PanelContainer
         public string Id = string.Empty;
         public bool Research;
         public Label Info = null!;
+        public Button Detail = null!;
         public Button Action = null!;
     }
 
@@ -182,6 +189,28 @@ public partial class GrowthPanel : PanelContainer
         }
     }
 
+    public bool LicenseDetailEnabled(string licenseId) =>
+        FindRow(_licenseRows, licenseId) is not null;
+
+    public bool ResearchDetailEnabled(string researchId) =>
+        FindRow(_researchRows, researchId) is not null;
+
+    public void PressLicenseDetail(string licenseId)
+    {
+        if (FindRow(_licenseRows, licenseId) is not null)
+        {
+            EmitSignal(SignalName.LicenseDetailRequested, licenseId);
+        }
+    }
+
+    public void PressResearchDetail(string researchId)
+    {
+        if (FindRow(_researchRows, researchId) is not null)
+        {
+            EmitSignal(SignalName.ResearchDetailRequested, researchId);
+        }
+    }
+
     /// <summary>研究区滚到标题位置；截图模式用，不改变任何游戏状态。</summary>
     public void ScrollToResearch()
     {
@@ -259,6 +288,18 @@ public partial class GrowthPanel : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         UiStyles.ApplyEllipsis(info);
+        var detail = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(96, 48) };
+        detail.Pressed += () =>
+        {
+            if (research)
+            {
+                EmitSignal(SignalName.ResearchDetailRequested, id);
+            }
+            else
+            {
+                EmitSignal(SignalName.LicenseDetailRequested, id);
+            }
+        };
         var action = new TouchTarget { Text = "购买", CustomMinimumSize = new Vector2(112, 48) };
         action.Pressed += () =>
         {
@@ -273,14 +314,28 @@ public partial class GrowthPanel : PanelContainer
         };
 
         parent.AddChild(info);
+        parent.AddChild(detail);
         parent.AddChild(action);
         if (research)
         {
-            _researchRows.Add(new Row { Id = id, Research = true, Info = info, Action = action });
+            _researchRows.Add(new Row
+            {
+                Id = id,
+                Research = true,
+                Info = info,
+                Detail = detail,
+                Action = action,
+            });
         }
         else
         {
-            _licenseRows.Add(new Row { Id = id, Info = info, Action = action });
+            _licenseRows.Add(new Row
+            {
+                Id = id,
+                Info = info,
+                Detail = detail,
+                Action = action,
+            });
         }
 
         return parent;
@@ -379,7 +434,7 @@ public partial class GrowthPanel : PanelContainer
         return label + (names.Count == 0 ? "无" : string.Join("/", names));
     }
 
-    private static string TargetName(IContent content, LicenseKind kind, string id)
+    internal static string TargetName(IContent content, LicenseKind kind, string id)
     {
         switch (kind)
         {
@@ -444,6 +499,7 @@ public partial class GrowthPanel : PanelContainer
         for (int i = 0; i < rows.Count; i++)
         {
             UiStyles.ApplyLabel(rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+            UiStyles.ApplyCompactButtonStyle(rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(rows[i].Action);
         }
     }

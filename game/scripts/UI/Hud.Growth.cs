@@ -42,6 +42,7 @@ public partial class Hud
 
     public void OpenGrowth()
     {
+        CloseGrowthDetail();
         CancelBuildMode();
         CloseItems();
         _infoPanel.Clear();
@@ -60,7 +61,11 @@ public partial class Hud
         _growthPanel.OpenPanel();
     }
 
-    public void CloseGrowth() => _growthPanel.ClosePanel();
+    public void CloseGrowth()
+    {
+        CloseGrowthDetail();
+        _growthPanel.ClosePanel();
+    }
 
     public void RefreshGrowth() => _growthPanel.Refresh();
 

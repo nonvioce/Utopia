@@ -38,6 +38,7 @@ public partial class Main
             "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll/GrowthRows/ResearchList");
         Rect2 growthRect = growthPanel.GetGlobalRect();
         int growthButtonsSeen = 0;
+        bool growthDetailButtonsOk = true;
         bool growthRowsInside = growthPanel.Visible
             && growthRect.Size.Y > 0f
             && growthRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
@@ -47,6 +48,7 @@ public partial class Main
         {
             foreach (Node rowNode in growthList.GetChildren())
             {
+                int rowButtons = 0;
                 foreach (Node child in rowNode.GetChildren())
                 {
                     if (child is not Button growthButton)
@@ -54,6 +56,7 @@ public partial class Main
                         continue;
                     }
 
+                    rowButtons++;
                     growthButtonsSeen++;
                     Rect2 buttonRect = growthButton.GetGlobalRect();
                     // 纵向超出面板的是滚动区里的后续行，只校验横向；
@@ -63,14 +66,23 @@ public partial class Main
                         && buttonRect.Position.X >= growthRect.Position.X - 0.5f
                         && buttonRect.End.X <= growthRect.End.X + 0.5f
                         && buttonRect.Position.Y >= growthRect.Position.Y - 0.5f;
+                    if (rowButtons == 1)
+                    {
+                        growthDetailButtonsOk &= growthButton.Text == "详情"
+                            && growthButton is TouchTarget
+                            && buttonRect.Size.X >= 96f - 0.5f;
+                    }
                 }
+
+                growthDetailButtonsOk &= rowButtons == 2;
             }
         }
 
         bool growthPanelOk = growthRowsInside
             && _hud.LicenseRowCount == sim.Content.Licenses.Count
             && _hud.ResearchRowCount == sim.Content.Research.Count
-            && growthButtonsSeen == _hud.LicenseRowCount + _hud.ResearchRowCount
+            && growthButtonsSeen == (_hud.LicenseRowCount + _hud.ResearchRowCount) * 2
+            && growthDetailButtonsOk
             && _hud.LicenseRowText("strawberry_license").Contains("草莓", StringComparison.Ordinal)
             && _hud.ResearchRowText("carrot_breed").Contains("前置", StringComparison.Ordinal);
         _hud.CloseGrowth();

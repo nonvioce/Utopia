@@ -410,6 +410,83 @@ repeatOk=True
 close=True back=True dim=True mode=True actions=True
 closedPanel=True unknownId=True state=True mutexGathering=True mutexBuilds=True
 pure probe=True product=True value=True helper=True
+growthdetail[smoke] licenses=3 research=4 close=True back=True dim=True ok=True
+growthdetailDetail: initial=True
+strawberryOk=True title=草莓执照 kind=执照 rows=6
+strawberryRow0: 类别 作物执照
+strawberryRow1: 说明 允许种植与销售草莓。
+strawberryRow2: 覆盖内容 草莓
+strawberryRow3: 购买价 160 金
+strawberryRow4: 开局解锁 否
+strawberryRow5: 当前状态 未解锁
+marketOk=True title=商店执照 rows=6
+marketRow0: 类别 建筑执照
+marketRow1: 说明 允许建造商店；开局默认解锁。
+marketRow2: 覆盖内容 商店
+marketRow3: 购买价 220 金
+marketRow4: 开局解锁 是
+marketRow5: 当前状态 已解锁
+craftOk=True title=加工执照 rows=6
+craftRow0: 类别 配方执照
+craftRow1: 说明 允许使用炖菜相关配方；开局默认解锁。
+craftRow2: 覆盖内容 炖菜预制、蔬菜炖锅
+craftRow3: 购买价 260 金
+craftRow4: 开局解锁 是
+craftRow5: 当前状态 已解锁
+soilOk=True title=土壤学 kind=研究 rows=6
+soilRow0: 说明 研究土壤肥力，提升全局售价。
+soilRow1: 研究效果 全局售价 +3%
+soilRow2: 研究费 100 金
+soilRow3: 前置研究 无前置
+soilRow4: 前置状态 无前置
+soilRow5: 当前状态 未完成
+carrotUnmetOk=True title=胡萝卜育种 rows=6
+carrotRow0: 说明 改良胡萝卜品种，提高胡萝卜售价。
+carrotRow1: 研究效果 胡萝卜售价 +5%
+carrotRow2: 研究费 180 金
+carrotRow3: 前置研究 土壤学
+carrotRow4: 前置状态 未满足
+carrotRow5: 当前状态 未完成
+pumpkinOk=True title=南瓜育种 rows=6
+pumpkinRow0: 说明 继续改良南瓜，提高南瓜售价。
+pumpkinRow1: 研究效果 南瓜售价 +7%
+pumpkinRow2: 研究费 240 金
+pumpkinRow3: 前置研究 胡萝卜育种
+pumpkinRow4: 前置状态 未满足
+pumpkinRow5: 当前状态 未完成
+strawberryStudyOk=True title=草莓栽培 rows=6
+strawberryStudyRow0: 说明 研究草莓的栽培与保存，提高草莓售价。
+strawberryStudyRow1: 研究效果 草莓售价 +6%
+strawberryStudyRow2: 研究费 260 金
+strawberryStudyRow3: 前置研究 土壤学
+strawberryStudyRow4: 前置状态 未满足
+strawberryStudyRow5: 当前状态 未完成
+carrotPrereqMetOk=True title=胡萝卜育种 rows=6
+carrotMetRow0: 说明 改良胡萝卜品种，提高胡萝卜售价。
+carrotMetRow1: 研究效果 胡萝卜售价 +5%
+carrotMetRow2: 研究费 180 金
+carrotMetRow3: 前置研究 土壤学
+carrotMetRow4: 前置状态 已满足
+carrotMetRow5: 当前状态 未完成
+carrotDoneOk=True title=胡萝卜育种 rows=6
+carrotDoneRow0: 说明 改良胡萝卜品种，提高胡萝卜售价。
+carrotDoneRow1: 研究效果 胡萝卜售价 +5%
+carrotDoneRow2: 研究费 180 金
+carrotDoneRow3: 前置研究 土壤学
+carrotDoneRow4: 前置状态 已满足
+carrotDoneRow5: 当前状态 已完成
+strawberryUnlockedOk=True title=草莓执照 rows=6 goldAfterSupplement=2500
+strawberryUnlockedRow0: 类别 作物执照
+strawberryUnlockedRow1: 说明 允许种植与销售草莓。
+strawberryUnlockedRow2: 覆盖内容 草莓
+strawberryUnlockedRow3: 购买价 160 金
+strawberryUnlockedRow4: 开局解锁 否
+strawberryUnlockedRow5: 当前状态 已解锁
+repeatOk=True title=土壤学 rows=6
+close=True back=True dim=True town=True warehouse=True
+closedPanel=True unknownId=True mutexGather=True mutexSeeds=True mutexBuilds=True
+state=True gold=2060 tick=135 paused=False speed=1 selection=3 totalStock=36
+pure license=True license2=True research=True research2Met=True research2Done=True unlock=True missingPrereq=True helper=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

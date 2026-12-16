@@ -316,6 +316,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 成长详情盖在成长面板之上：先关浮层，成长面板保持打开。
+        if (GrowthDetailOpen)
+        {
+            CloseGrowthDetail();
+            return true;
+        }
+
         if (_growthPanel.Visible)
         {
             CloseGrowth();
@@ -463,6 +470,7 @@ public partial class Hud : Control
         CloseRequestDetail();
         CloseBuildDetail();
         CloseCropDetail();
+        CloseGrowthDetail();
 
         _mode = mode;
         // 底部面板与委托/技能商店/图鉴互斥：切 tab 时先收起底部浮层。
