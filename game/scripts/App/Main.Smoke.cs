@@ -305,111 +305,8 @@ public partial class Main
             }
         }
 
-        // —— 第 42 批：图鉴条目详情浮层（只读 Content.Bibles/Crops/World，不改世界）——
-        bool bibleDetailOk = false;
-        bool bibleDetailButtonCloseOk = false;
-        bool bibleDetailBackdropCloseOk = false;
-        bool bibleDetailEscCloseOk = false;
-        bool bibleDetailDisabledOk = false;
-        bool bibleDetailProductOk = false;
-        int bibleDetailUndiscovered = -1;
-        int bibleDetailRows = 0;
-        string bibleDetailTitle = string.Empty;
-        string bibleDetailKind = string.Empty;
-        string bibleDetailCount = string.Empty;
-        {
-            ISimulation detailBibleSim = _simHost.Simulation;
-            _hud.OpenBible();
-            if (carrotBibleHandle >= 0
-                && detailBibleSim.Content.Bibles.Contains(carrotBibleHandle)
-                && detailBibleSim.Content.Crops.TryGet("carrot", out CropDef? carrotCrop, out _)
-                && carrotCrop is not null
-                && TryReadBible(detailBibleSim, carrotBibleHandle, out BibleEntry carrotDetailEntry))
-            {
-                BibleDef bibleCarrotDefinition = detailBibleSim.Content.Bibles[carrotBibleHandle];
-                int ticksPerDay = Math.Max(1, detailBibleSim.Calendar.TicksPerDay);
-                int ticksPerHour = Math.Max(1, detailBibleSim.Calendar.TicksPerHour);
-                long growDays = carrotCrop.GrowTicks / ticksPerDay;
-                long growHours = carrotCrop.GrowTicks % ticksPerDay / ticksPerHour;
-
-                _hud.OpenBibleDetail(carrotBibleHandle);
-                bibleDetailRows = _hud.BibleDetailRowCount;
-                bibleDetailTitle = _hud.BibleDetailTitle;
-                bibleDetailKind = _hud.BibleDetailKind;
-                bibleDetailCount = _hud.BibleDetailCount;
-                string bibleDetailBody = string.Empty;
-                for (int i = 0; i < bibleDetailRows; i++)
-                {
-                    bibleDetailBody += _hud.BibleDetailRowText(i) + "\n";
-                }
-
-                bibleDetailOk = _hud.BibleDetailOpen
-                    && bibleDetailTitle == bibleCarrotDefinition.Name
-                    && bibleDetailKind == "作物"
-                    && bibleDetailCount == "累计发现：" + carrotDetailEntry.Count + " 次"
-                    && bibleDetailRows == 8
-                    && _hud.BibleDetailRowText(0) == "关联：" + carrotCrop.Name
-                    && bibleDetailBody.Contains("可播种：是")
-                    && bibleDetailBody.Contains(
-                        "生长时长：" + growDays + " 天 " + growHours + " 小时")
-                    && bibleDetailBody.Contains("每次产出：" + carrotCrop.YieldUnits + " 单位")
-                    && bibleDetailBody.Contains("可收获次数：" + carrotCrop.MaxHarvests)
-                    && bibleDetailBody.Contains("每单位售价：" + carrotCrop.SellPrice + " 金")
-                    && bibleDetailBody.Contains("种子成本：" + carrotCrop.SeedCost + " 金")
-                    && bibleDetailBody.Contains(
-                        "适宜水分：" + carrotCrop.WaterRangeMin + "–" + carrotCrop.WaterRangeMax);
-            }
-
-            // 三路关闭各断言一次；关闭后图鉴面板必须仍开着。
-            _hud.PressBibleDetailClose();
-            bibleDetailButtonCloseOk = !_hud.BibleDetailOpen && _hud.BibleOpen;
-            _hud.OpenBibleDetail(carrotBibleHandle);
-            _hud.PressBibleDetailBackdrop();
-            bibleDetailBackdropCloseOk = !_hud.BibleDetailOpen && _hud.BibleOpen;
-            // 开场剧情是更高层模态，Esc 会先关它；这里先收起，单测图鉴详情的 Esc 链路。
-            _hud.CloseStory();
-            _hud.OpenBibleDetail(carrotBibleHandle);
-            _hud._UnhandledInput(new InputEventKey { Keycode = Key.Escape, Pressed = true });
-            bibleDetailEscCloseOk = !_hud.BibleDetailOpen
-                && _hud.BibleOpen
-                && !_hud.StoryPanelOpen;
-
-            // 未发现条目：按钮禁用且 Open 无效果。
-            int undiscoveredBibleHandle = -1;
-            for (int handle = 0; handle < detailBibleSim.Content.Bibles.Count; handle++)
-            {
-                if (TryReadBible(detailBibleSim, handle, out BibleEntry entry)
-                    && !entry.Discovered)
-                {
-                    undiscoveredBibleHandle = handle;
-                    bibleDetailUndiscovered = handle;
-                    break;
-                }
-            }
-
-            if (undiscoveredBibleHandle >= 0)
-            {
-                bool detailDisabled = _hud.BibleDetailButtonDisabled(undiscoveredBibleHandle);
-                _hud.OpenBibleDetail(undiscoveredBibleHandle);
-                bibleDetailDisabledOk = detailDisabled && !_hud.BibleDetailOpen;
-            }
-
-            // 非作物条目：只显示类别与「暂无更多资料」，不编数值。
-            if (eggBibleHandle >= 0
-                && detailBibleSim.Content.Bibles.Contains(eggBibleHandle)
-                && TryReadBible(detailBibleSim, eggBibleHandle, out BibleEntry eggDetailEntry)
-                && eggDetailEntry.Discovered)
-            {
-                _hud.OpenBibleDetail(eggBibleHandle);
-                bibleDetailProductOk = _hud.BibleDetailOpen
-                    && _hud.BibleDetailKind == detailBibleSim.Content.Bibles[eggBibleHandle].Kind
-                    && _hud.BibleDetailRowCount == 1
-                    && _hud.BibleDetailRowText(0) == "暂无更多资料";
-                _hud.PressBibleDetailClose();
-            }
-
-            _hud.CloseBible();
-        }
+        // —— 第 42 批：图鉴条目详情浮层（逻辑在 Main.Smoke.BibleDetail.cs）——
+        bool bibleDetailAllOk = RunBibleDetailSmoke(carrotBibleHandle, eggBibleHandle, out string bibleDetailReport);
 
         int noticeBefore = _hud.NoticeTotal;
         _hud.ShowNotice("通知一");
@@ -1322,63 +1219,8 @@ public partial class Main
             }
         }
 
-        // —— 第 22 批：技能详情浮层（只读 Content.Skills 与 Rules.Skills，不改世界）——
-        bool skillDetailOk = false;
-        bool skillDetailCloseOk = false;
-        bool skillDetailUnknownOk = false;
-        int skillDetailEffects = 0;
-        string skillDetailTitle = string.Empty;
-        string skillDetailRarity = string.Empty;
-        string skillDetailPrice = string.Empty;
-        string skillDetailFirstEffect = string.Empty;
-        {
-            ISimulation detailSim = _simHost.Simulation;
-            ISkillRules detailRules = detailSim.Rules.Skills;
-            SkillDef? detailDef = null;
-            long detailPrice = 0;
-            for (int slot = 0; slot < detailRules.ShopSlotCount; slot++)
-            {
-                int detailHandle = detailRules.ShopSkillAt(slot);
-                if (detailHandle >= 0 && detailSim.Content.Skills.Contains(detailHandle))
-                {
-                    detailDef = detailSim.Content.Skills[detailHandle];
-                    detailPrice = detailRules.ShopPriceAt(slot);
-                    break;
-                }
-            }
-
-            if (detailDef is not null)
-            {
-                string expectedRarity = detailDef.Rarity switch
-                {
-                    SkillRarity.Common => "普通",
-                    SkillRarity.Rare => "稀有",
-                    SkillRarity.Legendary => "传说",
-                    _ => string.Empty,
-                };
-                _hud.OpenSkillDetail(detailDef.Id);
-                skillDetailEffects = _hud.SkillDetailEffectRows;
-                skillDetailTitle = _hud.SkillDetailTitle;
-                skillDetailRarity = _hud.SkillDetailRarity;
-                skillDetailPrice = _hud.SkillDetailPrice;
-                skillDetailFirstEffect = _hud.SkillDetailEffectText(0);
-                skillDetailOk = _hud.SkillDetailOpen
-                    && skillDetailTitle == detailDef.Name
-                    && skillDetailRarity.Length > 0
-                    && skillDetailRarity == expectedRarity
-                    && skillDetailPrice.Contains(detailPrice.ToString())
-                    && skillDetailEffects == Math.Max(1, detailDef.Effects.Count)
-                    && (detailDef.Effects.Count == 0
-                        || (skillDetailFirstEffect.Length > 0
-                            && skillDetailFirstEffect != "（无附加效果）"));
-                _hud.CloseSkillDetail();
-                skillDetailCloseOk = !_hud.SkillDetailOpen;
-            }
-
-            // 找不到内容时直接返回：不崩、不弹空浮层。
-            _hud.OpenSkillDetail("no_such_skill_xxx");
-            skillDetailUnknownOk = !_hud.SkillDetailOpen;
-        }
+        // —— 第 22 批：技能详情浮层（逻辑在 Main.Smoke.SkillDetail.cs）——
+        bool skillDetailAllOk = RunSkillDetailSmoke(out string skillDetailReport);
 
         // —— 第 17 / 18 批：道具商店与单地块使用（逻辑在 Main.Smoke.Items.cs）——
         bool itemsOk = RunItemsSmoke(out string itemsReport);
@@ -2179,9 +2021,7 @@ public partial class Main
             && skillRefreshOk
             && skillSaveOk
             && skillAutoOk
-            && skillDetailOk
-            && skillDetailCloseOk
-            && skillDetailUnknownOk
+            && skillDetailAllOk
             && bibleContentOk
             && bibleNewGameEmpty
             && bibleRowCount == bibleContentCount
@@ -2192,12 +2032,7 @@ public partial class Main
             && bibleCommandOk
             && bibleFailuresOk
             && bibleSaveOk
-            && bibleDetailOk
-            && bibleDetailButtonCloseOk
-            && bibleDetailBackdropCloseOk
-            && bibleDetailEscCloseOk
-            && bibleDetailDisabledOk
-            && bibleDetailProductOk
+            && bibleDetailAllOk
             && itemsOk
             && logOk
             && buildLandAllOk
@@ -2360,10 +2195,7 @@ public partial class Main
             + " events=" + skillAutoEvents + " paid=" + skillAutoPaid
             + " cost=" + skillAutoCost + " offers=" + skillAutoOffers
             + " autoOk=" + skillAutoOk + "\n"
-            + "skillDetail: open=" + skillDetailOk + " close=" + skillDetailCloseOk
-            + " unknown=" + skillDetailUnknownOk + " effects=" + skillDetailEffects
-            + " title=" + skillDetailTitle + " rarity=" + skillDetailRarity
-            + " price=" + skillDetailPrice + " first=" + skillDetailFirstEffect + "\n"
+            + skillDetailReport
             + "bibles: count=" + bibleContentCount + " crops=" + bibleCropEntries
             + " rows=" + bibleRowCount + "/" + bibleContentCount
             + " contentOk=" + bibleContentOk + " newGameEmpty=" + bibleNewGameEmpty + "\n"
@@ -2381,15 +2213,7 @@ public partial class Main
             + " count=" + bibleCornCount + " commandOk=" + bibleCommandOk + "\n"
             + "bibleFail: unknown=" + bibleUnknownCode + " zero=" + bibleZeroCode
             + " failuresOk=" + bibleFailuresOk + " saveOk=" + bibleSaveOk + "\n"
-            + "bibleDetail: open=" + bibleDetailOk
-            + " buttonClose=" + bibleDetailButtonCloseOk
-            + " backdropClose=" + bibleDetailBackdropCloseOk
-            + " escClose=" + bibleDetailEscCloseOk
-            + " disabled=" + bibleDetailDisabledOk
-            + " undiscovered=" + bibleDetailUndiscovered
-            + " product=" + bibleDetailProductOk
-            + " title=" + bibleDetailTitle + " kind=" + bibleDetailKind
-            + " rows=" + bibleDetailRows + " count=" + bibleDetailCount + "\n"
+            + bibleDetailReport
             + itemsReport
                 .Replace("@b78_item_rows@", _hud.ItemRowCount.ToString())
             + "log: initial=" + logInitialCount
