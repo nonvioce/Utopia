@@ -165,6 +165,7 @@ public partial class Main : Node
         if (!_stressMode)
         {
             MaybeShowResumePrompt();
+            MaybeShowOnboarding();
         }
     }
 
@@ -268,6 +269,45 @@ public partial class Main : Node
     {
         UiMotion.ReducedMotion = reduced;
         _audioService.SetReducedMotion(reduced);
+    }
+
+    /// <summary>完成或跳过引导都记为已见，立即写 user://settings.json。</summary>
+    private void OnOnboardingClosed(bool skipped)
+    {
+        _audioService.SetOnboardingDone(true);
+        _audioService.FlushSave();
+    }
+
+    /// <summary>
+    /// 仅新档首次进入弹引导：老档（任一存档存在）直接记完成不弹；
+    /// 截图/自检/压测与续档提示期间不触发。只写 settings，不碰模拟状态。
+    /// </summary>
+    private void MaybeShowOnboarding()
+    {
+        if (!_autoSaveEnabled || _stressMode)
+        {
+            return;
+        }
+
+        bool hasAnySave = _saveService.HasAnySave();
+        if (!_audioService.OnboardingDone && hasAnySave)
+        {
+            _audioService.SetOnboardingDone(true);
+            _audioService.FlushSave();
+            return;
+        }
+
+        if (_hud.ResumePromptOpen)
+        {
+            return;
+        }
+
+        if (!OnboardingText.ShouldShow(_audioService.OnboardingDone, hasAnySave))
+        {
+            return;
+        }
+
+        _hud.OpenOnboarding();
     }
 
     private void OnSystemMenuRequested()

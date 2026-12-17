@@ -1,4 +1,4 @@
-[gd_scene load_steps=55 format=3]
+[gd_scene load_steps=56 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -69,6 +69,23 @@ content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_onboarding"]
+anti_aliasing = false
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.996, 0.682, 0.204, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -1516,6 +1533,92 @@ layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
 columns = 4
+
+[node name="HelpEntryButton" type="Button" parent="."]
+custom_minimum_size = Vector2(88, 88)
+layout_mode = 0
+offset_right = 88.0
+offset_bottom = 88.0
+text = "?"
+tooltip_text = "帮助"
+script = ExtResource("k_touch")
+
+[node name="OnboardingOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+z_index = 18
+
+[node name="OnboardingHighlight" type="Panel" parent="OnboardingOverlay"]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_onboarding")
+
+[node name="OnboardingHighlightSecondary" type="Panel" parent="OnboardingOverlay"]
+visible = false
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_onboarding")
+
+[node name="OnboardingCard" type="PanelContainer" parent="OnboardingOverlay"]
+custom_minimum_size = Vector2(840, 280)
+layout_mode = 0
+offset_right = 840.0
+offset_bottom = 280.0
+
+[node name="OnboardingVBox" type="VBoxContainer" parent="OnboardingOverlay/OnboardingCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OnboardingStepLabel" type="Label" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "步骤 1 / 3"
+vertical_alignment = 1
+
+[node name="OnboardingTitle" type="Label" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox/HeaderRow"]
+layout_mode = 2
+text = "点地块"
+vertical_alignment = 1
+
+[node name="OnboardingDesc" type="Label" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "点地图上的任意地块，底部会出现可做的操作。"
+autowrap_mode = 2
+
+[node name="OnboardingButtons" type="HBoxContainer" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SkipButton" type="Button" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingButtons"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "跳过"
+script = ExtResource("k_touch")
+
+[node name="NextButton" type="Button" parent="OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingButtons"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "下一步"
+script = ExtResource("k_touch")
 
 [node name="PauseOverlay" type="Control" parent="."]
 visible = false

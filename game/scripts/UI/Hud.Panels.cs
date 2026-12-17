@@ -134,6 +134,7 @@ public partial class Hud : Control
         CloseLog();
         CloseStory();
         CloseMods();
+        CancelOnboarding();
         ClearSelection();
     }
 

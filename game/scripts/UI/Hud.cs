@@ -270,6 +270,7 @@ public partial class Hud : Control
         ReadySlots();
         ReadyMods();
         ReadyHelp();
+        ReadyOnboarding();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
         _menuButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/MenuButton");
@@ -516,6 +517,7 @@ public partial class Hud : Control
     {
         SyncTabIndicator();
         UpdatePlotTagPosition();
+        SyncOnboardingLayout();
         if (_noticeTimer <= 0f)
         {
             return;
