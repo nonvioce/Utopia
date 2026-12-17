@@ -19,11 +19,12 @@ public partial class AudioService : Node
 
     public const string SettingsPath = "user://settings.json";
 
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
     public const float DefaultMaster = 0.8f;
     public const float DefaultSfx = 0.8f;
     public const float DefaultMusic = 0.5f;
     public const bool DefaultReducedMotion = false;
+    public const bool DefaultOnboardingDone = false;
 
     /// <summary>Godot 的实用静音底；线性 0 直接落到这里，避免 -inf 写进总线。</summary>
     private const float SilentDb = -80f;
@@ -55,6 +56,9 @@ public partial class AudioService : Node
 
     /// <summary>减少动效开关；与音量共用 settings.json，不进入模拟存档。</summary>
     public bool ReducedMotion => _settings.ReducedMotion;
+
+    /// <summary>新手引导是否已完成/跳过；只存在 settings.json，不进入模拟存档。</summary>
+    public bool OnboardingDone => _settings.OnboardingDone;
 
     /// <summary>落盘路径的绝对形式；smoke 直接读这个文件验证往返。</summary>
     public string SettingsFilePath => ProjectSettings.GlobalizePath(SettingsPath);
@@ -180,6 +184,18 @@ public partial class AudioService : Node
         ScheduleSave();
     }
 
+    /// <summary>完成或跳过引导后置真；与音量/动效共用 settings.json 落盘。</summary>
+    public void SetOnboardingDone(bool done)
+    {
+        if (_settings.OnboardingDone == done)
+        {
+            return;
+        }
+
+        _settings.OnboardingDone = done;
+        ScheduleSave();
+    }
+
     /// <summary>立即落盘并停掉防抖计时器；smoke 与退出兜底共用。</summary>
     public void FlushSave()
     {
@@ -226,6 +242,20 @@ public partial class AudioService : Node
         return true;
     }
 
+    /// <summary>smoke 用：只读文件里的 onboardingDone，不改变当前设置。</summary>
+    public bool TryReadSavedOnboardingDone(out bool done)
+    {
+        done = DefaultOnboardingDone;
+        SettingsData? data = ReadSettingsFile();
+        if (data is null)
+        {
+            return false;
+        }
+
+        done = data.OnboardingDone;
+        return true;
+    }
+
     private void LoadSettings()
     {
         SettingsData? data = ReadSettingsFile();
@@ -234,6 +264,7 @@ public partial class AudioService : Node
         _settings.Sfx = data?.Sfx ?? DefaultSfx;
         _settings.Music = data?.Music ?? DefaultMusic;
         _settings.ReducedMotion = data?.ReducedMotion ?? DefaultReducedMotion;
+        _settings.OnboardingDone = data?.OnboardingDone ?? DefaultOnboardingDone;
 
         ApplyBus(MasterBus, _settings.Master);
         ApplyBus(SfxBus, _settings.Sfx);
@@ -373,5 +404,7 @@ public partial class AudioService : Node
         public float Music { get; set; } = DefaultMusic;
 
         public bool ReducedMotion { get; set; } = DefaultReducedMotion;
+
+        public bool OnboardingDone { get; set; } = DefaultOnboardingDone;
     }
 }

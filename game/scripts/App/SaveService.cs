@@ -93,6 +93,20 @@ public partial class SaveService : Node
     public bool HasSave(string slot = DefaultSlot) =>
         IsKnownSlot(slot) && File.Exists(SlotPath(slot));
 
+    /// <summary>任一存档槽（手动三档或自动档）存在文件即视为老档，用于跳过首次引导。</summary>
+    public bool HasAnySave()
+    {
+        for (int i = 0; i < AllSlots.Count; i++)
+        {
+            if (HasSave(AllSlots[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>读取槽位元数据；文件不存在或损坏时返回 null。</summary>
     public SaveFileInfo? ReadInfo(string slot = DefaultSlot)
     {
