@@ -59,6 +59,7 @@ public partial class Main
             ("story", _hud.OpenStories, _hud.CloseStory),
             ("mods", _hud.OpenMods, _hud.CloseMods),
             ("resume", () => _hud.ShowResumePrompt("uiaudit"), _hud.CloseResumePrompt),
+            ("onboarding", _hud.OpenOnboarding, _hud.CancelOnboarding),
         };
 
         foreach ((string name, Action open, Action close) in panels)

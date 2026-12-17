@@ -96,6 +96,7 @@ public partial class Hud
         UiStyles.ApplyLabel(_onboardingStepLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Muted);
         UiStyles.ApplyLabel(_onboardingTitle, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_onboardingDesc, UiStyles.LabelTier.Body, UiStyles.LabelRole.Muted);
+        _onboardingDesc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _onboardingSkipButton.Text = OnboardingText.SkipButtonText;
         _onboardingNextButton.Text = OnboardingText.NextButtonText;
 

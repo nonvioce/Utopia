@@ -163,6 +163,7 @@ public partial class Main
         bool cropDetailOk = await CheckTierCropDetailAsync(tier, safeRect, report);
         bool growthDetailOk = await CheckTierGrowthDetailAsync(tier, safeRect, report);
         bool itemDetailOk = await CheckTierItemDetailAsync(tier, safeRect, report);
+        bool onboardingOk = await CheckTierOnboardingAsync(tier, safeRect, report);
 
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
@@ -172,7 +173,7 @@ public partial class Main
             && townDetailOk && tourDetailOk && gatherDetailOk && vehicleDetailOk
             && workerDetailOk && recipeDetailOk && animalDetailOk && contestDetailOk
             && requestDetailOk && buildDetailOk && cropDetailOk && growthDetailOk
-            && itemDetailOk;
+            && itemDetailOk && onboardingOk;
         report.AppendLine(
             "layout[" + tier.Name + "]"
             + " viewport=" + viewport.X.ToString("0.##") + "x" + viewport.Y.ToString("0.##")
@@ -195,6 +196,7 @@ public partial class Main
             + " warehouse=" + warehouseOk + "[" + warehouseDetail + "]"
             + " requests=" + requestsOk + "[" + requestsDetail + "]"
             + " seedgrid=" + seedGridOk
+            + " onboarding=" + onboardingOk
             + " ok=" + tierOk);
         if (!tierOk)
         {

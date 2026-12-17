@@ -190,6 +190,18 @@ public partial class Main
             }
         }
 
+        // 新手引导与「?」入口文案同样纳入字形样本。
+        sample.Append(OnboardingText.HelpEntryText);
+        sample.Append(OnboardingText.HelpEntryTooltip);
+        sample.Append(OnboardingText.NextButtonText);
+        sample.Append(OnboardingText.SkipButtonText);
+        sample.Append(OnboardingText.StepLabel(0));
+        for (int i = 0; i < OnboardingText.Steps.Length; i++)
+        {
+            sample.Append(OnboardingText.Steps[i].Title);
+            sample.Append(OnboardingText.Steps[i].Description);
+        }
+
         // 失败码文案全部进字形样本：任意一条 toast 都不能缺字。
         foreach (CommandError error in Enum.GetValues<CommandError>())
         {
