@@ -1443,6 +1443,21 @@ public partial class Main
                 + "helpDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 新手引导与首次进入（第 58 批）——
+        bool onboardingAllOk;
+        string onboardingDetail;
+        try
+        {
+            onboardingAllOk = RunOnboardingSmoke(out onboardingDetail);
+        }
+        catch (Exception exception)
+        {
+            onboardingAllOk = false;
+            onboardingDetail = "onboarding[smoke] steps=3 file=False reload=False"
+                + " skip=False complete=False old_save=False passthrough=False help=False ok=False\n"
+                + "onboardingDetail: exception=" + exception.Message + "\n";
+        }
+
         // —— 城镇场所 / 投资详情浮层（本批）——
         bool townDetailAllOk;
         string townDetailDetail;
@@ -1741,6 +1756,7 @@ public partial class Main
             && plotPlanMarkAllOk
             && motionAllOk
             && helpAllOk
+            && onboardingAllOk
             && townDetailAllOk
             && tourDetailAllOk
             && gatherDetailAllOk
@@ -1791,6 +1807,7 @@ public partial class Main
             + plotPlanMarkDetail
             + motionDetail
             + helpDetail
+            + onboardingDetail
             + townDetailDetail
             + tourDetailDetail
             + gatherDetailDetail
