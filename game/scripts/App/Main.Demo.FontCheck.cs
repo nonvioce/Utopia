@@ -81,6 +81,7 @@ public partial class Main
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         (float bandTop, float bandBottom) = _hud.GetSafeBand();
         ok &= await CheckChromeAndWarehouseAsync(sim, report, viewport, bandTop, bandBottom);
+        ok &= await CheckToastAsync(report, viewport);
         ok &= await CheckInfoPanelsAsync(sim, report, viewport);
         ok &= await CheckActionPanelsAsync(sim, report, viewport);
         ok &= await CheckGrowthPanelsAsync(sim, report, viewport);
@@ -152,6 +153,12 @@ public partial class Main
         sample.Append("买下");
         sample.Append("这栋建筑还没解锁超出地图范围这块地不能占用已被占用这里没有建筑不是道路不是草地地图上没有道路");
         sample.Append("用在此地块目标未选中地块这块地没有作物道具用完了");
+        sample.Append("仓库里还没有作物先去播种吧去选种子商店今天没有可卖的动物去种地还没有可接的委托货架暂时空了稍后再来看看去仓库");
+        sample.Append("图鉴还没有条目还没有记录去地里忙活一下吧这一类还没有记录看全部暂无可雇工人去建造还没有在岗工人在上面雇一位吧去雇佣");
+        sample.Append("附近没有可采集的点车库里还没有车型还没有可解锁的执照还没有可研究的项目还没有可开放的场所还没有可入股的项目");
+        sample.Append("还没有发现观光点这个月还没有开放赛事商店还没有上架道具还没有待售土地还没有加工配方还没有组合配方该分类还没有可用建筑");
+        sample.Append("看全部建筑装饰类内容尚未随契约交付还没有可回顾的剧情去农场当前季节没有可种作物去看种子当前没有可播种的作物去商店");
+        sample.Append("还没有安装Mod关闭已满仓金币不足住房已满没有空位无工人无作物先去仓库卖货先用掉再买先选种子播种");
         sample.Append("补满全田水分给作物追加生长进度每单位金额外大幅");
         sample.Append("胡萝卜玉米南瓜番茄雨晴春夏秋冬多云");
         sample.Append("本周下周预告当季可种天气效果生长水分灾害周逐时日历未配置");

@@ -7,12 +7,15 @@ namespace Funfun.Game.DevSim;
 public sealed class DevSimulationFactory : ISimulationFactory
 {
     private readonly bool _stress;
+    private readonly bool _emptyLists;
     private IContent _content;
 
     /// <param name="stress">true = 30×30 压测内容；默认普通 dev 内容。</param>
-    public DevSimulationFactory(bool stress = false)
+    /// <param name="emptyLists">true = 空态检查/截图专用空列表内容。</param>
+    public DevSimulationFactory(bool stress = false, bool emptyLists = false)
     {
         _stress = stress;
+        _emptyLists = emptyLists;
     }
 
     public SimApiVersion ApiVersion => SimApiVersion.Current;
@@ -27,7 +30,7 @@ public sealed class DevSimulationFactory : ISimulationFactory
         // dev 扫描器只覆盖 docs/06 §5.10 的最小子集：非法清单与 id 冲突整包隔离。
         (IReadOnlyList<ModInfo> mods, IReadOnlyList<string> modLog) =
             DevModScanner.Scan(options.ModsRoot);
-        _content = new DevContent(_stress, mods);
+        _content = new DevContent(_stress, mods, _emptyLists);
         return new ContentLoadResult(_content, Array.Empty<ContentIssue>(), modLog);
     }
 
@@ -43,7 +46,7 @@ public sealed class DevSimulationFactory : ISimulationFactory
             throw new ArgumentNullException(nameof(options));
         }
 
-        DevContent dev = content as DevContent ?? new DevContent(_stress);
+        DevContent dev = content as DevContent ?? new DevContent(_stress, Array.Empty<ModInfo>(), _emptyLists);
         return new DevSimulation(dev, options.StartRealUnixMs);
     }
 
@@ -67,7 +70,7 @@ public sealed class DevSimulationFactory : ISimulationFactory
 
         try
         {
-            DevContent dev = content as DevContent ?? new DevContent(_stress);
+            DevContent dev = content as DevContent ?? new DevContent(_stress, Array.Empty<ModInfo>(), _emptyLists);
             var simulation = new DevSimulation(dev, realNowUnixMs);
             SaveError error = simulation.ApplySave(parsed.Body!, realNowUnixMs, out string message);
             if (error != SaveError.None)

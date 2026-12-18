@@ -305,6 +305,11 @@ public partial class Main
         var logRowRects = new List<Rect2>();
         foreach (Node rowNode in logRows.GetChildren())
         {
+            if (rowNode is EmptyState)
+            {
+                continue;
+            }
+
             if (rowNode is not Control row)
             {
                 logRowsOk = false;
@@ -377,6 +382,11 @@ public partial class Main
         bool logFarmOk = _hud.LogFilter == "farm" && _hud.LogRowCount >= 1;
         foreach (Node rowNode in logRows.GetChildren())
         {
+            if (rowNode is EmptyState)
+            {
+                continue;
+            }
+
             logFarmOk &= rowNode is Label farmLabel
                 && farmLabel.Text.StartsWith("第 ", StringComparison.Ordinal);
         }

@@ -26,6 +26,7 @@ public partial class Main : Node
     private const string ViewArgumentPrefix = "--view=";
     private const string FontCheckArgument = "--fontcheck";
     private const string UiAuditArgument = "--uiaudit";
+    private const string EmptyCheckArgument = "--emptycheck";
 
     private SimHost _simHost = null!;
     private SaveService _saveService = null!;
@@ -45,6 +46,7 @@ public partial class Main : Node
     private Vector2I _viewSize = Vector2I.Zero;
     private bool _fontCheckRequested;
     private bool _uiAuditRequested;
+    private bool _emptyCheckRequested;
     private bool _soakMode;
     private bool _stressMode;
     private DebugHud _debugHud = null!;
@@ -71,9 +73,11 @@ public partial class Main : Node
         // --soak 跑压测规模内容；--stress 必须在装配模拟器前解析，决定注入 30×30 压测内容。
         _soakMode = HasUserArg("--smoke") && HasUserArg("--soak");
         _stressMode = HasUserArg("--stress") || _soakMode;
+        bool emptyListsMode = HasUserArg("--empty-content") || HasUserArg(EmptyCheckArgument);
         SetupModsRoot();
         if (!SimulationBootstrap.TryCreate(
                 _stressMode,
+                emptyListsMode,
                 _modsRootFs.Length == 0 ? null : _modsRootFs,
                 out IContent? content,
                 out ISimulationFactory? factory,
@@ -134,10 +138,12 @@ public partial class Main : Node
         }
 
         // 只有正常启动才自动存档/弹续档；截图、字体自检、像素审计与压测必须保持固定画面。
-        _autoSaveEnabled = _shotPath.Length == 0 && !_fontCheckRequested && !_uiAuditRequested && !_stressMode;
+        _autoSaveEnabled = _shotPath.Length == 0
+            && !_fontCheckRequested && !_uiAuditRequested && !_emptyCheckRequested && !_stressMode;
 
-        // 截图 / 字体自检 / 像素审计都必须喂固定画面，关掉真实时钟。
-        _simHost.Realtime = _shotPath.Length == 0 && !_fontCheckRequested && !_uiAuditRequested;
+        // 截图 / 字体自检 / 像素审计/空态检查都必须喂固定画面，关掉真实时钟。
+        _simHost.Realtime = _shotPath.Length == 0
+            && !_fontCheckRequested && !_uiAuditRequested && !_emptyCheckRequested;
 
         // 等一帧让 Container 算完布局，再按 HUD 真实高度适配相机。
         RunAfterLayout(sim);
@@ -150,7 +156,7 @@ public partial class Main : Node
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
         FitCamera();
-        if (_shotPath.Length == 0 && !_fontCheckRequested)
+        if (_shotPath.Length == 0 && !_fontCheckRequested && !_emptyCheckRequested)
         {
             _cameraRig.BeginIntro();
         }
@@ -158,6 +164,12 @@ public partial class Main : Node
         if (_shotPath.Length > 0)
         {
             ApplyDemoMode(sim);
+        }
+
+        if (_emptyCheckRequested)
+        {
+            RunEmptyCheckAndQuit(sim);
+            return;
         }
 
         if (_fontCheckRequested)
@@ -366,7 +378,8 @@ public partial class Main : Node
         {
             // 截图/字体/像素审计/性能长跑只采集固定演示状态：不自动弹剧情盖住画面或污染长跑；
             // 正常启动、smoke 与 --demo=story 的显式入口保持原行为。
-            bool suppressed = _shotPath.Length > 0 || _fontCheckRequested || _uiAuditRequested || _soakMode;
+            bool suppressed = _shotPath.Length > 0 || _fontCheckRequested
+                || _uiAuditRequested || _emptyCheckRequested || _soakMode;
             if (!suppressed)
             {
                 _hud.OpenStory(_content.Stories[storyHandle].Id);

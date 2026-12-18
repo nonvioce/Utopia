@@ -65,46 +65,59 @@ public sealed class DevContent : IContent
     /// <param name="stress">true = 30×30 压测内容：64 地块、20 建筑、20 动物、10 工人。</param>
     /// <param name="mods">dev 扫描器从 modsRoot 读到的 mod；无 mod 时为空。</param>
     public DevContent(bool stress, IReadOnlyList<ModInfo> mods)
+        : this(stress, mods, emptyLists: false)
+    {
+    }
+
+    /// <param name="emptyLists">
+    /// true = 空态检查/截图专用：全部列表内容表置空、新档无工人无库存；
+    /// 保留作物/天气/地图/日历，让世界与 HUD 能正常启动。不影响默认内容。
+    /// </param>
+    public DevContent(bool stress, IReadOnlyList<ModInfo> mods, bool emptyLists)
     {
         IsStress = stress;
+        EmptyLists = emptyLists;
         Mods = mods;
         Crops = new DevContentTable<CropDef>(BuildCrops(), c => c.Id);
-        Skills = new DevContentTable<SkillDef>(BuildSkills(), s => s.Id);
+        Skills = emptyLists ? Empty<SkillDef>() : new DevContentTable<SkillDef>(BuildSkills(), s => s.Id);
         Weathers = new DevContentTable<WeatherDef>(BuildWeathers(), w => w.Id);
-        Buildings = new DevContentTable<BuildingDef>(BuildBuildings(), b => b.Id);
+        Buildings = emptyLists ? Empty<BuildingDef>() : new DevContentTable<BuildingDef>(BuildBuildings(), b => b.Id);
         Combinations = Empty<CombinationDef>();
-        CombinationRecipes = new DevContentTable<CombinationRecipeDef>(
-            BuildCombinationRecipes(), r => r.Id);
-        FactoryRecipes = new DevContentTable<FactoryRecipeDef>(BuildFactoryRecipes(), r => r.Id);
-        Workers = new DevContentTable<WorkerDef>(BuildWorkers(), w => w.Id);
-        Equipment = new DevContentTable<EquipmentDef>(BuildEquipment(), e => e.Id);
-        Items = new DevContentTable<ItemDef>(BuildItems(), i => i.Id);
+        CombinationRecipes = emptyLists
+            ? Empty<CombinationRecipeDef>()
+            : new DevContentTable<CombinationRecipeDef>(BuildCombinationRecipes(), r => r.Id);
+        FactoryRecipes = emptyLists
+            ? Empty<FactoryRecipeDef>()
+            : new DevContentTable<FactoryRecipeDef>(BuildFactoryRecipes(), r => r.Id);
+        Workers = emptyLists ? Empty<WorkerDef>() : new DevContentTable<WorkerDef>(BuildWorkers(), w => w.Id);
+        Equipment = emptyLists ? Empty<EquipmentDef>() : new DevContentTable<EquipmentDef>(BuildEquipment(), e => e.Id);
+        Items = emptyLists ? Empty<ItemDef>() : new DevContentTable<ItemDef>(BuildItems(), i => i.Id);
         Lunches = Empty<LunchDef>();
-        Animals = new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
-        GatheringNodes = stress
+        Animals = emptyLists ? Empty<AnimalDef>() : new DevContentTable<AnimalDef>(BuildAnimals(), a => a.Id);
+        GatheringNodes = stress || emptyLists
             ? Empty<GatheringNodeDef>()
             : new DevContentTable<GatheringNodeDef>(BuildGatherNodes(), n => n.Id);
-        LandParcels = stress
+        LandParcels = stress || emptyLists
             ? Empty<LandParcelDef>()
             : new DevContentTable<LandParcelDef>(BuildLandParcels(), l => l.Id);
-        Vehicles = new DevContentTable<VehicleDef>(BuildVehicles(), v => v.Id);
-        Licenses = new DevContentTable<LicenseDef>(BuildLicenses(), l => l.Id);
-        Research = new DevContentTable<ResearchDef>(BuildResearch(), r => r.Id);
-        Requests = new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
+        Vehicles = emptyLists ? Empty<VehicleDef>() : new DevContentTable<VehicleDef>(BuildVehicles(), v => v.Id);
+        Licenses = emptyLists ? Empty<LicenseDef>() : new DevContentTable<LicenseDef>(BuildLicenses(), l => l.Id);
+        Research = emptyLists ? Empty<ResearchDef>() : new DevContentTable<ResearchDef>(BuildResearch(), r => r.Id);
+        Requests = emptyLists ? Empty<RequestDef>() : new DevContentTable<RequestDef>(BuildRequests(), r => r.Id);
         Customers = new DevContentTable<CustomerDef>(BuildCustomers(), c => c.Id);
         Rivals = Empty<RivalDef>();
-        Contests = new DevContentTable<ContestDef>(BuildContests(), c => c.Id);
+        Contests = emptyLists ? Empty<ContestDef>() : new DevContentTable<ContestDef>(BuildContests(), c => c.Id);
         RankingFarms = Empty<RankingFarmDef>();
         RankingCrops = Empty<RankingCropDef>();
         Pests = Empty<PestDef>();
         Events = Empty<EventDef>();
-        Stories = new DevContentTable<StoryDef>(BuildStories(), s => s.Id);
+        Stories = emptyLists ? Empty<StoryDef>() : new DevContentTable<StoryDef>(BuildStories(), s => s.Id);
         DelayedEvents = Empty<DelayedEventDef>();
-        EventLogs = new DevContentTable<EventLogDef>(BuildEventLogs(), d => d.Id);
-        Bibles = new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
-        Investments = new DevContentTable<InvestmentDef>(BuildInvestments(), i => i.Id);
-        Places = new DevContentTable<PlaceDef>(BuildPlaces(), p => p.Id);
-        Tours = new DevContentTable<TourDef>(BuildTours(), t => t.Id);
+        EventLogs = emptyLists ? Empty<EventLogDef>() : new DevContentTable<EventLogDef>(BuildEventLogs(), d => d.Id);
+        Bibles = emptyLists ? Empty<BibleDef>() : new DevContentTable<BibleDef>(BuildBibles(), b => b.Id);
+        Investments = emptyLists ? Empty<InvestmentDef>() : new DevContentTable<InvestmentDef>(BuildInvestments(), i => i.Id);
+        Places = emptyLists ? Empty<PlaceDef>() : new DevContentTable<PlaceDef>(BuildPlaces(), p => p.Id);
+        Tours = emptyLists ? Empty<TourDef>() : new DevContentTable<TourDef>(BuildTours(), t => t.Id);
         Characters = Empty<CharacterDef>();
         ChipModels = Empty<ChipModelDef>();
         ChipItems = Empty<ChipItemDef>();
@@ -127,9 +140,11 @@ public sealed class DevContent : IContent
         NewGame = new NewGameDef
         {
             Gold = 500,
-            Workers = stress
-                ? new[] { "farmer", "farmer", "farmer_strong", "robot", "farmer", "farmer_strong", "robot", "farmer", "farmer_strong", "robot" }
-                : new[] { "farmer", "farmer", "robot" },
+            Workers = emptyLists
+                ? Array.Empty<string>()
+                : stress
+                    ? new[] { "farmer", "farmer", "farmer_strong", "robot", "farmer", "farmer_strong", "robot", "farmer", "farmer_strong", "robot" }
+                    : new[] { "farmer", "farmer", "robot" },
         };
         Tourism = new TourismDef();
         // 3 个槽位、1440 tick（dev 默认时间参数下一个月）自动刷新、手动刷新 80 金。
@@ -143,6 +158,9 @@ public sealed class DevContent : IContent
 
     /// <summary>压测内容标记；DevSimulation 用它选择 64 作物 / 20 建筑 / 20 动物布局。</summary>
     public bool IsStress { get; }
+
+    /// <summary>空态检查/截图专用内容标记：列表表为空、无初始库存/工人。</summary>
+    public bool EmptyLists { get; }
 
     public int SchemaVersion => 1;
 

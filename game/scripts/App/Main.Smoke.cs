@@ -1675,6 +1675,19 @@ public partial class Main
             quickActionsDetail = "quickActions: exception=" + exception.Message + "\n";
         }
 
+        // —— 优化期空态与失败态：阻塞引导（第 64 批）——
+        bool guidanceAllOk;
+        string guidanceDetail;
+        try
+        {
+            guidanceAllOk = RunGuidanceSmoke(out guidanceDetail);
+        }
+        catch (Exception exception)
+        {
+            guidanceAllOk = false;
+            guidanceDetail = "guidance: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -1797,7 +1810,8 @@ public partial class Main
             && growthDetailAllOk
             && itemDetailAllOk
             && animationAllOk
-            && quickActionsAllOk;
+            && quickActionsAllOk
+            && guidanceAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -1851,6 +1865,7 @@ public partial class Main
             + itemDetailDetail
             + animationDetail
             + quickActionsDetail
+            + guidanceDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

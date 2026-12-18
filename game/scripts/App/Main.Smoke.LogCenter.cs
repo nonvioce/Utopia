@@ -259,10 +259,14 @@ public partial class Main
                 && logFilterMarketRows == Math.Min(20, marketCount)
                 && logFilterMarketTop.Contains(newestMarketText);
 
-            // 未知分类 → 空态「没有这类记录」；切回「全部」恢复全量行数。
+            // 未知分类 → 空态（图标+说明+下一步「看全部」）；点下一步后恢复全量行数。
             _hud.SetLogFilter("nonexistent_kind");
-            bool logFilterNoneRow = _hud.LogRowCount == 1
-                && _hud.LogTopText == "没有这类记录";
+            bool logFilterNoneRow = _hud.LogRowCount == 0
+                && _hud.LogEmptyVisible
+                && _hud.LogEmptyMessage == "这一类还没有记录"
+                && _hud.LogEmptyActionText == "看全部";
+            bool logFilterEmptyAction = _hud.PressLogEmptyAction();
+            logFilterNoneRow &= logFilterEmptyAction && _hud.LogFilter == string.Empty;
             _hud.SetLogFilter(string.Empty);
             int logAllCount = _simHost.Simulation.World.Count<EventLogEntry>();
             bool logFilterRestored = _hud.LogFilter == string.Empty

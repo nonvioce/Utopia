@@ -17,6 +17,7 @@ public static class SimulationBootstrap
 {
     public static bool TryCreate(
         bool stress,
+        bool emptyLists,
         string? modsRoot,
         [NotNullWhen(true)] out IContent? content,
         out ISimulationFactory? factory,
@@ -25,7 +26,7 @@ public static class SimulationBootstrap
         out string error)
     {
 #if DEBUG
-        var devFactory = new DevSimulationFactory(stress);
+        var devFactory = new DevSimulationFactory(stress, emptyLists);
         ContentLoadResult loaded = devFactory.LoadContent(new ContentLoadOptions("dev://builtin", modsRoot));
         if (!loaded.IsSuccess || loaded.Content is null)
         {

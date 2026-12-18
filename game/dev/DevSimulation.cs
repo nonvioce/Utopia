@@ -4607,6 +4607,11 @@ public sealed class DevSimulation : ISimulation
 
     private void BuildInventory()
     {
+        if (_content.EmptyLists)
+        {
+            return;
+        }
+
         // 鸡蛋给 2 级品质：评鉴的品质加成与「高品质优先」取货在 smoke 里可观察；
         // 其余摞保持 0 级，避免影响组合/加工的品质透传断言。
         (string Id, int Units, int Quality)[] stock =

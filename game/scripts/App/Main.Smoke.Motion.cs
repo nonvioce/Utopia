@@ -79,19 +79,28 @@ public partial class Main
         _hud.BindMotion(_audioService.ReducedMotion);
         UiMotion.ReducedMotion = previousMotion;
 
-        // 飘字三色：成功绿、失败红、信息蓝，且同一时刻只显示一条。
+        // 飘字三色：成功绿、失败红、信息蓝；失败带告警图标，同一时刻只显示一条。
         _hud.ClearNotices();
         _hud.ShowNotice("成功提示", ToastKind.Success);
         bool successKind = _hud.CurrentNoticeKind == ToastKind.Success
-            && _hud.CurrentNotice == "成功提示";
+            && _hud.CurrentNotice == "成功提示"
+            && _hud.CurrentNoticeVariation == "ToastSuccess"
+            && _hud.CurrentNoticeIcon == "check"
+            && _hud.CurrentNoticeHasIcon;
         _hud.ClearNotices();
         _hud.ShowNotice("失败提示", ToastKind.Failure);
         bool failureKind = _hud.CurrentNoticeKind == ToastKind.Failure
-            && _hud.CurrentNotice == "失败提示";
+            && _hud.CurrentNotice == "失败提示"
+            && _hud.CurrentNoticeVariation == "ToastFailure"
+            && _hud.CurrentNoticeIcon == "alert"
+            && _hud.CurrentNoticeHasIcon;
         _hud.ClearNotices();
         _hud.ShowNotice("信息提示", ToastKind.Info);
         bool infoKind = _hud.CurrentNoticeKind == ToastKind.Info
-            && _hud.CurrentNotice == "信息提示";
+            && _hud.CurrentNotice == "信息提示"
+            && _hud.CurrentNoticeVariation == "ToastInfo"
+            && _hud.CurrentNoticeIcon == "help"
+            && _hud.CurrentNoticeHasIcon;
         _hud.ClearNotices();
 
         // 金币：reduced motion 立即落目标；普通模式先停在旧值，等 0.2s 动画推进。
@@ -138,6 +147,7 @@ public partial class Main
             + " reducedOn=" + motionOn + " reducedOff=" + motionOff
             + " fileOn=" + fileOn + " fileOff=" + fileOff
             + " toast=" + successKind + "/" + failureKind + "/" + infoKind
+            + " toastIcons=" + _hud.CurrentNoticeIcon
             + " gold=" + goldImmediate + "/" + goldRestore + "/" + goldRolling + "/" + goldSettled
             + " confirm=" + confirmReady
             + " allOk=" + ok + "\n";

@@ -47,6 +47,8 @@ public partial class Main
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildDanger");
         Control buildEmpty = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildEmpty");
+        Control buildEmptyState = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll/BuildContent/BuildEmptyState");
         Control buildScroll = _hud.GetNode<Control>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/BuildPanel/BuildScroll");
         Rect2 buildRect = buildPanel.GetGlobalRect();
@@ -171,8 +173,12 @@ public partial class Main
         _hud.SelectBuildCategory("decor");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         bool decorCategoryOk = _hud.BuildSelectedCategory == "decor"
-            && buildEmpty.Visible
-            && ((Label)buildEmpty).Text.Contains("尚未", StringComparison.Ordinal);
+            && !buildEmpty.Visible
+            && buildEmptyState is EmptyState decorEmpty
+            && decorEmpty.Visible
+            && decorEmpty.HasIcon
+            && decorEmpty.ActionVisible
+            && decorEmpty.MessageText.Contains("尚未", StringComparison.Ordinal);
 
         _hud.SelectBuildCategory("all");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -309,6 +315,11 @@ public partial class Main
         bool workerButtonsInside = true;
         foreach (Node rowNode in hireList.GetChildren())
         {
+            if (rowNode is EmptyState)
+            {
+                continue;
+            }
+
             workerHireRowsSeen++;
             int hireRowButtons = 0;
             foreach (Node child in rowNode.GetChildren())
@@ -333,6 +344,11 @@ public partial class Main
         int workerRowsSeen = 0;
         foreach (Node rowNode in workerList.GetChildren())
         {
+            if (rowNode is EmptyState)
+            {
+                continue;
+            }
+
             workerRowsSeen++;
             int rowButtons = 0;
             foreach (Node child in rowNode.GetChildren())

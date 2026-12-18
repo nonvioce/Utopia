@@ -25,8 +25,10 @@ public partial class Main
         int enumCount = 0;
         int translated = 0;
         int missing = 0;
+        int guidanceCount = 0;
         var missingNames = new List<string>();
         bool enumOk = true;
+        bool guidanceOk = true;
         foreach (CommandError code in Enum.GetValues<CommandError>())
         {
             enumCount++;
@@ -39,6 +41,19 @@ public partial class Main
                 }
 
                 continue;
+            }
+
+            string guidance = CommandErrorText.Guidance(CommandResult.Fail(code, 7));
+            bool guidanceOneOk = !string.IsNullOrEmpty(guidance)
+                && !guidance.Contains("错误码", StringComparison.Ordinal)
+                && !guidance.Contains(code.ToString(), StringComparison.Ordinal);
+            if (guidanceOneOk)
+            {
+                guidanceCount++;
+            }
+            else
+            {
+                guidanceOk = false;
             }
 
             bool oneOk = !string.IsNullOrEmpty(text)
@@ -177,10 +192,12 @@ public partial class Main
             _hud.ClearNotices();
         }
 
-        bool allOk = enumOk && requiredOk && chainOk;
+        bool allOk = enumOk && guidanceOk && requiredOk && chainOk;
         sb.Append("error_text[smoke] enum=").Append(enumCount)
             .Append(" translated=").Append(translated)
             .Append(" missing=").Append(missing)
+            .Append(" guidance=").Append(guidanceCount)
+            .Append(" guidanceOk=").Append(guidanceOk)
             .Append(" ok=").Append(allOk);
         if (missingNames.Count > 0)
         {
