@@ -35,9 +35,12 @@ public partial class Main
         _simHost.WeatherChanged += _atmosphere.SetWeather;
         _simHost.WeatherChanged += _tint.SetWeather;
         _tint.ShadowStrengthChanged += _world.SetShadowStrength;
+        _tint.AtmosphereChanged += _audioService.SetAtmosphere;
+        _audioService.BgmChanged += _hud.SetBgmName;
         _simHost.Notice += _hud.ShowNotice;
         _simHost.CommandRejected += OnCommandRejected;
         _hud.AudioVolumeChanged += _audioService.SetVolume;
+        _hud.MutePreferenceChanged += _audioService.SetMuted;
         _hud.MotionPreferenceChanged += OnMotionPreferenceChanged;
         _hud.OnboardingClosed += OnOnboardingClosed;
 

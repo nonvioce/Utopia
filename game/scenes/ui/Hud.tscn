@@ -3069,6 +3069,13 @@ text = "音量"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="MuteToggle" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/AudioHeader"]
+custom_minimum_size = Vector2(170, 76)
+layout_mode = 2
+toggle_mode = true
+text = "静音：关"
+script = ExtResource("k_touch")
+
 [node name="ResetAudioButton" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox/AudioHeader"]
 custom_minimum_size = Vector2(190, 76)
 layout_mode = 2
@@ -3143,6 +3150,11 @@ layout_mode = 2
 text = "50%"
 horizontal_alignment = 2
 vertical_alignment = 1
+
+[node name="BgmInfo" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
+layout_mode = 2
+text = "当前音乐：—"
+horizontal_alignment = 1
 
 [node name="MotionToggle" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
 custom_minimum_size = Vector2(0, 88)

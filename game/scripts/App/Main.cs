@@ -99,11 +99,14 @@ public partial class Main : Node
             _audioService.MasterVolume,
             _audioService.SfxVolume,
             _audioService.MusicVolume);
+        _hud.BindMuted(_audioService.Muted);
         _audioService.AttachUi(_hud);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         _picker.Bind(_camera, WorldRoot.CellSize);
 
         ConnectSignals();
+        _audioService.SetAtmosphere(_tint.IsNightNow, _tint.IsRainNow);
+        _hud.SetBgmName(_audioService.CurrentBgmName);
         RefreshInitialHud(sim);
         _world.SetShadowStrength(_tint.ShadowStrength);
         ReadLaunchArguments();
@@ -466,9 +469,12 @@ public partial class Main : Node
         _world.Rebind(simulation, _simHost);
         _atmosphere.Bind(simulation);
         _tint.Bind(simulation);
+        _audioService.SetAtmosphere(_tint.IsNightNow, _tint.IsRainNow);
         _world.SetShadowStrength(_tint.ShadowStrength);
         _hud.Bind(_simHost, _world);
         _hud.BindMotion(_audioService.ReducedMotion);
+        _hud.BindMuted(_audioService.Muted);
+        _hud.SetBgmName(_audioService.CurrentBgmName);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);
         RefreshInitialHud(simulation);
         FitCamera();

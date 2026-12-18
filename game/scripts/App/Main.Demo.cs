@@ -378,13 +378,14 @@ public partial class Main
 
             case "settings-audio":
                 // 音量设置：打开系统面板，把三条滑条拉到不同百分比；
-                // 截图同帧可见主/音效/音乐滑条、百分比与系统菜单。
+                // 截图同帧可见主/音效/音乐滑条、百分比、静音开关与当前 BGM 名。
                 AdvanceToDaytime(sim);
                 _hud.OpenSystemPanel(_saveService.DescribeSlot(SaveService.AutoSlot));
                 RefreshSlotPanel();
                 _hud.SetAudioVolume(AudioService.MasterBus, 0.7f);
                 _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
                 _hud.SetAudioVolume(AudioService.MusicBus, 0.25f);
+                _hud.SetMute(false);
                 return;
 
             case "slots":
