@@ -45,6 +45,7 @@ public partial class Main : Node
     private Vector2I _viewSize = Vector2I.Zero;
     private bool _fontCheckRequested;
     private bool _uiAuditRequested;
+    private bool _soakMode;
     private bool _stressMode;
     private DebugHud _debugHud = null!;
     private long _lastAudioGold = long.MinValue;
@@ -67,8 +68,9 @@ public partial class Main : Node
         UiMotion.ReducedMotion = _audioService.ReducedMotion;
         UiMotion.ScreenShakeEnabled = _audioService.ScreenShakeEnabled;
 
-        // --stress 必须在装配模拟器前解析：它决定注入 30×30 压测内容。
-        _stressMode = HasUserArg("--stress");
+        // --soak 跑压测规模内容；--stress 必须在装配模拟器前解析，决定注入 30×30 压测内容。
+        _soakMode = HasUserArg("--smoke") && HasUserArg("--soak");
+        _stressMode = HasUserArg("--stress") || _soakMode;
         SetupModsRoot();
         if (!SimulationBootstrap.TryCreate(
                 _stressMode,
@@ -115,7 +117,11 @@ public partial class Main : Node
 
         if (HasUserArg("--smoke"))
         {
-            if (_stressMode)
+            if (_soakMode)
+            {
+                RunSoakSmoke(sim);
+            }
+            else if (_stressMode)
             {
                 RunStressSmoke(sim);
             }
@@ -358,9 +364,9 @@ public partial class Main : Node
     {
         if (_content is not null && _content.Stories.Contains(storyHandle))
         {
-            // 截图/字体/像素审计只采集固定演示状态：不自动弹剧情盖住 --demo 画面；
+            // 截图/字体/像素审计/性能长跑只采集固定演示状态：不自动弹剧情盖住画面或污染长跑；
             // 正常启动、smoke 与 --demo=story 的显式入口保持原行为。
-            bool suppressed = _shotPath.Length > 0 || _fontCheckRequested || _uiAuditRequested;
+            bool suppressed = _shotPath.Length > 0 || _fontCheckRequested || _uiAuditRequested || _soakMode;
             if (!suppressed)
             {
                 _hud.OpenStory(_content.Stories[storyHandle].Id);

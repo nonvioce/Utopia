@@ -559,7 +559,7 @@ quickWater: water: badge=True rapid=True long=True
 quickKeys: keys: p=True w=True h=True b=True echo=True noSel=True modal=True esc=True table=True allOk=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
-noticesAdded=3 queue=30
+noticesAdded=3 queue=24
 warehousePanel=True seedPanel=True actionPanel=True
 warehouseSell: crop=tomato sold=6 gold=240 expected=240 sellOk=True
 quantity: qty=3 text=×3 sold=3 ok=True
