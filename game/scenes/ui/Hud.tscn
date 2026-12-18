@@ -2910,9 +2910,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -330.0
-offset_top = -650.0
+offset_top = -700.0
 offset_right = 330.0
-offset_bottom = 650.0
+offset_bottom = 700.0
 grow_horizontal = 2
 ; 内容最小高度可能是奇数：只向下生长，顶边保持 380，避免居中后出现 379.5。
 grow_vertical = 1
@@ -3161,6 +3161,13 @@ custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 toggle_mode = true
 text = "减少动效：关"
+script = ExtResource("k_touch")
+
+[node name="ScreenShakeToggle" type="Button" parent="SystemOverlay/SystemPanel/SystemVBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+toggle_mode = true
+text = "屏幕震动：关"
 script = ExtResource("k_touch")
 
 [node name="SystemButtons" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]

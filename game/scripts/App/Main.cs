@@ -65,6 +65,7 @@ public partial class Main : Node
         _debugHud = GetNode<DebugHud>("UI/DebugHud");
         _mods = GetNode<ModFeatureHost>("Mods");
         UiMotion.ReducedMotion = _audioService.ReducedMotion;
+        UiMotion.ScreenShakeEnabled = _audioService.ScreenShakeEnabled;
 
         // --stress 必须在装配模拟器前解析：它决定注入 30×30 压测内容。
         _stressMode = HasUserArg("--stress");
@@ -94,6 +95,7 @@ public partial class Main : Node
         _tint.Bind(sim);
         _hud.Bind(_simHost, _world);
         _hud.BindMotion(_audioService.ReducedMotion);
+        _hud.BindScreenShake(_audioService.ScreenShakeEnabled);
         BindModFeatures();
         _hud.BindAudio(
             _audioService.MasterVolume,
@@ -272,6 +274,13 @@ public partial class Main : Node
     {
         UiMotion.ReducedMotion = reduced;
         _audioService.SetReducedMotion(reduced);
+    }
+
+    /// <summary>屏幕震动开关：立即作用到 UiMotion 门控，并防抖落盘。</summary>
+    private void OnScreenShakePreferenceChanged(bool enabled)
+    {
+        UiMotion.ScreenShakeEnabled = enabled;
+        _audioService.SetScreenShake(enabled);
     }
 
     /// <summary>完成或跳过引导都记为已见，立即写 user://settings.json。</summary>
@@ -473,6 +482,7 @@ public partial class Main : Node
         _world.SetShadowStrength(_tint.ShadowStrength);
         _hud.Bind(_simHost, _world);
         _hud.BindMotion(_audioService.ReducedMotion);
+        _hud.BindScreenShake(_audioService.ScreenShakeEnabled);
         _hud.BindMuted(_audioService.Muted);
         _hud.SetBgmName(_audioService.CurrentBgmName);
         _cameraRig.Bind(_world.WorldRect, WorldRoot.CellSize);

@@ -42,6 +42,7 @@ public partial class Main
         _hud.AudioVolumeChanged += _audioService.SetVolume;
         _hud.MutePreferenceChanged += _audioService.SetMuted;
         _hud.MotionPreferenceChanged += OnMotionPreferenceChanged;
+        _hud.ScreenShakePreferenceChanged += OnScreenShakePreferenceChanged;
         _hud.OnboardingClosed += OnOnboardingClosed;
 
         _simHost.CropPlanted += (plotId, cropHandle) => _world.RefreshPlot(plotId);

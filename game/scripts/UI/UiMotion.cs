@@ -17,6 +17,12 @@ internal static class UiMotion
 
     /// <summary>由 Main 从 settings.json 同步；测试入口会临时置 true。</summary>
     public static bool ReducedMotion { get; set; }
+
+    /// <summary>
+    /// 屏幕震动开关（settings.json.screenShake）；与 ReducedMotion 双重门控，
+    /// 减少动效开启时即使本开关为 true 也不震动。
+    /// </summary>
+    public static bool ScreenShakeEnabled { get; set; } = true;
 }
 
 /// <summary>

@@ -29,13 +29,14 @@ public partial class AudioService : Node
 
     public const string SettingsPath = "user://settings.json";
 
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
     public const float DefaultMaster = 0.8f;
     public const float DefaultSfx = 0.8f;
     public const float DefaultMusic = 0.5f;
     public const bool DefaultReducedMotion = false;
     public const bool DefaultOnboardingDone = false;
     public const bool DefaultMuted = false;
+    public const bool DefaultScreenShake = true;
 
     private const string ClickHookMeta = "funfun_sfx_click";
     private const float SilentLinear = 0.0001f;
@@ -90,6 +91,9 @@ public partial class AudioService : Node
 
     /// <summary>新手引导是否已完成/跳过；只存在 settings.json，不进入模拟存档。</summary>
     public bool OnboardingDone => _settings.OnboardingDone;
+
+    /// <summary>屏幕震动开关；与减少动效独立，默认开。</summary>
+    public bool ScreenShakeEnabled => _settings.ScreenShake;
 
     /// <summary>落盘路径的绝对形式；smoke 直接读这个文件验证往返。</summary>
     public string SettingsFilePath => ProjectSettings.GlobalizePath(SettingsPath);
@@ -371,6 +375,18 @@ public partial class AudioService : Node
         ScheduleSave();
     }
 
+    /// <summary>屏幕震动开关只落盘布尔值；震动门控仍由 UiMotion 统一判断。</summary>
+    public void SetScreenShake(bool enabled)
+    {
+        if (_settings.ScreenShake == enabled)
+        {
+            return;
+        }
+
+        _settings.ScreenShake = enabled;
+        ScheduleSave();
+    }
+
     /// <summary>完成或跳过引导后置真；与音量/动效共用 settings.json 落盘。</summary>
     public void SetOnboardingDone(bool done)
     {
@@ -457,6 +473,20 @@ public partial class AudioService : Node
         return true;
     }
 
+    /// <summary>smoke 用：只读文件里的屏幕震动开关，不改变当前设置。</summary>
+    public bool TryReadSavedScreenShake(out bool enabled)
+    {
+        enabled = DefaultScreenShake;
+        SettingsData? data = ReadSettingsFile();
+        if (data is null)
+        {
+            return false;
+        }
+
+        enabled = data.ScreenShake;
+        return true;
+    }
+
     private void LoadSettings()
     {
         SettingsData? data = ReadSettingsFile();
@@ -467,6 +497,7 @@ public partial class AudioService : Node
         _settings.ReducedMotion = data?.ReducedMotion ?? DefaultReducedMotion;
         _settings.OnboardingDone = data?.OnboardingDone ?? DefaultOnboardingDone;
         _settings.Muted = data?.Muted ?? DefaultMuted;
+        _settings.ScreenShake = data?.ScreenShake ?? DefaultScreenShake;
 
         ApplyBus(MasterBus, _settings.Master);
         ApplyBus(SfxBus, _settings.Sfx);
@@ -835,5 +866,7 @@ public partial class AudioService : Node
         public bool OnboardingDone { get; set; } = DefaultOnboardingDone;
 
         public bool Muted { get; set; } = DefaultMuted;
+
+        public bool ScreenShake { get; set; } = DefaultScreenShake;
     }
 }
