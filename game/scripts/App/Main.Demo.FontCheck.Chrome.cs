@@ -405,6 +405,11 @@ public partial class Main
         systemAudioInside &= Inside(bgmInfo, systemRect)
             && _hud.BgmText.StartsWith("当前音乐：", StringComparison.Ordinal)
             && _hud.BgmText.Length > "当前音乐：".Length;
+        Control screenShakeToggle = _hud.GetNode<Control>(
+            "SystemOverlay/SystemPanel/SystemVBox/ScreenShakeToggle");
+        bool systemShakeInside = _hud.ScreenShakeToggleReady
+            && Inside(screenShakeToggle, systemRect)
+            && _hud.ScreenShakeText.StartsWith("屏幕震动：", StringComparison.Ordinal);
 
         // 删档确认浮层：标题/说明/取消/删除完整在面板与竖屏内，取消后收起。
         bool deleteConfirmInside = await MeasureDeleteConfirmLayoutAsync(viewport);
@@ -433,7 +438,7 @@ public partial class Main
 
         bool resumePromptInside = await MeasureResumePromptLayoutAsync();
         if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
-            || !systemAudioInside || !systemSlotsInside || !deleteConfirmInside
+            || !systemAudioInside || !systemShakeInside || !systemSlotsInside || !deleteConfirmInside
             || !resumePromptInside
             || !modsPanelInside || !modsRows || !modsClosed)
         {
@@ -468,6 +473,7 @@ public partial class Main
             + " system_inside=" + systemInside
             + " system_buttons_inside=" + systemButtonsInside
             + " system_audio_inside=" + systemAudioInside
+            + " system_shake_inside=" + systemShakeInside
             + " system_slots_inside=" + systemSlotsInside
             + " delete_confirm_inside=" + deleteConfirmInside
             + " mods_panel_inside=" + modsPanelInside

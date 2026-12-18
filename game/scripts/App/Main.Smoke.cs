@@ -1649,6 +1649,19 @@ public partial class Main
                 + "itemdetailDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 优化期动画细化（第 60 批）——
+        bool animationAllOk;
+        string animationDetail;
+        try
+        {
+            animationAllOk = RunAnimationSmoke(out animationDetail);
+        }
+        catch (Exception exception)
+        {
+            animationAllOk = false;
+            animationDetail = "anim: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -1769,7 +1782,8 @@ public partial class Main
             && buildDetailAllOk
             && cropDetailAllOk
             && growthDetailAllOk
-            && itemDetailAllOk;
+            && itemDetailAllOk
+            && animationAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -1821,6 +1835,7 @@ public partial class Main
             + cropDetailDetail
             + growthDetailDetail
             + itemDetailDetail
+            + animationDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

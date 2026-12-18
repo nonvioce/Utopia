@@ -1005,6 +1005,68 @@ public partial class Main
                 _hud.OpenOnboarding();
                 return;
 
+            case "anim-crop":
+                // 动画证据：推进到成熟，定格在作物阶段弹跳峰值 + 成熟淡金闪烁帧。
+                _simHost.StepTicks(600);
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: true, out _, out Vector2 animCropPosition))
+                {
+                    _cameraRig.FocusOn(animCropPosition, 3.6f);
+                }
+
+                _world.AdvanceAnimations(0.06f);
+                _world.AnimationsFrozen = true;
+                _shotFramesLeft = 3;
+                return;
+
+            case "anim-harvest":
+                // 动画证据：真实收获一株成熟作物，定格在粒子飞散 + 数量飘字同帧。
+                AdvanceToDaytime(sim);
+                if (TryFindCropPlot(sim, matureOnly: true, out int animHarvestPlot, out Vector2 animHarvestPosition))
+                {
+                    _cameraRig.FocusOn(animHarvestPosition, 3.6f);
+                    _simHost.TryHarvest(animHarvestPlot);
+                    _world.AdvanceAnimations(0.18f);
+                }
+
+                _world.AnimationsFrozen = true;
+                _shotFramesLeft = 3;
+                return;
+
+            case "anim-build":
+                // 动画证据：真实放置一栋建筑，定格在落地烟尘帧（震动由 smoke 断言）。
+                AdvanceToDaytime(sim);
+                if (TryFindBuildCell(sim, out string animBuildId, out int animBuildX, out int animBuildY)
+                    && sim.Content.Buildings.TryGet(animBuildId, out BuildingDef? animBuildDef, out _)
+                    && animBuildDef is not null)
+                {
+                    var animBuildCenter = new Vector2(
+                        (animBuildX + animBuildDef.WidthCells * 0.5f) * WorldRoot.CellSize,
+                        (animBuildY + animBuildDef.HeightCells * 0.5f) * WorldRoot.CellSize);
+                    _cameraRig.FocusOn(animBuildCenter, 2.6f);
+                    _simHost.TryPlaceBuilding(animBuildId, animBuildX, animBuildY);
+                    _world.AdvanceAnimations(0.08f);
+                }
+
+                _world.AnimationsFrozen = true;
+                _shotFramesLeft = 3;
+                return;
+
+            case "anim-animal":
+                // 动画证据：推进到鸡第一次产出，定格在头顶产品图标气泡帧。
+                AdvanceToDaytime(sim);
+                _simHost.StepTicks(430);
+                AdvanceToDaytime(sim);
+                if (TryFindAnimal(sim, "chicken", out _, out Vector2 animChickenPosition))
+                {
+                    _cameraRig.FocusOn(animChickenPosition, 3.2f);
+                }
+
+                _world.AdvanceAnimations(0.1f);
+                _world.AnimationsFrozen = true;
+                _shotFramesLeft = 3;
+                return;
+
             case "stress":
                 // 压测画面：推进固定 tick 让工人/动物动起来，并打开调试 HUD。
                 _simHost.StepTicks(120);

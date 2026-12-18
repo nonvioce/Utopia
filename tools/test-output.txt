@@ -552,6 +552,7 @@ close=True back=True dim=True builds=True actions=True warehouse=True
 closedPanel=True unknownId=True mutexSeeds=True mutexGather=True
 state=True gold=2420 tick=135 paused=False speed=1 selection=3 totalStock=3
 pure probe=True probe2=True work=True quantity=True unknownKind=True helper=True
+anim: shakePref=True cropBounce=True cropFlash=True harvestFx=True(particles=6 text=[+5]) reducedCrop=True dust=True/True shake=True/True reducedBuilding=True animalBubble=True(count=3) reducedAnimal=True allOk=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=30

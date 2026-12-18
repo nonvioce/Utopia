@@ -156,7 +156,7 @@ public partial class Main
         sample.Append("本周下周预告当季可种天气效果生长水分灾害周逐时日历未配置");
         sample.Append("全部卖出数量数量选择");
         sample.Append("顾客订单早餐店奶站收单价剩余天交付");
-        sample.Append("音量主音效音乐百分比减少动效开关静音开关当前音乐白昼夜晚雨声SunnyPeaceful");
+        sample.Append("音量主音效音乐百分比减少动效开关静音开关屏幕震动当前音乐白昼夜晚雨声SunnyPeaceful");
         sample.Append("重置默认删除槽位确认不可恢复取消");
         sample.Append("再按一次返回退出");
         sample.Append("交1先接这条委托这条委托不要这种作物这项已经交齐");

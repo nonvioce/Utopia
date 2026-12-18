@@ -145,6 +145,12 @@ public partial class WorldRoot : Node2D
 
     public Color CropModulateOf(int plotId) => _crops?.CropModulateOf(plotId) ?? Colors.White;
 
+    public bool CropIsBouncing(int plotId) => _crops?.IsBouncing(plotId) ?? false;
+
+    public bool CropIsFlashing(int plotId) => _crops?.IsFlashing(plotId) ?? false;
+
+    public bool CropHasFlashed(int plotId) => _crops?.HasFlashed(plotId) ?? false;
+
     /// <summary>带金色成熟角标的作物精灵数；应与成熟地块数一致。</summary>
     public int MatureMarkerCount => _crops?.VisibleMatureMarkerCount ?? 0;
 

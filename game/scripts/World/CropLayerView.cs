@@ -89,6 +89,15 @@ public partial class CropLayerView : Node2D
             ? sprite.Modulate
             : Colors.White;
 
+    public bool IsBouncing(int plotId) =>
+        _states.TryGetValue(plotId, out CropAnimState state) && state.BounceLeft > 0f;
+
+    public bool IsFlashing(int plotId) =>
+        _states.TryGetValue(plotId, out CropAnimState state) && state.FlashLeft > 0f;
+
+    public bool HasFlashed(int plotId) =>
+        _states.TryGetValue(plotId, out CropAnimState state) && state.Flashed;
+
     /// <summary>smoke 用：当前显示金色四角提示的作物精灵数。</summary>
     public int VisibleMatureMarkerCount
     {
