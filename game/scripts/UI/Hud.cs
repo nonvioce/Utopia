@@ -264,12 +264,14 @@ public partial class Hud : Control
         ReadyOrder();
         ReadyHarvest();
         ReadyFeed();
+        ReadyWater();
         ReadyOpportunities();
         ReadyAudio();
         ReadyMotion();
         ReadySlots();
         ReadyMods();
         ReadyHelp();
+        ReadyShortcuts();
         ReadyOnboarding();
         _speedButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/SpeedButton");
         _pauseButton = GetNode<Button>("SafeMargin/VBox/TopBar/TopVBox/TopRow/PauseButton");
@@ -472,9 +474,7 @@ public partial class Hud : Control
         _buildTab.Pressed += () => SetMode(BottomMode.Build);
         _currentSeedButton.Pressed += () => SetMode(BottomMode.Seed);
 
-        _plantButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "plant");
-        _waterButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "water");
-        _harvestButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "harvest");
+        ReadyPlotActions();
         _sellButton.Pressed += () => EmitSignal(SignalName.ActionRequested, "sell");
         _warehouse.SellRequested += (cropId, units) => EmitSignal(SignalName.SellRequested, cropId, units);
         _speedButton.Pressed += OnSpeedPressed;
@@ -515,6 +515,7 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
+        AdvancePlotActionGesture((float)delta);
         SyncTabIndicator();
         UpdatePlotTagPosition();
         SyncOnboardingLayout();
@@ -589,6 +590,7 @@ public partial class Hud : Control
         RefreshOrder();
         RefreshHarvestBadge();
         RefreshFeedBadge();
+        RefreshWaterBadge();
         RefreshOpportunities();
     }
 
@@ -873,6 +875,7 @@ public partial class Hud : Control
         RefreshOrder();
         RefreshHarvestBadge();
         RefreshFeedBadge();
+        RefreshWaterBadge();
         RefreshOpportunities();
         RefreshSeedGridIfNeeded();
         _infoPanel.OnTicked();

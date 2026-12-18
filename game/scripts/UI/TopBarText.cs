@@ -29,6 +29,11 @@ internal static class TopBarText
     public static string HarvestTooltip(int count) =>
         "待收获 " + NonNegative(count).ToString(CultureInfo.InvariantCulture) + " 块地";
 
+    public static string WaterBadge(int count) => "浇" + Count(count);
+
+    public static string WaterTooltip(int count) =>
+        "待浇水 " + NonNegative(count).ToString(CultureInfo.InvariantCulture) + " 块地";
+
     public static string FeedBadge(int count) => "喂" + Count(count);
 
     public static string FeedTooltip(int typeCount, int headCount) =>

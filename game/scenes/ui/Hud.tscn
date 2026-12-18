@@ -230,9 +230,10 @@ horizontal_alignment = 1
 vertical_alignment = 1
 mouse_filter = 2
 
-[node name="StatsRow" type="HBoxContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
+[node name="StatsRow" type="HFlowContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
 
 [node name="GoldChip" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
 layout_mode = 2
@@ -346,6 +347,17 @@ focus_mode = 0
 disabled = true
 theme_type_variation = &"ChipButton"
 text = "喂0"
+script = ExtResource("k_touch")
+
+[node name="WaterBadge" type="Button" parent="SafeMargin/VBox/TopBar/TopVBox/StatsRow"]
+visible = false
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+disabled = true
+theme_type_variation = &"ChipButton"
+text = "浇0"
 script = ExtResource("k_touch")
 
 [node name="OrderBar" type="PanelContainer" parent="SafeMargin/VBox/TopBar/TopVBox"]
@@ -2919,7 +2931,7 @@ grow_vertical = 1
 
 [node name="SystemVBox" type="VBoxContainer" parent="SystemOverlay/SystemPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="SystemTitle" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2
@@ -3169,6 +3181,16 @@ layout_mode = 2
 toggle_mode = true
 text = "屏幕震动：关"
 script = ExtResource("k_touch")
+
+[node name="ShortcutTable" type="Label" parent="SystemOverlay/SystemPanel/SystemVBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "快捷键：H 收获 · W 浇水 · P 播种 · B 建造
+Esc 关闭浮层 · 空格 暂停 · 1-3 速度"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
 
 [node name="SystemButtons" type="GridContainer" parent="SystemOverlay/SystemPanel/SystemVBox"]
 layout_mode = 2

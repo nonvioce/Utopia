@@ -190,6 +190,7 @@ public partial class Main : Node
     {
         UpdateAutoSaveClock(delta);
         UpdateKeyboardPan(delta);
+        UpdatePlotActionContinuation(delta);
         if (_shotFramesLeft <= 0)
         {
             return;
@@ -215,28 +216,29 @@ public partial class Main : Node
     }
 
     /// <summary>
-    /// 桌面 WASD 平移：只移动相机，按当前缩放换算成世界位移，不带惯性。
+    /// 桌面方向键平移：只移动相机，按当前缩放换算成世界位移，不带惯性。
+    /// 第 61 批起 W 让位给「浇水」快捷键，相机平移改用方向键。
     /// 不读取/修改任何模拟状态，也不影响点击拾取。
     /// </summary>
     private void UpdateKeyboardPan(double delta)
     {
         Vector2 direction = Vector2.Zero;
-        if (Godot.Input.IsPhysicalKeyPressed(Key.W))
+        if (Godot.Input.IsPhysicalKeyPressed(Key.Up))
         {
             direction.Y -= 1f;
         }
 
-        if (Godot.Input.IsPhysicalKeyPressed(Key.S))
+        if (Godot.Input.IsPhysicalKeyPressed(Key.Down))
         {
             direction.Y += 1f;
         }
 
-        if (Godot.Input.IsPhysicalKeyPressed(Key.A))
+        if (Godot.Input.IsPhysicalKeyPressed(Key.Left))
         {
             direction.X -= 1f;
         }
 
-        if (Godot.Input.IsPhysicalKeyPressed(Key.D))
+        if (Godot.Input.IsPhysicalKeyPressed(Key.Right))
         {
             direction.X += 1f;
         }
@@ -401,6 +403,7 @@ public partial class Main : Node
     private void OnItemUsed(int itemHandle, int plotValue, int affectedPlots)
     {
         _hud.RefreshItems();
+        _hud.RefreshWaterBadge();
         _hud.ShowNotice(
             plotValue == EntityId.None.Value
                 ? "使用 " + ItemName(itemHandle) + "（" + affectedPlots + " 块地）"
@@ -473,6 +476,7 @@ public partial class Main : Node
     private void ApplyLoadedSimulation(ISimulation simulation)
     {
         _lastAudioGold = long.MinValue;
+        ClearPlotActionContinuation();
         _hud.PrepareRebind();
         _simHost.Bind(simulation);
         _world.Rebind(simulation, _simHost);
@@ -576,6 +580,11 @@ public partial class Main : Node
 
     private void OnPlotSelected(int plotId)
     {
+        if (_continuationAction.Length > 0 && plotId != _continuationOriginPlot)
+        {
+            ClearPlotActionContinuation();
+        }
+
         if (plotId == 0)
         {
             _hud.ClearSelection();
@@ -589,6 +598,7 @@ public partial class Main : Node
 
     private void OnBuildingSelected(int buildingId)
     {
+        ClearPlotActionContinuation();
         if (buildingId == 0)
         {
             _hud.ClearSelection();
@@ -602,6 +612,7 @@ public partial class Main : Node
 
     private void OnAnimalSelected(int animalId)
     {
+        ClearPlotActionContinuation();
         if (animalId == 0)
         {
             _hud.ClearSelection();
@@ -616,6 +627,7 @@ public partial class Main : Node
     /// <summary>点中采集点：打开采集面板并让相机把该格带进可视带；不自动采集。</summary>
     private void OnGatheringNodeSelected(int entityId)
     {
+        ClearPlotActionContinuation();
         if (entityId == 0)
         {
             _hud.ClearSelection();
@@ -629,6 +641,7 @@ public partial class Main : Node
     /// <summary>点中车辆：打开车库面板并让相机把该格带进可视带；不自动购买/升级。</summary>
     private void OnVehicleSelected(int entityId)
     {
+        ClearPlotActionContinuation();
         if (entityId == 0)
         {
             _hud.ClearSelection();
@@ -886,27 +899,9 @@ public partial class Main : Node
         switch (action)
         {
             case "plant":
-                if (plot != 0 && _simHost.TryPlant(plot, _hud.CurrentCropId))
-                {
-                    _hud.ShowPlot(_world.GetPlotInfo(plot));
-                }
-
-                break;
-
             case "water":
-                if (plot != 0 && _simHost.TryWater(plot))
-                {
-                    _hud.ShowPlot(_world.GetPlotInfo(plot));
-                }
-
-                break;
-
             case "harvest":
-                if (plot != 0 && _simHost.TryHarvest(plot))
-                {
-                    _hud.ShowPlot(_world.GetPlotInfo(plot));
-                }
-
+                OnPlotActionRequested(action);
                 break;
 
             case "sell":

@@ -45,7 +45,11 @@ public partial class Main
         _hud.ScreenShakePreferenceChanged += OnScreenShakePreferenceChanged;
         _hud.OnboardingClosed += OnOnboardingClosed;
 
-        _simHost.CropPlanted += (plotId, cropHandle) => _world.RefreshPlot(plotId);
+        _simHost.CropPlanted += (plotId, cropHandle) =>
+        {
+            _world.RefreshPlot(plotId);
+            _hud.RefreshWaterBadge();
+        };
         _simHost.CropStageAdvanced += (plotId, cropHandle, stage) =>
         {
             _world.RefreshPlot(plotId);
@@ -56,19 +60,26 @@ public partial class Main
             _world.RefreshPlot(plotId);
             _world.OnCropMatured(plotId);
             _hud.RefreshHarvestBadge();
+            _hud.RefreshWaterBadge();
         };
-        _simHost.CropWatered += (plotId, cropHandle) => _world.RefreshPlot(plotId);
+        _simHost.CropWatered += (plotId, cropHandle) =>
+        {
+            _world.RefreshPlot(plotId);
+            _hud.RefreshWaterBadge();
+        };
         _simHost.CropHarvested += (plotId, cropHandle, units, quality) =>
         {
             _world.RefreshPlot(plotId);
             _world.OnCropHarvested(plotId, units);
             _hud.RefreshHarvestBadge();
+            _hud.RefreshWaterBadge();
             _audioService.PlayHarvest();
         };
         _simHost.CropDied += (plotId, cropHandle, cause) =>
         {
             _world.RefreshPlot(plotId);
             _hud.RefreshHarvestBadge();
+            _hud.RefreshWaterBadge();
         };
         _simHost.VisitorArrived += (visitorId, visitorIndex, satisfaction) => _world.OnVisitorArrived(visitorId);
         _simHost.VisitorDeparted += visitorId => _world.OnVisitorDeparted(visitorId);
@@ -124,6 +135,7 @@ public partial class Main
         {
             _hud.RefreshStory();
             _hud.RefreshOpportunities();
+            _hud.RefreshWaterBadge();
         };
         _simHost.StoryResolved += storyHandle =>
         {
@@ -198,8 +210,11 @@ public partial class Main
         _world.GatheringNodeSelected += OnGatheringNodeSelected;
         _world.VehicleSelected += OnVehicleSelected;
         _hud.ActionRequested += OnActionRequested;
+        _hud.PlotActionChainRequested += OnPlotActionChainRequested;
+        _hud.PlotActionContinuationCancelled += ClearPlotActionContinuation;
         _hud.HarvestAllRequested += OnHarvestAllRequested;
         _hud.FeedAllRequested += OnFeedAllRequested;
+        _hud.WaterAllRequested += OnWaterAllRequested;
         _hud.TillPlotRequested += OnTillPlotRequested;
         _hud.FallowPlotRequested += OnFallowPlotRequested;
         _hud.SetPlotPlanRequested += OnSetPlotPlanRequested;

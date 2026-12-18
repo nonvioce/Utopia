@@ -449,6 +449,12 @@ public partial class Hud : Control
             return;
         }
 
+        // 第 61 批：H 收获、W 浇水、P 播种、B 建造；浮层打开时不穿透。
+        if (TryHandleShortcutKey(key.Keycode))
+        {
+            return;
+        }
+
         switch (key.Keycode)
         {
             case Key.Space:
@@ -470,6 +476,12 @@ public partial class Hud : Control
         if (_mode == BottomMode.Build && mode != BottomMode.Build)
         {
             _buildPanel.Cancel();
+        }
+
+        // 离开操作 tab 即取消已武装的连续地块操作，避免隐藏按钮仍在吃后续点击。
+        if (_mode == BottomMode.Action && mode != BottomMode.Action)
+        {
+            CancelPlotActionContinuation();
         }
 
         CloseRecipeDetail();
@@ -821,9 +833,14 @@ public partial class Hud : Control
 
         bool hasPlot = _selectedPlot != 0;
         string cropId = _currentCropId;
-        _plantButton.Disabled = !hasPlot || string.IsNullOrEmpty(cropId) || !_host.CanPlant(_selectedPlot, cropId);
-        _waterButton.Disabled = !hasPlot || !_host.CanWater(_selectedPlot);
-        _harvestButton.Disabled = !hasPlot || !_host.CanHarvest(_selectedPlot);
+        bool canPlant = hasPlot && !string.IsNullOrEmpty(cropId)
+            && _host.CanPlant(_selectedPlot, cropId);
+        bool canWater = hasPlot && _host.CanWater(_selectedPlot);
+        bool canHarvest = hasPlot && _host.CanHarvest(_selectedPlot);
+        // 常规可用性只看 Validate；只有已武装的连续队列期间，对应按钮保持可按以接受连点。
+        _plantButton.Disabled = !canPlant && !ContinuationAllows("plant");
+        _waterButton.Disabled = !canWater && !ContinuationAllows("water");
+        _harvestButton.Disabled = !canHarvest && !ContinuationAllows("harvest");
         _sellButton.Disabled = string.IsNullOrEmpty(cropId) || !_host.CanSell(cropId, 1);
     }
 
