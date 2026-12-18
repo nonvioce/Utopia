@@ -82,6 +82,29 @@ public partial class Hud : Control
     [Signal]
     public delegate void HelpRequestedEventHandler();
 
+    /// <summary>待播飘字队列上限：长跑中产出提示源源不断时丢弃最旧的，防止队列无限堆积。</summary>
+    public const int MaxNoticeQueue = 24;
+
+    public static int SoakDebugMask;
+
+    public static int SoakProcessMask;
+
+    public string DebugVisiblePanels()
+    {
+        return "mode=" + _mode
+            + " shop=" + _shopPanel.Visible
+            + " request=" + _requestPanel.Visible
+            + " skillShop=" + _skillShopPanel.Visible
+            + " bible=" + _biblePanel.Visible
+            + " log=" + _logPanel.Visible
+            + " worker=" + _workerPanel.Visible
+            + " gather=" + _gatherPanel.Visible
+            + " vehicle=" + _vehiclePanel.Visible
+            + " tour=" + _tourPanel.Visible
+            + " contest=" + _contestPanel.Visible
+            + " story=" + _storyPanel.IsOpen;
+    }
+
     private readonly List<string> _cropIds = new();
     private readonly Queue<(string Text, ToastKind Kind)> _notices = new();
 
@@ -515,10 +538,36 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
-        AdvancePlotActionGesture((float)delta);
-        SyncTabIndicator();
-        UpdatePlotTagPosition();
-        SyncOnboardingLayout();
+        if (SoakProcessMask == -1)
+        {
+            return;
+        }
+
+        if ((SoakProcessMask & 1) == 0)
+        {
+            AdvancePlotActionGesture((float)delta);
+        }
+
+        if ((SoakProcessMask & 2) == 0)
+        {
+            SyncTabIndicator();
+        }
+
+        if ((SoakProcessMask & 4) == 0)
+        {
+            UpdatePlotTagPosition();
+        }
+
+        if ((SoakProcessMask & 8) == 0)
+        {
+            SyncOnboardingLayout();
+        }
+
+        if ((SoakProcessMask & 16) != 0)
+        {
+            return;
+        }
+
         if (_noticeTimer <= 0f)
         {
             return;
@@ -851,6 +900,11 @@ public partial class Hud : Control
         _noticeTotal++;
         if (_noticeTimer > 0f)
         {
+            if (_notices.Count >= MaxNoticeQueue)
+            {
+                _notices.Dequeue();
+            }
+
             _notices.Enqueue((text, kind));
             return;
         }
@@ -870,17 +924,22 @@ public partial class Hud : Control
             return;
         }
 
-        UpdateButtons();
+        if (SoakDebugMask == -1)
+        {
+            return;
+        }
+
+        if ((SoakDebugMask & 1) == 0) UpdateButtons();
         // 订单条每 10 tick 对账一次：跨天后的剩余天数与过期状态要跟着走。
-        RefreshOrder();
-        RefreshHarvestBadge();
-        RefreshFeedBadge();
-        RefreshWaterBadge();
-        RefreshOpportunities();
-        RefreshSeedGridIfNeeded();
-        _infoPanel.OnTicked();
-        ApplyBottomLayout();
-        RefreshPlotTagFromWorld();
+        if ((SoakDebugMask & 2) == 0) RefreshOrder();
+        if ((SoakDebugMask & 4) == 0) RefreshHarvestBadge();
+        if ((SoakDebugMask & 8) == 0) RefreshFeedBadge();
+        if ((SoakDebugMask & 16) == 0) RefreshWaterBadge();
+        if ((SoakDebugMask & 32) == 0) RefreshOpportunities();
+        if ((SoakDebugMask & 64) == 0) RefreshSeedGridIfNeeded();
+        if ((SoakDebugMask & 128) == 0) _infoPanel.OnTicked();
+        if ((SoakDebugMask & 256) == 0) ApplyBottomLayout();
+        if ((SoakDebugMask & 512) == 0) RefreshPlotTagFromWorld();
 
         if (_shopPanel.Visible)
         {
@@ -908,7 +967,7 @@ public partial class Hud : Control
         }
 
         // 面板开着也要更新：命令推进产生的新记录不能漏算（开面板那一刻已清零）。
-        if (tick % 20 == 0)
+        if (tick % 20 == 0 && (SoakDebugMask & 1024) == 0)
         {
             RefreshLogBadge();
         }

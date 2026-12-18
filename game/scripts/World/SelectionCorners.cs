@@ -1,3 +1,4 @@
+using Funfun.Game.UI;
 using Godot;
 
 namespace Funfun.Game.World;
@@ -47,7 +48,7 @@ public partial class SelectionCorners : Node2D
     public void SetSelected(bool selected, bool animated = true)
     {
         Visible = true;
-        if (!animated)
+        if (!animated || UiMotion.ReducedMotion)
         {
             Modulate = new Color(1f, 1f, 1f, selected ? 1f : 0f);
             Visible = selected;

@@ -110,7 +110,9 @@ public partial class WorkerPanel : PanelContainer
     /// <summary>刷新住房、金币、雇佣按钮与在岗工人行；工人集合变化时才重建行。</summary>
     public void Refresh()
     {
-        if (_host is null)
+        // 面板关闭时不做行重建：解雇/再雇会在同一帧内改变工人实体 id，
+        // 隐藏状态下重建会不断 QueueFree 旧行并实例化新行，长跑里堆积待释放节点。
+        if (_host is null || (!Visible && !_shown))
         {
             return;
         }
@@ -216,13 +218,14 @@ public partial class WorkerPanel : PanelContainer
     /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
     public void OpenPanel()
     {
-        Refresh();
         if (_shown)
         {
+            Refresh();
             return;
         }
 
         PanelChrome.Open(this, ref _slideTween, PanelHeight, ref _shown);
+        Refresh();
     }
 
     public void ClosePanel()
