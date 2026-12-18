@@ -6,6 +6,7 @@ using Funfun.Sim.Commands;
 using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
+using Funfun.Game.Assets;
 using Funfun.Game.Audio;
 using Godot;
 
@@ -351,7 +352,14 @@ public partial class Main
         int audioSfxIndex = AudioServer.GetBusIndex(AudioService.SfxBus);
         int audioMusicIndex = AudioServer.GetBusIndex(AudioService.MusicBus);
         bool audioBusesOk = audioMasterIndex >= 0 && audioSfxIndex >= 0 && audioMusicIndex >= 0;
-        bool audioStreamsOk = _audioService.HasSoundStreams && _audioService.SfxPlayersOnBus;
+        bool audioStreamsOk = _audioService.HasSoundStreams && _audioService.SfxPlayersOnBus
+            && _audioService.BgmOnMusicBus && _audioService.RainOnSfxBus;
+        bool renderNight = _tint.IsNightNow;
+        bool renderRain = _tint.IsRainNow;
+        bool audioDbConvOk = Mathf.Abs(
+                AudioService.VolumeToBusDb(0.35f) - Mathf.LinearToDb(0.35f)) < 0.001f
+            && Mathf.Abs(AudioService.VolumeToBusDb(1f)) < 0.001f
+            && AudioService.VolumeToBusDb(0f) <= AudioService.SilentDb + 1f;
 
         string audioSettingsPath = _audioService.SettingsFilePath;
         string? audioSettingsBackup = File.Exists(audioSettingsPath)
@@ -361,6 +369,7 @@ public partial class Main
         _hud.SetAudioVolume(AudioService.MasterBus, 0.35f);
         _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
         _hud.SetAudioVolume(AudioService.MusicBus, 0.25f);
+        _hud.SetMute(false);
         _audioService.FlushSave();
 
         bool audioFileOk = _audioService.TryReadSavedVolumes(
@@ -407,8 +416,110 @@ public partial class Main
             && _hud.VolumeText(AudioService.SfxBus) == "45%"
             && _hud.VolumeText(AudioService.MusicBus) == "25%";
 
-        // 重置默认：滑条与百分比回到 AudioService 常量，经同一信号链路落盘/重载后一致。
+        // 静音开关：UI 翻转 → 总线 mute + 释放 BGM/雨声流 → 落盘 → reload 恢复 → 取消静音。
+        _hud.PressMuteToggle();
+        bool audioMuteOnOk = _audioService.Muted
+            && audioMasterIndex >= 0
+            && AudioServer.IsBusMute(audioMasterIndex)
+            && _hud.MutedEnabled
+            && _hud.MuteText == "静音：开"
+            && !_audioService.BgmLoaded
+            && !_audioService.BgmPlaying
+            && !_audioService.RainLoaded
+            && !_audioService.RainPlaying;
+        _audioService.FlushSave();
+        bool audioMuteFileOk = _audioService.TryReadSavedMuted(out bool savedMutedOn)
+            && savedMutedOn;
+        if (audioMasterIndex >= 0)
+        {
+            AudioServer.SetBusMute(audioMasterIndex, false);
+        }
+
+        _audioService.ReloadSettings();
+        _hud.BindMuted(_audioService.Muted);
+        bool audioMuteReloadOk = _audioService.Muted
+            && audioMasterIndex >= 0
+            && AudioServer.IsBusMute(audioMasterIndex)
+            && !_audioService.BgmLoaded
+            && !_audioService.RainLoaded;
+        _hud.PressMuteToggle();
+        bool audioMuteOffOk = !_audioService.Muted
+            && audioMasterIndex >= 0
+            && !AudioServer.IsBusMute(audioMasterIndex)
+            && !_hud.MutedEnabled
+            && _hud.MuteText == "静音：关";
+
+        // 昼夜 BGM 与雨天环境音：先定到白昼晴天，再切夜晚+雨天验证 1s 交叉淡入淡出。
+        _audioService.SetAtmosphere(false, false);
+        _audioService.AdvanceCrossfade(AudioService.CrossfadeSeconds);
+        bool audioBgmDayOk = _audioService.ActiveBgmKey == AudioService.BgmDayKey
+            && _audioService.BgmLoaded
+            && _audioService.BgmPlaying
+            && _audioService.LoadedBgmStreamsLooping
+            && _audioService.CurrentBgmName == ResourceCatalog.BgmDayDisplayName
+            && _hud.BgmText == "当前音乐：" + ResourceCatalog.BgmDayDisplayName;
+
+        _audioService.SetAtmosphere(true, true);
+        bool audioCrossStartOk = _audioService.Crossfading
+            && _audioService.CrossfadeFromKey == AudioService.BgmDayKey
+            && _audioService.CrossfadeToKey == AudioService.BgmNightKey
+            && _audioService.ActiveBgmKey == AudioService.BgmNightKey
+            && _audioService.LoadedBgmPlayers == 2
+            && Mathf.Abs(_audioService.CurrentBgmGainDb - AudioService.SilentDb) < 0.01f
+            && Mathf.Abs(_audioService.FadingOutBgmGainDb) < 0.01f
+            && _hud.BgmText == "当前音乐：" + ResourceCatalog.BgmNightDisplayName
+            && _audioService.RainLoaded
+            && _audioService.RainPlaying
+            && _audioService.RainStreamLooping;
+
+        _audioService.AdvanceCrossfade(0.5f);
+        bool audioCrossMidOk = _audioService.Crossfading
+            && Mathf.Abs(_audioService.CrossfadeProgress - 0.5f) < 0.02f
+            && _audioService.CurrentBgmGainDb < -1f
+            && _audioService.CurrentBgmGainDb > -12f
+            && _audioService.FadingOutBgmGainDb < -1f
+            && _audioService.FadingOutBgmGainDb > -12f
+            && _audioService.LoadedBgmPlayers == 2;
+
+        _audioService.AdvanceCrossfade(0.5f);
+        bool audioCrossDoneOk = !_audioService.Crossfading
+            && _audioService.ActiveBgmKey == AudioService.BgmNightKey
+            && _audioService.LoadedBgmPlayers == 1
+            && Mathf.Abs(_audioService.CurrentBgmGainDb) < 0.01f
+            && _audioService.BgmPlaying
+            && !ResourceCatalog.Instance.IsBgmDayLoaded
+            && ResourceCatalog.Instance.IsBgmNightLoaded;
+
+        // 音量 0 不加载/不驻留：Music 0 释放 BGM 但雨声仍在；SFX 0 释放雨声。
+        _hud.SetAudioVolume(AudioService.MusicBus, 0f);
+        bool audioBgmZeroOk = !_audioService.BgmLoaded
+            && !_audioService.BgmPlaying
+            && !ResourceCatalog.Instance.IsBgmNightLoaded
+            && _audioService.RainLoaded
+            && _audioService.RainPlaying;
+        _hud.SetAudioVolume(AudioService.SfxBus, 0f);
+        bool audioRainZeroOk = !_audioService.RainLoaded
+            && !_audioService.RainPlaying
+            && !ResourceCatalog.Instance.IsRainLoaded;
+        _hud.SetAudioVolume(AudioService.MusicBus, 0.25f);
+        _hud.SetAudioVolume(AudioService.SfxBus, 0.45f);
+        bool audioRestoreAudibleOk = _audioService.BgmLoaded
+            && _audioService.BgmPlaying
+            && _audioService.RainLoaded
+            && _audioService.RainPlaying;
+        bool audioMuteOk = audioMuteOnOk && audioMuteFileOk && audioMuteReloadOk && audioMuteOffOk;
+        bool audioBgmOk = audioBgmDayOk && audioCrossStartOk && audioCrossMidOk
+            && audioCrossDoneOk && audioBgmZeroOk && audioRainZeroOk
+            && audioRestoreAudibleOk;
+
+        // 重置默认：滑条、百分比与静音回到 AudioService 常量，经同一信号链路落盘/重载后一致。
+        _hud.SetMute(true);
         _hud.PressResetAudio();
+        bool audioResetMuteOk = !_audioService.Muted
+            && audioMasterIndex >= 0
+            && !AudioServer.IsBusMute(audioMasterIndex)
+            && !_hud.MutedEnabled
+            && _hud.MuteText == "静音：关";
         bool audioResetSlidersOk =
             Mathf.Abs(_hud.MasterVolumeValue - AudioService.DefaultMaster) < 0.001f
             && Mathf.Abs(_hud.SfxVolumeValue - AudioService.DefaultSfx) < 0.001f
@@ -423,7 +534,9 @@ public partial class Main
                 out float resetMusic)
             && Mathf.Abs(resetMaster - AudioService.DefaultMaster) < 0.001f
             && Mathf.Abs(resetSfx - AudioService.DefaultSfx) < 0.001f
-            && Mathf.Abs(resetMusic - AudioService.DefaultMusic) < 0.001f;
+            && Mathf.Abs(resetMusic - AudioService.DefaultMusic) < 0.001f
+            && _audioService.TryReadSavedMuted(out bool resetMuted)
+            && !resetMuted;
 
         if (audioMasterIndex >= 0)
         {
@@ -472,7 +585,7 @@ public partial class Main
             && Mathf.Abs(repeatMaster - AudioService.DefaultMaster) < 0.001f
             && Mathf.Abs(repeatSfx - AudioService.DefaultSfx) < 0.001f
             && Mathf.Abs(repeatMusic - AudioService.DefaultMusic) < 0.001f;
-        bool audioResetOk = audioResetSlidersOk && audioResetFileOk
+        bool audioResetOk = audioResetMuteOk && audioResetSlidersOk && audioResetFileOk
             && audioResetReloadOk && audioResetRepeatOk;
 
         // 恢复 smoke 前的用户设置，避免在本机用户目录留下 35/45/25。
@@ -490,9 +603,13 @@ public partial class Main
             _audioService.MasterVolume,
             _audioService.SfxVolume,
             _audioService.MusicVolume);
+        _hud.BindMuted(_audioService.Muted);
+        _audioService.SetAtmosphere(renderNight, renderRain);
+        _audioService.AdvanceCrossfade(AudioService.CrossfadeSeconds);
+        _hud.SetBgmName(_audioService.CurrentBgmName);
         bool audioAllOk = audioBusesOk && audioStreamsOk && audioFileOk
             && audioReloadOk && audioSlidersOk && audioSilentOk && audioConfirmOk
-            && audioResetOk;
+            && audioDbConvOk && audioMuteOk && audioBgmOk && audioResetOk;
         report = "audio: buses=" + audioBusesOk + "(" + audioMasterIndex + "/"
             + audioSfxIndex + "/" + audioMusicIndex + ")"
             + " streams=" + audioStreamsOk
@@ -503,8 +620,21 @@ public partial class Main
             + " sliders=" + audioSlidersOk
             + " silent=" + audioSilentOk
             + " confirm=" + audioConfirmOk
+            + " dbConv=" + audioDbConvOk
+            + " mute=" + audioMuteOk
+            + "(on=" + audioMuteOnOk + " file=" + audioMuteFileOk
+            + " reload=" + audioMuteReloadOk + " off=" + audioMuteOffOk + ")"
+            + " bgm=" + audioBgmOk
+            + "(day=" + audioBgmDayOk
+            + " crossStart=" + audioCrossStartOk
+            + " crossMid=" + audioCrossMidOk
+            + " crossDone=" + audioCrossDoneOk
+            + " bgmZero=" + audioBgmZeroOk
+            + " rainZero=" + audioRainZeroOk
+            + " restore=" + audioRestoreAudibleOk + ")"
             + " reset=" + audioResetOk
-            + "(sliders=" + audioResetSlidersOk
+            + "(mute=" + audioResetMuteOk
+            + " sliders=" + audioResetSlidersOk
             + " file=" + audioResetFileOk
             + " reload=" + audioResetReloadOk
             + " repeat=" + audioResetRepeatOk + ")"

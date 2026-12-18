@@ -393,10 +393,18 @@ public partial class Main
             systemRect,
             out slotLayoutDetail);
 
-        // 音量「重置默认」按钮与音频区一起落在系统面板内。
+        // 音量「重置默认」按钮、静音开关与当前 BGM 文案一起落在系统面板内。
         Control resetAudio = _hud.GetNode<Control>(
             "SystemOverlay/SystemPanel/SystemVBox/AudioHeader/ResetAudioButton");
         systemAudioInside &= _hud.ResetAudioReady && Inside(resetAudio, systemRect);
+        Control muteToggle = _hud.GetNode<Control>(
+            "SystemOverlay/SystemPanel/SystemVBox/AudioHeader/MuteToggle");
+        systemAudioInside &= _hud.MuteToggleReady && Inside(muteToggle, systemRect);
+        Control bgmInfo = _hud.GetNode<Control>(
+            "SystemOverlay/SystemPanel/SystemVBox/BgmInfo");
+        systemAudioInside &= Inside(bgmInfo, systemRect)
+            && _hud.BgmText.StartsWith("当前音乐：", StringComparison.Ordinal)
+            && _hud.BgmText.Length > "当前音乐：".Length;
 
         // 删档确认浮层：标题/说明/取消/删除完整在面板与竖屏内，取消后收起。
         bool deleteConfirmInside = await MeasureDeleteConfirmLayoutAsync(viewport);
