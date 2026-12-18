@@ -32,6 +32,9 @@ public partial class ContestPanel : PanelContainer
     [Signal]
     public delegate void ContestDetailRequestedEventHandler(string contestId);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string Id = string.Empty;
@@ -243,6 +246,15 @@ public partial class ContestPanel : PanelContainer
         {
             ContestDef definition = content.Contests[handle];
             _list.AddChild(MakeRow(definition.Id));
+        }
+
+        if (content.Contests.Count == 0)
+        {
+            _list.AddChild(PanelChrome.MakeEmptyState(
+                "trophy",
+                "这个月还没有开放赛事",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
     }
 

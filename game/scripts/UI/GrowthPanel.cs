@@ -33,6 +33,9 @@ public partial class GrowthPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string Id = string.Empty;
@@ -51,6 +54,7 @@ public partial class GrowthPanel : PanelContainer
     private ScrollContainer _scroll = null!;
     private VBoxContainer _licenseList = null!;
     private VBoxContainer _researchList = null!;
+    private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
     private bool _shown;
@@ -71,6 +75,7 @@ public partial class GrowthPanel : PanelContainer
         _licenseList = GetNode<VBoxContainer>("GrowthVBox/GrowthScroll/GrowthRows/LicenseList");
         _researchTitle = GetNode<Label>("GrowthVBox/GrowthScroll/GrowthRows/ResearchTitle");
         _researchList = GetNode<VBoxContainer>("GrowthVBox/GrowthScroll/GrowthRows/ResearchList");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -101,6 +106,7 @@ public partial class GrowthPanel : PanelContainer
         ISimulation simulation = _host.Simulation;
         IUnlockRules unlocks = simulation.Rules.Unlocks;
         int licensesUnlocked = 0;
+        string guidance = string.Empty;
         for (int i = 0; i < _licenseRows.Count; i++)
         {
             Row row = _licenseRows[i];
@@ -125,7 +131,15 @@ public partial class GrowthPanel : PanelContainer
                 + " · " + CoverageText(simulation.Content, definition)
                 + " · " + (unlocked ? "已解锁" : definition.Cost + " 金");
             row.Action.Text = unlocked ? "已解锁" : "购买";
-            row.Action.Disabled = unlocked || !_host.CanBuyLicense(definition.Id);
+            CommandResult licenseCheck = _host.ValidateBuyLicense(definition.Id);
+            row.Action.Disabled = unlocked || !licenseCheck.IsSuccess;
+            if (!unlocked
+                && !licenseCheck.IsSuccess
+                && guidance.Length == 0
+                && CommandErrorText.NeedsGuidance(licenseCheck.Error))
+            {
+                guidance = CommandErrorText.Guidance(licenseCheck);
+            }
         }
 
         int researchDone = 0;
@@ -156,12 +170,25 @@ public partial class GrowthPanel : PanelContainer
                 + " · " + EffectText(simulation.Content, definition)
                 + " · " + (done ? "已完成" : definition.Cost + " 金");
             row.Action.Text = done ? "已完成" : "研究";
-            row.Action.Disabled = done || !_host.CanBuyResearch(definition.Id);
+            CommandResult researchCheck = _host.ValidateBuyResearch(definition.Id);
+            row.Action.Disabled = done || !researchCheck.IsSuccess;
+            if (!done
+                && !researchCheck.IsSuccess
+                && guidance.Length == 0
+                && CommandErrorText.NeedsGuidance(researchCheck.Error))
+            {
+                guidance = CommandErrorText.Guidance(researchCheck);
+            }
         }
 
         _title.Text = "成长 · 执照 " + licensesUnlocked + "/" + _licenseRows.Count
             + " · 研究 " + researchDone + "/" + _researchRows.Count;
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     public string LicenseRowText(string licenseId) => FindRow(_licenseRows, licenseId)?.Info.Text ?? string.Empty;
 
@@ -261,6 +288,24 @@ public partial class GrowthPanel : PanelContainer
         {
             ResearchDef definition = content.Research[researchOrder[i]];
             _researchList.AddChild(MakeRow(definition.Id, research: true));
+        }
+
+        if (content.Licenses.Count == 0)
+        {
+            _licenseList.AddChild(PanelChrome.MakeEmptyState(
+                "crown",
+                "还没有可解锁的执照",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
+        }
+
+        if (researchOrder.Count == 0)
+        {
+            _researchList.AddChild(PanelChrome.MakeEmptyState(
+                "book",
+                "还没有可研究的项目",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
     }
 

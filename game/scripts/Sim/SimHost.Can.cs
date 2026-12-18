@@ -140,6 +140,87 @@ public partial class SimHost
             ? CommandResult.Fail(CommandError.UnknownEntity)
             : _sim.Validate(new BuyAnimal(animalId));
 
+    /// <summary>只校验不执行：道具面板据此展示金币不足/满仓等阻塞引导。</summary>
+    public CommandResult ValidateBuyItem(string itemId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new BuyItem(itemId));
+
+    public CommandResult ValidateUseItem(string itemId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new UseItem(itemId));
+
+    public CommandResult ValidateBuySkill(string skillId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new BuySkill(skillId));
+
+    public CommandResult ValidateRefreshSkillShop() =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new RefreshSkillShop());
+
+    public CommandResult ValidateHireWorker(string workerId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new HireWorker(workerId));
+
+    public CommandResult ValidateBuyEquipment(int workerValue, string equipmentId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new BuyEquipment(new EntityId(workerValue), equipmentId));
+
+    public CommandResult ValidatePlaceBuildingAtNextFree(string buildingId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new PlaceBuildingAtNextFree(buildingId));
+
+    public CommandResult ValidatePlaceRoadAny() =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new PlaceRoadAny());
+
+    public CommandResult ValidateBuyLand(string landId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new BuyLand(landId));
+
+    public CommandResult ValidateClearObstacle(string landId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new ClearObstacle(landId));
+
+    public CommandResult ValidateBuyVehicle(string vehicleId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new BuyVehicle(vehicleId));
+
+    public CommandResult ValidateUpgradeVehicle(int vehicleValue) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new UpgradeVehicle(new EntityId(vehicleValue)));
+
+    public CommandResult ValidateBuyLicense(string licenseId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new PurchaseLicense(licenseId));
+
+    public CommandResult ValidateBuyResearch(string researchId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new PurchaseResearch(researchId));
+
+    public CommandResult ValidateOpenPlace(string placeId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new OpenPlace(placeId));
+
+    public CommandResult ValidatePurchaseInvestment(string investmentId) =>
+        _sim is null
+            ? CommandResult.Fail(CommandError.UnknownEntity)
+            : _sim.Validate(new PurchaseInvestment(investmentId));
+
     /// <summary>只校验不执行：评鉴详情据此展示报名状态与失败原因。</summary>
     public CommandResult ValidateEnterContest(string contestId) =>
         _sim is null

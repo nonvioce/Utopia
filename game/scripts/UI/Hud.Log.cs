@@ -34,6 +34,14 @@ public partial class Hud
 
     public string LogFilter => _logPanel.Filter;
 
+    public bool LogEmptyVisible => _logPanel.EmptyVisible;
+
+    public string LogEmptyMessage => _logPanel.EmptyMessage;
+
+    public string LogEmptyActionText => _logPanel.EmptyActionText;
+
+    public bool PressLogEmptyAction() => _logPanel.PressEmptyAction();
+
     public int LogFilterTabs => _logPanel.FilterTabCount;
 
     /// <summary>_Ready 期间从场景树取日志面板与未读红点节点，只此一处初始化。</summary>

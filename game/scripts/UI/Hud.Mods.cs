@@ -112,7 +112,7 @@ public partial class Hud
         if (_modsHost is null)
         {
             _modsSummary.Text = "Mod 0 · 功能 0 · 已加载 0";
-            AddRow(ModsEmptyText, muted: true);
+            AddModsEmptyState();
             return;
         }
 
@@ -124,7 +124,7 @@ public partial class Hud
 
         if (_modsHost.ModCount == 0 && _modsHost.Entries.Count == 0)
         {
-            AddRow(ModsEmptyText, muted: true);
+            AddModsEmptyState();
             return;
         }
 
@@ -148,6 +148,15 @@ public partial class Hud
             AddRow("[" + entry.Status + "] " + entry.FeatureId + type + " · " + entry.Message,
                 muted: entry.Status != "已加载");
         }
+    }
+
+    private void AddModsEmptyState()
+    {
+        _modsRows.AddChild(PanelChrome.MakeEmptyState(
+            "gear",
+            "还没有安装 Mod",
+            "关闭",
+            CloseMods));
     }
 
     private void AddRow(string text, bool muted)

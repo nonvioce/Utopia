@@ -95,4 +95,81 @@ public static class CommandErrorText
             _ => $"操作失败（错误码 {(int)result.Error}）",
         };
     }
+
+    /// <summary>
+    /// 阻塞引导：在 Describe 的基础上给出下一步动作；只用于表现层面板提示，
+    /// 不参与规则判定，所有文案保持中文且不暴露枚举名。
+    /// </summary>
+    public static string Guidance(CommandResult result)
+    {
+        return result.Error switch
+        {
+            CommandError.None => string.Empty,
+            CommandError.InsufficientGold => result.Required > 0
+                ? "金币不足，还差 " + result.Required + " 金，先去仓库卖货"
+                : "金币不足，先去仓库卖货",
+            CommandError.ItemCapReached => result.Required > 0
+                ? "已满仓（最多 " + result.Required + "），先用掉再买"
+                : "已满仓，先用掉再买",
+            CommandError.HousingFull => "住房已满，先建造住宅再雇佣",
+            CommandError.NoFreeCell => "没有空位（满仓），先腾出空间",
+            CommandError.NoCrop => "无作物，先选种子播种",
+            CommandError.NoCropInField => "无作物，先播种再使用道具",
+            CommandError.NotEnoughStock => "库存不够，先去种地或收获",
+            CommandError.MissingIngredient => "原料不够，先备齐原料",
+            CommandError.MissingFeed => "饲料不够，先备齐饲料",
+            CommandError.SeasonNotAllowed => "当前季节不能种，换季再来",
+            CommandError.CropLocked => "作物未解锁，先去成长面板解锁",
+            CommandError.BuildingLocked => "建筑未解锁，先去成长面板解锁",
+            CommandError.BuildingRequired => "缺少对应建筑，先去建造",
+            CommandError.PrerequisiteNotMet => "前置研究未完成，先完成前置",
+            CommandError.ConditionsNotMet => "开放条件未满足，先补齐建筑或研究",
+            CommandError.RecipeLocked => "配方未解锁或加工坊正忙",
+            CommandError.ItemOutOfStock => "道具用完了，先去道具面板补充",
+            CommandError.PreviousPlotMissing => "要先买前面的地块",
+            CommandError.ObstacleInTheWay => "先清理山石才能买地",
+            _ => Describe(result),
+        };
+    }
+
+    /// <summary>是否属于「按钮被阻塞、需要给出下一步」的错误；已完成/已拥有等被动态不显示引导。</summary>
+    public static bool NeedsGuidance(CommandError error)
+    {
+        return error switch
+        {
+            CommandError.None => false,
+            CommandError.AlreadyOwned => false,
+            CommandError.AlreadyPurchased => false,
+            CommandError.AlreadyCleared => false,
+            CommandError.NoObstacle => false,
+            CommandError.AlreadyJudged => false,
+            CommandError.MaxLevel => false,
+            CommandError.AlreadyEquipped => false,
+            CommandError.AlreadyUnlocked => false,
+            CommandError.AlreadyOpened => false,
+            CommandError.AlreadyInvested => false,
+            CommandError.SkillAlreadyGranted => false,
+            CommandError.NothingToDeliver => false,
+            CommandError.RequestNotAccepted => false,
+            CommandError.OrderAlreadyFulfilled => false,
+            CommandError.StoryResolved => false,
+            _ => true,
+        };
+    }
+
+    /// <summary>引导优先级：0 = 满仓/金币不足/无工人/无作物等主阻塞，1 = 其他阻塞，Int32.MaxValue = 不提示。</summary>
+    public static int GuidancePriority(CommandError error)
+    {
+        return error switch
+        {
+            CommandError.None => int.MaxValue,
+            CommandError.InsufficientGold => 0,
+            CommandError.ItemCapReached => 0,
+            CommandError.HousingFull => 0,
+            CommandError.NoFreeCell => 0,
+            CommandError.NoCrop => 0,
+            CommandError.NoCropInField => 0,
+            _ => 1,
+        };
+    }
 }

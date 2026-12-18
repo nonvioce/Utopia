@@ -162,9 +162,11 @@ public partial class StoryPanel : Control
         _status.Text = _cards.Count == 0 ? "暂无剧情" : "共 " + _cards.Count + " 条";
         if (_cards.Count == 0)
         {
-            var empty = new Label { Text = "还没有可回顾的剧情。" };
-            UiStyles.ApplyLabel(empty, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
-            _list.AddChild(empty);
+            _list.AddChild(PanelChrome.MakeEmptyState(
+                "chat",
+                "还没有可回顾的剧情",
+                "去农场",
+                () => EmitSignal(SignalName.CloseRequested)));
         }
     }
 

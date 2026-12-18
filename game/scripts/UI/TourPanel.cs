@@ -32,6 +32,9 @@ public partial class TourPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string Id = string.Empty;
@@ -209,6 +212,15 @@ public partial class TourPanel : PanelContainer
         {
             TourDef definition = content.Tours[handle];
             _list.AddChild(MakeRow(definition.Id));
+        }
+
+        if (content.Tours.Count == 0)
+        {
+            _list.AddChild(PanelChrome.MakeEmptyState(
+                "star",
+                "还没有发现观光点",
+                "去建造",
+                () => EmitSignal(SignalName.NextStepRequested, "build")));
         }
     }
 

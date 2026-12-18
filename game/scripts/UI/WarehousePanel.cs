@@ -15,6 +15,9 @@ public partial class WarehousePanel : VBoxContainer
     [Signal]
     public delegate void SellRequestedEventHandler(string cropId, int units);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private readonly Dictionary<string, Button> _buttons = new();
     private Label _title = null!;
     private Label _quantityValue = null!;
@@ -24,6 +27,7 @@ public partial class WarehousePanel : VBoxContainer
     private Button _sell = null!;
     private HSlider _slider = null!;
     private GridContainer _grid = null!;
+    private EmptyState _emptyState = null!;
     private SimHost? _host;
     private string _cropId = string.Empty;
 
@@ -43,6 +47,13 @@ public partial class WarehousePanel : VBoxContainer
         _slider = GetNode<HSlider>("WarehouseHeader/QuantitySlider");
         _sell = GetNode<Button>("WarehouseHeader/SellButton");
         _grid = GetNode<GridContainer>("WarehouseScroll/WarehouseGrid");
+        _emptyState = PanelChrome.MakeEmptyState(
+            "bag",
+            "仓库里还没有作物，先去播种吧",
+            "去选种子",
+            () => EmitSignal(SignalName.NextStepRequested, "seeds"));
+        _emptyState.Visible = false;
+        AddChild(_emptyState);
         _qtyOne.Pressed += () => SetQuantity(1);
         _qtyTen.Pressed += () => SetQuantity(10);
         _qtyAll.Pressed += () => SetQuantity(SelectedStock());
@@ -78,13 +89,20 @@ public partial class WarehousePanel : VBoxContainer
 
         IContentTable<CropDef> crops = _host.Simulation.Content.Crops;
         int firstStocked = -1;
+        int totalUnits = 0;
         for (int i = 0; i < crops.Count; i++)
         {
-            if (firstStocked < 0 && _host.Simulation.Rules.Inventory.CountUnits(i) > 0)
+            int units = _host.Simulation.Rules.Inventory.CountUnits(i);
+            totalUnits += units;
+            if (firstStocked < 0 && units > 0)
             {
                 firstStocked = i;
             }
         }
+
+        bool empty = crops.Count == 0 || totalUnits == 0;
+        _grid.Visible = !empty;
+        _emptyState.Visible = empty;
 
         bool selectionValid = !string.IsNullOrEmpty(_cropId) && crops.TryGet(_cropId, out _, out _);
         if (!selectionValid)

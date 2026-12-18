@@ -30,6 +30,9 @@ public partial class RequestPanel : PanelContainer
     [Signal]
     public delegate void RequestDetailRequestedEventHandler(string requestId);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class CropRow
     {
         public string CropId = string.Empty;
@@ -323,6 +326,15 @@ public partial class RequestPanel : PanelContainer
         for (int i = 0; i < requests.Count; i++)
         {
             _rowBox.AddChild(MakeRow(requests[i], i));
+        }
+
+        if (requests.Count == 0)
+        {
+            _rowBox.AddChild(PanelChrome.MakeEmptyState(
+                "log",
+                "还没有可接的委托",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
     }
 

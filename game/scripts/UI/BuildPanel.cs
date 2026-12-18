@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Funfun.Game.Assets;
 using Funfun.Game.Sim;
 using Funfun.Sim;
 using Funfun.Sim.Content;
@@ -89,6 +90,9 @@ public partial class BuildPanel : VBoxContainer
     [Signal]
     public delegate void CompactChangedEventHandler(bool compact);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private readonly List<Row> _rows = new();
     private readonly List<LandRow> _landRows = new();
     private Label _title = null!;
@@ -98,6 +102,11 @@ public partial class BuildPanel : VBoxContainer
     private Label _modeLabel = null!;
     private Label _dangerHint = null!;
     private Label _empty = null!;
+    private EmptyState? _buildingEmpty;
+    private EmptyState? _landEmpty;
+    private EmptyState? _factoryEmpty;
+    private EmptyState? _combineEmpty;
+    private Label _guidance = null!;
     private Button _cancelButton = null!;
     private Button _houseCategory = null!;
     private Button _roadCategory = null!;
@@ -170,6 +179,8 @@ public partial class BuildPanel : VBoxContainer
         _rowBox = GetNode<VBoxContainer>("BuildScroll/BuildContent/BuildRows");
         _landBox = GetNode<VBoxContainer>("BuildScroll/BuildContent/BuildLand");
         _landTitle = GetNode<Label>("BuildScroll/BuildContent/BuildLand/LandTitle");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_buildingTitle.GetParent());
+        _guidance.GetParent().MoveChild(_guidance, 0);
 
         var categoryGroup = new ButtonGroup { AllowUnpress = false };
         _houseCategory.ButtonGroup = categoryGroup;
@@ -347,6 +358,25 @@ public partial class BuildPanel : VBoxContainer
 
         _goldLabel.Text = "金币 " + _gold;
         IContent content = _host.Simulation.Content;
+        string guidance = string.Empty;
+        int bestPriority = int.MaxValue;
+        void Consider(CommandResult check, string? text = null)
+        {
+            if (check.IsSuccess || !CommandErrorText.NeedsGuidance(check.Error))
+            {
+                return;
+            }
+
+            int priority = CommandErrorText.GuidancePriority(check.Error);
+            if (priority > bestPriority || (priority == bestPriority && guidance.Length > 0))
+            {
+                return;
+            }
+
+            bestPriority = priority;
+            guidance = text ?? CommandErrorText.Guidance(check);
+        }
+
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -363,16 +393,25 @@ public partial class BuildPanel : VBoxContainer
             row.Name.Text = definition.Name;
             row.Size.Text = "占地 " + definition.WidthCells + "×" + definition.HeightCells;
             row.Price.Text = definition.BuildCost + " 金";
-            row.Place.Disabled = !_host.CanPlaceBuildingAtNextFree(definition.Id);
+            CommandResult check = _host.ValidatePlaceBuildingAtNextFree(definition.Id);
+            row.Place.Disabled = !check.IsSuccess;
+            Consider(check);
         }
 
-        _roadButton.Disabled = !_host.CanPlaceRoadAny();
+        CommandResult roadCheck = _host.ValidatePlaceRoadAny();
+        _roadButton.Disabled = !roadCheck.IsSuccess;
+        Consider(roadCheck);
         _removeRoadButton.Disabled = !_host.CanRemoveRoadAny();
         _demolishButton.Disabled = !HasDemolishableBuilding();
-        RefreshLandRows(content);
+        RefreshLandRows(content, Consider);
         RefreshCraft(content);
         UpdateModeLabel();
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     public void ApplyStyles()
     {
@@ -443,7 +482,6 @@ public partial class BuildPanel : VBoxContainer
         bool decor = _category == Category.Decor;
         _landBox.Visible = all;
         _buildingTitle.Visible = house || all;
-        _rowBox.Visible = house || all;
         if (_factoryTitle is not null)
         {
             _factoryTitle.Visible = all;
@@ -464,10 +502,31 @@ public partial class BuildPanel : VBoxContainer
             _combineBox.Visible = all;
         }
 
-        _empty.Visible = road || decor;
-        _empty.Text = road
-            ? "道路：点「铺路」后在地图草地逐格铺设；拆路在下方危险操作区。"
-            : "装饰类内容尚未随契约交付，等待模拟层内容。";
+        _empty.Visible = road;
+        _empty.Text = "道路：点「铺路」后在地图草地逐格铺设；拆路在下方危险操作区。";
+        if (_buildingEmpty is not null)
+        {
+            if (decor)
+            {
+                _buildingEmpty.Configure(
+                    ResourceCatalog.Instance.KitIcon("wrench"),
+                    "装饰类内容尚未随契约交付",
+                    "看全部建筑",
+                    () => SelectCategory("all"));
+            }
+            else
+            {
+                _buildingEmpty.Configure(
+                    ResourceCatalog.Instance.KitIcon("wrench"),
+                    "该分类还没有可用建筑",
+                    "看全部建筑",
+                    () => SelectCategory("all"));
+            }
+
+            _buildingEmpty.Visible = decor || ((house || all) && _rows.Count == 0);
+        }
+
+        _rowBox.Visible = house || all;
         _roadActions.Visible = !_compact && road;
     }
 
@@ -629,6 +688,21 @@ public partial class BuildPanel : VBoxContainer
             _rows.Add(row);
             _rowBox.AddChild(row.Parent);
         }
+
+        if (_buildingEmpty is not null && IsInstanceValid(_buildingEmpty))
+        {
+            _buildingEmpty.GetParent().RemoveChild(_buildingEmpty);
+            _buildingEmpty.QueueFree();
+        }
+
+        _buildingEmpty = PanelChrome.MakeEmptyState(
+            "wrench",
+            "该分类还没有可用建筑",
+            "看全部建筑",
+            () => SelectCategory("all"));
+        _buildingEmpty.Name = "BuildEmptyState";
+        _buildingEmpty.Visible = ids.Count == 0;
+        ((VBoxContainer)_rowBox.GetParent()).AddChild(_buildingEmpty);
     }
 
     private Row MakeRow(string buildingId)
@@ -702,6 +776,23 @@ public partial class BuildPanel : VBoxContainer
             _landRows.Add(row);
             _landBox.AddChild(row.Parent);
         }
+
+        if (_landEmpty is not null && IsInstanceValid(_landEmpty))
+        {
+            _landBox.RemoveChild(_landEmpty);
+            _landEmpty.QueueFree();
+            _landEmpty = null;
+        }
+
+        if (lands.Count == 0)
+        {
+            _landEmpty = PanelChrome.MakeEmptyState(
+                "home",
+                "还没有待售土地",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds"));
+            _landBox.AddChild(_landEmpty);
+        }
     }
 
     private LandRow MakeLandRow(string landId)
@@ -747,7 +838,7 @@ public partial class BuildPanel : VBoxContainer
     }
 
     /// <summary>只读 LandParcelState / ObstacleState 与内容表，不回写任何状态。</summary>
-    private void RefreshLandRows(IContent content)
+    private void RefreshLandRows(IContent content, Action<CommandResult, string?> consider)
     {
         if (_host is null)
         {
@@ -779,9 +870,20 @@ public partial class BuildPanel : VBoxContainer
                 ? (cleared ? "已清障" : definition.ObstacleName + " · " + definition.ClearCost + " 金")
                 : "无障碍";
             row.Buy.Text = purchased ? "已购" : "购买";
-            row.Buy.Disabled = purchased || !_host.CanBuyLand(definition.Id);
+            CommandResult buyCheck = _host.ValidateBuyLand(definition.Id);
+            row.Buy.Disabled = purchased || !buyCheck.IsSuccess;
+            if (!purchased)
+            {
+                consider(buyCheck, null);
+            }
+
             row.Clear.Visible = definition.Obstacle && !cleared;
-            row.Clear.Disabled = !_host.CanClearObstacle(definition.Id);
+            CommandResult clearCheck = _host.ValidateClearObstacle(definition.Id);
+            row.Clear.Disabled = !clearCheck.IsSuccess;
+            if (definition.Obstacle && !cleared)
+            {
+                consider(clearCheck, null);
+            }
             row.Parent.Modulate = purchased ? new Color(0.66f, 0.66f, 0.66f) : Colors.White;
         }
     }

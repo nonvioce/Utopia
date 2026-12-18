@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Funfun.Game.Sim;
+using Funfun.Sim;
 using Funfun.Sim.Content;
 using Funfun.Sim.Rules;
 using Godot;
@@ -29,9 +30,13 @@ public partial class SkillShopPanel : PanelContainer
     [Signal]
     public delegate void DetailRequestedEventHandler(string skillId);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public int Slot;
+        public Control Parent = null!;
         public string SkillId = string.Empty;
         public Label Name = null!;
         public Label Rarity = null!;
@@ -50,6 +55,8 @@ public partial class SkillShopPanel : PanelContainer
     private Button _refreshButton = null!;
     private Button _closeButton = null!;
     private VBoxContainer _rowBox = null!;
+    private EmptyState _emptyState = null!;
+    private Label _guidance = null!;
     private SimHost? _host;
     private long _gold;
 
@@ -65,6 +72,14 @@ public partial class SkillShopPanel : PanelContainer
         _refreshButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopRefreshButton");
         _closeButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopCloseButton");
         _rowBox = GetNode<VBoxContainer>("SkillShopVBox/SkillShopScroll/SkillShopRows");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
+        _emptyState = PanelChrome.MakeEmptyState(
+            "star",
+            "货架暂时空了，稍后再来看看",
+            "去仓库",
+            () => EmitSignal(SignalName.NextStepRequested, "warehouse"));
+        _emptyState.Visible = false;
+        _rowBox.AddChild(_emptyState);
         Modulate = new Color(1f, 1f, 1f, 0f);
         _refreshButton.Pressed += OnRefreshPressed;
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
@@ -107,13 +122,19 @@ public partial class SkillShopPanel : PanelContainer
         ISkillRules rules = _host.Simulation.Rules.Skills;
 
         _refreshButton.Text = "刷新（" + rules.ShopRefreshCost + " 金）";
-        _refreshButton.Disabled = !_host.CanRefreshSkillShop();
+        CommandResult refreshCheck = _host.ValidateRefreshSkillShop();
+        _refreshButton.Disabled = !refreshCheck.IsSuccess;
+        string guidance = !refreshCheck.IsSuccess
+            && CommandErrorText.NeedsGuidance(refreshCheck.Error)
+            ? CommandErrorText.Guidance(refreshCheck)
+            : string.Empty;
 
         int ticksPerDay = Math.Max(1, content.Time.TicksPerDay);
         long until = rules.TicksUntilShopRefresh();
         long days = (until + ticksPerDay - 1) / ticksPerDay;
         _refreshInfo.Text = "下次自动刷新 " + days + " 天";
 
+        int filled = 0;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -134,6 +155,7 @@ public partial class SkillShopPanel : PanelContainer
                 continue;
             }
 
+            filled++;
             row.SkillId = definition.Id;
             row.Detail.Disabled = false;
             row.Name.Text = definition.Name;
@@ -150,10 +172,30 @@ public partial class SkillShopPanel : PanelContainer
             else
             {
                 row.Buy.Text = "购买";
-                row.Buy.Disabled = !_host.CanBuySkill(definition.Id);
+                CommandResult buyCheck = _host.ValidateBuySkill(definition.Id);
+                row.Buy.Disabled = !buyCheck.IsSuccess;
+                if (!buyCheck.IsSuccess
+                    && guidance.Length == 0
+                    && CommandErrorText.NeedsGuidance(buyCheck.Error))
+                {
+                    guidance = CommandErrorText.Guidance(buyCheck);
+                }
             }
         }
+
+        bool hasOffers = filled > 0;
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            _rows[i].Parent.Visible = hasOffers;
+        }
+
+        _emptyState.Visible = !hasOffers;
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
     public void OpenPanel()
@@ -191,6 +233,11 @@ public partial class SkillShopPanel : PanelContainer
     {
         foreach (Node child in _rowBox.GetChildren())
         {
+            if (child == _emptyState)
+            {
+                continue;
+            }
+
             _rowBox.RemoveChild(child);
             child.QueueFree();
         }
@@ -206,6 +253,8 @@ public partial class SkillShopPanel : PanelContainer
         {
             _rowBox.AddChild(MakeRow(slot));
         }
+
+        _rowBox.MoveChild(_emptyState, _rowBox.GetChildCount() - 1);
     }
 
     private HBoxContainer MakeRow(int slot)
@@ -285,6 +334,7 @@ public partial class SkillShopPanel : PanelContainer
         var row = new Row
         {
             Slot = slot,
+            Parent = outer,
             Name = name,
             Rarity = rarity,
             Description = description,

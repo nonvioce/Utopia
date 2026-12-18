@@ -35,6 +35,9 @@ public partial class TownPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string Id = string.Empty;
@@ -52,6 +55,7 @@ public partial class TownPanel : PanelContainer
     private ScrollContainer _scroll = null!;
     private VBoxContainer _placeList = null!;
     private VBoxContainer _investmentList = null!;
+    private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
     private bool _shown;
@@ -72,6 +76,7 @@ public partial class TownPanel : PanelContainer
         _placeList = GetNode<VBoxContainer>("TownVBox/TownScroll/TownRows/PlaceList");
         _investmentTitle = GetNode<Label>("TownVBox/TownScroll/TownRows/InvestmentTitle");
         _investmentList = GetNode<VBoxContainer>("TownVBox/TownScroll/TownRows/InvestmentList");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -104,6 +109,7 @@ public partial class TownPanel : PanelContainer
         IEconomyRules economy = simulation.Rules.Economy;
         int monthIndex = simulation.Date.Year * 12 + simulation.Date.Month;
         int opened = 0;
+        string guidance = string.Empty;
         for (int i = 0; i < _placeRows.Count; i++)
         {
             Row row = _placeRows[i];
@@ -130,7 +136,15 @@ public partial class TownPanel : PanelContainer
                 + (conditionsMet ? "（已满足）" : "（未满足）")
                 + " · " + (isOpened ? "已开放" : definition.Cost + " 金");
             row.Action.Text = isOpened ? "已开放" : "开放";
-            row.Action.Disabled = isOpened || !_host.CanOpenPlace(definition.Id);
+            CommandResult placeCheck = _host.ValidateOpenPlace(definition.Id);
+            row.Action.Disabled = isOpened || !placeCheck.IsSuccess;
+            if (!isOpened
+                && !placeCheck.IsSuccess
+                && guidance.Length == 0
+                && CommandErrorText.NeedsGuidance(placeCheck.Error))
+            {
+                guidance = CommandErrorText.Guidance(placeCheck);
+            }
         }
 
         int invested = 0;
@@ -171,12 +185,24 @@ public partial class TownPanel : PanelContainer
                 row.Action.Text = "入股";
             }
 
-            row.Action.Disabled = !_host.CanPurchaseInvestment(definition.Id);
+            CommandResult investmentCheck = _host.ValidatePurchaseInvestment(definition.Id);
+            row.Action.Disabled = !investmentCheck.IsSuccess;
+            if (!investmentCheck.IsSuccess
+                && guidance.Length == 0
+                && CommandErrorText.NeedsGuidance(investmentCheck.Error))
+            {
+                guidance = CommandErrorText.Guidance(investmentCheck);
+            }
         }
 
         _title.Text = "城镇 · 场所 " + opened + "/" + _placeRows.Count
             + " · 投资 " + invested + "/" + _investmentRows.Count;
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     public string PlaceRowText(string placeId) =>
         FindRow(_placeRows, placeId)?.Info.Text ?? string.Empty;
@@ -277,6 +303,24 @@ public partial class TownPanel : PanelContainer
         {
             InvestmentDef definition = content.Investments[handle];
             _investmentList.AddChild(MakeRow(definition.Id, investment: true));
+        }
+
+        if (content.Places.Count == 0)
+        {
+            _placeList.AddChild(PanelChrome.MakeEmptyState(
+                "home",
+                "还没有可开放的场所",
+                "去建造",
+                () => EmitSignal(SignalName.NextStepRequested, "build")));
+        }
+
+        if (content.Investments.Count == 0)
+        {
+            _investmentList.AddChild(PanelChrome.MakeEmptyState(
+                "coin",
+                "还没有可入股的项目",
+                "去仓库",
+                () => EmitSignal(SignalName.NextStepRequested, "warehouse")));
         }
     }
 

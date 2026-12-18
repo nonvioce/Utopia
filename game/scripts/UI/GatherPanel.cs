@@ -27,6 +27,9 @@ public partial class GatherPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string NodeId = string.Empty;
@@ -183,6 +186,15 @@ public partial class GatherPanel : PanelContainer
         for (int handle = 0; handle < nodes.Count; handle++)
         {
             _rowBox.AddChild(MakeRow(nodes[handle]));
+        }
+
+        if (nodes.Count == 0)
+        {
+            _rowBox.AddChild(PanelChrome.MakeEmptyState(
+                "seed",
+                "附近没有可采集的点",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
     }
 

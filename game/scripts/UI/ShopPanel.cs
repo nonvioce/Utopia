@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Funfun.Game.Sim;
+using Funfun.Sim;
 using Funfun.Sim.Content;
 using Godot;
 
@@ -24,6 +25,9 @@ public partial class ShopPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string AnimalId = string.Empty;
@@ -39,6 +43,8 @@ public partial class ShopPanel : PanelContainer
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
+    private EmptyState _emptyState = null!;
+    private Label _guidance = null!;
     private Button _closeButton = null!;
     private SimHost? _host;
     private long _gold;
@@ -53,6 +59,14 @@ public partial class ShopPanel : PanelContainer
         _goldLabel = GetNode<Label>("ShopVBox/HeaderRow/ShopGoldLabel");
         _closeButton = GetNode<Button>("ShopVBox/HeaderRow/ShopCloseButton");
         _rowBox = GetNode<VBoxContainer>("ShopVBox/ShopScroll/ShopRows");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
+        _emptyState = PanelChrome.MakeEmptyState(
+            "gift",
+            "商店今天没有可卖的动物",
+            "去种地",
+            () => EmitSignal(SignalName.NextStepRequested, "seeds"));
+        _emptyState.Visible = false;
+        _rowBox.AddChild(_emptyState);
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -85,14 +99,31 @@ public partial class ShopPanel : PanelContainer
         }
 
         _goldLabel.Text = "金币 " + _gold;
+        string guidance = string.Empty;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
             int count = _host.Simulation.Rules.Production.AnimalCount(row.AnimalHandle);
             row.Count.Text = "已养 " + count;
-            row.Buy.Disabled = !_host.CanBuyAnimal(row.AnimalId);
+            CommandResult check = _host.ValidateBuyAnimal(row.AnimalId);
+            row.Buy.Disabled = !check.IsSuccess;
+            if (!check.IsSuccess
+                && guidance.Length == 0
+                && CommandErrorText.NeedsGuidance(check.Error))
+            {
+                guidance = check.Error == CommandError.NoFreeCell
+                    ? "畜栏已满（满仓），先收获或扩建"
+                    : CommandErrorText.Guidance(check);
+            }
         }
+
+        _emptyState.Visible = _rows.Count == 0;
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
     public void OpenPanel()
@@ -122,6 +153,11 @@ public partial class ShopPanel : PanelContainer
     {
         foreach (Node child in _rowBox.GetChildren())
         {
+            if (child == _emptyState)
+            {
+                continue;
+            }
+
             _rowBox.RemoveChild(child);
             child.QueueFree();
         }
@@ -139,7 +175,7 @@ public partial class ShopPanel : PanelContainer
             _rowBox.AddChild(MakeRow(definition, i));
         }
 
-        AddEmptyState();
+        _rowBox.MoveChild(_emptyState, _rowBox.GetChildCount() - 1);
     }
 
     private HBoxContainer MakeRow(AnimalDef definition, int handle)
@@ -235,10 +271,5 @@ public partial class ShopPanel : PanelContainer
             && crop is not null
             ? crop.Name
             : productId;
-    }
-
-    private void AddEmptyState()
-    {
-        PanelChrome.AddEmptyState(_rowBox, "农场商店今天没有可卖的动物。");
     }
 }

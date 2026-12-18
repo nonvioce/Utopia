@@ -164,6 +164,7 @@ public partial class Hud : Control
     private string _currentCropId = string.Empty;
     private int _seedGridSeasonIndex = -1;
     private string _seedGridUnlockSignature = string.Empty;
+    private EmptyState? _seedEmpty;
     private readonly Dictionary<string, (TouchTarget Button, Label Sub)> _seedCells = new();
 
     public int NoticeQueueLength => _notices.Count;
@@ -174,6 +175,14 @@ public partial class Hud : Control
 
     /// <summary>当前飘字语义色；smoke 用于确认失败提示走红色变体。</summary>
     public ToastKind CurrentNoticeKind => _noticeCurrentKind;
+
+    /// <summary>当前飘字图标语义键（alert/check/help）；smoke/fontcheck 断言用。</summary>
+    public string CurrentNoticeIcon => _noticeLabel.IconKey;
+
+    /// <summary>当前飘字主题变体名；smoke 断言按类型配色。</summary>
+    public string CurrentNoticeVariation => _noticeLabel.VariationName;
+
+    public bool CurrentNoticeHasIcon => _noticeLabel.HasIcon;
 
     /// <summary>smoke 用：当前飘字或队列里是否出现了指定文案（不发事件、不改状态）。</summary>
     public bool HasNotice(string text)
@@ -510,6 +519,22 @@ public partial class Hud : Control
         _bibleButton.Pressed += OnBibleMenuPressed;
         _modsButton.Pressed += OnModsMenuPressed;
         _closeButton.Pressed += CloseSystemPanel;
+        _warehouse.NextStepRequested += OnNextStepRequested;
+        _shopPanel.NextStepRequested += OnNextStepRequested;
+        _requestPanel.NextStepRequested += OnNextStepRequested;
+        _skillShopPanel.NextStepRequested += OnNextStepRequested;
+        _biblePanel.NextStepRequested += OnNextStepRequested;
+        _logPanel.NextStepRequested += OnNextStepRequested;
+        _workerPanel.NextStepRequested += OnNextStepRequested;
+        _gatherPanel.NextStepRequested += OnNextStepRequested;
+        _vehiclePanel.NextStepRequested += OnNextStepRequested;
+        _growthPanel.NextStepRequested += OnNextStepRequested;
+        _townPanel.NextStepRequested += OnNextStepRequested;
+        _tourPanel.NextStepRequested += OnNextStepRequested;
+        _contestPanel.NextStepRequested += OnNextStepRequested;
+        _itemPanel.NextStepRequested += OnNextStepRequested;
+        _buildPanel.NextStepRequested += OnNextStepRequested;
+        _weatherPanel.NextStepRequested += OnNextStepRequested;
     }
 
     /// <summary>顶栏天气/季节是浮层入口；图标与子标签不拦截鼠标。</summary>

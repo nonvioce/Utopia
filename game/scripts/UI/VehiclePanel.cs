@@ -31,6 +31,9 @@ public partial class VehiclePanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public string VehicleId = string.Empty;
@@ -44,6 +47,7 @@ public partial class VehiclePanel : PanelContainer
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
+    private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
     private bool _shown;
@@ -58,6 +62,7 @@ public partial class VehiclePanel : PanelContainer
         _goldLabel = GetNode<Label>("VehicleVBox/HeaderRow/VehicleGoldLabel");
         _closeButton = GetNode<Button>("VehicleVBox/HeaderRow/VehicleCloseButton");
         _rowBox = GetNode<VBoxContainer>("VehicleVBox/VehicleScroll/VehicleRows");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -93,6 +98,7 @@ public partial class VehiclePanel : PanelContainer
         }
 
         _title.Text = "车库 · 已购 " + owned.Count + "/" + content.Vehicles.Count;
+        string guidance = string.Empty;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -107,6 +113,14 @@ public partial class VehiclePanel : PanelContainer
             if (owned.TryGetValue(handle, out int vehicleValue))
             {
                 RefreshOwnedRow(row, definition, new EntityId(vehicleValue));
+                CommandResult upgradeCheck = _host.ValidateUpgradeVehicle(vehicleValue);
+                row.Action.Disabled = !upgradeCheck.IsSuccess;
+                if (!upgradeCheck.IsSuccess
+                    && guidance.Length == 0
+                    && CommandErrorText.NeedsGuidance(upgradeCheck.Error))
+                {
+                    guidance = CommandErrorText.Guidance(upgradeCheck);
+                }
             }
             else
             {
@@ -115,10 +129,23 @@ public partial class VehiclePanel : PanelContainer
                     + " · 载重 " + definition.Capacity
                     + " · 售价 " + definition.BuyCost + " 金";
                 row.Action.Text = "购买";
-                row.Action.Disabled = !_host.CanBuyVehicle(definition.Id);
+                CommandResult check = _host.ValidateBuyVehicle(definition.Id);
+                row.Action.Disabled = !check.IsSuccess;
+                if (!check.IsSuccess
+                    && guidance.Length == 0
+                    && CommandErrorText.NeedsGuidance(check.Error))
+                {
+                    guidance = CommandErrorText.Guidance(check);
+                }
             }
         }
+
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     private void RefreshOwnedRow(Row row, VehicleDef definition, EntityId vehicle)
     {
@@ -131,7 +158,6 @@ public partial class VehiclePanel : PanelContainer
             + " · 载重 " + capacity
             + (cost >= 0 ? " · 升级 " + cost + " 金" : " · 满级");
         row.Action.Text = cost >= 0 ? "升级" : "满级";
-        row.Action.Disabled = !_host.CanUpgradeVehicle(vehicle.Value);
     }
 
     public bool BuyEnabled(string vehicleId)
@@ -208,6 +234,15 @@ public partial class VehiclePanel : PanelContainer
         for (int handle = 0; handle < vehicles.Count; handle++)
         {
             _rowBox.AddChild(MakeRow(vehicles[handle]));
+        }
+
+        if (vehicles.Count == 0)
+        {
+            _rowBox.AddChild(PanelChrome.MakeEmptyState(
+                "wrench",
+                "车库里还没有车型",
+                "去仓库",
+                () => EmitSignal(SignalName.NextStepRequested, "warehouse")));
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Funfun.Game.Sim;
+using Funfun.Sim;
 using Funfun.Sim.Content;
 using Godot;
 
@@ -24,6 +25,9 @@ public partial class ItemPanel : VBoxContainer
     [Signal]
     public delegate void ItemDetailRequestedEventHandler(string itemId);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public HBoxContainer Parent = null!;
@@ -46,6 +50,7 @@ public partial class ItemPanel : VBoxContainer
     private Label _goldLabel = null!;
     private Label _targetLabel = null!;
     private VBoxContainer _rowBox = null!;
+    private Label _guidance = null!;
     private SimHost? _host;
     private long _gold;
     private int _targetPlot;
@@ -58,6 +63,7 @@ public partial class ItemPanel : VBoxContainer
         _goldLabel = GetNode<Label>("ItemHeader/ItemGold");
         _targetLabel = GetNode<Label>("ItemHeader/ItemTarget");
         _rowBox = GetNode<VBoxContainer>("ItemScroll/ItemRows");
+        _guidance = PanelChrome.AddGuidance(this);
         SetTargetPlot(_targetPlot);
     }
 
@@ -127,6 +133,25 @@ public partial class ItemPanel : VBoxContainer
 
         _goldLabel.Text = "金币 " + _gold;
         IContent content = _host.Simulation.Content;
+        string guidance = string.Empty;
+        int bestPriority = int.MaxValue;
+        void Consider(CommandResult check, string? text = null)
+        {
+            if (check.IsSuccess || !CommandErrorText.NeedsGuidance(check.Error))
+            {
+                return;
+            }
+
+            int priority = CommandErrorText.GuidancePriority(check.Error);
+            if (priority > bestPriority || (priority == bestPriority && guidance.Length > 0))
+            {
+                return;
+            }
+
+            bestPriority = priority;
+            guidance = text ?? CommandErrorText.Guidance(check);
+        }
+
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -152,12 +177,31 @@ public partial class ItemPanel : VBoxContainer
                 ? "持有 " + units + "/" + definition.HaveMax
                 : "持有 " + units;
             row.Price.Text = "单价 " + definition.Price;
-            row.Buy.Disabled = !_host.CanBuyItem(definition.Id);
-            row.Use.Disabled = !_host.CanUseItem(definition.Id);
-            row.UseAt.Disabled = _targetPlot == 0
-                || !_host.CanUseItemAt(definition.Id, _targetPlot);
+            CommandResult buyCheck = _host.ValidateBuyItem(definition.Id);
+            row.Buy.Disabled = !buyCheck.IsSuccess;
+            Consider(buyCheck);
+            CommandResult useCheck = _host.ValidateUseItem(definition.Id);
+            row.Use.Disabled = !useCheck.IsSuccess;
+            Consider(useCheck);
+            if (_targetPlot == 0)
+            {
+                row.UseAt.Disabled = true;
+                Consider(CommandResult.Fail(CommandError.NotAPlot), "先在田里选中一块土地，再用在此地块");
+            }
+            else
+            {
+                CommandResult useAtCheck = _host.ValidateUseItemAt(definition.Id, _targetPlot);
+                row.UseAt.Disabled = !useAtCheck.IsSuccess;
+                Consider(useAtCheck);
+            }
         }
+
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     public bool BuyEnabled(string itemId) => FindRow(itemId)?.Buy.Disabled == false;
 
@@ -211,6 +255,15 @@ public partial class ItemPanel : VBoxContainer
             Row row = MakeRow(items[handle].Id);
             _rows.Add(row);
             _rowBox.AddChild(row.Parent);
+        }
+
+        if (items.Count == 0)
+        {
+            _rowBox.AddChild(PanelChrome.MakeEmptyState(
+                "bag",
+                "商店还没有上架道具",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
     }
 

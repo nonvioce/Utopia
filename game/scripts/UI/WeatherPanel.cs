@@ -18,6 +18,9 @@ namespace Funfun.Game.UI;
 /// </summary>
 public partial class WeatherPanel : Control
 {
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private static readonly Color TextColor = UiStyles.Ink;
     private static readonly Color MutedColor = UiStyles.Muted;
 
@@ -221,13 +224,11 @@ public partial class WeatherPanel : Control
 
         if (count == 0)
         {
-            var empty = new Label
-            {
-                Text = "当前季节没有可种作物",
-                MouseFilter = MouseFilterEnum.Ignore,
-            };
-            UiStyles.ApplyLabel(empty, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
-            _cropList.AddChild(empty);
+            _cropList.AddChild(PanelChrome.MakeEmptyState(
+                "seed",
+                "当前季节没有可种作物",
+                "去看种子",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
 
         _cropsTitle.Text = "当季可种作物 " + count + " 种";

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Funfun.Game.Assets;
 using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
@@ -41,6 +42,9 @@ public partial class EventLogPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private readonly List<Label> _rows = new();
     private readonly List<Button> _filterButtons = new();
     private readonly List<string> _filterKinds = new();
@@ -51,6 +55,7 @@ public partial class EventLogPanel : PanelContainer
     private Button _closeButton = null!;
     private HBoxContainer _filterRow = null!;
     private VBoxContainer _rowBox = null!;
+    private EmptyState _emptyState = null!;
     private SimHost? _host;
     private string _filter = string.Empty;
 
@@ -64,6 +69,14 @@ public partial class EventLogPanel : PanelContainer
     /// <summary>当前分类；空字符串表示「全部」。</summary>
     public string Filter => _filter;
 
+    public bool EmptyVisible => _emptyState.Visible;
+
+    public string EmptyMessage => _emptyState.MessageText;
+
+    public string EmptyActionText => _emptyState.ActionText;
+
+    public bool PressEmptyAction() => _emptyState.PressAction();
+
     /// <summary>分类 tab 数（含「全部」）。</summary>
     public int FilterTabCount => _filterButtons.Count;
 
@@ -73,6 +86,8 @@ public partial class EventLogPanel : PanelContainer
         _closeButton = GetNode<Button>("LogVBox/HeaderRow/LogCloseButton");
         _filterRow = GetNode<HBoxContainer>("LogVBox/FilterRow");
         _rowBox = GetNode<VBoxContainer>("LogVBox/LogScroll/LogRows");
+        _emptyState = new EmptyState { Visible = false };
+        _rowBox.AddChild(_emptyState);
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -154,7 +169,7 @@ public partial class EventLogPanel : PanelContainer
         entries.Sort((a, b) => b.Seq.CompareTo(a.Seq));
         if (entries.Count == 0)
         {
-            AddRow("还没有记录", MutedColor);
+            ConfigureEmpty("还没有记录，去地里忙活一下吧", "去种地", "seeds", null);
             return;
         }
 
@@ -173,7 +188,7 @@ public partial class EventLogPanel : PanelContainer
             // 世界有日志但这一类一条都没有：与「世界本身为空」区分。
             if (visible.Count == 0)
             {
-                AddRow("没有这类记录", MutedColor);
+                ConfigureEmpty("这一类还没有记录", "看全部", string.Empty, () => SetFilter(string.Empty));
                 return;
             }
         }
@@ -309,6 +324,16 @@ public partial class EventLogPanel : PanelContainer
         return (text ?? string.Empty).Replace("{0}", entry.Value.ToString());
     }
 
+    private void ConfigureEmpty(string message, string actionText, string target, System.Action? localAction)
+    {
+        _emptyState.Configure(
+            ResourceCatalog.Instance.KitIcon("log"),
+            message,
+            actionText,
+            localAction ?? (() => EmitSignal(SignalName.NextStepRequested, target)));
+        _rowBox.MoveChild(_emptyState, _rowBox.GetChildCount() - 1);
+    }
+
     private void AddRow(string text, Color color)
     {
         var label = new Label
@@ -328,11 +353,17 @@ public partial class EventLogPanel : PanelContainer
     {
         foreach (Node child in _rowBox.GetChildren())
         {
+            if (child == _emptyState)
+            {
+                continue;
+            }
+
             _rowBox.RemoveChild(child);
             child.QueueFree();
         }
 
         _rows.Clear();
+        _emptyState.Visible = false;
     }
 
 }

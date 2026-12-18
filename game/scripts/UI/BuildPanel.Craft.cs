@@ -118,6 +118,34 @@ public partial class BuildPanel
             _combineRows.Add(row);
             _combineBox.AddChild(row.Parent);
         }
+
+        if (factories.Count == 0)
+        {
+            _factoryEmpty = PanelChrome.MakeEmptyState(
+                "gear",
+                "还没有加工配方",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds"));
+            _factoryBox.AddChild(_factoryEmpty);
+        }
+        else
+        {
+            _factoryEmpty = null;
+        }
+
+        if (combinations.Count == 0)
+        {
+            _combineEmpty = PanelChrome.MakeEmptyState(
+                "gear",
+                "还没有组合配方",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds"));
+            _combineBox.AddChild(_combineEmpty);
+        }
+        else
+        {
+            _combineEmpty = null;
+        }
     }
 
     private static void ClearRecipeBox(VBoxContainer box, List<RecipeRow> rows)

@@ -29,6 +29,9 @@ public partial class BiblePanel : PanelContainer
     [Signal]
     public delegate void DetailRequestedEventHandler(int bibleHandle);
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class Row
     {
         public int Handle;
@@ -186,6 +189,15 @@ public partial class BiblePanel : PanelContainer
         for (int i = 0; i < order.Count; i++)
         {
             _rowBox.AddChild(MakeRow(order[i], bibles[order[i]]));
+        }
+
+        if (order.Count == 0)
+        {
+            _rowBox.AddChild(PanelChrome.MakeEmptyState(
+                "book",
+                "图鉴还没有条目",
+                "去种地",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
     }
 

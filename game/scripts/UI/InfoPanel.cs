@@ -178,7 +178,7 @@ public partial class InfoPanel : PanelContainer
         {
             _progress.Visible = false;
             _state.Text = info.Fallowed ? "空地 · 撂荒" : "空地 · 可播种";
-            _value.Text = "选择作物后点「播种」";
+            _value.Text = "无作物：选好种子后点「播种」";
             return;
         }
 
@@ -494,7 +494,12 @@ public partial class InfoPanel : PanelContainer
         workerIds.Sort();
         _workerOption.Clear();
         _workerIds.Clear();
-        _workerOption.AddItem("工人：不限定", 0);
+        _workerOption.AddItem(
+            workerIds.Count == 0 ? "工人：无工人（去工人面板雇佣）" : "工人：不限定",
+            0);
+        _workerOption.TooltipText = workerIds.Count == 0
+            ? "无工人：到系统菜单 → 工人里雇佣"
+            : string.Empty;
         _workerOption.SetItemDisabled(
             0,
             _host is null || !_host.CanSetPreferredWorker(info.PlotValue, 0));

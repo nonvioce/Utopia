@@ -40,6 +40,9 @@ public partial class WorkerPanel : PanelContainer
     [Signal]
     public delegate void CloseRequestedEventHandler();
 
+    [Signal]
+    public delegate void NextStepRequestedEventHandler(string target);
+
     private sealed class HireRow
     {
         public string WorkerId = string.Empty;
@@ -67,6 +70,10 @@ public partial class WorkerPanel : PanelContainer
     private Label _workerTitle = null!;
     private VBoxContainer _hireBox = null!;
     private VBoxContainer _workerBox = null!;
+    private ScrollContainer _scroll = null!;
+    private EmptyState _hireEmpty = null!;
+    private EmptyState _workerEmpty = null!;
+    private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
     private bool _shown;
@@ -87,6 +94,22 @@ public partial class WorkerPanel : PanelContainer
         _workerTitle = GetNode<Label>("WorkerVBox/WorkerScroll/WorkerRows/WorkerListTitle");
         _hireBox = GetNode<VBoxContainer>("WorkerVBox/WorkerScroll/WorkerRows/HireList");
         _workerBox = GetNode<VBoxContainer>("WorkerVBox/WorkerScroll/WorkerRows/WorkerList");
+        _scroll = GetNode<ScrollContainer>("WorkerVBox/WorkerScroll");
+        _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
+        _hireEmpty = PanelChrome.MakeEmptyState(
+            "home",
+            "暂无可雇工人",
+            "去建造",
+            () => EmitSignal(SignalName.NextStepRequested, "build"));
+        _hireEmpty.Visible = false;
+        _hireBox.AddChild(_hireEmpty);
+        _workerEmpty = PanelChrome.MakeEmptyState(
+            "home",
+            "还没有在岗工人，先在上面雇一位吧",
+            "去雇佣",
+            () => _scroll.ScrollVertical = 0);
+        _workerEmpty.Visible = false;
+        _workerBox.AddChild(_workerEmpty);
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
@@ -123,6 +146,7 @@ public partial class WorkerPanel : PanelContainer
         _title.Text = "工人 · 住房 " + used + "/" + capacity;
 
         IContent content = _host.Simulation.Content;
+        string guidance = string.Empty;
         for (int i = 0; i < _hireRows.Count; i++)
         {
             HireRow row = _hireRows[i];
@@ -138,7 +162,16 @@ public partial class WorkerPanel : PanelContainer
                 + (definition.IsRobot ? " · 机器人" : string.Empty)
                 + " · 力量 " + definition.Power
                 + " · " + definition.HireCost + " 金";
-            row.Hire.Disabled = !_host.CanHireWorker(definition.Id);
+            CommandResult check = _host.ValidateHireWorker(definition.Id);
+            row.Hire.Disabled = !check.IsSuccess;
+            if (!check.IsSuccess
+                && guidance.Length == 0
+                && CommandErrorText.NeedsGuidance(check.Error))
+            {
+                guidance = check.Error == CommandError.HousingFull
+                    ? "住房已满，先建造住宅再雇佣"
+                    : CommandErrorText.Guidance(check);
+            }
         }
 
         var ids = new List<int>();
@@ -159,7 +192,15 @@ public partial class WorkerPanel : PanelContainer
         {
             UpdateWorkerRow(_workerRows[i], content);
         }
+
+        _hireEmpty.Visible = _hireRows.Count == 0;
+        _workerEmpty.Visible = _workerIds.Count == 0 && _hireRows.Count > 0;
+        PanelChrome.SetGuidance(_guidance, guidance);
     }
+
+    public string GuidanceText => _guidance.Text;
+
+    public bool GuidanceVisible => _guidance.Visible;
 
     public bool HireEnabled(string workerId)
     {
@@ -266,6 +307,11 @@ public partial class WorkerPanel : PanelContainer
     {
         foreach (Node child in _hireBox.GetChildren())
         {
+            if (child == _hireEmpty)
+            {
+                continue;
+            }
+
             _hireBox.RemoveChild(child);
             child.QueueFree();
         }
@@ -282,6 +328,9 @@ public partial class WorkerPanel : PanelContainer
             WorkerDef definition = workers[handle];
             _hireBox.AddChild(MakeHireRow(definition));
         }
+
+        _hireBox.MoveChild(_hireEmpty, _hireBox.GetChildCount() - 1);
+        _hireEmpty.Visible = workers.Count == 0;
     }
 
     private HBoxContainer MakeHireRow(WorkerDef definition)
@@ -314,6 +363,11 @@ public partial class WorkerPanel : PanelContainer
     {
         foreach (Node child in _workerBox.GetChildren())
         {
+            if (child == _workerEmpty)
+            {
+                continue;
+            }
+
             _workerBox.RemoveChild(child);
             child.QueueFree();
         }
@@ -334,6 +388,9 @@ public partial class WorkerPanel : PanelContainer
 
             _workerBox.AddChild(MakeWorkerRow(workerId));
         }
+
+        _workerBox.MoveChild(_workerEmpty, _workerBox.GetChildCount() - 1);
+        _workerEmpty.Visible = _workerIds.Count == 0 && _hireRows.Count > 0;
     }
 
     private HBoxContainer MakeWorkerRow(int workerId)

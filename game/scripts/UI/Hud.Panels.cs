@@ -118,7 +118,7 @@ public partial class Hud : Control
         _noticeCurrent = string.Empty;
         _noticeCurrentKind = ToastKind.Info;
         _noticeTimer = 0f;
-        _noticeLabel.Text = string.Empty;
+        _noticeLabel.ResetToast();
         CloseItems();
         CloseShop();
         CloseRequests();
@@ -575,6 +575,55 @@ public partial class Hud : Control
 
     public void PressWarehouseQuantityAll() => _warehouse.PressQuantityAll();
 
+    public string ShopGuidanceText => _shopPanel.GuidanceText;
+
+    public bool ShopGuidanceVisible => _shopPanel.GuidanceVisible;
+
+    public string ItemGuidanceText => _itemPanel.GuidanceText;
+
+    public bool ItemGuidanceVisible => _itemPanel.GuidanceVisible;
+
+    public string BuildGuidanceText => _buildPanel.GuidanceText;
+
+    public bool BuildGuidanceVisible => _buildPanel.GuidanceVisible;
+
+    /// <summary>空态/引导按钮的统一下一步入口：先收起互斥面板，再切到目标 tab/入口。</summary>
+    private void OnNextStepRequested(string target)
+    {
+        CloseShop();
+        CloseRequests();
+        CloseSkillShop();
+        CloseBible();
+        CloseWorkers();
+        CloseGathering();
+        CloseVehicles();
+        CloseGrowth();
+        CloseTown();
+        CloseTours();
+        CloseContests();
+        CloseLog();
+        CloseMods();
+        CloseWeatherDetail();
+        switch (target)
+        {
+            case "seeds":
+                OpenSeeds();
+                break;
+            case "warehouse":
+                OpenWarehouse();
+                break;
+            case "build":
+                OpenBuilds();
+                break;
+            case "actions":
+                OpenActions();
+                break;
+            case "shop":
+                EmitSignal(SignalName.ShopRequested);
+                break;
+        }
+    }
+
     public void OpenWeatherDetail() => _weatherPanel.Open();
 
     public void CloseWeatherDetail() => _weatherPanel.Close();
@@ -691,6 +740,18 @@ public partial class Hud : Control
             _seedGrid.AddChild(button);
         }
 
+        if (_seedEmpty is null)
+        {
+            _seedEmpty = PanelChrome.MakeEmptyState(
+                "seed",
+                "当前没有可播种的作物",
+                "去商店",
+                () => EmitSignal(SignalName.ShopRequested));
+            _seedEmpty.Visible = false;
+            _seedPanel.AddChild(_seedEmpty);
+        }
+
+        _seedEmpty.Visible = _seedGrid.GetChildCount() == 0;
         _seedGridSeasonIndex = seasonIndex;
         _seedGridUnlockSignature = SeedUnlockSignature(simulation);
     }
