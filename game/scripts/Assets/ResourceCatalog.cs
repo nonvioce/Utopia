@@ -263,6 +263,31 @@ public sealed class ResourceCatalog
     public AtlasTexture GoldIcon => Region(ResourceIcons, 4, 1);
 
     /// <summary>
+    /// Cute_Fantasy_UI 3x 图标（48×48）：空态/Toast/面板入口统一按语义键取图，
+    /// 脚本里不出现散落的 res://assets/ui/kit 路径。
+    /// </summary>
+    public Texture2D KitIcon(string key) => key switch
+    {
+        "alert" => Load("res://assets/ui/kit/icon_alert.png"),
+        "check" => Load("res://assets/ui/kit/icon_check.png"),
+        "help" => Load("res://assets/ui/kit/icon_help.png"),
+        "bag" => Load("res://assets/ui/kit/icon_bag.png"),
+        "gift" => Load("res://assets/ui/kit/icon_gift.png"),
+        "log" => Load("res://assets/ui/kit/icon_log.png"),
+        "star" => Load("res://assets/ui/kit/icon_star.png"),
+        "book" => Load("res://assets/ui/kit/icon_book.png"),
+        "home" => Load("res://assets/ui/kit/icon_home.png"),
+        "seed" => Load("res://assets/ui/kit/icon_seed.png"),
+        "wrench" => Load("res://assets/ui/kit/icon_wrench.png"),
+        "crown" => Load("res://assets/ui/kit/icon_crown.png"),
+        "coin" => Load("res://assets/ui/kit/icon_coin.png"),
+        "trophy" => Load("res://assets/ui/kit/icon_trophy.png"),
+        "gear" => Load("res://assets/ui/kit/icon_gear.png"),
+        "chat" => Load("res://assets/ui/kit/icon_chat.png"),
+        _ => Load("res://assets/ui/kit/icon_help.png"),
+    };
+
+    /// <summary>
     /// 地形专用 TileSet：每张图集一个 source，tile 尺寸 16×16。
     /// 草地只有一张整图；耕地/道路/水面取源图里可平铺的中心块。
     /// </summary>

@@ -415,12 +415,10 @@ theme_type_variation = &"PrimaryButton"
 text = "交付"
 script = ExtResource("k_touch")
 
-[node name="NoticeLabel" type="Label" parent="SafeMargin/VBox"]
-custom_minimum_size = Vector2(0, 72)
+[node name="NoticeLabel" type="PanelContainer" parent="SafeMargin/VBox"]
+custom_minimum_size = Vector2(0, 80)
 layout_mode = 2
-text = ""
-horizontal_alignment = 1
-autowrap_mode = 2
+mouse_filter = 2
 script = ExtResource("k_toast")
 
 [node name="Grow" type="Control" parent="SafeMargin/VBox"]

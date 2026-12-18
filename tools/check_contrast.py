@@ -294,8 +294,7 @@ def main() -> int:
         ("ToastFailure", "StyleBoxTexture_card_red"),
     ):
         bg = theme.style_bg(style_id, panel_bg)
-        add_body(f"{toast_type}.font_color / style", toast_type, "font_color", bg,
-                 "ToastLabel")
+        add_body(f"{toast_type}.font_color / style", "ToastText", "font_color", bg)
 
     # Disabled text must remain readable on gray/compact-disabled surfaces.
     disabled_bg = theme.style_bg("StyleBoxTexture_btn_disabled", panel_bg)

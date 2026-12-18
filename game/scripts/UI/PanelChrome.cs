@@ -1,3 +1,5 @@
+using System;
+using Funfun.Game.Assets;
 using Godot;
 
 namespace Funfun.Game.UI;
@@ -97,19 +99,33 @@ internal static class PanelChrome
     }
 
     /// <summary>列表为空时在滚动区末尾补一条统一样式的空态文案。</summary>
-    public static void AddEmptyState(VBoxContainer rows, string text)
+    public static EmptyState MakeEmptyState(string iconKey, string message, string actionText, Action onAction)
     {
-        if (rows.GetChildCount() > 0 || string.IsNullOrEmpty(text))
-        {
-            return;
-        }
+        var state = new EmptyState();
+        state.Configure(ResourceCatalog.Instance.KitIcon(iconKey), message, actionText, onAction);
+        return state;
+    }
 
+    /// <summary>阻塞引导行：默认隐藏，只有存在需要下一步的阻塞时才显示单行省略文案。</summary>
+    public static Label AddGuidance(VBoxContainer parent)
+    {
         var label = new Label
         {
-            Name = "EmptyState",
-            Text = text,
+            Name = "Guidance",
+            Visible = false,
+            ClipText = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        UiStyles.ApplyEmptyState(label);
-        rows.AddChild(label);
+        UiStyles.ApplyLabel(label, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Danger);
+        UiStyles.ApplyEllipsis(label);
+        parent.AddChild(label);
+        return label;
+    }
+
+    public static void SetGuidance(Label label, string text)
+    {
+        label.Text = text ?? string.Empty;
+        label.Visible = !string.IsNullOrEmpty(label.Text);
     }
 }
