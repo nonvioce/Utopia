@@ -11,6 +11,9 @@ public partial class InnerStroke : UiDecoration
 {
     private static readonly Color StrokeColor = UiStyles.StrokeColor;
 
+    /// <summary>审计用：当前描边色必须等于主题锁定 wood_dark。</summary>
+    public Color LineColor => StrokeColor;
+
     protected override void DrawDecoration()
     {
         float width = Size.X;

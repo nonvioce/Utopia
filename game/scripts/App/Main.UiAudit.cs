@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using Funfun.Sim;
+using Funfun.Game.Assets;
 using Funfun.Game.UI;
 using Godot;
 
@@ -35,6 +36,7 @@ public partial class Main
         _hud.OpenActions();
         await SettleAsync();
         ok &= AuditUiState("main", report);
+        ok &= await AuditOverlayMotionAsync(report);
 
         var panels = new (string Name, Action Open, Action Close)[]
         {
@@ -73,8 +75,11 @@ public partial class Main
         }
 
         // 触控热区复用 fontcheck 的 _HasPoint 探针，覆盖 TouchTarget 的扩展命中区。
+        _uiAuditFailures.Clear();
         ok &= CheckTouchTargets(_hud, report);
+        AuditThemeConsistency(ResourceCatalog.Instance.UiTheme, report);
         ok &= AuditTheme(report);
+        AppendConsistencySummary(report);
 
         report.AppendLine("result=" + (ok ? "PASS" : "FAIL"));
         GD.Print(report.ToString());
@@ -164,6 +169,8 @@ public partial class Main
         {
             counters.Textures++;
         }
+
+        AuditConsistencyNode(node, counters);
 
         foreach (Node child in node.GetChildren())
         {
@@ -285,6 +292,7 @@ public partial class Main
 
         counters.StyleBoxes++;
         string where = _hud.GetPathTo(control) + ":" + key;
+        AuditStyleBoxConsistency(where, box);
         RequireInteger(where, "content_margin.left", box.ContentMarginLeft);
         RequireInteger(where, "content_margin.top", box.ContentMarginTop);
         RequireInteger(where, "content_margin.right", box.ContentMarginRight);
