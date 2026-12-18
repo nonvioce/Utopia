@@ -59,6 +59,15 @@ bus = &"SFX"
 [node name="Confirm" type="AudioStreamPlayer" parent="Audio"]
 bus = &"SFX"
 
+[node name="BgmA" type="AudioStreamPlayer" parent="Audio"]
+bus = &"Music"
+
+[node name="BgmB" type="AudioStreamPlayer" parent="Audio"]
+bus = &"Music"
+
+[node name="Rain" type="AudioStreamPlayer" parent="Audio"]
+bus = &"SFX"
+
 [node name="SaveTimer" type="Timer" parent="Audio"]
 wait_time = 0.35
 one_shot = true

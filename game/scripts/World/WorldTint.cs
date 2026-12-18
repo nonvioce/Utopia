@@ -17,6 +17,10 @@ public partial class WorldTint : CanvasModulate
     [Signal]
     public delegate void ShadowStrengthChangedEventHandler(float strength);
 
+    /// <summary>昼夜/雨天切换：Main 转给 AudioService，不复制第二份天气口径。</summary>
+    [Signal]
+    public delegate void AtmosphereChangedEventHandler(bool isNight, bool isRainy);
+
     private const float DayShadow = 0.55f;
     private const float RainShadow = 0.38f;
     private const float NightShadow = 0.20f;
@@ -31,9 +35,16 @@ public partial class WorldTint : CanvasModulate
     private ISimulation? _sim;
     private int _weatherHandle = -1;
     private float _shadowStrength = DayShadow;
+    private bool _atmosphereAnnounced;
 
     /// <summary>当前阴影浓度：白天最清晰，雨天略淡，夜晚最淡。</summary>
     public float ShadowStrength => _shadowStrength;
+
+    /// <summary>当前是否夜晚（夜晚开始小时 ~ 次日清晨结束小时）。</summary>
+    public bool IsNightNow { get; private set; }
+
+    /// <summary>当前天气是否雨天（只读 WeatherDef.Rain）。</summary>
+    public bool IsRainNow { get; private set; }
 
     public void Bind(ISimulation sim)
     {
@@ -66,6 +77,8 @@ public partial class WorldTint : CanvasModulate
             return;
         }
 
+        bool night = IsNight();
+        bool rainy = IsRainy();
         Color color = _sim.Date.SeasonIndex switch
         {
             0 => Spring,
@@ -74,7 +87,7 @@ public partial class WorldTint : CanvasModulate
             _ => Winter,
         };
 
-        if (IsRainy())
+        if (rainy)
         {
             color = new Color(color.R * Overcast.R, color.G * Overcast.G, color.B * Overcast.B, color.A);
         }
@@ -90,11 +103,19 @@ public partial class WorldTint : CanvasModulate
         Color = color;
         Visible = true;
 
-        float shadow = IsNight() ? NightShadow : (IsRainy() ? RainShadow : DayShadow);
+        float shadow = night ? NightShadow : (rainy ? RainShadow : DayShadow);
         if (!Mathf.IsEqualApprox(shadow, _shadowStrength))
         {
             _shadowStrength = shadow;
             EmitSignal(SignalName.ShadowStrengthChanged, shadow);
+        }
+
+        if (!_atmosphereAnnounced || night != IsNightNow || rainy != IsRainNow)
+        {
+            _atmosphereAnnounced = true;
+            IsNightNow = night;
+            IsRainNow = rainy;
+            EmitSignal(SignalName.AtmosphereChanged, night, rainy);
         }
     }
 

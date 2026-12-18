@@ -27,6 +27,9 @@ public sealed class ResourceCatalog
     private readonly Dictionary<string, Texture2D> _cache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Texture2D> _buildingCache = new(StringComparer.Ordinal);
     private TileSet? _terrainTileSet;
+    private AudioStream? _bgmDay;
+    private AudioStream? _bgmNight;
+    private AudioStream? _rain;
 
     private ResourceCatalog()
     {
@@ -200,6 +203,40 @@ public sealed class ResourceCatalog
     public AudioStream CoinSound { get; }
 
     public AudioStream FailSound { get; }
+
+    /// <summary>BGM/雨声显示名：设置面板与 smoke 共用，文案不散落在脚本里。</summary>
+    public const string BgmDayDisplayName = "白昼 · Sunny";
+
+    public const string BgmNightDisplayName = "夜晚 · Peaceful";
+
+    public const string AmbientRainDisplayName = "雨声";
+
+    /// <summary>白昼 BGM：懒加载；音量 0/静音时不应被触碰。</summary>
+    public AudioStream BgmDaySound => _bgmDay ??= LoadAudio("res://assets/audio/bgm_day.wav");
+
+    /// <summary>夜晚 BGM：懒加载。</summary>
+    public AudioStream BgmNightSound => _bgmNight ??= LoadAudio("res://assets/audio/bgm_night.wav");
+
+    /// <summary>雨天环境音：懒加载。</summary>
+    public AudioStream RainSound => _rain ??= LoadAudio("res://assets/audio/rain.wav");
+
+    public bool IsBgmDayLoaded => _bgmDay is not null;
+
+    public bool IsBgmNightLoaded => _bgmNight is not null;
+
+    public bool IsRainLoaded => _rain is not null;
+
+    public void ReleaseBgmDay() => _bgmDay = null;
+
+    public void ReleaseBgmNight() => _bgmNight = null;
+
+    public void ReleaseBgm()
+    {
+        _bgmDay = null;
+        _bgmNight = null;
+    }
+
+    public void ReleaseRain() => _rain = null;
 
     public AtlasTexture Region(Texture2D atlas, int column, int row, int size = 16)
     {
