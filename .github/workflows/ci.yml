@@ -69,6 +69,12 @@ jobs:
         if: github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
         run: godot --headless --path game -- --smoke --stress
 
+      # 性能长跑：压测规模连续推进 5 万 tick（约 30–60 秒），断言节点/对象池/
+      # 托管堆/查询/动态信号/Timer/通知队列稳定；同样只在 master / 手动触发跑。
+      - name: Headless soak (50k ticks)
+        if: github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+        run: godot --headless --path game -- --smoke --soak
+
       # PR 门禁也检查中文字形与竖屏布局，别等 master 截图才发现「囗」。
       - name: Font and layout check (headless)
         run: godot --headless --path game -- --fontcheck
@@ -105,6 +111,7 @@ jobs:
           path: |
             tools/test-output.txt
             tools/stress-output.txt
+            tools/soak-output.txt
           if-no-files-found: warn
           retention-days: 14
 

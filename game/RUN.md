@@ -186,7 +186,44 @@ stressTick: tick=735 ok=True
 result=PASS
 ```
 
-### 4.3 截图模式（需显示环境，CI 用）
+### 4.4 性能长跑（headless）
+
+```bash
+# 压测规模内容连续推进 50000 tick（预热 2000 tick，采样 10 次）；约 30–60 秒
+python3 -I tools/godot.py --headless --path game -- --smoke --soak
+
+# 缩短排障；--soak-heap-debug 打印每轮命令/每 400 tick 的 GC 后堆增量
+python3 -I tools/godot.py --headless --path game -- --smoke --soak --soak-ticks=3000 --soak-heap-debug
+```
+
+`--smoke --soak` 复用 `--stress` 的 30×30 压测内容，固定步推进并每 400 tick 跑一轮
+真实命令 churn（收获/补种/浇水/卖货/喂食/采集/工厂，以及解雇再雇、建造拆除），
+断言：
+
+1. 树节点 / 视图 / HUD / Timer / Tween 与基线一致；8 个视图层对象池（在用/空闲/上限）
+   稳定且池总数与节点数对账。
+2. GC 后托管堆：样本内波动 ≤ 3 MiB、净增长 ≤ 2 MiB、斜率受限。
+3. 单帧世界查询峰值 ≤ 64；末段每 tick 耗时不超过首段 ×1.5+1 ms。
+4. 动态 `Ticked` 探针每轮连接/断开后连接数回到基线、断开后不再触发；
+   HUD 待播通知队列 ≤ 24。
+5. 结果写 `tools/soak-output.txt`，本机实测输出：
+
+```text
+soak: requestedTicks=50000 warmup=2000 sampleTicks=5000 samples=10 ...
+soakNodes: ... stable=True
+soakPools: ... stable=True actorPoolSum=53/53 plotPool=64/64 cropPool=64/64
+soakHeap: baseline=2244696 end=2312440 range=68864 growth=68864 slopePerSample=6384 slopeLimit=233016 ok=True
+soakFrame: beforeMs=0.740 afterMs=0.653 deltaPct=-11.7 ok=True
+soakQueries: cap=64 maxPeak=36 ok=True
+soakSignals: baseline=187 withProbes=187 end=187 cycles=130 probeHits=2203 leaks=0 silent=True ok=True
+soakTimers: timerNodes=1/1 tweens=0/0 noticeQueue=20/24 bounded=True ok=True
+result=PASS
+```
+
+`--soak-hud-mask=` / `--soak-process-mask=` 是按位跳过 HUD 刷新 / `_Process` 子项的
+排障开关，默认 0（全量执行）。
+
+### 4.5 截图模式（需显示环境，CI 用）
 
 统一入口（Debug 构建；`--demo=` 只驱动表现层，不重算规则）：
 
