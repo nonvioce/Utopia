@@ -8,6 +8,9 @@ namespace Funfun.Game.World;
 /// <summary>地块层：实体 id → PlotView 映射，只做选中与增量刷新。</summary>
 public partial class PlotLayerView : Node2D
 {
+    /// <summary>空闲池上限；超过后归还的节点直接释放，防止一次性峰谷把池撑大。</summary>
+    public const int MaxPooled = 96;
+
     private readonly Dictionary<int, PlotView> _plots = new();
     private readonly Dictionary<(int X, int Y), PlotView> _cells = new();
     private readonly Stack<PlotView> _pool = new();
@@ -17,6 +20,8 @@ public partial class PlotLayerView : Node2D
     private int _selected;
 
     public int Count => _plots.Count;
+
+    public int PooledCount => _pool.Count;
 
     public int Selected => _selected;
 
@@ -156,7 +161,7 @@ public partial class PlotLayerView : Node2D
         foreach (PlotView view in _plots.Values)
         {
             view.ResetForPool();
-            _pool.Push(view);
+            ReturnToPool(view);
         }
 
         _plots.Clear();
@@ -178,6 +183,18 @@ public partial class PlotLayerView : Node2D
         var view = _scene.Instantiate<PlotView>();
         AddChild(view);
         return view;
+    }
+
+    private void ReturnToPool(PlotView view)
+    {
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(view);
+            return;
+        }
+
+        // 池已满：节点已隐藏，直接释放，下次需要时再实例化。
+        view.QueueFree();
     }
 
     public void Refresh(int plotId)

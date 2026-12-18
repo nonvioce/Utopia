@@ -15,6 +15,9 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class GatheringNodeView : Node
 {
+    /// <summary>空闲池上限；超过后归还的节点直接释放。</summary>
+    public const int MaxPooled = 16;
+
     private readonly Dictionary<int, ActorView> _views = new();
     private readonly HashSet<int> _trees = new();
     private readonly Stack<ActorView> _pool = new();
@@ -25,6 +28,8 @@ public partial class GatheringNodeView : Node
     private float _cellSize;
 
     public int Count => _views.Count;
+
+    public int PooledCount => _pool.Count;
 
     public override void _Ready()
     {
@@ -150,7 +155,7 @@ public partial class GatheringNodeView : Node
         {
             view.SetSelected(false);
             view.Visible = false;
-            _pool.Push(view);
+            ReturnToPool(view);
         }
 
         _views.Clear();
@@ -211,5 +216,16 @@ public partial class GatheringNodeView : Node
         }
 
         return view;
+    }
+
+    private void ReturnToPool(ActorView view)
+    {
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(view);
+            return;
+        }
+
+        view.QueueFree();
     }
 }

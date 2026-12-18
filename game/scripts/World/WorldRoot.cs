@@ -817,4 +817,27 @@ public partial class WorldRoot : Node2D
     /// <summary>压测预热后清空查询峰值，只统计稳态。</summary>
     public void ResetQueryStats() => _queryStats?.Reset();
 
+    /// <summary>
+    /// 各视图层对象池快照：在用 / 空闲 / 上限。只读统计，供调试 HUD 与性能长跑断言。
+    /// </summary>
+    public IReadOnlyList<PoolSnapshot> PoolSnapshots()
+    {
+        return new List<PoolSnapshot>
+        {
+            new("plots", _plots.Count, _plots.PooledCount, PlotLayerView.MaxPooled),
+            new("crops", _crops.ActiveCount, _crops.PooledCount, CropLayerView.MaxPooled),
+            new("buildings", _buildings.Count, _buildings.PooledCount, BuildingLayerView.MaxPooled),
+            new("animals", _animals.Count, _animals.PooledCount, AnimalLayerView.MaxPooled),
+            new("workers", _workers.Count, _workers.PooledCount, WorkerLayerView.MaxPooled),
+            new("visitors", _visitors.Count, _visitors.PooledCount, VisitorLayerView.MaxPooled),
+            new("gathering", _gatheringNodes.Count, _gatheringNodes.PooledCount, GatheringNodeView.MaxPooled),
+            new("vehicles", _vehicles.Count, _vehicles.PooledCount, VehicleLayerView.MaxPooled),
+        };
+    }
+
+    /// <summary>固定容量短命特效池当前占用 / 容量；压测与长跑断言使用。</summary>
+    public int FxParticleCount => _fx?.ActiveParticleCount ?? 0;
+
+    public int FxParticleCapacity => WorldFxLayer.MaxParticles;
+
 }

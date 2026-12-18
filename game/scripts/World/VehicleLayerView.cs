@@ -14,6 +14,9 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class VehicleLayerView : Node
 {
+    /// <summary>空闲池上限；超过后归还的节点直接释放。</summary>
+    public const int MaxPooled = 8;
+
     private readonly Dictionary<int, ActorView> _views = new();
     private readonly Stack<ActorView> _pool = new();
     private PackedScene _scene = null!;
@@ -23,6 +26,8 @@ public partial class VehicleLayerView : Node
     private float _cellSize;
 
     public int Count => _views.Count;
+
+    public int PooledCount => _pool.Count;
 
     public override void _Ready()
     {
@@ -64,7 +69,7 @@ public partial class VehicleLayerView : Node
         {
             view.SetSelected(false);
             view.Visible = false;
-            _pool.Push(view);
+            ReturnToPool(view);
         }
 
         _views.Clear();
@@ -185,6 +190,17 @@ public partial class VehicleLayerView : Node
         }
 
         view.Visible = false;
-        _pool.Push(view);
+        ReturnToPool(view);
+    }
+
+    private void ReturnToPool(ActorView view)
+    {
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(view);
+            return;
+        }
+
+        view.QueueFree();
     }
 }

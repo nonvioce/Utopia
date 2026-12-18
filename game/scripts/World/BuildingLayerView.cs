@@ -14,6 +14,9 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class BuildingLayerView : Node
 {
+    /// <summary>空闲池上限；超过后归还的节点直接释放。</summary>
+    public const int MaxPooled = 32;
+
     private readonly Dictionary<int, BuildingView> _views = new();
     private readonly Dictionary<int, GridPosition> _origins = new();
     private readonly Dictionary<int, int> _jobs = new();
@@ -26,6 +29,8 @@ public partial class BuildingLayerView : Node
     private float _cellSize;
 
     public int Count => _views.Count;
+
+    public int PooledCount => _pool.Count;
 
     public int AnimatedCount
     {
@@ -140,7 +145,7 @@ public partial class BuildingLayerView : Node
             view.SetProduction(0f, false);
             view.SetSelected(false);
             view.Visible = false;
-            _pool.Push(view);
+            ReturnToPool(view);
         }
 
         _views.Clear();
@@ -353,7 +358,18 @@ public partial class BuildingLayerView : Node
         view.SetProduction(0f, false);
         view.SetSelected(false);
         view.Visible = false;
-        _pool.Push(view);
+        ReturnToPool(view);
         _occlusionTargets.Remove(id);
+    }
+
+    private void ReturnToPool(BuildingView view)
+    {
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(view);
+            return;
+        }
+
+        view.QueueFree();
     }
 }

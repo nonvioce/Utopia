@@ -11,6 +11,9 @@ namespace Funfun.Game.World;
 /// <summary>动物层：动物实体 id → 节点，走对象池，节点挂在共享 y 排序根下。</summary>
 public partial class AnimalLayerView : Node
 {
+    /// <summary>空闲池上限；超过后归还的节点直接释放。</summary>
+    public const int MaxPooled = 40;
+
     private readonly Dictionary<int, ActorView> _views = new();
     private readonly Dictionary<int, int> _handles = new();
     private readonly Stack<ActorView> _pool = new();
@@ -21,6 +24,8 @@ public partial class AnimalLayerView : Node
     private float _cellSize;
 
     public int Count => _views.Count;
+
+    public int PooledCount => _pool.Count;
 
     public int VisibleBubbleCount
     {
@@ -192,7 +197,7 @@ public partial class AnimalLayerView : Node
             view.SetSelected(false);
             view.ResetProductBubble();
             view.Visible = false;
-            _pool.Push(view);
+            ReturnToPool(view);
         }
 
         _views.Clear();
@@ -261,6 +266,17 @@ public partial class AnimalLayerView : Node
         view.Visible = false;
         view.ResetProductBubble();
         _handles.Remove(id);
-        _pool.Push(view);
+        ReturnToPool(view);
+    }
+
+    private void ReturnToPool(ActorView view)
+    {
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(view);
+            return;
+        }
+
+        view.QueueFree();
     }
 }

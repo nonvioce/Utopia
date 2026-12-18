@@ -12,6 +12,9 @@ namespace Funfun.Game.World;
 /// </summary>
 public partial class VisitorLayerView : Node
 {
+    /// <summary>空闲池上限；超过后归还的节点直接释放。</summary>
+    public const int MaxPooled = 24;
+
     private readonly Dictionary<int, ActorView> _views = new();
     private readonly Stack<ActorView> _pool = new();
     private PackedScene _scene = null!;
@@ -21,6 +24,8 @@ public partial class VisitorLayerView : Node
     private float _cellSize;
 
     public int Count => _views.Count;
+
+    public int PooledCount => _pool.Count;
 
     /// <summary>收集可见游客脚底位置，供树冠/建筑遮挡淡出判定。</summary>
     public void CollectFeet(List<Vector2> buffer)
@@ -67,7 +72,7 @@ public partial class VisitorLayerView : Node
         foreach (ActorView view in _views.Values)
         {
             view.Visible = false;
-            _pool.Push(view);
+            ReturnToPool(view);
         }
 
         _views.Clear();
@@ -95,7 +100,18 @@ public partial class VisitorLayerView : Node
         }
 
         view.Visible = false;
-        _pool.Push(view);
+        ReturnToPool(view);
+    }
+
+    private void ReturnToPool(ActorView view)
+    {
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(view);
+            return;
+        }
+
+        view.QueueFree();
     }
 
     public void OnTicked(long tick)

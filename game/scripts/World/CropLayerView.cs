@@ -19,6 +19,9 @@ public partial class CropLayerView : Node2D
     public const float BounceStartFactor = 0.84f;
     public const float BouncePeakFactor = 1.12f;
 
+    /// <summary>空闲精灵池上限；超过后归还的精灵直接释放。</summary>
+    public const int MaxPooled = 96;
+
     private static readonly Color MatureTint = new(1f, 1f, 0.86f);
     private static readonly Color FlashTint = new(1f, 0.96f, 0.62f);
 
@@ -40,6 +43,8 @@ public partial class CropLayerView : Node2D
     private int _matureFlashTriggered;
 
     public int ActiveCount => _active.Count;
+
+    public int PooledCount => _pool.Count;
 
     public int StageBounceTriggeredCount => _stageBounceTriggered;
 
@@ -350,6 +355,12 @@ public partial class CropLayerView : Node2D
         sprite.Scale = new Vector2(baseScale, baseScale);
         sprite.Modulate = Colors.White;
         _states.Remove(plotId);
-        _pool.Push(sprite);
+        if (_pool.Count < MaxPooled)
+        {
+            _pool.Push(sprite);
+            return;
+        }
+
+        sprite.QueueFree();
     }
 }
