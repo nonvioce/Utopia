@@ -4,12 +4,14 @@ using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
 using Funfun.Game.Input;
 using Funfun.Game.Sim;
+using Funfun.Game.UI;
 using Godot;
 
 namespace Funfun.Game.World;
 
 /// <summary>
 /// 世界根：绑定期建立实体 id→节点映射，之后只按事件与低频对账做增量刷新。
+/// 同时是世界动画的帧协调点：推进作物弹跳/成熟闪、动物气泡与短命特效池。
 /// </summary>
 public partial class WorldRoot : Node2D
 {
@@ -17,6 +19,10 @@ public partial class WorldRoot : Node2D
 
     /// <summary>压测里视图层单次刷新的世界查询上限；超过说明又退回全量扫描。</summary>
     public const int StressQueryCapPerFrame = 64;
+
+    /// <summary>建造/拆除的轻微屏幕震动参数（屏幕像素 / 秒）。</summary>
+    public const float BuildingShakeAmplitude = 4f;
+    public const float BuildingShakeDuration = 0.14f;
 
     [Signal]
     public delegate void PlotSelectedEventHandler(int plotId);
@@ -33,6 +39,9 @@ public partial class WorldRoot : Node2D
     [Signal]
     public delegate void VehicleSelectedEventHandler(int entityId);
 
+    [Signal]
+    public delegate void ScreenShakeRequestedEventHandler(float amplitude, float duration);
+
     private readonly Dictionary<(int X, int Y), int> _cellToPlot = new();
     private TerrainView _terrain = null!;
     private PlotLayerView _plots = null!;
@@ -47,6 +56,8 @@ public partial class WorldRoot : Node2D
     private DecorView _decor = null!;
     private LandObstacleView _landObstacles = null!;
     private BuildPlacementView _placement = null!;
+    private WorldFxLayer _fx = null!;
+    private bool _animationsFrozen;
     private ISimulation? _sim;
     private MapDef? _map;
     private float _shadowStrength = 0.55f;
@@ -104,6 +115,35 @@ public partial class WorldRoot : Node2D
         + (_visitors?.Count ?? 0);
 
     public int ActiveCropCount => _crops?.ActiveCount ?? 0;
+
+    /// <summary>截屏/自测用：冻结世界动画计时，定格在真实动画帧。</summary>
+    public bool AnimationsFrozen
+    {
+        get => _animationsFrozen;
+        set => _animationsFrozen = value;
+    }
+
+    public int HarvestParticleCount => _fx?.ActiveHarvestParticleCount ?? 0;
+
+    public int DustParticleCount => _fx?.ActiveDustParticleCount ?? 0;
+
+    public string HarvestFloatText => _fx?.ActiveFloatText ?? string.Empty;
+
+    public int ActiveCropBounceCount => _crops?.ActiveBounceCount ?? 0;
+
+    public int ActiveCropFlashCount => _crops?.ActiveFlashCount ?? 0;
+
+    public int CropStageBounceTriggeredCount => _crops?.StageBounceTriggeredCount ?? 0;
+
+    public int MatureFlashTriggeredCount => _crops?.MatureFlashTriggeredCount ?? 0;
+
+    public int ActiveAnimalBubbleCount => _animals?.VisibleBubbleCount ?? 0;
+
+    public int AnimalBubbleIconCount => _animals?.BubbleIconReadyCount ?? 0;
+
+    public float CropScaleOf(int plotId) => _crops?.CropScaleOf(plotId) ?? WorldMetrics.Scale;
+
+    public Color CropModulateOf(int plotId) => _crops?.CropModulateOf(plotId) ?? Colors.White;
 
     /// <summary>带金色成熟角标的作物精灵数；应与成熟地块数一致。</summary>
     public int MatureMarkerCount => _crops?.VisibleMatureMarkerCount ?? 0;
@@ -191,6 +231,20 @@ public partial class WorldRoot : Node2D
         _decor = GetNode<DecorView>("Decor");
         _landObstacles = GetNode<LandObstacleView>("LandObstacles");
         _placement = GetNode<BuildPlacementView>("Placement");
+        _fx = GetNode<WorldFxLayer>("Fx");
+    }
+
+    /// <summary>世界动画统一推进入口；正常由 _Process 每帧调用，smoke 用固定步长调用。</summary>
+    public void AdvanceAnimations(float delta)
+    {
+        if (delta <= 0f)
+        {
+            return;
+        }
+
+        _crops?.Advance(delta);
+        _animals?.Advance(delta);
+        _fx?.Advance(delta);
     }
 
     /// <summary>
@@ -202,6 +256,11 @@ public partial class WorldRoot : Node2D
         if (_sim is null)
         {
             return;
+        }
+
+        if (!_animationsFrozen)
+        {
+            AdvanceAnimations((float)delta);
         }
 
         _occlusionTimer -= (float)delta;
@@ -346,6 +405,8 @@ public partial class WorldRoot : Node2D
         _placement?.Cancel();
         _sim = null;
         _map = null;
+        _animationsFrozen = false;
+        _fx?.Clear();
         _selected = 0;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
@@ -574,6 +635,64 @@ public partial class WorldRoot : Node2D
     {
         _plots.Refresh(plotId);
         _crops.Refresh(plotId);
+    }
+
+    // —— 第 60 批：事件驱动的世界动画入口（Main.Wiring 转发）——
+
+    /// <summary>作物阶段切换：启动 0.12s 弹跳；减少动效时不启动。</summary>
+    public bool OnCropStageChanged(int plotId) => _crops?.StartStageBounce(plotId) ?? false;
+
+    /// <summary>作物成熟：启动一次淡金闪；同一作物只触发一次。</summary>
+    public bool OnCropMatured(int plotId) => _crops?.StartMatureFlash(plotId) ?? false;
+
+    /// <summary>收获：在格中心生成 4–6 粒像素粒子与「+N」数量飘字。</summary>
+    public bool OnCropHarvested(int plotId, int units)
+    {
+        if (_fx is null || _sim is null || _view is null || UiMotion.ReducedMotion)
+        {
+            return false;
+        }
+
+        var entity = new EntityId(plotId);
+        if (!_view.TryGet(entity, out GridPosition at))
+        {
+            return false;
+        }
+
+        var center = new Vector2((at.X + 0.5f) * CellSize, (at.Y + 0.5f) * CellSize);
+        return _fx.SpawnHarvest(center, units, plotId);
+    }
+
+    /// <summary>动物产出：对同模板动物显示 0.8s 头顶图标气泡。</summary>
+    public bool OnAnimalProduced(int animalHandle, int cropHandle, int units) =>
+        (_animals?.ShowProduction(animalHandle, cropHandle, units) ?? 0) > 0;
+
+    /// <summary>建筑落地/拆除：占地底边中点烟尘 + 请求轻微屏幕震动。</summary>
+    public void OnBuildingPlaced(int buildingHandle, int x, int y)
+    {
+        PlayBuildingDust(buildingHandle, x, y);
+        EmitSignal(SignalName.ScreenShakeRequested, BuildingShakeAmplitude, BuildingShakeDuration);
+    }
+
+    public void OnBuildingDemolished(int buildingHandle, int x, int y)
+    {
+        PlayBuildingDust(buildingHandle, x, y);
+        EmitSignal(SignalName.ScreenShakeRequested, BuildingShakeAmplitude, BuildingShakeDuration);
+    }
+
+    private bool PlayBuildingDust(int buildingHandle, int x, int y)
+    {
+        if (_fx is null || _sim is null || UiMotion.ReducedMotion
+            || !_sim.Content.Buildings.Contains(buildingHandle))
+        {
+            return false;
+        }
+
+        BuildingDef definition = _sim.Content.Buildings[buildingHandle];
+        var groundCenter = new Vector2(
+            (x + definition.WidthCells * 0.5f) * CellSize,
+            (y + definition.HeightCells) * CellSize);
+        return _fx.SpawnDust(groundCenter, definition.WidthCells * CellSize);
     }
 
     /// <summary>地块四角框当前颜色；只给表现层自测读取，不参与任何规则计算。</summary>

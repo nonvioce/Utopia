@@ -1,4 +1,5 @@
 using Funfun.Game.Assets;
+using Funfun.Game.UI;
 using Godot;
 
 namespace Funfun.Game.World;
@@ -18,6 +19,7 @@ public partial class ActorView : Node2D
     private Sprite2D _sprite = null!;
     private Sprite2D _shadow = null!;
     private SelectionCorners? _selection;
+    private ProductBubble? _productBubble;
     private float _shadowStrength = 0.55f;
     private Texture2D? _sheet;
     private Vector2I _frameSize = new(64, 64);
@@ -53,6 +55,12 @@ public partial class ActorView : Node2D
 
     /// <summary>脚底世界 Y：遮挡探针判断角色是否在树后。</summary>
     public float FeetY => Position.Y;
+
+    /// <summary>头顶产出气泡是否正在显示；smoke 只读断言。</summary>
+    public bool BubbleVisible => _productBubble is { Active: true };
+
+    /// <summary>气泡内产品图标是否已就绪；smoke 只读断言。</summary>
+    public bool BubbleHasIcon => _productBubble is { Active: true, HasIcon: true };
 
     /// <summary>当前贴图在世界中的矩形（脚底对齐后的实际绘制范围）。</summary>
     public Rect2 SpriteWorldRect
@@ -256,6 +264,32 @@ public partial class ActorView : Node2D
         _selected = selected;
         _selection?.SetSelected(selected);
     }
+
+    /// <summary>
+    /// 头顶产出图标气泡 0.8s；气泡节点常驻复用，首次使用时创建。
+    /// 减少动效开启时直接返回，不创建节点。
+    /// </summary>
+    public bool ShowProductBubble(Texture2D icon)
+    {
+        if (UiMotion.ReducedMotion)
+        {
+            return false;
+        }
+
+        if (_productBubble is null)
+        {
+            _productBubble = new ProductBubble { Name = "ProductBubble" };
+            AddChild(_productBubble);
+        }
+
+        _productBubble.Show(icon, new Vector2(0f, _sprite.Position.Y - 34f));
+        return true;
+    }
+
+    public void AdvanceProductBubble(float delta) => _productBubble?.Advance(delta);
+
+    /// <summary>对象池回收/读档重建时立即收掉气泡，避免残留引用。</summary>
+    public void ResetProductBubble() => _productBubble?.HideBubble();
 
     public override void _Process(double delta)
     {

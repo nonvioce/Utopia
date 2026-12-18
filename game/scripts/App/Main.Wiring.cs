@@ -46,16 +46,22 @@ public partial class Main
         _hud.OnboardingClosed += OnOnboardingClosed;
 
         _simHost.CropPlanted += (plotId, cropHandle) => _world.RefreshPlot(plotId);
-        _simHost.CropStageAdvanced += (plotId, cropHandle, stage) => _world.RefreshPlot(plotId);
+        _simHost.CropStageAdvanced += (plotId, cropHandle, stage) =>
+        {
+            _world.RefreshPlot(plotId);
+            _world.OnCropStageChanged(plotId);
+        };
         _simHost.CropMatured += (plotId, cropHandle) =>
         {
             _world.RefreshPlot(plotId);
+            _world.OnCropMatured(plotId);
             _hud.RefreshHarvestBadge();
         };
         _simHost.CropWatered += (plotId, cropHandle) => _world.RefreshPlot(plotId);
         _simHost.CropHarvested += (plotId, cropHandle, units, quality) =>
         {
             _world.RefreshPlot(plotId);
+            _world.OnCropHarvested(plotId, units);
             _hud.RefreshHarvestBadge();
             _audioService.PlayHarvest();
         };
@@ -85,6 +91,8 @@ public partial class Main
         };
         _simHost.VehicleUpgraded += (vehicleValue, level) => _hud.RefreshVehicles();
         _simHost.AnimalBought += OnAnimalBought;
+        _simHost.AnimalProduced += (animalHandle, cropHandle, units, quality) =>
+            _world.OnAnimalProduced(animalHandle, cropHandle, units);
         _simHost.RequestsChanged += _hud.RefreshRequests;
         _simHost.RequestsChanged += _hud.RefreshOpportunities;
         _simHost.SkillGranted += (skillHandle, paid, price) => _hud.RefreshSkillShop();
@@ -153,12 +161,14 @@ public partial class Main
         {
             _world.RefreshBuildings();
             _world.RefreshPlacement();
+            _world.OnBuildingPlaced(buildingHandle, x, y);
         };
         _simHost.BuildingCompleted += (entityId, buildingHandle) => _world.RefreshBuildings();
         _simHost.BuildingDemolished += (buildingHandle, x, y, goldDelta) =>
         {
             _world.RefreshBuildings();
             _world.RefreshPlacement();
+            _world.OnBuildingDemolished(buildingHandle, x, y);
         };
         _simHost.RoadPlaced += (x, y) => _world.RefreshRoads();
         _simHost.RoadRemoved += (x, y, goldDelta) => _world.RefreshRoads();
@@ -173,6 +183,7 @@ public partial class Main
             _hud.RefreshBuild();
         };
 
+        _world.ScreenShakeRequested += (amplitude, duration) => _cameraRig.Shake(amplitude, duration);
         _picker.BindPickSource(_world.PickCell);
         _picker.CellPicked += OnCellPicked;
         _picker.EntityPicked += OnEntityPicked;

@@ -3,6 +3,7 @@ using Funfun.Sim.Content;
 using Funfun.Sim.Ecs;
 using Funfun.Sim.State;
 using Funfun.Game.Assets;
+using Funfun.Game.UI;
 using Godot;
 
 namespace Funfun.Game.World;
@@ -11,6 +12,7 @@ namespace Funfun.Game.World;
 public partial class AnimalLayerView : Node
 {
     private readonly Dictionary<int, ActorView> _views = new();
+    private readonly Dictionary<int, int> _handles = new();
     private readonly Stack<ActorView> _pool = new();
     private PackedScene _scene = null!;
     private Node2D _actorRoot = null!;
@@ -19,6 +21,40 @@ public partial class AnimalLayerView : Node
     private float _cellSize;
 
     public int Count => _views.Count;
+
+    public int VisibleBubbleCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (ActorView view in _views.Values)
+            {
+                if (view.BubbleVisible)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    public int BubbleIconReadyCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (ActorView view in _views.Values)
+            {
+                if (view.BubbleHasIcon)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
 
     /// <summary>收集可见动物脚底位置，供树冠/建筑遮挡淡出判定。</summary>
     public void CollectFeet(List<Vector2> buffer)
@@ -97,7 +133,55 @@ public partial class AnimalLayerView : Node
             shadowRadiusY: cow ? 7f : 4f,
             seed: entity.Value);
         view.SetTarget(CellCenter(at), instant: true);
+        view.ResetProductBubble();
         _views[entity.Value] = view;
+        _handles[entity.Value] = animal.AnimalHandle;
+    }
+
+    /// <summary>
+    /// 动物产出：契约事件只带 AnimalHandle，没有单只实体 id；
+    /// 对当前世界所有同模板动物显示产品图标气泡。减少动效时不显示。
+    /// </summary>
+    public int ShowProduction(int animalHandle, int cropHandle, int units)
+    {
+        if (_sim is null || UiMotion.ReducedMotion)
+        {
+            return 0;
+        }
+
+        if (!_sim.Content.Crops.Contains(cropHandle))
+        {
+            return 0;
+        }
+
+        CropDef product = _sim.Content.Crops[cropHandle];
+        Texture2D icon = ResourceCatalog.Instance.CropIcon(product);
+        int shown = 0;
+        foreach ((int id, ActorView view) in _views)
+        {
+            if (_handles.TryGetValue(id, out int handle)
+                && handle == animalHandle
+                && view.ShowProductBubble(icon))
+            {
+                shown++;
+            }
+        }
+
+        return shown;
+    }
+
+    /// <summary>由 WorldRoot 每帧推进所有动物头顶气泡计时。</summary>
+    public void Advance(float delta)
+    {
+        if (delta <= 0f)
+        {
+            return;
+        }
+
+        foreach (ActorView view in _views.Values)
+        {
+            view.AdvanceProductBubble(delta);
+        }
     }
 
     /// <summary>读档重建时归还动物节点到对象池，并清空实体映射。</summary>
@@ -106,11 +190,13 @@ public partial class AnimalLayerView : Node
         foreach (ActorView view in _views.Values)
         {
             view.SetSelected(false);
+            view.ResetProductBubble();
             view.Visible = false;
             _pool.Push(view);
         }
 
         _views.Clear();
+        _handles.Clear();
     }
 
     public void SetShadowStrength(float strength)
@@ -173,6 +259,8 @@ public partial class AnimalLayerView : Node
         }
 
         view.Visible = false;
+        view.ResetProductBubble();
+        _handles.Remove(id);
         _pool.Push(view);
     }
 }

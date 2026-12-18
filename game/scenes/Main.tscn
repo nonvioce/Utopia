@@ -1,4 +1,4 @@
-[gd_scene load_steps=27 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://scripts/UI/DebugHud.cs" id="21_debug"]
 [ext_resource type="Script" path="res://scripts/App/ModFeatureHost.cs" id="22_mods"]
 [ext_resource type="Script" path="res://scripts/World/ScreenVignette.cs" id="23_vignette"]
+[ext_resource type="Script" path="res://scripts/World/WorldFxLayer.cs" id="24_fx"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -114,6 +115,10 @@ script = ExtResource("17_land")
 
 [node name="Placement" type="Node2D" parent="World"]
 script = ExtResource("16_placement")
+
+[node name="Fx" type="Node2D" parent="World"]
+z_index = 8
+script = ExtResource("24_fx")
 
 [node name="CameraRig" type="Node2D" parent="."]
 script = ExtResource("9_camera")

@@ -1,3 +1,5 @@
+using Funfun.Game.UI;
+using Funfun.Game.World;
 using Godot;
 
 namespace Funfun.Game.Camera;
@@ -5,6 +7,7 @@ namespace Funfun.Game.Camera;
 /// <summary>
 /// 相机：按地图尺寸与 HUD 留白自动适配竖屏，支持拖拽平移、滚轮/双指缩放。
 /// 相机位置是「屏幕中心对应的世界坐标」，HUD 留白通过 band 偏移参与钳制。
+/// 轻微屏幕震动只改 Camera2D.Offset，受减少动效与「屏幕震动」开关双重门控。
 /// </summary>
 public partial class CameraRig : Node2D
 {
@@ -20,6 +23,10 @@ public partial class CameraRig : Node2D
     /// <summary>WASD 平移速度（屏幕像素/秒）；按当前缩放换算成世界位移。</summary>
     public const float KeyboardPanSpeed = 420f;
 
+    /// <summary>默认为 4 屏幕像素、0.14s 衰减的轻微震动。</summary>
+    public const float ShakeAmplitude = WorldRoot.BuildingShakeAmplitude;
+    public const float ShakeDuration = WorldRoot.BuildingShakeDuration;
+
     private Camera2D _camera = null!;
     private Rect2 _world;
     private float _bandTop;
@@ -31,6 +38,16 @@ public partial class CameraRig : Node2D
     private Tween? _revealTween;
     private Vector2 _introTargetPosition;
     private float _introTargetZoom = DefaultZoom;
+    private float _shakeLeft;
+    private float _shakeDuration;
+    private float _shakeAmplitude;
+    private float _shakeElapsed;
+
+    /// <summary>震动是否仍在衰减；smoke 只读断言。</summary>
+    public bool ShakeActive => _shakeLeft > 0f;
+
+    /// <summary>当前屏幕像素震动偏移；smoke 只读断言。</summary>
+    public Vector2 ShakeOffset => _camera?.Offset ?? Vector2.Zero;
 
     public override void _Ready()
     {
@@ -41,6 +58,7 @@ public partial class CameraRig : Node2D
     public void Bind(Rect2 world, float cellSize = 48f)
     {
         StopReveal();
+        StopShake();
         _world = world;
         _cellSize = cellSize;
         _bandTop = 0f;
@@ -66,6 +84,7 @@ public partial class CameraRig : Node2D
         }
 
         StopReveal();
+        StopShake();
         _world = world;
         _cellSize = cellSize;
         _bandTop = Mathf.Max(0f, top);
@@ -179,10 +198,83 @@ public partial class CameraRig : Node2D
         ClampPosition();
     }
 
+    /// <summary>
+    /// 轻微屏幕震动：默认 4px / 0.14s；减少动效或「屏幕震动」开关关闭时直接忽略。
+    /// 用 Camera2D.Offset 做整数屏幕像素偏移，不改变世界坐标与钳制。
+    /// </summary>
+    public void Shake(float amplitude = ShakeAmplitude, float duration = ShakeDuration)
+    {
+        if (UiMotion.ReducedMotion || !UiMotion.ScreenShakeEnabled)
+        {
+            return;
+        }
+
+        if (amplitude <= 0f || duration <= 0f)
+        {
+            return;
+        }
+
+        _shakeAmplitude = amplitude;
+        _shakeDuration = duration;
+        _shakeLeft = duration;
+        _shakeElapsed = 0f;
+        ApplyShake();
+    }
+
+    /// <summary>推进震动衰减；正常运行由 _Process 调用，smoke 可用固定步长直接调用。</summary>
+    public void AdvanceShake(float delta)
+    {
+        if (_shakeLeft <= 0f)
+        {
+            return;
+        }
+
+        if (delta > 0f)
+        {
+            _shakeElapsed += delta;
+            _shakeLeft = Mathf.Max(0f, _shakeLeft - delta);
+        }
+
+        ApplyShake();
+    }
+
+    public void StopShake()
+    {
+        _shakeLeft = 0f;
+        _shakeDuration = 0f;
+        _shakeAmplitude = 0f;
+        _shakeElapsed = 0f;
+        if (_camera is not null)
+        {
+            _camera.Offset = Vector2.Zero;
+        }
+    }
+
+    private void ApplyShake()
+    {
+        if (_camera is null)
+        {
+            return;
+        }
+
+        if (_shakeLeft <= 0f || _shakeDuration <= 0f)
+        {
+            _camera.Offset = Vector2.Zero;
+            return;
+        }
+
+        float decay = Mathf.Clamp(_shakeLeft / _shakeDuration, 0f, 1f);
+        float amplitude = _shakeAmplitude * decay;
+        float x = Mathf.Round(amplitude * Mathf.Cos(_shakeElapsed * 120f));
+        float y = Mathf.Round(amplitude * 0.55f * Mathf.Sin(_shakeElapsed * 160f + 1.3f));
+        _camera.Offset = new Vector2(x, y);
+    }
+
     public override void _Process(double delta)
     {
         // 相机位置始终吸附到屏幕像素网格；开场/回正 tween 的中间帧也不会抖半像素。
         SnapToPixelGrid();
+        AdvanceShake((float)delta);
 
         if (_velocity.LengthSquared() <= InertiaStop * InertiaStop)
         {
@@ -222,6 +314,7 @@ public partial class CameraRig : Node2D
     {
         SkipIntro();
         StopReveal();
+        StopShake();
         _velocity = Vector2.Zero;
         Fit(_world, GetViewportRect().Size, _bandTop, _bandBottom, _cellSize);
     }
@@ -231,6 +324,7 @@ public partial class CameraRig : Node2D
     {
         SkipIntro();
         StopReveal();
+        StopShake();
         _velocity = Vector2.Zero;
         float clamped = Mathf.Clamp(zoom, _minZoom, MaxZoom);
         _camera.Zoom = new Vector2(clamped, clamped);
