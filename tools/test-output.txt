@@ -25,7 +25,7 @@ topBarWeather: oneChar=True twoChar=True label=[天气 晴] tip=[天气 晴] con
 seeds[smoke] cells=5 locked=1 ok=True
 seedsDetail: grid cells=5/5 cols=4 locked=1 ok=True; strawberry before[sub=未解锁 tip=草莓 · 种子 22 金 · 售价 95 金 · 生长 600 tick\n需要解锁：草莓执照（160 金）] locked=True clickBlocked=True after[sub=22 金 · 当季 tip=草莓 · 种子 22 金 · 售价 95 金 · 生长 600 tick] afterOk=True; carrot[sub=8 金 · 当季 tip=胡萝卜 · 种子 8 金 · 售价 30 金 · 生长 600 tick] ok=True; tomato[sub=10 金 · 当季 tip=番茄 · 种子 10 金 · 售价 40 金 · 生长 600 tick] ok=True; pumpkin[sub=18 金 · 当季 tip=南瓜 · 种子 18 金 · 售价 80 金 · 生长 600 tick] ok=True; title=[选择种子 · 春季（按株扣费）] titleOk=True; seedButton=[种子 胡萝卜 · 8 金] ok=True; licenseHint=[草莓执照（160 金）]; pure=[locked=未解锁|off=22 金 · 非当季|on=22 金 · 当季] pureOk=True tooltipPureOk=True
 plotPlanMark: plot=3 crop=carrot count=0->1->0 planned=True showOk=True disabled=True hideOk=True worker=732 workerOk=True plant=True cropHideOk=True savePlot=4 saveCount=1->1 saveOk=True allOk=True
-motion: pauseShow=True panelKeepsPause=True pauseCleared=True panelNoPause=True tabs=True/True/True reducedOn=True reducedOff=True fileOn=True fileOff=True toast=True/True/True gold=True/True/True/True confirm=True allOk=True
+motion: pauseShow=True panelKeepsPause=True pauseCleared=True panelNoPause=True tabs=True/True/True reducedOn=True reducedOff=True fileOn=True fileOff=True toast=True/True/True toastIcons=help gold=True/True/True/True confirm=True allOk=True
 help[smoke] sections=4 rows=35 close_btn=True back=True dim=True ok=True
 helpDetail: initial=True open=True counts=True first_title=True titles=True sim=True mutex=True
 helpTitles: 基础操作 / 种田与卖货 / 系统菜单 / 存档与设置
@@ -557,6 +557,8 @@ quickActions: plantRapid: cost=8 empties=54 rapid=True timeout=True long=True
 quickChain: harvest: rapidFail=True long=True
 quickWater: water: badge=True rapid=True long=True
 quickKeys: keys: p=True w=True h=True b=True echo=True noSel=True modal=True esc=True table=True allOk=True
+guidance: textOk=True shopGold=True buildGold=True itemGold=True buttonsDisabled=True goldRestored=True cap=True[已满仓（最多 5），先用掉再买] noCrop=True[无作物，先播种再使用道具]
+guidanceText: 金币不足，还差 12 金，先去仓库卖货 | 已满仓（最多 5），先用掉再买 | 住房已满，先建造住宅再雇佣 | 没有空位（满仓），先腾出空间 | 无作物，先选种子播种 | 无作物，先播种再使用道具
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=24
@@ -655,7 +657,7 @@ deleteConfirm: first=True cancel=True backdrop=True esc=True closePanel=True swi
 backKey: layers=True resume=True deleteConfirm=True system=True skillDetail=True skillShop=True bibleDetail=True bible=True build=True selection=True weather=True bottomPanel=True
 backKeyEsc: systemDelete=True skill=True bible=True build=True selection=True allOk=True
 backKeyDouble: firstToast=True noAutoOnFirst=True secondExit=True autoSaved=True timeoutReset=True timeoutNoAuto=True consumedReset=True consumedNoAuto=True otherToastReset=True otherToastNoAuto=True notify=True notifyNoExit=True resumeNotify=True doubleExit=True allOk=True
-error_text[smoke] enum=71 translated=70 missing=0 ok=True
+error_text[smoke] enum=71 translated=70 missing=0 guidance=70 guidanceOk=True ok=True
 error_textRequired: InsufficientGold:[金币不够|金币不够，还差 7]=True NotEnoughStock:[库存不够|库存不够，还差 7]=True MissingIngredient:[原料不够|原料不够，还差 7]=True MissingFeed:[饲料不够|饲料不够，还差 7]=True ItemCapReached:[已达上限|已达上限，最多 7]=True NotEnoughProduce:[产物不够|产物不够，还差 7]=True allOk=True
 error_textChain: alreadyOwned=True[已经拥有这辆车了] notAVehicle=True[目标不是车辆] notEnoughProduce=True[产物不够，还差 2] invalidChoice=True[这个选项不能选] storyResolved=True[这段剧情已经结束] allOk=True
 mods: content=2 ids=smoke_good,smoke_types contentOk=True modLog=1 isolatedLogged=True
