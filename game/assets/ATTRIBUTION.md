@@ -38,6 +38,19 @@
 - 用途：UI 点击、收获、金币、失败四条短音效；原始包为 52 个 ogg，
   只提取本批需要的 4 个，见下表。Godot 4.7.2 arm64 headless 的 ogg 导入会崩溃，
   因此用 ffmpeg 转成 44.1kHz / 单声道 / PCM16 wav 后随仓库分发。
+- 说明：该包实际只有 51 条短音效与 26s `Preview.ogg` 试听拼盘，没有音乐曲目或
+  雨声/环境音；循环 BGM 与雨声改取自下方 Ninja Adventure（CC0），已在
+  `docs/待确认.md` 中请老板确认素材口径。
+
+## Ninja Adventure（CC0，音乐与雨声）
+
+- 作者：Pixel-boy、AAA
+- 包名：Ninja Adventure Asset Pack
+- 来源：https://pixel-boy.itch.io/ninja-adventure-asset-pack
+- 许可：Creative Commons Zero（CC0，https://creativecommons.org/publicdomain/zero/1.0/）。
+- 用途：白昼/夜晚循环 BGM 与雨天环境音（第 59 批）。
+- 转换：源包 ogg/wav 经 ffmpeg 转 PCM16 wav（BGM 22050Hz 立体声，雨声 22050Hz 单声道），
+  Godot `.wav.import` 设 Forward 循环。
 
 ## Fusion Pixel Font（中文字体）
 
@@ -90,6 +103,9 @@
 | `audio/harvest.wav` | `Kenney_RPG_Audio_CC0/Audio/knifeSlice.ogg`（转 PCM16 wav） |
 | `audio/coin.wav` | `Kenney_RPG_Audio_CC0/Audio/handleCoins.ogg`（转 PCM16 wav） |
 | `audio/fail.wav` | `Kenney_RPG_Audio_CC0/Audio/doorClose_2.ogg`（转 PCM16 wav） |
+| `audio/bgm_day.wav` | `Ninja Adventure - Asset Pack/Audio/Musics/31 - Sunny.ogg`（转 PCM16 wav，循环） |
+| `audio/bgm_night.wav` | `Ninja Adventure - Asset Pack/Audio/Musics/5 - Peaceful.ogg`（转 PCM16 wav，循环） |
+| `audio/rain.wav` | `Ninja Adventure - Asset Pack/Audio/Sounds/Ambient/Rain.wav`（转 PCM16 wav，循环） |
 
 ## 第 8 批动画资源
 

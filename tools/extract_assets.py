@@ -22,6 +22,9 @@ CUTE = "Cute_Fantasy.zip"
 UI = "Cute_Fantasy_UI.zip"
 ICONS_FARMING = "Cute_Fantasy_Icons_Farming.zip"
 RPG_AUDIO = "Kenney_RPG_Audio_CC0.zip"
+# Kenney_RPG_Audio 只有短音效与试听拼盘，没有 BGM/雨声；曲目与雨声来自同目录 CC0 包。
+NINJA_AUDIO = "Ninja Adventure - Asset Pack.zip"
+NINJA_ROOT = "Ninja Adventure - Asset Pack/Audio"
 
 # target relative path -> (archive, member)
 FILES = {
@@ -83,6 +86,10 @@ FILES = {
     "audio/harvest.wav": (RPG_AUDIO, "Audio/knifeSlice.ogg"),
     "audio/coin.wav": (RPG_AUDIO, "Audio/handleCoins.ogg"),
     "audio/fail.wav": (RPG_AUDIO, "Audio/doorClose_2.ogg"),
+    # 循环 BGM 与雨声环境音：Ninja Adventure（CC0，详见 ATTRIBUTION.md）。
+    "audio/bgm_day.wav": (NINJA_AUDIO, f"{NINJA_ROOT}/Musics/31 - Sunny.ogg"),
+    "audio/bgm_night.wav": (NINJA_AUDIO, f"{NINJA_ROOT}/Musics/5 - Peaceful.ogg"),
+    "audio/rain.wav": (NINJA_AUDIO, f"{NINJA_ROOT}/Sounds/Ambient/Rain.wav"),
 }
 
 # UI_Premade.png (512x256): the plain bottom bar, used as a 9-slice panel.
@@ -102,20 +109,26 @@ def main() -> int:
         UI: zipfile.ZipFile(os.path.join(src, UI)),
         ICONS_FARMING: zipfile.ZipFile(os.path.join(src, ICONS_FARMING)),
         RPG_AUDIO: zipfile.ZipFile(os.path.join(src, RPG_AUDIO)),
+        NINJA_AUDIO: zipfile.ZipFile(os.path.join(src, NINJA_AUDIO)),
     }
     for rel, (archive, member) in FILES.items():
         out = os.path.join(dst, rel)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         data = archives[archive].read(member)
         if rel.endswith(".wav"):
-            # 用 ffmpeg 从内存里的 ogg 转 wav；不写中间文件，也不执行包内脚本。
+            # 用 ffmpeg 从内存里的源音频转 wav；不写中间文件，也不执行包内脚本。
+            # BGM/雨声保留双声道 22050Hz 控制仓库体积，短音效仍单声道 44.1kHz。
+            fmt = "wav" if member.lower().endswith(".wav") else "ogg"
+            if rel.startswith("audio/bgm_"):
+                codec = ["-ac", "2", "-ar", "22050", "-c:a", "pcm_s16le"]
+            elif rel == "audio/rain.wav":
+                codec = ["-ac", "1", "-ar", "22050", "-c:a", "pcm_s16le"]
+            else:
+                codec = ["-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le"]
             subprocess.run(
-                [
-                    "ffmpeg", "-y", "-loglevel", "error",
-                    "-f", "ogg", "-i", "pipe:0",
-                    "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
-                    out,
-                ],
+                ["ffmpeg", "-y", "-loglevel", "error", "-f", fmt, "-i", "pipe:0"]
+                + codec
+                + [out],
                 input=data,
                 check=True,
             )
