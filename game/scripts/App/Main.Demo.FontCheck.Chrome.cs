@@ -95,13 +95,17 @@ public partial class Main
 
         // 第 46 批：待收获徽标必须落在顶栏横排内、竖屏不出界，且不压天气按钮/订单条。
         // 第 50 批：饥饿动物徽标与待收获徽标同排出现时也不得重叠、不得撑出 StatsRow。
+        // 第 61 批：新增一键浇水徽标，三徽标常规计数同排出现。
         _hud.PreviewHarvestBadge(9);
         _hud.PreviewFeedBadge(2, 5);
+        _hud.PreviewWaterBadge(3);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Control harvestBadge = _hud.GetNode<Control>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/HarvestBadge");
         Control feedBadge = _hud.GetNode<Control>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/FeedBadge");
+        Control waterBadge = _hud.GetNode<Control>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/WaterBadge");
         Control weatherChip = _hud.GetNode<Control>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/WeatherChip");
         Control orderBar = _hud.GetNode<Control>(
@@ -110,45 +114,32 @@ public partial class Main
             "SafeMargin/VBox/TopBar/TopVBox/TopRow");
         Rect2 badgeRect = harvestBadge.GetGlobalRect();
         Rect2 feedRect = feedBadge.GetGlobalRect();
+        Rect2 waterRect = waterBadge.GetGlobalRect();
         Rect2 badgeWeatherRect = weatherChip.GetGlobalRect();
         Rect2 topRowRect = topRow.GetGlobalRect();
         float statsRight = statsRow.GlobalPosition.X + statsRow.Size.X;
-        bool badgeInside = harvestBadge.Visible
-            && badgeRect.Size.X > 0f
-            && badgeRect.Size.Y > 0f
-            && badgeRect.Position.X >= topBar.GlobalPosition.X - 0.5f
-            && badgeRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
-            && badgeRect.End.X <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f
-            && badgeRect.End.Y <= topBarBottom + 0.5f
-            && badgeRect.End.X <= statsRight + 0.5f
-            && badgeRect.Position.X >= 0f
-            && badgeRect.Position.Y >= 0f
-            && badgeRect.End.X <= viewport.X + 0.5f
-            && badgeRect.End.Y <= viewport.Y + 0.5f;
-        bool feedInside = feedBadge.Visible
-            && feedRect.Size.X > 0f
-            && feedRect.Size.Y > 0f
-            && feedRect.Position.X >= topBar.GlobalPosition.X - 0.5f
-            && feedRect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
-            && feedRect.End.X <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f
-            && feedRect.End.Y <= topBarBottom + 0.5f
-            && feedRect.End.X <= statsRight + 0.5f
-            && feedRect.Position.X >= 0f
-            && feedRect.Position.Y >= 0f
-            && feedRect.End.X <= viewport.X + 0.5f
-            && feedRect.End.Y <= viewport.Y + 0.5f;
+        bool badgeInside = BadgeInsideRect(harvestBadge, badgeRect, topBar, topBarBottom, statsRight, viewport);
+        bool feedInside = BadgeInsideRect(feedBadge, feedRect, topBar, topBarBottom, statsRight, viewport);
+        bool waterInside = BadgeInsideRect(waterBadge, waterRect, topBar, topBarBottom, statsRight, viewport);
         bool badgesSameRow = Math.Abs(feedRect.Position.Y - badgeRect.Position.Y) <= 0.5f
-            && Math.Abs(feedRect.End.Y - badgeRect.End.Y) <= 0.5f;
-        bool badgesApart = !badgeRect.Intersects(feedRect);
+            && Math.Abs(feedRect.End.Y - badgeRect.End.Y) <= 0.5f
+            && Math.Abs(waterRect.Position.Y - badgeRect.Position.Y) <= 0.5f
+            && Math.Abs(waterRect.End.Y - badgeRect.End.Y) <= 0.5f;
+        bool badgesApart = !badgeRect.Intersects(feedRect)
+            && !badgeRect.Intersects(waterRect)
+            && !feedRect.Intersects(waterRect);
         bool badgesNoTopRow = !badgeRect.Intersects(topRowRect)
-            && !feedRect.Intersects(topRowRect);
+            && !feedRect.Intersects(topRowRect)
+            && !waterRect.Intersects(topRowRect);
         bool badgeWeatherOk = !badgeRect.Intersects(badgeWeatherRect);
         bool feedWeatherOk = !feedRect.Intersects(badgeWeatherRect);
+        bool waterWeatherOk = !waterRect.Intersects(badgeWeatherRect);
         bool badgeOrderOk = !orderBar.Visible || !badgeRect.Intersects(orderBar.GetGlobalRect());
         bool feedOrderOk = !orderBar.Visible || !feedRect.Intersects(orderBar.GetGlobalRect());
-        if (!badgeInside || !feedInside || !badgesSameRow || !badgesApart
-            || !badgesNoTopRow || !badgeWeatherOk || !feedWeatherOk
-            || !badgeOrderOk || !feedOrderOk)
+        bool waterOrderOk = !orderBar.Visible || !waterRect.Intersects(orderBar.GetGlobalRect());
+        if (!badgeInside || !feedInside || !waterInside || !badgesSameRow || !badgesApart
+            || !badgesNoTopRow || !badgeWeatherOk || !feedWeatherOk || !waterWeatherOk
+            || !badgeOrderOk || !feedOrderOk || !waterOrderOk)
         {
             ok = false;
         }
@@ -168,6 +159,15 @@ public partial class Main
             + " stats_right=" + statsRight.ToString("0.0")
             + " weather_ok=" + feedWeatherOk + " order_ok=" + feedOrderOk
             + " both_inside=" + (badgeInside && feedInside));
+        report.AppendLine(
+            "water_badge: rect=" + waterRect.Position.X.ToString("0.0") + ","
+            + waterRect.Position.Y.ToString("0.0") + " "
+            + waterRect.Size.X.ToString("0.0") + "x" + waterRect.Size.Y.ToString("0.0")
+            + " inside=" + waterInside + " same_row=" + badgesSameRow
+            + " apart=" + badgesApart + " no_top_row=" + badgesNoTopRow
+            + " weather_ok=" + waterWeatherOk + " order_ok=" + waterOrderOk
+            + " water_text=[" + _hud.WaterBadgeText + "]"
+            + " water_tip=[" + _hud.WaterBadgeTooltip + "]");
         var safeArea = _hud.GetNode<SafeArea>("SafeMargin");
         Rect2 safeRect = new(
             safeArea.Applied.Left,
@@ -181,7 +181,7 @@ public partial class Main
             orderBar,
             safeRect,
             report,
-            "1080x1920 both 9/2");
+            "1080x1920 three 9/2/3");
         if (!statsRowOk)
         {
             ok = false;
@@ -189,6 +189,7 @@ public partial class Main
 
         _hud.RefreshHarvestBadge();
         _hud.RefreshFeedBadge();
+        _hud.RefreshWaterBadge();
 
         // 底栏 5 个主行动按钮（含图标）必须完整落在 ActionBar 内。
         Control actionRow = _hud.GetNode<Control>(
@@ -410,6 +411,11 @@ public partial class Main
         bool systemShakeInside = _hud.ScreenShakeToggleReady
             && Inside(screenShakeToggle, systemRect)
             && _hud.ScreenShakeText.StartsWith("屏幕震动：", StringComparison.Ordinal);
+        Control shortcutTable = _hud.GetNode<Control>(
+            "SystemOverlay/SystemPanel/SystemVBox/ShortcutTable");
+        bool systemShortcutsInside = _hud.ShortcutTableReady
+            && Inside(shortcutTable, systemRect)
+            && _hud.ShortcutTableText == Hud.ShortcutTableExpected;
 
         // 删档确认浮层：标题/说明/取消/删除完整在面板与竖屏内，取消后收起。
         bool deleteConfirmInside = await MeasureDeleteConfirmLayoutAsync(viewport);
@@ -438,7 +444,8 @@ public partial class Main
 
         bool resumePromptInside = await MeasureResumePromptLayoutAsync();
         if (!menuInside || !storyButtonInside || !systemInside || !systemButtonsInside
-            || !systemAudioInside || !systemShakeInside || !systemSlotsInside || !deleteConfirmInside
+            || !systemAudioInside || !systemShakeInside || !systemShortcutsInside || !systemSlotsInside
+            || !deleteConfirmInside
             || !resumePromptInside
             || !modsPanelInside || !modsRows || !modsClosed)
         {
@@ -471,9 +478,13 @@ public partial class Main
             + " w=" + _hud.TabIndicatorWidth + "/" + Mathf.RoundToInt(warehouseTab.Size.X) + ")"
             + " menu_inside=" + menuInside + " story_button_inside=" + storyButtonInside
             + " system_inside=" + systemInside
+            + " system_rect=" + systemRect.Position.X.ToString("0.0") + ","
+            + systemRect.Position.Y.ToString("0.0") + " "
+            + systemRect.Size.X.ToString("0.0") + "x" + systemRect.Size.Y.ToString("0.0")
             + " system_buttons_inside=" + systemButtonsInside
             + " system_audio_inside=" + systemAudioInside
             + " system_shake_inside=" + systemShakeInside
+            + " system_shortcuts_inside=" + systemShortcutsInside
             + " system_slots_inside=" + systemSlotsInside
             + " delete_confirm_inside=" + deleteConfirmInside
             + " mods_panel_inside=" + modsPanelInside
@@ -541,5 +552,27 @@ public partial class Main
             + " fail=" + failures
             + " ok=" + ok);
         return ok;
+    }
+
+    private static bool BadgeInsideRect(
+        Control badge,
+        Rect2 rect,
+        Control topBar,
+        float topBarBottom,
+        float statsRight,
+        Vector2 viewport)
+    {
+        return badge.Visible
+            && rect.Size.X > 0f
+            && rect.Size.Y > 0f
+            && rect.Position.X >= topBar.GlobalPosition.X - 0.5f
+            && rect.Position.Y >= topBar.GlobalPosition.Y - 0.5f
+            && rect.End.X <= topBar.GlobalPosition.X + topBar.Size.X + 0.5f
+            && rect.End.Y <= topBarBottom + 0.5f
+            && rect.End.X <= statsRight + 0.5f
+            && rect.Position.X >= 0f
+            && rect.Position.Y >= 0f
+            && rect.End.X <= viewport.X + 0.5f
+            && rect.End.Y <= viewport.Y + 0.5f;
     }
 }

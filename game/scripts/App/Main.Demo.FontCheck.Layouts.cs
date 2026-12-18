@@ -56,6 +56,7 @@ public partial class Main
         _hud.OpenActions();
         _hud.RefreshFeedBadge();
         _hud.RefreshHarvestBadge();
+        _hud.RefreshWaterBadge();
         bool resized = await ApplyLayoutSizeAsync(tier.Width, tier.Height);
         Control safeNode = _hud.GetNode<Control>("SafeMargin");
         if (safeNode is not SafeArea safeArea)
@@ -249,6 +250,7 @@ public partial class Main
             {
                 _hud.PreviewHarvestBadge(testCase.Count);
                 _hud.PreviewFeedBadge(testCase.Count, testCase.Count);
+                _hud.PreviewWaterBadge(testCase.Count);
                 if (testCase.WeatherName is null)
                 {
                     _hud.RefreshWeather();
@@ -275,6 +277,7 @@ public partial class Main
             _hud.RefreshWeather();
             _hud.RefreshHarvestBadge();
             _hud.RefreshFeedBadge();
+            _hud.RefreshWaterBadge();
             await TwoLayoutFramesAsync();
         }
 

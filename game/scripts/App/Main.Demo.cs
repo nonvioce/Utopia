@@ -1005,6 +1005,35 @@ public partial class Main
                 _hud.OpenOnboarding();
                 return;
 
+            case "quick-water":
+                // 快捷操作证据：推进 430 tick 后收/喂/浇三徽标同帧，选中一块缺水未成熟地块。
+                _simHost.StepTicks(430);
+                AdvanceToDaytime(sim);
+                _hud.RefreshHarvestBadge();
+                _hud.RefreshFeedBadge();
+                _hud.RefreshWaterBadge();
+                foreach (EntityId entity in sim.World.EntitiesWith<Soil, GridPosition>())
+                {
+                    if (!sim.World.TryGet(entity, out Crop dryCrop)
+                        || dryCrop.Mature
+                        || dryCrop.WateredUntilTick > sim.Tick)
+                    {
+                        continue;
+                    }
+
+                    GridPosition grid = sim.World.Get<GridPosition>(entity);
+                    _world.SelectPlot(entity.Value);
+                    _cameraRig.FocusOn(
+                        new Vector2(
+                            (grid.X + 0.5f) * WorldRoot.CellSize,
+                            (grid.Y + 0.5f) * WorldRoot.CellSize),
+                        3.2f);
+                    RevealSelection(instant: true);
+                    break;
+                }
+
+                return;
+
             case "anim-crop":
                 // 动画证据：推进到成熟，定格在作物阶段弹跳峰值 + 成熟淡金闪烁帧。
                 _simHost.StepTicks(600);

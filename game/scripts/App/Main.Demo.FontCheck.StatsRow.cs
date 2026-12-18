@@ -18,6 +18,8 @@ public partial class Main
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/HarvestBadge");
         Button feedBadge = _hud.GetNode<Button>(
             "SafeMargin/VBox/TopBar/TopVBox/StatsRow/FeedBadge");
+        Button waterBadge = _hud.GetNode<Button>(
+            "SafeMargin/VBox/TopBar/TopVBox/StatsRow/WaterBadge");
         Font? font = harvestBadge.GetThemeFont("font");
         int fontSize = harvestBadge.GetThemeFontSize("font_size");
         if (font is null)
@@ -29,29 +31,38 @@ public partial class Main
         int[] counts = { 0, 9, 99, 100, 999, 1000, 99999, int.MaxValue };
         float harvestBaseline = TextWidth(font, TopBarText.HarvestBadge(999), fontSize);
         float feedBaseline = TextWidth(font, TopBarText.FeedBadge(999), fontSize);
+        float waterBaseline = TextWidth(font, TopBarText.WaterBadge(999), fontSize);
         bool harvestOk = true;
         bool feedOk = true;
+        bool waterOk = true;
         var harvestParts = new List<string>();
         var feedParts = new List<string>();
+        var waterParts = new List<string>();
         foreach (int count in counts)
         {
             string harvestText = TopBarText.HarvestBadge(count);
             string feedText = TopBarText.FeedBadge(count);
+            string waterText = TopBarText.WaterBadge(count);
             float harvestWidth = TextWidth(font, harvestText, fontSize);
             float feedWidth = TextWidth(font, feedText, fontSize);
+            float waterWidth = TextWidth(font, waterText, fontSize);
             harvestOk &= harvestWidth <= harvestBaseline + 0.5f;
             feedOk &= feedWidth <= feedBaseline + 0.5f;
+            waterOk &= waterWidth <= waterBaseline + 0.5f;
             harvestParts.Add(count + ":" + harvestText + "=" + harvestWidth.ToString("0.0"));
             feedParts.Add(count + ":" + feedText + "=" + feedWidth.ToString("0.0"));
+            waterParts.Add(count + ":" + waterText + "=" + waterWidth.ToString("0.0"));
         }
 
-        bool ok = harvestOk && feedOk;
+        bool ok = harvestOk && feedOk && waterOk;
         report.AppendLine(
             "badge_text[compact] font_size=" + fontSize
             + " harvest_baseline=[收999]=" + harvestBaseline.ToString("0.0")
             + " harvest=[" + string.Join(", ", harvestParts) + "]"
             + " feed_baseline=[喂999]=" + feedBaseline.ToString("0.0")
             + " feed=[" + string.Join(", ", feedParts) + "]"
+            + " water_baseline=[浇999]=" + waterBaseline.ToString("0.0")
+            + " water=[" + string.Join(", ", waterParts) + "]"
             + " max_ok=" + ok);
         return ok;
     }
@@ -97,7 +108,8 @@ public partial class Main
 
         Button? harvestBadge = statsRow.GetNodeOrNull<Button>("HarvestBadge");
         Button? feedBadge = statsRow.GetNodeOrNull<Button>("FeedBadge");
-        if (harvestBadge is null || feedBadge is null)
+        Button? waterBadge = statsRow.GetNodeOrNull<Button>("WaterBadge");
+        if (harvestBadge is null || feedBadge is null || waterBadge is null)
         {
             nodesOk = false;
         }
@@ -105,6 +117,7 @@ public partial class Main
         {
             items.Add(("HarvestBadge", harvestBadge));
             items.Add(("FeedBadge", feedBadge));
+            items.Add(("WaterBadge", waterBadge));
         }
 
         Rect2 statsRect = statsRow.GetGlobalRect();
@@ -114,8 +127,8 @@ public partial class Main
         bool statsInside = RectInside(statsRect, safeRect, 0.5f)
             && RectInside(statsRect, topBarRect, 0.5f);
 
-        bool itemsInside = nodesOk && items.Count == 6;
-        bool itemsApart = nodesOk && items.Count == 6;
+        bool itemsInside = nodesOk && items.Count == 7;
+        bool itemsApart = nodesOk && items.Count == 7;
         bool topRowClear = true;
         bool orderClear = true;
         bool orderVisible = orderBar.IsVisibleInTree();
@@ -167,12 +180,13 @@ public partial class Main
             textParts.Add(label.Text + "=" + need.ToString("0.0") + "/" + have.ToString("0.0"));
         }
 
-        if (harvestBadge is not null && feedBadge is not null)
+        if (harvestBadge is not null && feedBadge is not null && waterBadge is not null)
         {
             foreach ((string name, Button badge) in new[]
             {
                 ("HarvestBadge", harvestBadge),
                 ("FeedBadge", feedBadge),
+                ("WaterBadge", waterBadge),
             })
             {
                 Font? font = badge.GetThemeFont("font");
@@ -195,17 +209,24 @@ public partial class Main
             }
         }
 
-        // 等价总量断言：所有可见子项最小宽 + 间距 ≤ 顶栏可用内容宽（1080 档 = 960）。
-        float separation = statsRow is BoxContainer box
-            ? box.GetThemeConstant("separation")
-            : 0f;
+        // 等价总量断言：1080 档 HFlow 极限三徽标可换行；单项最小宽不得超过可用宽，
+        // 全部子项最小宽 + 间距仍记录在报告，方便与第 56/57 批基线对照。
+        float separation = statsRow switch
+        {
+            HFlowContainer flowBox => flowBox.GetThemeConstant("h_separation"),
+            BoxContainer box => box.GetThemeConstant("separation"),
+            _ => 0f,
+        };
         float sumMin = 0f;
+        float maxChildMin = 0f;
         int childCount = 0;
         foreach (Node child in statsRow.GetChildren())
         {
             if (child is Control control && control.Visible)
             {
-                sumMin += control.GetCombinedMinimumSize().X;
+                float childMin = control.GetCombinedMinimumSize().X;
+                sumMin += childMin;
+                maxChildMin = Mathf.Max(maxChildMin, childMin);
                 childCount++;
             }
         }
@@ -220,12 +241,17 @@ public partial class Main
             ? 0f
             : topStyle.ContentMarginLeft + topStyle.ContentMarginRight;
         float available = safeRect.Size.X - topMargins;
-        bool sumFits = sumMin <= available + 0.5f
-            && statsRow.Size.X <= available + 0.5f;
+        bool flow = statsRow is HFlowContainer;
+        bool sumFits = flow
+            ? maxChildMin <= available + 0.5f && statsRow.Size.X <= available + 0.5f
+            : sumMin <= available + 0.5f && statsRow.Size.X <= available + 0.5f;
 
         float badgeHeight = harvestBadge?.Size.Y ?? 0f;
         float feedHeight = feedBadge?.Size.Y ?? 0f;
-        bool touchHeightOk = badgeHeight >= 88f - 0.5f && feedHeight >= 88f - 0.5f;
+        float waterHeight = waterBadge?.Size.Y ?? 0f;
+        bool touchHeightOk = badgeHeight >= 88f - 0.5f
+            && feedHeight >= 88f - 0.5f
+            && waterHeight >= 88f - 0.5f;
 
         bool ok = nodesOk && topBarInside && statsInside && itemsInside && itemsApart
             && topRowClear && orderClear && textOk && sumFits && touchHeightOk;
@@ -233,8 +259,11 @@ public partial class Main
             "statsrow[" + tag + "]"
             + " available=" + available.ToString("0.0")
             + " sum_min=" + sumMin.ToString("0.0")
+            + " max_child=" + maxChildMin.ToString("0.0")
             + " children=" + childCount
             + " stats_w=" + statsRect.Size.X.ToString("0.0")
+            + " stats_h=" + statsRect.Size.Y.ToString("0.0")
+            + " flow=" + flow
             + " topbar_inside=" + topBarInside
             + " stats_inside=" + statsInside
             + " items_inside=" + itemsInside
@@ -244,6 +273,7 @@ public partial class Main
             + " text_ok=" + textOk
             + " sum_ok=" + sumFits
             + " badge_h=" + badgeHeight.ToString("0.0") + "/" + feedHeight.ToString("0.0")
+            + "/" + waterHeight.ToString("0.0")
             + " touch_ok=" + touchHeightOk
             + " texts=[" + string.Join(", ", textParts) + "]"
             + " ok=" + ok);

@@ -1662,6 +1662,19 @@ public partial class Main
             animationDetail = "anim: exception=" + exception.Message + "\n";
         }
 
+        // —— 优化期快捷操作与快捷键（第 61 批）——
+        bool quickActionsAllOk;
+        string quickActionsDetail;
+        try
+        {
+            quickActionsAllOk = RunQuickActionsSmoke(out quickActionsDetail);
+        }
+        catch (Exception exception)
+        {
+            quickActionsAllOk = false;
+            quickActionsDetail = "quickActions: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -1783,7 +1796,8 @@ public partial class Main
             && cropDetailAllOk
             && growthDetailAllOk
             && itemDetailAllOk
-            && animationAllOk;
+            && animationAllOk
+            && quickActionsAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -1836,6 +1850,7 @@ public partial class Main
             + growthDetailDetail
             + itemDetailDetail
             + animationDetail
+            + quickActionsDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"
