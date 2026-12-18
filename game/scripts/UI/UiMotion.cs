@@ -36,6 +36,9 @@ public partial class UiMotionHost : Node
     private Tween? _tween;
     private float _restY;
     private bool _hasRest;
+    private float _overlayRestTop;
+    private float _overlayRestBottom;
+    private bool _hasOverlayRest;
 
     /// <summary>取或创建目标控件下的编排器；Node 子节点不参与 Container 布局。</summary>
     public static UiMotionHost For(Control target)
@@ -97,7 +100,7 @@ public partial class UiMotionHost : Node
         root.Visible = true;
         if (settled)
         {
-            Restore(panel);
+            RestoreOverlay(panel);
             panel.Modulate = Colors.White;
             return;
         }
@@ -107,16 +110,17 @@ public partial class UiMotionHost : Node
         {
             root.Modulate = Colors.White;
             panel.Modulate = Colors.White;
-            Restore(panel);
+            RestoreOverlay(panel);
             return;
         }
 
-        CaptureRest(panel);
+        CaptureOverlayRest(panel);
         root.Modulate = new Color(1f, 1f, 1f, 0f);
         panel.Modulate = Colors.White;
-        panel.Position = new Vector2(
-            Mathf.Round(panel.Position.X),
-            Mathf.Round(_restY + slide));
+        // 锚点浮层在首次可见前还没进入布局；改 Position 会把 size 压成 0，
+        // 宽度为 0 时自动换行标签的最小高度会被撑成几千像素。这里只挪
+        // 上下 offset，保持锚点语义和面板尺寸不变。
+        ShiftOverlayY(panel, _overlayRestTop + slide);
 
         _tween = root.CreateTween();
         _tween.SetParallel(true);
@@ -124,18 +128,23 @@ public partial class UiMotionHost : Node
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
         _tween.TweenMethod(
-                Callable.From<float>(y => panel.Position = new Vector2(
-                    Mathf.Round(panel.Position.X),
-                    Mathf.Round(y))),
-                _restY + slide,
-                _restY,
+                Callable.From<float>(y => ShiftOverlayY(panel, y)),
+                _overlayRestTop + slide,
+                _overlayRestTop,
                 UiMotion.PanelSeconds)
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
         _tween.Chain().TweenCallback(Callable.From(() =>
         {
-            panel.Position = new Vector2(Mathf.Round(panel.Position.X), Mathf.Round(_restY));
-            root.Modulate = Colors.White;
+            if (GodotObject.IsInstanceValid(panel))
+            {
+                RestoreOverlay(panel);
+            }
+
+            if (GodotObject.IsInstanceValid(root))
+            {
+                root.Modulate = Colors.White;
+            }
         }));
     }
 
@@ -144,7 +153,7 @@ public partial class UiMotionHost : Node
     {
         if (!root.Visible)
         {
-            Restore(panel);
+            RestoreOverlay(panel);
             panel.Modulate = Colors.White;
             onHidden?.Invoke();
             return;
@@ -155,15 +164,15 @@ public partial class UiMotionHost : Node
         {
             root.Visible = false;
             root.Modulate = Colors.White;
-            Restore(panel);
+            RestoreOverlay(panel);
             panel.Modulate = Colors.White;
             onHidden?.Invoke();
             return;
         }
 
-        CaptureRest(panel);
-        float fromY = panel.Position.Y;
-        float toY = _restY + 16f;
+        CaptureOverlayRest(panel);
+        float fromTop = panel.OffsetTop;
+        float toTop = _overlayRestTop + 16f;
 
         _tween = root.CreateTween();
         _tween.SetParallel(true);
@@ -171,11 +180,9 @@ public partial class UiMotionHost : Node
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
         _tween.TweenMethod(
-                Callable.From<float>(y => panel.Position = new Vector2(
-                    Mathf.Round(panel.Position.X),
-                    Mathf.Round(y))),
-                fromY,
-                toY,
+                Callable.From<float>(y => ShiftOverlayY(panel, y)),
+                fromTop,
+                toTop,
                 UiMotion.PanelSeconds)
             .SetTrans(Tween.TransitionType.Cubic)
             .SetEase(Tween.EaseType.Out);
@@ -183,10 +190,40 @@ public partial class UiMotionHost : Node
         {
             root.Visible = false;
             root.Modulate = Colors.White;
-            Restore(panel);
+            RestoreOverlay(panel);
             panel.Modulate = Colors.White;
             onHidden?.Invoke();
         }));
+    }
+
+    private void CaptureOverlayRest(Control panel)
+    {
+        if (_hasOverlayRest)
+        {
+            return;
+        }
+
+        _overlayRestTop = panel.OffsetTop;
+        _overlayRestBottom = panel.OffsetBottom;
+        _hasOverlayRest = true;
+    }
+
+    /// <summary>只平移上下 offset，保持高度 = OffsetBottom - OffsetTop 不变。</summary>
+    private void ShiftOverlayY(Control panel, float offsetTop)
+    {
+        float rounded = Mathf.Round(offsetTop);
+        float delta = rounded - _overlayRestTop;
+        panel.OffsetTop = rounded;
+        panel.OffsetBottom = _overlayRestBottom + delta;
+    }
+
+    private void RestoreOverlay(Control panel)
+    {
+        if (_hasOverlayRest)
+        {
+            panel.OffsetTop = _overlayRestTop;
+            panel.OffsetBottom = _overlayRestBottom;
+        }
     }
 
     private void CaptureRest(Control panel)

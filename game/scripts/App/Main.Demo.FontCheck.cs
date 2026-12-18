@@ -261,6 +261,29 @@ public partial class Main
 
     private void CaptureScreenshotAndQuit()
     {
+        // 截图内容守卫：非 story 演示绝不能被自动弹出的剧情弹窗盖住；
+        // 天气浮层必须完整落在视口内（首帧开合走真实 UiMotion 时也不得被锚点撑爆）。
+        if (_demoMode != "story" && _hud.StoryPanelOpen)
+        {
+            GD.PushError("[Funfun] 截图失败：--demo=" + _demoMode + " 被剧情弹窗遮挡");
+            GetTree().Quit(1);
+            return;
+        }
+
+        if (_demoMode == "weather")
+        {
+            Control weatherPanel = _hud.GetNode<Control>("WeatherOverlay/WeatherPanel");
+            Rect2 rect = weatherPanel.GetGlobalRect();
+            Vector2 viewport = GetViewport().GetVisibleRect().Size;
+            if (rect.Position.X < -0.5f || rect.Position.Y < -0.5f
+                || rect.End.X > viewport.X + 0.5f || rect.End.Y > viewport.Y + 0.5f)
+            {
+                GD.PushError("[Funfun] 截图失败：天气浮层越界 " + rect);
+                GetTree().Quit(1);
+                return;
+            }
+        }
+
         string? directory = Path.GetDirectoryName(_shotPath);
         if (!string.IsNullOrEmpty(directory))
         {

@@ -358,7 +358,14 @@ public partial class Main : Node
     {
         if (_content is not null && _content.Stories.Contains(storyHandle))
         {
-            _hud.OpenStory(_content.Stories[storyHandle].Id);
+            // 截图/字体/像素审计只采集固定演示状态：不自动弹剧情盖住 --demo 画面；
+            // 正常启动、smoke 与 --demo=story 的显式入口保持原行为。
+            bool suppressed = _shotPath.Length > 0 || _fontCheckRequested || _uiAuditRequested;
+            if (!suppressed)
+            {
+                _hud.OpenStory(_content.Stories[storyHandle].Id);
+            }
+
             _hud.RefreshOpportunities();
         }
     }
