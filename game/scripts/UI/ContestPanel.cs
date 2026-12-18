@@ -256,7 +256,7 @@ public partial class ContestPanel : PanelContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             Alignment = BoxContainer.AlignmentMode.Center,
         };
-        info.AddThemeConstantOverride("separation", 2);
+        info.AddThemeConstantOverride("separation", 0);
         var title = new Label
         {
             ClipText = true,
@@ -273,7 +273,7 @@ public partial class ContestPanel : PanelContainer
         info.AddChild(detail);
 
         var actions = new HBoxContainer();
-        actions.AddThemeConstantOverride("separation", 6);
+        actions.AddThemeConstantOverride("separation", 8);
         var detailButton = new TouchTarget { Text = "详情", CustomMinimumSize = new Vector2(88, 48) };
         var enter = new TouchTarget { Text = "报名", CustomMinimumSize = new Vector2(88, 48) };
         var submit = new TouchTarget { Text = "提交", CustomMinimumSize = new Vector2(88, 48) };

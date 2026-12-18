@@ -104,7 +104,7 @@ public partial class ItemDetailPanel : PanelContainer
     private void AddRow(ItemDetailText.DetailRow row)
     {
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
+        line.AddThemeConstantOverride("separation", 8);
 
         var name = new Label
         {

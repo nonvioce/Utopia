@@ -118,7 +118,7 @@ public partial class TownDetailPanel : PanelContainer
     private void AddRow(TownDetailText.DetailRow row, bool isDescription)
     {
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
+        line.AddThemeConstantOverride("separation", 8);
 
         var name = new Label
         {

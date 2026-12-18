@@ -41,7 +41,7 @@ public partial class WeatherIcon : Control
 
     private void DrawSun(Vector2 center, float radius)
     {
-        var sun = new Color(1f, 0.83f, 0.3f);
+        var sun = UiStyles.Gold;
         DrawCircle(center, radius, sun);
         for (int i = 0; i < 8; i++)
         {
@@ -53,14 +53,14 @@ public partial class WeatherIcon : Control
 
     private void DrawRain(Vector2 center, Vector2 size)
     {
-        var cloud = new Color(0.72f, 0.78f, 0.9f);
+        var cloud = UiStyles.MutedCool;
         float r = size.X * 0.16f;
         DrawCircle(center + new Vector2(-r * 0.9f, -r * 0.2f), r, cloud);
         DrawCircle(center + new Vector2(0f, -r * 0.6f), r * 1.15f, cloud);
         DrawCircle(center + new Vector2(r * 0.95f, -r * 0.15f), r * 0.9f, cloud);
         DrawRect(new Rect2(center.X - r * 1.6f, center.Y - r * 0.15f, r * 3.2f, r * 0.8f), cloud);
 
-        var drop = new Color(0.45f, 0.68f, 1f);
+        var drop = UiStyles.Info;
         for (int i = -1; i <= 1; i++)
         {
             Vector2 start = center + new Vector2(i * r * 1.1f, r * 0.9f);

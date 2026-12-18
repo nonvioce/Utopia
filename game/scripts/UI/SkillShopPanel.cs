@@ -214,16 +214,16 @@ public partial class SkillShopPanel : PanelContainer
         {
             CustomMinimumSize = new Vector2(0, 70),
         };
-        outer.AddThemeConstantOverride("separation", 10);
+        outer.AddThemeConstantOverride("separation", 8);
 
         var info = new VBoxContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
-        info.AddThemeConstantOverride("separation", 2);
+        info.AddThemeConstantOverride("separation", 0);
 
         var titleLine = new HBoxContainer();
-        titleLine.AddThemeConstantOverride("separation", 10);
+        titleLine.AddThemeConstantOverride("separation", 8);
 
         var name = new Label
         {

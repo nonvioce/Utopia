@@ -102,7 +102,7 @@ public partial class RecipeDetailPanel : PanelContainer
     private void AddRow(RecipeDetailText.DetailRow row)
     {
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
+        line.AddThemeConstantOverride("separation", 8);
 
         var name = new Label
         {

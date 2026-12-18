@@ -138,7 +138,7 @@ public partial class BuildPanel
         {
             CustomMinimumSize = new Vector2(0, 30),
         };
-        parent.AddThemeConstantOverride("separation", 6);
+        parent.AddThemeConstantOverride("separation", 8);
 
         var row = new RecipeRow
         {

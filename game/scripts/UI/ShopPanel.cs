@@ -148,7 +148,7 @@ public partial class ShopPanel : PanelContainer
         {
             CustomMinimumSize = new Vector2(0, 84),
         };
-        row.AddThemeConstantOverride("separation", 10);
+        row.AddThemeConstantOverride("separation", 8);
 
         var info = new Label
         {

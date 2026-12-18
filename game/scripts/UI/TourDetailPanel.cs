@@ -98,7 +98,7 @@ public partial class TourDetailPanel : PanelContainer
     private void AddRow(TourDetailText.DetailRow row)
     {
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
+        line.AddThemeConstantOverride("separation", 8);
 
         var name = new Label
         {

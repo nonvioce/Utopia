@@ -193,13 +193,13 @@ public partial class BiblePanel : PanelContainer
     {
         var outer = new HBoxContainer
         {
-            CustomMinimumSize = new Vector2(0, 30),
+            CustomMinimumSize = new Vector2(0, 32),
         };
         outer.AddThemeConstantOverride("separation", 8);
 
         var icon = new TextureRect
         {
-            CustomMinimumSize = new Vector2(30, 30),
+            CustomMinimumSize = new Vector2(32, 32),
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             MouseFilter = MouseFilterEnum.Ignore,

@@ -104,7 +104,7 @@ public partial class GrowthDetailPanel : PanelContainer
     private void AddRow(GrowthDetailText.DetailRow row)
     {
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 12);
+        line.AddThemeConstantOverride("separation", 8);
 
         var name = new Label
         {

@@ -333,13 +333,13 @@ public partial class RequestPanel : PanelContainer
         {
             CustomMinimumSize = new Vector2(0, 88),
         };
-        box.AddThemeConstantOverride("separation", 4);
+        box.AddThemeConstantOverride("separation", 8);
 
         var row = new HBoxContainer
         {
             CustomMinimumSize = new Vector2(0, 88),
         };
-        row.AddThemeConstantOverride("separation", 10);
+        row.AddThemeConstantOverride("separation", 8);
         box.AddChild(row);
 
         var info = new Label
@@ -401,7 +401,7 @@ public partial class RequestPanel : PanelContainer
             {
                 CustomMinimumSize = new Vector2(0, 56),
             };
-            cropLine.AddThemeConstantOverride("separation", 10);
+            cropLine.AddThemeConstantOverride("separation", 8);
 
             var progress = new Label
             {

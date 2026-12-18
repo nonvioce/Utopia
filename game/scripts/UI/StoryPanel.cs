@@ -199,7 +199,7 @@ public partial class StoryPanel : Control
         (string body, IReadOnlyList<StoryChoiceDef> choices) = NodeOf(definition, state.NodeIndex);
 
         var card = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        card.AddThemeConstantOverride("separation", 6);
+        card.AddThemeConstantOverride("separation", 8);
         var title = new Label
         {
             Text = definition.Title + " · " + status,
@@ -213,7 +213,7 @@ public partial class StoryPanel : Control
         };
         UiStyles.ApplyLabel(bodyLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         var choiceBox = new VBoxContainer();
-        choiceBox.AddThemeConstantOverride("separation", 6);
+        choiceBox.AddThemeConstantOverride("separation", 8);
 
         var buttons = new List<Button>();
         for (int i = 0; i < choices.Count; i++)
