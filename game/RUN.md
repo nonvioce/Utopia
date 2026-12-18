@@ -223,12 +223,23 @@ result=PASS
 `--soak-hud-mask=` / `--soak-process-mask=` 是按位跳过 HUD 刷新 / `_Process` 子项的
 排障开关，默认 0（全量执行）。
 
-### 4.5 截图模式（需显示环境，CI 用）
+### 4.5 空态检查（`--emptycheck`）
+
+```bash
+python3 -I tools/godot.py --headless --path game -- --emptycheck
+```
+
+Debug 空列表内容（`--empty-content`：列表内容表置空、无初始库存/工人，保留作物/地图/日历）
+启动后，逐个打开仓库/商店/委托/技能/图鉴/日志/工人/采集/车库/成长/城镇/观光/评鉴/道具/建造/剧情/Mod，
+断言可见 `EmptyState` 均具备 48×48 图标、非空说明、≥88 的下一步按钮且可点击；同时断言
+地块信息面板在无工人/无作物时给出对应引导。全部通过输出 `emptycheck ... result=PASS`。
+
+### 4.6 截图模式（需显示环境，CI 用）
 
 统一入口（Debug 构建；`--demo=` 只驱动表现层，不重算规则）：
 
 ```bash
-python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--view=<W>x<H>] [--demo=<demo>] [--stress]
+python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--view=<W>x<H>] [--demo=<demo>] [--stress] [--empty-content]
 ```
 
 `--view=` 强制窗口物理尺寸（默认 CI 截图口径 1080x1920）；三档截图为
@@ -238,6 +249,11 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 | 截图名 | `--demo` | 画面证据 |
 |---|---|---|
 | `main` | —（默认启动） | 首屏农场、顶栏/底栏、相机铺满 |
+| `empty-warehouse` | `empty-warehouse` + `--empty-content` | 仓库空态：图标+说明+「去选种子」 |
+| `empty-shop` | `empty-shop` + `--empty-content` | 商店空态：图标+说明+「去种地」 |
+| `empty-workers` | `empty-workers` + `--empty-content` | 工人面板空态：图标+说明+下一步 |
+| `empty-log` | `empty-log` + `--empty-content` | 事件日志空态：图标+说明+「去种地」 |
+| `toast-fail` | `toast-fail` | 失败 toast：红色底 + 告警图标，位于顶栏下方 |
 | `selected` | `select` | 选中地块、黄色高亮与信息条 |
 | `mature` | `mature` | 600 tick 后成熟作物、选中框与信息条 |
 | `warehouse` | `warehouse` | 仓库估值/单价/卖货按钮 |

@@ -152,6 +152,10 @@ jobs:
       - name: Font and layout check (headless)
         run: godot --headless --path game -- --fontcheck
 
+      # 空态检查：Debug 空列表内容启动，逐面板断言图标+说明+下一步按钮与无工人/无作物引导。
+      - name: Headless empty state check
+        run: godot --headless --path game -- --emptycheck
+
       - name: Capture screenshots (xvfb)
         run: |
           set -euo pipefail
@@ -230,6 +234,13 @@ jobs:
           capture warehouse-1536x2048 --demo=warehouse --view=1536x2048
           # 数量选择：仓库滑条设为 10，1/10/全部 预设、×10 与卖出按钮同帧可见。
           capture quantity --demo=quantity
+          # 空态：空列表内容启动（--empty-content），逐面板呈现图标+说明+下一步按钮。
+          capture empty-warehouse --demo=empty-warehouse --empty-content
+          capture empty-shop --demo=empty-shop --empty-content
+          capture empty-workers --demo=empty-workers --empty-content
+          capture empty-log --demo=empty-log --empty-content
+          # 失败 toast：红色底 + 告警图标，位于顶栏下方不遮挡顶栏。
+          capture toast-fail --demo=toast-fail
           # 天气/季节详情：本周天气、下周逐时预告与当季可种作物同帧可见。
           capture weather --demo=weather
           # 仓库卖光番茄：验证卖货提示、库存归零与金币变化能同时出现在画面里。
@@ -359,7 +370,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity weather sold seeds crop-detail items item-detail item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help onboarding quick-water anim-crop anim-harvest anim-build anim-animal stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity empty-warehouse empty-shop empty-workers empty-log toast-fail weather sold seeds crop-detail items item-detail item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help onboarding quick-water anim-crop anim-harvest anim-build anim-animal stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -373,7 +384,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 74 screenshots are pairwise distinct"
+          echo "all 79 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

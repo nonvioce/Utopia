@@ -25,7 +25,7 @@ public partial class Main
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
     /// <item><c>--view=1080x1920</c>：强制窗口物理尺寸（CI 三档分辨率截图）。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|crop-detail|items|item-detail|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|growth-detail|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help|onboarding</c>：截图前驱动对应表现层状态。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|crop-detail|items|item-detail|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|growth-detail|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help|onboarding|empty-warehouse|empty-shop|empty-workers|empty-log|toast-fail</c>：截图前驱动对应表现层状态；<c>empty-*</c> 需配合 <c>--empty-content</c>。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// <item><c>--uiaudit</c>：遍历 UI 树，断言整数缩放/整数尺寸/最近邻纹理/触控热区。</item>
     /// </list>
@@ -62,6 +62,10 @@ public partial class Main
             else if (value == UiAuditArgument)
             {
                 _uiAuditRequested = true;
+            }
+            else if (value == EmptyCheckArgument)
+            {
+                _emptyCheckRequested = true;
             }
         }
 
@@ -664,6 +668,34 @@ public partial class Main
 
                 return;
 
+            case "empty-warehouse":
+                AdvanceToDaytime(sim);
+                _hud.OpenWarehouse();
+                return;
+
+            case "empty-shop":
+                AdvanceToDaytime(sim);
+                _hud.OpenShop();
+                return;
+
+            case "empty-workers":
+                AdvanceToDaytime(sim);
+                _hud.OpenWorkers();
+                return;
+
+            case "empty-log":
+                AdvanceToDaytime(sim);
+                _hud.OpenLog();
+                return;
+
+            case "toast-fail":
+                // 失败 toast 证据：清空金币后走真实买入命令，触发红色失败提示 + 告警图标。
+                AdvanceToDaytime(sim);
+                sim.Execute(new Funfun.Sim.Commands.GrantGold(-GoldOf(sim)));
+                _simHost.StepTicks(0);
+                _simHost.TryBuyVehicle("handcart");
+                return;
+
             case "shop":
                 // 商店面板：金币充足，价目、产量与已养数都来自内容表与 Rules。
                 AdvanceToDaytime(sim);
@@ -1104,7 +1136,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / crop-detail / items / item-detail / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / growth-detail / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / onboarding / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / crop-detail / items / item-detail / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / growth-detail / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / onboarding / empty-warehouse / empty-shop / empty-workers / empty-log / toast-fail / stress）");
                 return;
         }
     }
