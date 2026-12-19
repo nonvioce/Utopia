@@ -209,7 +209,10 @@ public partial class Main
                 && rect.End.Y <= actionBarBottom + 0.5f;
         }
 
-        if (!statsInside || !actionButtonsInside)
+        (bool holdBarsOk, bool holdPreviewOk) = await CheckActionRowHoldProgressAsync(
+            actionRow, actionBar, viewport);
+
+        if (!statsInside || !actionButtonsInside || !holdBarsOk || !holdPreviewOk)
         {
             ok = false;
         }
@@ -500,9 +503,114 @@ public partial class Main
             + " resume_prompt_inside=" + resumePromptInside
             + " weather_fits=" + weatherFits
             + " weather_controls=" + weatherControlsInside
-            + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer);
+            + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer
+            + " hold_bars=" + holdBarsOk + " hold_preview=" + holdPreviewOk);
         return ok;
     }
+
+    /// <summary>
+    /// 第 76 批：底栏三个主行动按钮的按住进度条布局与预览复位。
+    /// 选中任一地块让 ActionRow 展开后断言：三条 HoldProgress 默认隐藏，
+    /// 矩形完全落在所属按钮、底栏与屏幕内；预览 0.6 等一帧仍保持且为整数矩形，清理后归零隐藏。
+    /// </summary>
+    private async Task<(bool HoldBars, bool HoldPreview)> CheckActionRowHoldProgressAsync(
+        Control actionRow,
+        Control actionBar,
+        Vector2 viewport)
+    {
+        _hud.ClearPlotActionHoldPreview();
+        bool wasActionRowVisible = actionRow.Visible;
+        int previousSelected = _world.SelectedPlot;
+        if (!wasActionRowVisible)
+        {
+            foreach (EntityId entity in _simHost.Simulation.World.EntitiesWith<Soil>())
+            {
+                _world.SelectPlot(entity.Value);
+                _hud.ShowPlot(_world.GetPlotInfo(entity.Value));
+                break;
+            }
+        }
+
+        _hud.OpenActions();
+        await TwoLayoutFramesAsync();
+
+        string[] buttonNames = { "PlantButton", "WaterButton", "HarvestButton" };
+        string[] actionKeys = { "plant", "water", "harvest" };
+        Rect2 actionRect = actionBar.GetGlobalRect();
+        var viewportRect = new Rect2(Vector2.Zero, viewport);
+        bool barsOk = true;
+        for (int i = 0; i < buttonNames.Length; i++)
+        {
+            Button button = actionRow.GetNode<Button>(buttonNames[i]);
+            ProgressBar bar = button.GetNode<ProgressBar>("HoldProgress");
+            Rect2 buttonRect = button.GetGlobalRect();
+            Rect2 barRect = bar.GetGlobalRect();
+            bool defaultHidden = !bar.Visible
+                && !_hud.PlotActionHoldProgressVisible(actionKeys[i])
+                && Math.Abs(bar.Value) <= 0.0001
+                && Math.Abs(_hud.PlotActionHoldProgressValue(actionKeys[i])) <= 0.0001;
+            bool inside = barRect.Size.X > 0f
+                && barRect.Size.Y > 0f
+                && RectInside(barRect, buttonRect, 0.5f)
+                && RectInside(barRect, actionRect, 0.5f)
+                && RectInside(barRect, viewportRect, 0.5f);
+            barsOk &= defaultHidden && inside;
+        }
+
+        bool previewOk = false;
+        if (_hud.PlotActionHoldProgressCount == 3)
+        {
+            Button waterButton = actionRow.GetNode<Button>("WaterButton");
+            ProgressBar waterBar = waterButton.GetNode<ProgressBar>("HoldProgress");
+            ProgressBar plantBar = actionRow.GetNode<ProgressBar>("PlantButton/HoldProgress");
+            ProgressBar harvestBar = actionRow.GetNode<ProgressBar>("HarvestButton/HoldProgress");
+            _hud.ShowPlotActionHoldPreview("water", 0.6f);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Rect2 buttonRect = waterButton.GetGlobalRect();
+            Rect2 barRect = waterBar.GetGlobalRect();
+            bool previewValue = waterBar.Visible
+                && Math.Abs(waterBar.Value - 0.6) <= 0.001;
+            bool previewInside = barRect.Size.X > 0f
+                && barRect.Size.Y > 0f
+                && RectInside(barRect, buttonRect, 0.5f)
+                && RectInside(barRect, actionRect, 0.5f)
+                && RectInside(barRect, viewportRect, 0.5f)
+                && IsIntegerRect(barRect);
+            bool previewOthers = !plantBar.Visible && !harvestBar.Visible;
+            _hud.ClearPlotActionHoldPreview();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            bool previewCleared = !waterBar.Visible && !plantBar.Visible && !harvestBar.Visible
+                && Math.Abs(waterBar.Value) <= 0.0001
+                && Math.Abs(plantBar.Value) <= 0.0001
+                && Math.Abs(harvestBar.Value) <= 0.0001;
+            previewOk = previewValue && previewInside && previewOthers && previewCleared;
+        }
+
+        _hud.ClearPlotActionHoldPreview();
+        if (!wasActionRowVisible)
+        {
+            _hud.ClearSelection();
+            if (previousSelected != 0)
+            {
+                _world.SelectPlot(previousSelected);
+            }
+            else
+            {
+                _world.ClearSelection();
+            }
+
+            _hud.OpenActions();
+            await TwoLayoutFramesAsync();
+        }
+
+        return (barsOk, previewOk);
+    }
+
+    private static bool IsIntegerRect(Rect2 rect) =>
+        Math.Abs(rect.Position.X - Mathf.Round(rect.Position.X)) <= 0.001f
+        && Math.Abs(rect.Position.Y - Mathf.Round(rect.Position.Y)) <= 0.001f
+        && Math.Abs(rect.Size.X - Mathf.Round(rect.Size.X)) <= 0.001f
+        && Math.Abs(rect.Size.Y - Mathf.Round(rect.Size.Y)) <= 0.001f;
 
     /// <summary>
     /// 触控区审计：所有已布局的 Button/OptionButton 若小于 88×88，

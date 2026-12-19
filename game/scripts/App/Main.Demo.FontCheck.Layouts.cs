@@ -100,6 +100,10 @@ public partial class Main
             && chromeButtons.Count >= 10;
         bool mainOk = safeNodeOk && buttonsInside && buttonsNoOverlap && labelsInside && barsOk;
         bool statsRowOk = await CheckTierStatsRowAsync(tier, safeRect, report);
+        Control tierActionRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ActionRow");
+        (bool holdBarsOk, bool holdPreviewOk) = await CheckActionRowHoldProgressAsync(
+            tierActionRow, actionBar, viewport);
 
         // —— 模拟刘海/挖孔/手势条：走 SafeArea.ApplySafeArea 同一路径 ——
         int physicalTop = tier.Height == 2532 ? 150 : 120;
@@ -170,6 +174,7 @@ public partial class Main
         await TwoLayoutFramesAsync();
 
         bool tierOk = viewportOk && defaultSafeOk && mainOk && statsRowOk
+            && holdBarsOk && holdPreviewOk
             && notchOk && warehouseOk && requestsOk && seedGridOk && helpOk
             && townDetailOk && tourDetailOk && gatherDetailOk && vehicleDetailOk
             && workerDetailOk && recipeDetailOk && animalDetailOk && contestDetailOk
@@ -198,6 +203,8 @@ public partial class Main
             + " requests=" + requestsOk + "[" + requestsDetail + "]"
             + " seedgrid=" + seedGridOk
             + " onboarding=" + onboardingOk
+            + " hold_bars=" + holdBarsOk
+            + " hold_preview=" + holdPreviewOk
             + " ok=" + tierOk);
         if (!tierOk)
         {
