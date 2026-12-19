@@ -67,6 +67,7 @@ public partial class AudioService : Node
     private AudioStreamPlayer _coin = null!;
     private AudioStreamPlayer _fail = null!;
     private AudioStreamPlayer _confirm = null!;
+    private AudioStreamPlayer _typeTick = null!;
     private AudioStreamPlayer _bgmA = null!;
     private AudioStreamPlayer _bgmB = null!;
     private AudioStreamPlayer _rain = null!;
@@ -84,6 +85,7 @@ public partial class AudioService : Node
     private bool _isRainy;
     private bool _atmosphereSet;
     private int _confirmPlayCount;
+    private int _typeTickPlayCount;
 
     public float MasterVolume => _settings.Master;
 
@@ -197,6 +199,15 @@ public partial class AudioService : Node
     /// <summary>确认音累计播放次数（smoke 检测引导完成是否响过一次）。</summary>
     public int ConfirmPlayCount => _confirmPlayCount;
 
+    /// <summary>smoke/fontcheck 用：逐字节拍音已挂流并落在 SFX 总线。</summary>
+    public bool TypeTickReady => _typeTick.Stream is not null && _typeTick.Bus == SfxBus;
+
+    /// <summary>逐字节拍音播放器在 SFX 总线上（静音/音量由总线统一生效）。</summary>
+    public bool TypeTickOnSfxBus => _typeTick.Bus == SfxBus;
+
+    /// <summary>逐字节拍音累计播放次数（smoke 检测逐字节拍与收口静音）。</summary>
+    public int TypeTickPlayCount => _typeTickPlayCount;
+
     public override void _Ready()
     {
         EnsureBus(MasterBus);
@@ -208,6 +219,7 @@ public partial class AudioService : Node
         _coin = GetNode<AudioStreamPlayer>("Coin");
         _fail = GetNode<AudioStreamPlayer>("Fail");
         _confirm = GetNode<AudioStreamPlayer>("Confirm");
+        _typeTick = GetNode<AudioStreamPlayer>("TypeTick");
         _bgmA = GetNode<AudioStreamPlayer>("BgmA");
         _bgmB = GetNode<AudioStreamPlayer>("BgmB");
         _rain = GetNode<AudioStreamPlayer>("Rain");
@@ -217,6 +229,9 @@ public partial class AudioService : Node
         _coin.Stream = ResourceCatalog.Instance.CoinSound;
         _fail.Stream = ResourceCatalog.Instance.FailSound;
         _confirm.Stream = ResourceCatalog.Instance.CoinSound;
+        _typeTick.Stream = ResourceCatalog.Instance.ClickSound;
+        _typeTick.PitchScale = 1.25f;
+        _typeTick.VolumeDb = -14f;
 
         _saveTimer = GetNode<Godot.Timer>("SaveTimer");
         _saveTimer.Timeout += SaveToDisk;
@@ -256,6 +271,7 @@ public partial class AudioService : Node
         _coin.Stop();
         _fail.Stop();
         _confirm.Stop();
+        _typeTick.Stop();
         _bgmA.Stop();
         _bgmB.Stop();
         _rain.Stop();
@@ -379,6 +395,13 @@ public partial class AudioService : Node
     {
         _confirmPlayCount++;
         Play(_confirm);
+    }
+
+    /// <summary>引导逐字节拍音；音量/静音由 SFX 总线与静音开关统一生效，不在此处判。</summary>
+    public void PlayTypeTick()
+    {
+        _typeTickPlayCount++;
+        Play(_typeTick);
     }
 
 

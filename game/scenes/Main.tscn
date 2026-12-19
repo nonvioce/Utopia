@@ -63,6 +63,9 @@ bus = &"SFX"
 [node name="Confirm" type="AudioStreamPlayer" parent="Audio"]
 bus = &"SFX"
 
+[node name="TypeTick" type="AudioStreamPlayer" parent="Audio"]
+bus = &"SFX"
+
 [node name="BgmA" type="AudioStreamPlayer" parent="Audio"]
 bus = &"Music"
 
