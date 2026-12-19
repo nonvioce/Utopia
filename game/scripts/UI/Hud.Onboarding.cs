@@ -33,6 +33,12 @@ public partial class Hud
     /// <summary>切步时挖空矩形形变时长（秒，Cubic Out）。</summary>
     public const float OnboardingSpotlightMorphSeconds = 0.24f;
 
+    /// <summary>切步卡片/当前进度点淡入时长（秒，Cubic Out）。</summary>
+    public const float OnboardingCardFadeSeconds = 0.18f;
+
+    /// <summary>切步卡片淡入起始 alpha；当前活动进度点从 0.4 提亮到 1。</summary>
+    public const float OnboardingCardFadeFrom = 0.35f;
+
     private Control _onboardingOverlay = null!;
     private OnboardingSpotlight _onboardingSpotlight = null!;
     private Panel _onboardingHighlight = null!;
@@ -58,6 +64,7 @@ public partial class Hud
     private Tween? _onboardingPulseTween;
     private Tween? _onboardingPulseSecondaryTween;
     private Tween? _onboardingMorphTween;
+    private Tween? _onboardingCardTween;
     private bool _onboardingSpotlightTargetSet;
     private bool _onboardingSpotlightTargetHasPrimary;
     private bool _onboardingSpotlightTargetHasSecondary;
@@ -84,6 +91,23 @@ public partial class Hud
     public string OnboardingNextText => _onboardingNextButton?.Text ?? string.Empty;
 
     public string OnboardingSkipText => _onboardingSkipButton?.Text ?? string.Empty;
+
+    /// <summary>卡片淡入 Tween 是否在跑；减少动效或已落终态时 false。</summary>
+    public bool OnboardingCardFading => _onboardingCardTween is not null;
+
+    /// <summary>卡片当前 Modulate alpha；未就绪安全返回 1。</summary>
+    public float OnboardingCardAlpha =>
+        _onboardingReady && _onboardingCard is not null ? _onboardingCard.Modulate.A : 1f;
+
+    /// <summary>当前活动进度点 Modulate alpha；未就绪或越界安全返回 1。</summary>
+    public float OnboardingActiveDotAlpha =>
+        _onboardingReady
+        && _onboardingDotPanels.Length > 0
+        && _onboardingActiveDot >= 0
+        && _onboardingActiveDot < _onboardingDotPanels.Length
+        && _onboardingDotPanels[_onboardingActiveDot] is not null
+            ? _onboardingDotPanels[_onboardingActiveDot].Modulate.A
+            : 1f;
 
     public bool OnboardingHelpEntryVisible => _helpEntryButton is not null && _helpEntryButton.Visible;
 
@@ -241,6 +265,7 @@ public partial class Hud
         _onboardingSpotlight.Visible = true;
         ApplyOnboardingStep();
         SyncOnboardingLayout();
+        StartOnboardingCardFade();
         StartOnboardingSpotlightFade();
         StartOnboardingHighlightPulse();
     }
@@ -258,6 +283,7 @@ public partial class Hud
             _onboardingStep++;
             ApplyOnboardingStep();
             SyncOnboardingLayout();
+            StartOnboardingCardFade();
             StartOnboardingSpotlightFade();
             StartOnboardingHighlightPulse();
             EmitSignal(SignalName.OnboardingStepChanged, _onboardingStep);
@@ -312,11 +338,15 @@ public partial class Hud
         CloseOnboardingSpotlightAndPulse();
         _helpEntryButton.Visible = true;
         EmitSignal(SignalName.OnboardingClosed, skipped);
+        if (!skipped)
+        {
+            ShowNotice(OnboardingText.FinishNoticeText, ToastKind.Success);
+        }
     }
 
     /// <summary>
-    /// 截图/自检与减少动效收口：停掉遮罩淡入与高亮脉冲 Tween，
-    /// 遮罩落到完全不透明（有效 0.45）、脉冲停在 1.0 固定相位。
+    /// 截图/自检与减少动效收口：停掉遮罩淡入、高亮脉冲与卡片淡入 Tween，
+    /// 遮罩落到完全不透明（有效 0.45）、脉冲停在 1.0 固定相位、卡片与进度点 alpha 落回 1。
     /// </summary>
     public void SettleOnboardingMotion()
     {
@@ -329,10 +359,88 @@ public partial class Hud
         KillOnboardingTween(ref _onboardingPulseTween);
         KillOnboardingTween(ref _onboardingPulseSecondaryTween);
         KillOnboardingTween(ref _onboardingMorphTween);
+        KillOnboardingTween(ref _onboardingCardTween);
         _onboardingSpotlight.SetMorphProgress(1f);
         _onboardingSpotlight.Modulate = Colors.White;
         _onboardingHighlight.Modulate = Colors.White;
         _onboardingHighlightSecondary.Modulate = Colors.White;
+        ResetOnboardingCardModulate();
+    }
+
+    /// <summary>smoke 用：同步推进卡片淡入 Tween（不等真实帧），只驱动既有 Modulate 补间。</summary>
+    internal void StepOnboardingCardFadeForSmoke(float deltaSeconds)
+    {
+        if (_onboardingCardTween is null || !_onboardingCardTween.IsValid())
+        {
+            return;
+        }
+
+        _onboardingCardTween.CustomStep(deltaSeconds);
+    }
+
+    /// <summary>
+    /// 切步卡片淡入 + 新激活进度点提亮：只动 Modulate alpha，不碰任何几何/样式；
+    /// 减少动效或不在场景树时直接落终态，不建 Tween。
+    /// </summary>
+    private void StartOnboardingCardFade()
+    {
+        KillOnboardingTween(ref _onboardingCardTween);
+        ResetOnboardingCardModulate();
+        if (UiMotion.ReducedMotion || !_onboardingCard.IsInsideTree())
+        {
+            return;
+        }
+
+        _onboardingCard.Modulate = new Color(1f, 1f, 1f, OnboardingCardFadeFrom);
+        bool hasActiveDot = _onboardingDotPanels.Length > 0
+            && _onboardingActiveDot >= 0
+            && _onboardingActiveDot < _onboardingDotPanels.Length
+            && _onboardingDotPanels[_onboardingActiveDot] is not null;
+        if (hasActiveDot)
+        {
+            _onboardingDotPanels[_onboardingActiveDot].Modulate = new Color(1f, 1f, 1f, 0.4f);
+        }
+
+        Tween tween = _onboardingCard.CreateTween();
+        tween.TweenProperty(_onboardingCard, "modulate:a", 1f, OnboardingCardFadeSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        if (hasActiveDot)
+        {
+            tween.Parallel().TweenProperty(
+                    _onboardingDotPanels[_onboardingActiveDot],
+                    "modulate:a",
+                    1f,
+                    OnboardingCardFadeSeconds)
+                .SetTrans(Tween.TransitionType.Cubic)
+                .SetEase(Tween.EaseType.Out);
+        }
+
+        tween.TweenCallback(Callable.From(FinishOnboardingCardFade));
+        _onboardingCardTween = tween;
+    }
+
+    private void FinishOnboardingCardFade()
+    {
+        _onboardingCardTween = null;
+        ResetOnboardingCardModulate();
+    }
+
+    private void ResetOnboardingCardModulate()
+    {
+        if (_onboardingCard is not null && GodotObject.IsInstanceValid(_onboardingCard))
+        {
+            _onboardingCard.Modulate = Colors.White;
+        }
+
+        for (int i = 0; i < _onboardingDotPanels.Length; i++)
+        {
+            if (_onboardingDotPanels[i] is not null
+                && GodotObject.IsInstanceValid(_onboardingDotPanels[i]))
+            {
+                _onboardingDotPanels[i].Modulate = Colors.White;
+            }
+        }
     }
 
     private void StartOnboardingSpotlightFade()
@@ -410,6 +518,7 @@ public partial class Hud
         KillOnboardingTween(ref _onboardingPulseTween);
         KillOnboardingTween(ref _onboardingPulseSecondaryTween);
         KillOnboardingTween(ref _onboardingMorphTween);
+        KillOnboardingTween(ref _onboardingCardTween);
         ResetOnboardingSpotlightTarget();
         if (_onboardingSpotlight is not null)
         {
@@ -427,6 +536,8 @@ public partial class Hud
         {
             _onboardingHighlightSecondary.Modulate = Colors.White;
         }
+
+        ResetOnboardingCardModulate();
     }
 
     private static void KillOnboardingTween(ref Tween? tween)
@@ -446,7 +557,7 @@ public partial class Hud
         _onboardingTitle.Text = step.Title;
         _onboardingDesc.Text = step.Description;
         _onboardingSkipButton.Text = OnboardingText.SkipButtonText;
-        _onboardingNextButton.Text = OnboardingText.NextButtonText;
+        _onboardingNextButton.Text = OnboardingText.NextButtonLabel(_onboardingStep);
         if (_onboardingDotPanels.Length > 0)
         {
             _onboardingActiveDot = Mathf.Clamp(_onboardingStep, 0, _onboardingDotPanels.Length - 1);
@@ -584,10 +695,26 @@ public partial class Hud
         && _onboardingPulseTween is null
         && _onboardingPulseSecondaryTween is null
         && _onboardingMorphTween is null
+        && _onboardingCardTween is null
         && !_onboardingSpotlight.IsMorphing
         && _onboardingSpotlight.Modulate == Colors.White
         && _onboardingHighlight.Modulate == Colors.White
-        && _onboardingHighlightSecondary.Modulate == Colors.White;
+        && _onboardingHighlightSecondary.Modulate == Colors.White
+        && _onboardingCard.Modulate == Colors.White
+        && OnboardingCardDotsAtWhite();
+
+    private bool OnboardingCardDotsAtWhite()
+    {
+        for (int i = 0; i < _onboardingDotPanels.Length; i++)
+        {
+            if (_onboardingDotPanels[i] is not null && _onboardingDotPanels[i].Modulate != Colors.White)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// 每帧对账挖空：目标未变且形变进行中时不打断进度；目标变化（切步/尺寸/安全区）

@@ -13,6 +13,8 @@ public static class OnboardingText
     public const int StepCount = 3;
     public const string StepLabelFormat = "步骤 {0} / {1}";
     public const string NextButtonText = "下一步";
+    public const string FinishButtonText = "开始经营";
+    public const string FinishNoticeText = "引导完成，开始经营吧";
     public const string SkipButtonText = "跳过";
     public const string HelpEntryText = "?";
     public const string HelpEntryTooltip = "帮助";
@@ -42,4 +44,11 @@ public static class OnboardingText
 
     public static string StepLabel(int index) =>
         string.Format(StepLabelFormat, Math.Clamp(index, 0, Steps.Length - 1) + 1, StepCount);
+
+    /// <summary>主按钮文案：末步显示「开始经营」，其余步骤「下一步」；越界 clamp 0..StepCount-1。</summary>
+    public static string NextButtonLabel(int index)
+    {
+        int clamped = Math.Clamp(index, 0, StepCount - 1);
+        return clamped == StepCount - 1 ? FinishButtonText : NextButtonText;
+    }
 }
