@@ -203,6 +203,8 @@ public partial class Main
         sample.Append(OnboardingText.HelpEntryText);
         sample.Append(OnboardingText.HelpEntryTooltip);
         sample.Append(OnboardingText.NextButtonText);
+        sample.Append(OnboardingText.FinishButtonText);
+        sample.Append(OnboardingText.FinishNoticeText);
         sample.Append(OnboardingText.SkipButtonText);
         sample.Append(OnboardingText.StepLabel(0));
         for (int i = 0; i < OnboardingText.Steps.Length; i++)

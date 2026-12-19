@@ -72,6 +72,8 @@ public partial class Main
         bool spotlightAllOk = true;
         bool morphAllOk = true;
         bool dotsAllOk = true;
+        bool finishButtonOk = true;
+        bool cardFadeOk = true;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
         Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
         Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
@@ -115,9 +117,17 @@ public partial class Main
                 && _hud.OnboardingStepText == OnboardingText.StepLabel(step)
                 && _hud.OnboardingTitleText == expected.Title
                 && _hud.OnboardingDescriptionText == expected.Description
-                && _hud.OnboardingNextText == OnboardingText.NextButtonText
+                && _hud.OnboardingNextText == OnboardingText.NextButtonLabel(step)
                 && _hud.OnboardingSkipText == OnboardingText.SkipButtonText;
             stepsOk &= textOk;
+            bool cardFadeOkStep = !_hud.OnboardingCardFading
+                && Math.Abs(_hud.OnboardingCardAlpha - 1f) <= 0.001f
+                && Math.Abs(_hud.OnboardingActiveDotAlpha - 1f) <= 0.001f
+                && Math.Abs(card.Modulate.A - 1f) <= 0.001f
+                && Math.Abs(dot0.Modulate.A - 1f) <= 0.001f
+                && Math.Abs(dot1.Modulate.A - 1f) <= 0.001f
+                && Math.Abs(dot2.Modulate.A - 1f) <= 0.001f;
+            cardFadeOk &= cardFadeOkStep;
 
             Rect2 cardRect = _hud.OnboardingCardRect;
             Rect2 highlightRect = _hud.OnboardingHighlightRect;
@@ -245,6 +255,17 @@ public partial class Main
             bool stepLayout = cardInside && cardClearBars && highlightInside
                 && secondaryOk && descOk && labelsOk
                 && buttonsInside && buttonsTextOk && buttonsHitOk;
+            if (step == OnboardingText.StepCount - 1)
+            {
+                bool finishTextOk = _hud.OnboardingNextText == OnboardingText.FinishButtonText
+                    && _hud.OnboardingNextText == OnboardingText.NextButtonLabel(step);
+                bool finishInside = RectInside(nextRect, cardRect, 1f)
+                    && RectInside(nextRect, safeRect, 0.5f)
+                    && RectInside(nextRect, viewportBounds, 0.5f)
+                    && ButtonsFitText(nextButton);
+                finishButtonOk &= finishTextOk && finishInside;
+            }
+
             layoutOk &= stepLayout;
             cardOkAll &= cardInside;
             clearOkAll &= cardClearBars;
@@ -265,6 +286,8 @@ public partial class Main
             hiddenEntryOk &= !_hud.OnboardingHelpEntryVisible;
         }
 
+        _hud.SettleOnboardingMotion();
+        await TwoLayoutFramesAsync();
         _hud.CancelOnboarding();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         bool spotlightClosed = !spotlight.IsVisibleInTree()
@@ -278,7 +301,7 @@ public partial class Main
             && spotlightClosed;
 
         bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
-            && spotlightAllOk && morphAllOk && dotsAllOk;
+            && spotlightAllOk && morphAllOk && dotsAllOk && finishButtonOk && cardFadeOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -301,6 +324,8 @@ public partial class Main
             + " spotlight=" + spotlightAllOk
             + " morph=" + morphAllOk
             + " dots=" + dotsAllOk
+            + " finish_button=" + finishButtonOk
+            + " card_fade=" + cardFadeOk
             + " ok=" + ok);
         return ok;
     }
