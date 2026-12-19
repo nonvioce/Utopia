@@ -33,6 +33,19 @@ public partial class Hud : Control
         _waterButton.Disabled = !canWater && !ContinuationAllows("water");
         _harvestButton.Disabled = !canHarvest && !ContinuationAllows("harvest");
         _sellButton.Disabled = string.IsNullOrEmpty(cropId) || !_host.CanSell(cropId, 1);
+
+        // 按住中的动作被禁用（如金币耗尽/状态变化）时收起进度条并清掉按住态，避免进度条悬空；
+        // 已越过阈值触发连做后保持满条直到松手，由 OnPlotActionUp 统一收起。
+        if (!_pressLongFired
+            && _pressAction.Length > 0
+            && _plotActionButtons.TryGetValue(_pressAction, out Button? pressedButton)
+            && pressedButton is not null
+            && pressedButton.Disabled)
+        {
+            _pressAction = string.Empty;
+            _pressElapsed = 0f;
+            HideHoldProgress();
+        }
     }
 
     private void OnSpeedPressed()

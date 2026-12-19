@@ -19,6 +19,7 @@ public partial class Hud
     public delegate void PlotActionContinuationCancelledEventHandler();
 
     private readonly Dictionary<string, Button> _plotActionButtons = new();
+    private readonly Dictionary<string, ProgressBar> _holdProgress = new();
     private string _pressAction = string.Empty;
     private float _pressElapsed;
     private bool _pressLongFired;
@@ -47,13 +48,39 @@ public partial class Hud
     private void HookPlotAction(string action, Button button)
     {
         _plotActionButtons[action] = button;
+        ProgressBar holdProgress = button.GetNode<ProgressBar>("HoldProgress");
+        UiStyles.ApplyHoldProgressStyle(holdProgress);
+        holdProgress.Visible = false;
+        holdProgress.Value = 0.0;
+        _holdProgress[action] = holdProgress;
         button.Pressed += () => OnPlotActionPressed(action);
         button.ButtonDown += () => OnPlotActionDown(action);
         button.ButtonUp += () => OnPlotActionUp(action);
     }
 
+    private void HideHoldProgress()
+    {
+        foreach (KeyValuePair<string, ProgressBar> pair in _holdProgress)
+        {
+            if (pair.Value is null)
+            {
+                continue;
+            }
+
+            pair.Value.Visible = false;
+            pair.Value.Value = 0.0;
+        }
+    }
+
     private void OnPlotActionDown(string action)
     {
+        HideHoldProgress();
+        if (_holdProgress.TryGetValue(action, out ProgressBar? holdBar) && holdBar is not null)
+        {
+            holdBar.Value = 0.0;
+            holdBar.Visible = true;
+        }
+
         _pressAction = action;
         _pressElapsed = 0f;
         _pressLongFired = false;
@@ -67,6 +94,8 @@ public partial class Hud
             _pressAction = string.Empty;
             _pressElapsed = 0f;
         }
+
+        HideHoldProgress();
     }
 
     private void OnPlotActionPressed(string action)
@@ -89,6 +118,11 @@ public partial class Hud
         }
 
         _pressElapsed += delta;
+        if (_holdProgress.TryGetValue(_pressAction, out ProgressBar? holdBar) && holdBar is not null)
+        {
+            holdBar.Value = Mathf.Clamp(_pressElapsed / HoldTriggerSeconds, 0.0, 1.0);
+        }
+
         if (_pressElapsed < HoldTriggerSeconds)
         {
             return;
@@ -181,4 +215,29 @@ public partial class Hud
             button.EmitSignal(BaseButton.SignalName.Pressed);
         }
     }
+
+    /// <summary>三条按住进度条节点数（smoke/fontcheck 只读探针）。</summary>
+    public int PlotActionHoldProgressCount => _holdProgress.Count;
+
+    public bool PlotActionHoldProgressVisible(string action) =>
+        _holdProgress.TryGetValue(action, out ProgressBar? bar) && bar is not null && bar.Visible;
+
+    public double PlotActionHoldProgressValue(string action) =>
+        _holdProgress.TryGetValue(action, out ProgressBar? bar) && bar is not null ? bar.Value : 0.0;
+
+    /// <summary>
+    /// 演示/自测预制定格：只把该按钮进度条置可见并写值，不开始长按、不发信号、不执行命令。
+    /// </summary>
+    public void ShowPlotActionHoldPreview(string action, float progress)
+    {
+        HideHoldProgress();
+        if (_holdProgress.TryGetValue(action, out ProgressBar? bar) && bar is not null)
+        {
+            bar.Value = Mathf.Clamp(progress, 0.0, 1.0);
+            bar.Visible = true;
+        }
+    }
+
+    /// <summary>清掉本批全部进度条（归 0 隐藏）；不动 _pressAction 与连续队列状态。</summary>
+    public void ClearPlotActionHoldPreview() => HideHoldProgress();
 }

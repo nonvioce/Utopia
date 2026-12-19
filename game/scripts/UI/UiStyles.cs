@@ -335,6 +335,40 @@ internal static class UiStyles
     }
 
     /// <summary>
+    /// 底栏长按进度条皮肤：沿用 KitProgress 变体（字号门禁），槽为 InkDeep 55%、
+    /// 填充为 Gold，圆角 8、无模糊阴影、整数内容边距 0；只复用既有色板 token。
+    /// </summary>
+    public static void ApplyHoldProgressStyle(ProgressBar bar)
+    {
+        bar.ThemeTypeVariation = "KitProgress";
+        bar.AddThemeStyleboxOverride("background", MakeHoldProgressBox(new Color(InkDeep, 0.55f)));
+        bar.AddThemeStyleboxOverride("fill", MakeHoldProgressBox(Gold));
+    }
+
+    private static StyleBoxFlat MakeHoldProgressBox(Color color)
+    {
+        return new StyleBoxFlat
+        {
+            BgColor = color,
+            CornerRadiusTopLeft = 8,
+            CornerRadiusTopRight = 8,
+            CornerRadiusBottomLeft = 8,
+            CornerRadiusBottomRight = 8,
+            AntiAliasing = false,
+            ContentMarginLeft = 0,
+            ContentMarginTop = 0,
+            ContentMarginRight = 0,
+            ContentMarginBottom = 0,
+            ShadowSize = 0,
+            ShadowOffset = Vector2.Zero,
+            BorderWidthLeft = 0,
+            BorderWidthTop = 0,
+            BorderWidthRight = 0,
+            BorderWidthBottom = 0,
+        };
+    }
+
+    /// <summary>
     /// 引导步骤进度点样式：当前步金色、其余低饱和木色；16 直径圆点（圆角 8），
     /// 不引入色板外新颜色。节点由 Hud.ReadyOnboarding 统一套用，切步只换引用不建新节点。
     /// </summary>
