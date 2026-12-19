@@ -16,10 +16,17 @@ public partial class Main
     /// <summary>连点续接窗口：单击成功后在该窗口内再按同一按钮，继续消费同状态队列。</summary>
     public const float RapidTapWindowSeconds = 0.6f;
 
+    /// <summary>长按满格触发的轻震动时长（毫秒）。</summary>
+    public const int HoldHapticMs = 35;
+
     private string _continuationAction = string.Empty;
     private readonly List<int> _continuationQueue = new();
     private int _continuationOriginPlot;
     private float _continuationRemainingSeconds;
+    private int _hapticRequestCount;
+
+    /// <summary>长按触发触觉请求累计次数（smoke 探针；桌面/headless 只计数不调用引擎）。</summary>
+    public int HapticRequestCount => _hapticRequestCount;
 
     private void UpdatePlotActionContinuation(double delta)
     {
@@ -137,6 +144,25 @@ public partial class Main
     }
 
     /// <summary>
+    /// 长按满格触发的轻震动：复用系统面板既有「屏幕震动」开关（不新增 settings 字段，settings 仍 v6）；
+    /// 桌面/headless 只计数不调用引擎；不受「减少动效」门控（与进度条一致）；
+    /// Android 真机需 export preset 的 VIBRATE 权限（不改 export_presets.cfg，真机实测列未做）。
+    /// </summary>
+    private void RequestHoldHaptic()
+    {
+        if (!_audioService.ScreenShakeEnabled)
+        {
+            return;
+        }
+
+        _hapticRequestCount++;
+        if (OS.HasFeature("mobile"))
+        {
+            Godot.Input.VibrateHandheld(HoldHapticMs, -1f);
+        }
+    }
+
+    /// <summary>
     /// 长按底栏操作键：对同状态地块串行执行，每次仍逐条走 Try*（Validate + Execute），
     /// 任一失败立即停止；若已武装连点队列则直接消费剩余队列，不重复处理已执行地块。
     /// </summary>
@@ -146,6 +172,9 @@ public partial class Main
         {
             return;
         }
+
+        _audioService.PlayHoldDone();
+        RequestHoldHaptic();
 
         var targets = new List<int>();
         if (_continuationAction == action && _continuationQueue.Count > 0)
