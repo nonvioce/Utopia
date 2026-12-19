@@ -26,9 +26,11 @@ seeds[smoke] cells=5 locked=1 ok=True
 seedsDetail: grid cells=5/5 cols=4 locked=1 ok=True; strawberry before[sub=未解锁 tip=草莓 · 种子 22 金 · 售价 95 金 · 生长 600 tick\n需要解锁：草莓执照（160 金）] locked=True clickBlocked=True after[sub=22 金 · 当季 tip=草莓 · 种子 22 金 · 售价 95 金 · 生长 600 tick] afterOk=True; carrot[sub=8 金 · 当季 tip=胡萝卜 · 种子 8 金 · 售价 30 金 · 生长 600 tick] ok=True; tomato[sub=10 金 · 当季 tip=番茄 · 种子 10 金 · 售价 40 金 · 生长 600 tick] ok=True; pumpkin[sub=18 金 · 当季 tip=南瓜 · 种子 18 金 · 售价 80 金 · 生长 600 tick] ok=True; title=[选择种子 · 春季（按株扣费）] titleOk=True; seedButton=[种子 胡萝卜 · 8 金] ok=True; licenseHint=[草莓执照（160 金）]; pure=[locked=未解锁|off=22 金 · 非当季|on=22 金 · 当季] pureOk=True tooltipPureOk=True
 plotPlanMark: plot=3 crop=carrot count=0->1->0 planned=True showOk=True disabled=True hideOk=True worker=732 workerOk=True plant=True cropHideOk=True savePlot=4 saveCount=1->1 saveOk=True allOk=True
 motion: pauseShow=True panelKeepsPause=True pauseCleared=True panelNoPause=True tabs=True/True/True reducedOn=True reducedOff=True fileOn=True fileOff=True toast=True/True/True toastIcons=help gold=True/True/True/True confirm=True allOk=True
-help[smoke] sections=4 rows=35 close_btn=True back=True dim=True ok=True
+help[smoke] sections=4 rows=40 close_btn=True back=True dim=True ok=True
 helpDetail: initial=True open=True counts=True first_title=True titles=True sim=True mutex=True
 helpTitles: 基础操作 / 种田与卖货 / 系统菜单 / 存档与设置
+helpReplay[smoke] button=True open=True complete=True skip=True old_save=True reopen=True echo=True back=True sim=True ok=True
+helpReplayDetail: button=True helpClosed=True onboardingStep0=True entryVisible=True closedCount=1
 onboarding[smoke] steps=3 file=True reload=True skip=True complete=True old_save=True passthrough=True help=True ok=True
 onboardingDetail: open=True texts=True step0=True step1=True step2=True interactive=True sim=True hasAnySave=True helpHidden=True closedCount=1
 towndetail[smoke] places=3 investments=3 close=True back=True dim=True ok=True
