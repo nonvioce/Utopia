@@ -70,6 +70,7 @@ public partial class Main
         bool inputOk = true;
         bool hiddenEntryOk = true;
         bool spotlightAllOk = true;
+        bool morphAllOk = true;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
         Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
         Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
@@ -98,6 +99,7 @@ public partial class Main
                 await TwoLayoutFramesAsync();
             }
 
+            _hud.SettleOnboardingMotion();
             OnboardingText.OnboardingStep expected = OnboardingText.Steps[step];
             bool textOk = _hud.OnboardingOpen
                 && _hud.OnboardingStep == step
@@ -176,6 +178,14 @@ public partial class Main
                 && spotlightPass && primaryCutoutOk && secondaryCutoutOk;
             spotlightAllOk &= spotlightOk;
 
+            // 形变收口：Settle 后已无形变、当前挖空 == 目标挖空（主/次）。
+            bool morphOk = !_hud.OnboardingSpotlightMorphing
+                && !_hud.OnboardingSpotlightMorphTweenActive
+                && _hud.OnboardingSpotlightCutoutRect == _hud.OnboardingSpotlightTargetCutoutRect
+                && _hud.OnboardingSpotlightCutoutSecondaryRect
+                    == _hud.OnboardingSpotlightTargetCutoutSecondaryRect;
+            morphAllOk &= morphOk;
+
             bool descOk = desc.IsVisibleInTree()
                 && RectInside(desc.GetGlobalRect(), cardRect, 1f)
                 && desc is Label descLabel
@@ -229,14 +239,15 @@ public partial class Main
         bool spotlightClosed = !spotlight.IsVisibleInTree()
             && !_hud.OnboardingSpotlightVisible
             && _hud.OnboardingSpotlightAlpha == 0f
-            && _hud.OnboardingHighlightPulseResting;
+            && _hud.OnboardingHighlightPulseResting
+            && !_hud.OnboardingSpotlightMorphing;
         bool closedOk = !_hud.OnboardingOpen
             && !overlay.Visible
             && _hud.OnboardingHelpEntryVisible
             && spotlightClosed;
 
         bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
-            && spotlightAllOk;
+            && spotlightAllOk && morphAllOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -257,6 +268,7 @@ public partial class Main
             + " hiddenEntry=" + hiddenEntryOk
             + " closed=" + closedOk
             + " spotlight=" + spotlightAllOk
+            + " morph=" + morphAllOk
             + " ok=" + ok);
         return ok;
     }
