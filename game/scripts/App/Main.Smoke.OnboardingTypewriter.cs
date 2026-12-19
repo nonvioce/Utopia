@@ -164,8 +164,9 @@ public partial class Main
         }
 
         bool slideOk = RunOnboardingSlideSmoke(out string slideDetail);
+        bool tickOk = RunOnboardingTypingTickSmoke(out string tickDetail);
         bool ok = startZero && mid && full && inactive && stepReset
-            && reducedFull && finishSound && skipSilent && closeCleared && slideOk;
+            && reducedFull && finishSound && skipSilent && closeCleared && slideOk && tickOk;
         detail = "onboardingTypewriter: startZero=" + startZero
             + " mid=" + mid
             + " full=" + full
@@ -177,6 +178,7 @@ public partial class Main
             + " closeCleared=" + closeCleared
             + " ok=" + ok + "\n";
         detail += slideDetail;
+        detail += tickDetail;
         return ok;
     }
 }

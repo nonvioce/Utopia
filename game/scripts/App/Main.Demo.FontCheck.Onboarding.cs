@@ -76,6 +76,7 @@ public partial class Main
         bool cardFadeOk = true;
         bool typewriterAllOk = true;
         bool slideAllOk = true;
+        bool typingSoundOk = _audioService.TypeTickReady && _audioService.TypeTickOnSfxBus;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
         Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
         Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
@@ -330,7 +331,7 @@ public partial class Main
 
         bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
             && spotlightAllOk && morphAllOk && dotsAllOk && finishButtonOk && cardFadeOk
-            && typewriterAllOk && slideAllOk;
+            && typewriterAllOk && slideAllOk && typingSoundOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -357,6 +358,7 @@ public partial class Main
             + " card_fade=" + cardFadeOk
             + " typewriter=" + typewriterAllOk
             + " slide=" + slideAllOk
+            + " typing_sound=" + typingSoundOk
             + " ok=" + ok);
         return ok;
     }
