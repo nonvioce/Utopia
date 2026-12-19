@@ -15,6 +15,10 @@ public partial class Hud
     [Signal]
     public delegate void OnboardingStepChangedEventHandler(int step);
 
+    /// <summary>正文逐字节拍：每显示 4 字发出一次，由 Main 接线到 AudioService 播放短促轻音。</summary>
+    [Signal]
+    public delegate void OnboardingTypingTickEventHandler();
+
     private const float OnboardingCardWidth = 840f;
     private const float OnboardingCardMinHeight = 280f;
     private const float OnboardingGap = 24f;
@@ -47,6 +51,9 @@ public partial class Hud
 
     /// <summary>引导正文逐字显示速度（字/秒）；三步说明均 20–30 字，总时长 &lt; 1s。</summary>
     public const float OnboardingTypewriterCharsPerSecond = 32f;
+
+    /// <summary>逐字节拍间隔：每显示 4 字响一次；三步正文 20–30 字 → 约 5–8 声。</summary>
+    public const int OnboardingTypeTickChars = 4;
 
     private Control _onboardingOverlay = null!;
     private OnboardingSpotlight _onboardingSpotlight = null!;
@@ -84,6 +91,7 @@ public partial class Hud
     private Vector2 _lastHelpEntryPosition = new(float.NaN, float.NaN);
     private bool _onboardingTypewriterActive;
     private float _onboardingTypewriterElapsed;
+    private int _onboardingTypeTickShown;
 
     public bool OnboardingOpen => _onboardingReady && _onboardingOpen;
 
@@ -153,6 +161,9 @@ public partial class Hud
             return Mathf.Clamp(_onboardingDesc.VisibleCharacters, 0, total);
         }
     }
+
+    /// <summary>逐字节拍闸门可用（引导就绪且描述节点存在）；smoke/fontcheck 只读探针。</summary>
+    public bool OnboardingTypingTickArmed => _onboardingReady && _onboardingDesc is not null;
 
     public bool OnboardingHelpEntryVisible => _helpEntryButton is not null && _helpEntryButton.Visible;
 
@@ -841,6 +852,7 @@ public partial class Hud
         _onboardingDesc.VisibleCharacters = 0;
         _onboardingTypewriterElapsed = 0f;
         _onboardingTypewriterActive = true;
+        _onboardingTypeTickShown = 0;
     }
 
     /// <summary>每帧推进正文逐字显示；显示满全文后收口为 -1（全部可见）。</summary>
@@ -864,6 +876,18 @@ public partial class Hud
             _onboardingDesc.VisibleCharacters = visible;
         }
 
+        // 逐字节拍闸门：第 1 字起拍、此后每显示 4 字一声（向上取整桶号，每字约 31ms）；
+        // 每次调用至多一次信号；收口帧（visible >= total）不额外发。
+        if (visible < total)
+        {
+            int bucket = (visible + OnboardingTypeTickChars - 1) / OnboardingTypeTickChars;
+            if (bucket > _onboardingTypeTickShown / OnboardingTypeTickChars)
+            {
+                _onboardingTypeTickShown = bucket * OnboardingTypeTickChars;
+                EmitSignal(SignalName.OnboardingTypingTick);
+            }
+        }
+
         if (visible >= total)
         {
             FinishOnboardingTypewriter();
@@ -874,6 +898,7 @@ public partial class Hud
     {
         _onboardingTypewriterActive = false;
         _onboardingTypewriterElapsed = 0f;
+        _onboardingTypeTickShown = 0;
         if (_onboardingDesc is not null && GodotObject.IsInstanceValid(_onboardingDesc))
         {
             _onboardingDesc.VisibleCharacters = -1;

@@ -49,6 +49,7 @@ public partial class Main
         _hud.ScreenShakePreferenceChanged += OnScreenShakePreferenceChanged;
         _hud.OnboardingClosed += OnOnboardingClosed;
         _hud.OnboardingStepChanged += OnOnboardingStepChanged;
+        _hud.OnboardingTypingTick += () => _audioService.PlayTypeTick();
 
         _simHost.CropPlanted += (plotId, cropHandle) =>
         {
