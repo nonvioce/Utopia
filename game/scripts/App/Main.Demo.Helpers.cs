@@ -269,6 +269,70 @@ public partial class Main
         }
     }
 
+    /// <summary>
+    /// 截图用：只推进 tick 到目标季节的指定小时（不写日期/季节字段）。
+    /// 月份 → 季节按契约 <see cref="Funfun.Sim.Time.ICalendar.SeasonOfMonth"/> 的
+    /// 「month * 4 / months_per_year」口径定位；默认内容一年 12 个月。
+    /// </summary>
+    private void StepToSeason(ISimulation sim, int targetSeason, int targetHour)
+    {
+        int monthsPerYear = Mathf.Max(1, sim.Calendar.MonthsPerYear);
+        int normalized = ((targetSeason % 4) + 4) % 4;
+        int targetMonth = normalized * monthsPerYear / 4;
+        long ticksPerMonth = Mathf.Max(1, sim.Calendar.TicksPerMonth);
+        long ticksPerYear = Mathf.Max(1, sim.Calendar.TicksPerYear);
+        long tick = sim.Tick;
+        int currentMonth = (int)((tick % ticksPerYear) / ticksPerMonth);
+        int monthsAhead = (targetMonth - currentMonth + monthsPerYear) % monthsPerYear;
+        long monthStart = tick - (tick % ticksPerMonth) + monthsAhead * ticksPerMonth;
+        int hoursPerDay = Mathf.Max(1, sim.Calendar.HoursPerDay);
+        int hour = ((targetHour % hoursPerDay) + hoursPerDay) % hoursPerDay;
+        long targetTick = monthStart + hour * sim.Calendar.TicksPerHour;
+        if (monthsAhead == 0 && targetTick <= tick)
+        {
+            return;
+        }
+
+        int delta = (int)Math.Clamp(targetTick - tick, 0L, int.MaxValue);
+        if (delta > 0)
+        {
+            _simHost.StepTicks(delta);
+        }
+    }
+
+    /// <summary>
+    /// 截图用：把环境层定到批量推进后的终态——季节过渡直接走完 0.5s，
+    /// 湿润度按当前天气对齐（雨天 1 / 晴天 0），不在 30 帧窗口里留半截过渡。
+    /// </summary>
+    private void SettleEnvironmentForShot()
+    {
+        _tint.RefreshNow();
+        _tint.AdvanceSeasonTransition(WorldTint.SeasonTransitionSeconds + 0.01f);
+        _atmosphere.RefreshNow(snapWetness: true);
+    }
+
+    /// <summary>截图用：把相机聚焦到地图水池中心（读 MapDef 水面块，不改世界状态）。</summary>
+    private void FocusWaterPondForDemo(ISimulation sim)
+    {
+        Vector2 center = new(5f * WorldRoot.CellSize, 21f * WorldRoot.CellSize);
+        IReadOnlyList<MapBlockDef> blocks = sim.Content.Map.Blocks;
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            MapBlockDef block = blocks[i];
+            if (block.Kind != MapBlockKind.Water)
+            {
+                continue;
+            }
+
+            center = new Vector2(
+                (block.X + block.Width * 0.5f) * WorldRoot.CellSize,
+                (block.Y + block.Height * 0.5f) * WorldRoot.CellSize);
+            break;
+        }
+
+        _cameraRig.FocusOn(center, 2.2f);
+    }
+
     private static bool TryFindBuilding(
         ISimulation sim,
         string buildingId,

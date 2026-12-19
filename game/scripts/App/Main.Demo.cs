@@ -25,7 +25,7 @@ public partial class Main
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
     /// <item><c>--view=1080x1920</c>：强制窗口物理尺寸（CI 三档分辨率截图）。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|sold|seeds|crop-detail|items|item-detail|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|growth-detail|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help|onboarding|empty-warehouse|empty-shop|empty-workers|empty-log|toast-fail</c>：截图前驱动对应表现层状态；<c>empty-*</c> 需配合 <c>--empty-content</c>。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|spring|autumn|rain|night|sold|seeds|crop-detail|items|item-detail|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|growth-detail|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help|onboarding|empty-warehouse|empty-shop|empty-workers|empty-log|toast-fail</c>：截图前驱动对应表现层状态；<c>empty-*</c> 需配合 <c>--empty-content</c>。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// <item><c>--uiaudit</c>：遍历 UI 树，断言整数缩放/整数尺寸/最近邻纹理/触控热区。</item>
     /// </list>
@@ -159,6 +159,33 @@ public partial class Main
                 // 只读内容/规则，不改天气状态。
                 AdvanceToDaytime(sim);
                 _hud.OpenWeatherDetail();
+                return;
+
+            case "spring":
+                // 春：09:00 起推进 30 tick 到 11:00，聚焦水池展示春绿与水岸静态高光/波纹。
+                _simHost.StepTicks(30);
+                SettleEnvironmentForShot();
+                FocusWaterPondForDemo(sim);
+                return;
+
+            case "autumn":
+                // 秋：只推进 tick 到秋季 09:00，默认全景展示秋黄与丰收季干草垛/木桶。
+                StepToSeason(sim, 2, 9);
+                SettleEnvironmentForShot();
+                return;
+
+            case "rain":
+                // 雨：推进到 19:00 雨天（未入夜），湿润度已满，聚焦水池。
+                StepToHour(sim, 19);
+                SettleEnvironmentForShot();
+                FocusWaterPondForDemo(sim);
+                return;
+
+            case "night":
+                // 夜：推进到次日 04:00（NightEndHour 前、HourlyWeather 晴天），
+                // 默认全景展示夜晚偏蓝 CanvasModulate 且无雨天湿残留。
+                StepToHour(sim, 4);
+                SettleEnvironmentForShot();
                 return;
 
             case "sold":
@@ -1136,7 +1163,7 @@ public partial class Main
 
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / sold / seeds / crop-detail / items / item-detail / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / growth-detail / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / onboarding / empty-warehouse / empty-shop / empty-workers / empty-log / toast-fail / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / spring / autumn / rain / night / sold / seeds / crop-detail / items / item-detail / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / growth-detail / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / onboarding / empty-warehouse / empty-shop / empty-workers / empty-log / toast-fail / stress）");
                 return;
         }
     }
