@@ -97,6 +97,8 @@ public partial class Main
         // 只开表现层引导，不写 settings.json、不改模拟状态。
         AdvanceToDaytime(sim);
         _hud.OpenOnboarding();
+        // 截图确定性：遮罩淡入/脉冲立即落终态（有效 0.45、固定相位），不等真实时间。
+        _hud.SettleOnboardingMotion();
         return;
     }
 
