@@ -83,6 +83,7 @@ public partial class AudioService : Node
     private bool _isNight;
     private bool _isRainy;
     private bool _atmosphereSet;
+    private int _confirmPlayCount;
 
     public float MasterVolume => _settings.Master;
 
@@ -192,6 +193,9 @@ public partial class AudioService : Node
 
     /// <summary>smoke/fontcheck 用：确认音已挂流并落在 SFX 总线。</summary>
     public bool ConfirmReady => _confirm.Stream is not null && _confirm.Bus == SfxBus;
+
+    /// <summary>确认音累计播放次数（smoke 检测引导完成是否响过一次）。</summary>
+    public int ConfirmPlayCount => _confirmPlayCount;
 
     public override void _Ready()
     {
@@ -370,8 +374,12 @@ public partial class AudioService : Node
 
     public void PlayFailure() => Play(_fail);
 
-    /// <summary>确认音：手动保存/读取/删除等成功动作；与长音效共用 SFX 总线。</summary>
-    public void PlayConfirm() => Play(_confirm);
+    /// <summary>确认音：手动保存/读取/删除等成功动作及新手引导完成；与长音效共用 SFX 总线。</summary>
+    public void PlayConfirm()
+    {
+        _confirmPlayCount++;
+        Play(_confirm);
+    }
 
 
 

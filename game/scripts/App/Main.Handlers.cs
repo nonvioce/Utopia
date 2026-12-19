@@ -69,6 +69,10 @@ public partial class Main : Node
         _audioService.SetOnboardingDone(true);
         _audioService.SetOnboardingStep(0);
         _audioService.FlushSave();
+        if (!skipped)
+        {
+            _audioService.PlayConfirm();
+        }
     }
 
     /// <summary>
