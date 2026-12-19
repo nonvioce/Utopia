@@ -54,10 +54,10 @@
   一致性检查（当前违规 total=0）。
 - `--emptycheck`：空列表内容逐面板校验空态图标/说明/下一步按钮与无工人/无作物引导。
 - 门禁脚本：`check_command_coverage.py`（52/52）、`check_demo_coverage.py`
-  （78 demos / 83 captures / 83 gate）、`check_pixel_imports.py`、`check_contrast.py`、
+  （79 demos / 84 captures / 84 gate）、`check_pixel_imports.py`、`check_contrast.py`、
   `check_error_text.py`。
-- 截图：**78 个 `--demo` 场景 + 默认首屏 + 多分辨率补充**（1170x2532 / 1536x2048 各
-  main/warehouse）= **83 张**；CI 的 `screenshots` job 逐张断言 PNG 宽高并做 md5 两两去重。
+- 截图：**79 个 `--demo` 场景 + 默认首屏 + 多分辨率补充**（1170x2532 / 1536x2048 各
+  main/warehouse）= **84 张**；CI 的 `screenshots` job 逐张断言 PNG 宽高并做 md5 两两去重。
 - Release 构建可编译且 0 warning，但正式模拟层未交付时启动会明确报错退出（退出码 2），
   不会偷偷使用 dev 假数据。
 
@@ -142,8 +142,8 @@ python3 -I tools/check_error_text.py
 1. `build`：Debug + Release(`-warnaserror`) + `--import` + `--smoke` +
    `--smoke --stress` + `--smoke --soak`（master/手动触发）+ `--fontcheck` +
    `--uiaudit` + `--emptycheck` + 像素导入 / 对比度 / 命令覆盖 / 演示覆盖 / 错误文案检查。
-2. `screenshots`（master/手动触发）：xvfb + llvmpipe 逐张截图 83 张
-   （1080x1920 基准 79 + 1170x2532 2 + 1536x2048 2），逐张断言尺寸并 md5 两两去重。
+2. `screenshots`（master/手动触发）：xvfb + llvmpipe 逐张截图 84 张
+   （1080x1920 基准 80 + 1170x2532 2 + 1536x2048 2），逐张断言尺寸并 md5 两两去重。
 3. `android`（master/手动触发）：构建 Debug + ExportDebug，导出 Debug 演示 APK，
    断言包名、版本、竖屏、`Funfun.Game.dll` / `Funfun.Game.DevSim.dll` /
    `Funfun.Sim.Abstractions.dll` 与中文字体。

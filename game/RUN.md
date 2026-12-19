@@ -266,9 +266,9 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 ```
 
 `--view=` 强制窗口物理尺寸（默认 CI 截图口径 1080x1920）；三档截图为
-`1080x1920`（基准 79 张）、`1170x2532`（19.5:9 共 2 张）、`1536x2048`（4:3 共 2 张），
-合计 **83 张**，CI 会对每张 PNG 断言实际宽高。下表按 CI `capture` 顺序排列（与
-`Main.Demo.cs` 的 78 个 `case` + `main` + 4 张多分辨率一一对应）：
+`1080x1920`（基准 80 张）、`1170x2532`（19.5:9 共 2 张）、`1536x2048`（4:3 共 2 张），
+合计 **84 张**，CI 会对每张 PNG 断言实际宽高。下表按 CI `capture` 顺序排列（与
+`Main.Demo.cs` 的 79 个 `case` + `main` + 4 张多分辨率一一对应）：
 
 | 截图名 | `--demo` | 画面证据 |
 |---|---|---|
@@ -289,6 +289,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 | `weather` | `weather` | 本周/下周/当季作物浮层 |
 | `spring` | `spring` | 春绿地形、水岸高光与静态波纹（相机聚焦水池） |
 | `autumn` | `autumn` | 秋黄地形、6 个丰收季干草垛/木桶、秋日期 |
+| `winter` | `winter` | 冬季 09:00 默认全景：冬淡色调 + 飘雪粒子 |
 | `rain` | `rain` | 19:00 雨天雨丝 + 轻微湿润色 + 水岸高光 |
 | `night` | `night` | 次日 04:00 夜间偏蓝色调、晴天无雨湿残留 |
 | `sold` | `sold` | 卖光提示、库存归零与金币变化 |
@@ -388,7 +389,7 @@ python3 -I tools/check_error_text.py
 
 ```text
 command coverage: PASS commands=52/52
-demo coverage: PASS demos=78 captures=83 gate=83
+demo coverage: PASS demos=79 captures=84 gate=84
 pixel_imports: checked=59 errors=0
 contrast: PASS checks=69 min=3.12 min_body=4.52
 error_text: PASS enum=71 translated=70 missing=0
@@ -436,8 +437,9 @@ Release build:   Build succeeded. 0 Warning(s) 0 Error(s)
 截图核验:        83/83 存在、尺寸匹配、md5 两两不同（交付/表现层截图）
 ```
 
-本机没有 Xvfb / libGL，截图不在本机重渲染；`交付/表现层截图/` 83 张为 CI
-xvfb 产出，推送后 CI `screenshots` job 会按同清单重出并执行同一 md5 门禁。
+本机没有 Xvfb / libGL，截图不在本机重渲染；`交付/表现层截图/` 84 张为 CI 9546d97
+（run 50468263027）产出，md5 与 CI artifact 逐字节一致；推送后 CI `screenshots` job
+会按同清单重出并执行同一 md5 门禁。
 完整结论与已知限制见 `design/最终验收报告.md`。
 
 ## 5. Debug / Release 行为差异
