@@ -298,6 +298,8 @@ public partial class Main
 
         // —— 第 42 批：图鉴条目详情浮层（逻辑在 Main.Smoke.BibleDetail.cs）——
         bool bibleDetailAllOk = RunBibleDetailSmoke(carrotBibleHandle, eggBibleHandle, out string bibleDetailReport);
+        // —— 第 82 批：图鉴分类筛选（逻辑在 Main.Smoke.BibleFilter.cs）——
+        bool bibleFilterAllOk = RunBibleFilterSmoke(out string bibleFilterReport);
 
         int noticeBefore = _hud.NoticeTotal;
         _hud.ShowNotice("通知一");
@@ -486,6 +488,7 @@ public partial class Main
             && bibleFailuresOk
             && bibleSaveOk
             && bibleDetailAllOk
+            && bibleFilterAllOk
             && itemsOk
             && logAllOk
             && buildLandAllOk
@@ -559,6 +562,7 @@ public partial class Main
             + "bibleFail: unknown=" + bibleUnknownCode + " zero=" + bibleZeroCode
             + " failuresOk=" + bibleFailuresOk + " saveOk=" + bibleSaveOk + "\n"
             + bibleDetailReport
+            + bibleFilterReport
             + itemsReport
                 .Replace("@b78_item_rows@", _hud.ItemRowCount.ToString())
             + logReport

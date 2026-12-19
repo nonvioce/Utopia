@@ -213,6 +213,53 @@ public partial class Main
 
         bibleDetailButtonsInside &= bibleDetailButtonsSeen == sim.Content.Bibles.Count;
 
+        // 分类 tab：全部/作物/产物（按 Content.Bibles 实际出现的 Kind 收集）；
+        // 行可见、高度 > 0，每个 tab 按钮矩形宽高 > 0 且落在图鉴面板矩形内。
+        int bibleFilterKindCount = 0;
+        var bibleFilterKinds = new List<string>();
+        int bibleProductEntries = 0;
+        for (int i = 0; i < sim.Content.Bibles.Count; i++)
+        {
+            string kind = sim.Content.Bibles[i].Kind ?? string.Empty;
+            if (kind.Length > 0 && !bibleFilterKinds.Contains(kind))
+            {
+                bibleFilterKinds.Add(kind);
+                bibleFilterKindCount++;
+            }
+
+            if (kind == "product")
+            {
+                bibleProductEntries++;
+            }
+        }
+
+        bool bibleFilterOk = _hud.BibleFilterTabs == 1 + bibleFilterKindCount
+            && _hud.BibleFilterTabs >= 3
+            && _hud.BibleFilter.Length == 0;
+        Control bibleFilterRow = _hud.BibleFilterRow;
+        Rect2 bibleFilterRowRect = bibleFilterRow.GetGlobalRect();
+        bibleFilterOk &= bibleFilterRow.Visible && bibleFilterRowRect.Size.Y > 0f;
+        int bibleFilterButtonsSeen = 0;
+        foreach (Node tabNode in bibleFilterRow.GetChildren())
+        {
+            if (tabNode is not Control tabControl)
+            {
+                bibleFilterOk = false;
+                continue;
+            }
+
+            Rect2 tabRect = tabControl.GetGlobalRect();
+            bibleFilterButtonsSeen++;
+            bibleFilterOk &= tabRect.Size.X > 0f
+                && tabRect.Size.Y > 0f
+                && tabRect.Position.X >= bibleRect.Position.X - 0.5f
+                && tabRect.Position.Y >= bibleRect.Position.Y - 0.5f
+                && tabRect.End.X <= bibleRect.End.X + 0.5f
+                && tabRect.End.Y <= bibleRect.End.Y + 0.5f;
+        }
+
+        bibleFilterOk &= bibleFilterButtonsSeen == _hud.BibleFilterTabs;
+
         // 条目详情浮层：必须完整落在竖屏内；标题与正文最长文案不得截断。
         bool bibleDetailFits = false;
         bool bibleDetailTitleFits = false;
@@ -282,12 +329,24 @@ public partial class Main
             _hud.CloseBibleDetail();
         }
 
+        // 切换分类只切行显隐，不撑高面板；测完还原「全部」。
+        Rect2 bibleRectBeforeFilter = biblePanel.GetGlobalRect();
+        _hud.SetBibleFilter("product");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Rect2 bibleRectFiltered = biblePanel.GetGlobalRect();
+        bibleFilterOk &= _hud.BibleVisibleRowCount == bibleProductEntries
+            && Mathf.Abs(bibleRectFiltered.Size.X - bibleRectBeforeFilter.Size.X) <= 0.5f
+            && Mathf.Abs(bibleRectFiltered.Size.Y - bibleRectBeforeFilter.Size.Y) <= 0.5f;
+        _hud.SetBibleFilter(string.Empty);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
         _hud.CloseBible();
         if (!biblesFit
             || !bibleDetailButtonsInside
             || !bibleDetailFits
             || !bibleDetailTitleFits
-            || !bibleDetailBodyFits)
+            || !bibleDetailBodyFits
+            || !bibleFilterOk)
         {
             ok = false;
         }
@@ -683,6 +742,7 @@ public partial class Main
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
             + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
+            + " bible_filter=" + bibleFilterOk
             + " bible_detail_buttons_inside=" + bibleDetailButtonsInside
             + " bible_detail_buttons=" + bibleDetailButtonsSeen + "/" + sim.Content.Bibles.Count
             + " bible_detail_fits=" + bibleDetailFits
