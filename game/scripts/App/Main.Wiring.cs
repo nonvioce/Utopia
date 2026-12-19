@@ -36,6 +36,8 @@ public partial class Main
         _simHost.WeatherChanged += _tint.SetWeather;
         _tint.ShadowStrengthChanged += _world.SetShadowStrength;
         _tint.SeasonChanged += _world.SetSeason;
+        _tint.SeasonChanged += _particles.SetSeason;
+        _tint.AtmosphereChanged += _particles.SetAtmosphere;
         _tint.AtmosphereChanged += _audioService.SetAtmosphere;
         _audioService.BgmChanged += _hud.SetBgmName;
         _simHost.Notice += _hud.ShowNotice;

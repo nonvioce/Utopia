@@ -71,6 +71,12 @@ public partial class WorldTint : CanvasModulate
     /// <summary>当前季节目标色（不含天气/夜晚修饰）；smoke 只读断言。</summary>
     public Color SeasonTargetColor => _seasonTo;
 
+    /// <summary>夜晚调制色（供季节粒子等层沿用同一昼夜色板）。</summary>
+    public static Color NightTint => Night;
+
+    /// <summary>雨天叠乘色（供季节粒子等层沿用同一雨天色板）。</summary>
+    public static Color OvercastTint => Overcast;
+
     /// <summary>四季目标色：春绿、夏浓、秋黄、冬淡。</summary>
     public static Color SeasonTint(int seasonIndex)
     {

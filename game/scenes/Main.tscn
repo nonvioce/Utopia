@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/App/Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://scripts/Sim/SimHost.cs" id="2_sim"]
@@ -28,6 +28,7 @@
 [ext_resource type="Script" path="res://scripts/World/ScreenVignette.cs" id="23_vignette"]
 [ext_resource type="Script" path="res://scripts/World/WorldFxLayer.cs" id="24_fx"]
 [ext_resource type="Script" path="res://scripts/World/WaterShoreFx.cs" id="25_water"]
+[ext_resource type="Script" path="res://scripts/World/SeasonParticles.cs" id="26_season"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -154,6 +155,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("13_atmosphere")
+
+[node name="SeasonFx" type="Control" parent="Atmosphere"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("26_season")
 
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 10

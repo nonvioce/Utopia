@@ -44,6 +44,7 @@ public partial class Main : Node
     private void OnMotionPreferenceChanged(bool reduced)
     {
         UiMotion.ReducedMotion = reduced;
+        _particles?.RefreshMotionState();
         _audioService.SetReducedMotion(reduced);
     }
 
