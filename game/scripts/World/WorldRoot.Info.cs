@@ -190,6 +190,8 @@ public partial class WorldRoot
         long stageRequirement = hasCrop && !crop.Mature
             ? _sim.Rules.Growth.StageRequirement(crop.CropHandle, crop.Stage)
             : 0;
+        // 缺水口径与 PlotView / WorldRoot.PlotSets 一致：浇水窗口到期且未成熟。
+        bool waterNeeded = hasCrop && !crop.Mature && crop.WateredUntilTick <= _sim.Tick;
 
         string planCropId = string.Empty;
         bool planEnabled = false;
@@ -232,7 +234,8 @@ public partial class WorldRoot
             preferredWorkerId,
             preferredWorkerName,
             stageProgress,
-            stageRequirement);
+            stageRequirement,
+            waterNeeded);
     }
 
     public int MaturePlotCount()

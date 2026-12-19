@@ -238,6 +238,12 @@ public partial class Hud : Control
 
     public double InfoProgressValue => _infoPanel.ProgressValue;
 
+    public bool InfoStatusTagVisible => _infoPanel.StatusTagVisible;
+
+    public string InfoStatusTagText => _infoPanel.StatusTagText;
+
+    public string InfoStatusTagVariation => _infoPanel.StatusTagVariation;
+
     public string InfoStateText => _infoPanel.StateText;
 
     public string InfoValueText => _infoPanel.ValueText;

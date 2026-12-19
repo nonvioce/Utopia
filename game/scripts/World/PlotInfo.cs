@@ -21,7 +21,8 @@ public readonly struct PlotInfo
         int preferredWorkerId,
         string preferredWorkerName,
         long stageProgress,
-        long stageRequirement)
+        long stageRequirement,
+        bool waterNeeded)
     {
         PlotValue = plotValue;
         X = x;
@@ -41,6 +42,7 @@ public readonly struct PlotInfo
         PreferredWorkerName = preferredWorkerName;
         StageProgress = stageProgress;
         StageRequirement = stageRequirement;
+        WaterNeeded = waterNeeded;
     }
 
     public int PlotValue { get; }
@@ -84,6 +86,12 @@ public readonly struct PlotInfo
 
     /// <summary>当前阶段所需总进度（契约 Rules.Growth.StageRequirement）；无作物或已成熟时为 0。</summary>
     public long StageRequirement { get; }
+
+    /// <summary>
+    /// 是否缺水：沿用 WorldRoot.PlotSets / PlotView 的浇水窗口口径——
+    /// 有作物、未成熟且 <c>Crop.WateredUntilTick &lt;= Tick</c>；只读组件，不推算规则。
+    /// </summary>
+    public bool WaterNeeded { get; }
 
     public bool IsEmpty => PlotValue == 0;
 

@@ -45,6 +45,7 @@ public partial class InfoPanel : PanelContainer
     private bool _refreshing;
 
     private Label _title = null!;
+    private Label _statusTag = null!;
     private Label _state = null!;
     private Label _value = null!;
     private ProgressBar _progress = null!;
@@ -74,6 +75,13 @@ public partial class InfoPanel : PanelContainer
 
     /// <summary>进度条当前值（0..100）；smoke 用来看百分比是否与契约换算一致。</summary>
     public double ProgressValue => _progress.Value;
+
+    public bool StatusTagVisible => _statusTag.Visible;
+
+    public string StatusTagText => _statusTag.Visible ? _statusTag.Text : string.Empty;
+
+    /// <summary>标签主题变体名；smoke 断言状态语义色走主题而不是散装颜色。</summary>
+    public string StatusTagVariation => _statusTag.ThemeTypeVariation;
 
     public string StateText => _state.Text;
 
@@ -111,7 +119,8 @@ public partial class InfoPanel : PanelContainer
 
     public override void _Ready()
     {
-        _title = GetNode<Label>("InfoVBox/TitleLabel");
+        _title = GetNode<Label>("InfoVBox/TitleRow/TitleLabel");
+        _statusTag = GetNode<Label>("InfoVBox/TitleRow/StatusTag");
         _state = GetNode<Label>("InfoVBox/StateLabel");
         _value = GetNode<Label>("InfoVBox/ValueLabel");
         _progress = GetNode<ProgressBar>("InfoVBox/InfoProgress");
@@ -124,6 +133,7 @@ public partial class InfoPanel : PanelContainer
         _progress.Visible = false;
         _action.Visible = false;
         _plotOps.Visible = false;
+        HideStatusTag();
         Modulate = new Color(1f, 1f, 1f, 0f);
         _action.Pressed += () => EmitSignal(SignalName.ActionRequested, _actionKind);
         _tillButton.Pressed += () => PressTill();
@@ -145,6 +155,7 @@ public partial class InfoPanel : PanelContainer
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_state, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_value, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyTag(_statusTag, UiStyles.TagTone.Muted);
         UiStyles.ApplyEllipsis(_title);
         UiStyles.ApplyEllipsis(_state);
         UiStyles.ApplyEllipsis(_value);
@@ -174,6 +185,7 @@ public partial class InfoPanel : PanelContainer
         _plotOps.Visible = true;
         RefreshPlotOps(info);
         _title.Text = $"地块 ({info.X},{info.Y}) · {info.CropName}";
+        ApplyPlotStatusTag(info);
         if (!info.HasCrop)
         {
             _progress.Visible = false;
@@ -218,6 +230,7 @@ public partial class InfoPanel : PanelContainer
         }
 
         _mode = Mode.Building;
+        HideStatusTag();
         _selectedPlot = 0;
         _selectedBuilding = info.BuildingValue;
         _selectedAnimal = 0;
@@ -260,6 +273,7 @@ public partial class InfoPanel : PanelContainer
         }
 
         _mode = Mode.Animal;
+        HideStatusTag();
         _selectedPlot = 0;
         _selectedBuilding = 0;
         _selectedAnimal = info.AnimalValue;
@@ -296,6 +310,7 @@ public partial class InfoPanel : PanelContainer
     public void Clear()
     {
         _mode = Mode.None;
+        HideStatusTag();
         _selectedPlot = 0;
         _selectedBuilding = 0;
         _selectedAnimal = 0;
@@ -422,6 +437,46 @@ public partial class InfoPanel : PanelContainer
 
         int i = _planCropIds.IndexOf(cropId);
         return i < 0 ? -1 : i + 1;
+    }
+
+    /// <summary>
+    /// 地块状态色标签：只读 PlotInfo 的契约快照字段（Fallow/Mature/WaterNeeded），
+    /// 不推算规则；生长预计时间仍由 State/Value 两行原文案承载。
+    /// </summary>
+    private void ApplyPlotStatusTag(PlotInfo info)
+    {
+        if (info.Fallowed && !info.HasCrop)
+        {
+            ShowStatusTag("撂荒", UiStyles.TagTone.Muted);
+            return;
+        }
+
+        if (info.HasCrop && info.Mature)
+        {
+            ShowStatusTag("可收获", UiStyles.TagTone.Gold);
+            return;
+        }
+
+        if (info.HasCrop && info.WaterNeeded)
+        {
+            ShowStatusTag("缺水", UiStyles.TagTone.Warning);
+            return;
+        }
+
+        HideStatusTag();
+    }
+
+    private void ShowStatusTag(string text, UiStyles.TagTone tone)
+    {
+        _statusTag.Text = text;
+        UiStyles.ApplyTag(_statusTag, tone);
+        _statusTag.Visible = true;
+    }
+
+    private void HideStatusTag()
+    {
+        _statusTag.Text = string.Empty;
+        _statusTag.Visible = false;
     }
 
     /// <summary>

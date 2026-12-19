@@ -446,9 +446,21 @@ script = ExtResource("5_info")
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="TitleLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
+[node name="TitleRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "地块"
+
+[node name="StatusTag" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/TitleRow"]
+visible = false
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="StateLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox"]
 layout_mode = 2
@@ -1282,6 +1294,18 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "仓库"
 
+[node name="FilterOption" type="OptionButton" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
+custom_minimum_size = Vector2(104, 56)
+layout_mode = 2
+text = "全部"
+script = ExtResource("k_touch_option")
+
+[node name="SortOption" type="OptionButton" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
+custom_minimum_size = Vector2(104, 56)
+layout_mode = 2
+text = "数量"
+script = ExtResource("k_touch_option")
+
 [node name="QuantityValue" type="Label" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
 custom_minimum_size = Vector2(70, 0)
 layout_mode = 2
@@ -1308,7 +1332,7 @@ text = "全部"
 script = ExtResource("k_touch")
 
 [node name="QuantitySlider" type="HSlider" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader"]
-custom_minimum_size = Vector2(150, 40)
+custom_minimum_size = Vector2(100, 40)
 layout_mode = 2
 size_flags_vertical = 4
 min_value = 1.0

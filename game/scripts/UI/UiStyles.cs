@@ -286,6 +286,48 @@ internal static class UiStyles
         };
     }
 
+    /// <summary>带浅色底框的只读标签色阶；颜色与描边全部来自 FunfunTheme.tres。</summary>
+    public enum TagTone
+    {
+        Common,
+        Rare,
+        Legendary,
+        Gold,
+        Warning,
+        Muted,
+        DenseSuccess,
+        DenseGold,
+        DenseMuted,
+    }
+
+    /// <summary>切换标签主题变体；只表达内容语义（稀有度/分类/状态），不做规则判定。</summary>
+    public static void ApplyTag(Label label, TagTone tone)
+    {
+        label.ThemeTypeVariation = tone switch
+        {
+            TagTone.Rare => "TagLabelRare",
+            TagTone.Legendary => "TagLabelLegendary",
+            TagTone.Gold => "TagLabelGold",
+            TagTone.Warning => "TagLabelWarning",
+            TagTone.Muted => "TagLabelMuted",
+            TagTone.DenseSuccess => "TagLabelDenseSuccess",
+            TagTone.DenseGold => "TagLabelDenseGold",
+            TagTone.DenseMuted => "TagLabelDenseMuted",
+            _ => "TagLabelCommon",
+        };
+    }
+
+    /// <summary>技能列表的稀有度标签：普通墨色 / 稀有信息蓝 / 传说强调金。</summary>
+    public static void ApplyRarityTag(Label label, SkillRarity rarity)
+    {
+        ApplyTag(label, rarity switch
+        {
+            SkillRarity.Rare => TagTone.Rare,
+            SkillRarity.Legendary => TagTone.Legendary,
+            _ => TagTone.Common,
+        });
+    }
+
     /// <summary>木框九宫格面板；角区 24/24/24/33，中心纯色，底色 95% 不透明。</summary>
     public static StyleBoxTexture MakePanelStyle(
         int left = 24,
