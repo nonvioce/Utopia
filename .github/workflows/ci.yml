@@ -243,10 +243,11 @@ jobs:
           capture toast-fail --demo=toast-fail
           # 天气/季节详情：本周天气、下周逐时预告与当季可种作物同帧可见。
           capture weather --demo=weather
-          # 季节与天气场景表现：春绿/秋黄/雨天湿润/夜晚偏蓝各一张，
-          # 秋图含丰收季装饰，雨/春聚焦水池可见水岸静态高光与波纹。
+          # 季节与天气场景表现：春绿/秋黄/冬雪/雨天湿润/夜晚偏蓝各一张，
+          # 秋图含丰收季装饰，春/秋/冬含季节粒子（时间定格），雨/春聚焦水池可见水岸静态高光与波纹。
           capture spring --demo=spring
           capture autumn --demo=autumn
+          capture winter --demo=winter
           capture rain --demo=rain
           capture night --demo=night
           # 仓库卖光番茄：验证卖货提示、库存归零与金币变化能同时出现在画面里。
@@ -376,7 +377,7 @@ jobs:
           set -euo pipefail
           dir="$GITHUB_WORKSPACE/artifacts/screenshots"
           declare -A seen=()
-          for name in main selected mature warehouse quantity empty-warehouse empty-shop empty-workers empty-log toast-fail weather spring autumn rain night sold seeds crop-detail items item-detail item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help onboarding quick-water anim-crop anim-harvest anim-build anim-animal stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
+          for name in main selected mature warehouse quantity empty-warehouse empty-shop empty-workers empty-log toast-fail weather spring autumn winter rain night sold seeds crop-detail items item-detail item-used item-plot build build-place build-detail land craft recipe-detail gather gather-detail vehicle vehicle-detail workers worker-detail plot-plan license research growth-detail place invest town-detail tours tour-detail contest contest-detail story order building animal shop animal-detail bought requests request-delivered request-detail request-partial skills skill-bought skill-detail bibles bible-discovered bible-detail log log-filter log-unread nightrain pause system settings-audio slots mods help onboarding quick-water anim-crop anim-harvest anim-build anim-animal stress main-1170x2532 warehouse-1170x2532 main-1536x2048 warehouse-1536x2048; do
             path="$dir/$name.png"
             test -s "$path" || {
               echo "::error::screenshot missing: $path"
@@ -390,7 +391,7 @@ jobs:
             fi
             seen[$sum]="$name"
           done
-          echo "all 83 screenshots are pairwise distinct"
+          echo "all 84 screenshots are pairwise distinct"
 
       - name: Upload screenshots
         if: always()

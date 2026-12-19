@@ -25,7 +25,7 @@ public partial class Main
     /// <list type="bullet">
     /// <item><c>--shot=&lt;绝对路径&gt;</c>：等 30 帧后保存 viewport 并退出。</item>
     /// <item><c>--view=1080x1920</c>：强制窗口物理尺寸（CI 三档分辨率截图）。</item>
-    /// <item><c>--demo=select|mature|warehouse|quantity|weather|spring|autumn|rain|night|sold|seeds|crop-detail|items|item-detail|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|growth-detail|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help|onboarding|empty-warehouse|empty-shop|empty-workers|empty-log|toast-fail</c>：截图前驱动对应表现层状态；<c>empty-*</c> 需配合 <c>--empty-content</c>。</item>
+    /// <item><c>--demo=select|mature|warehouse|quantity|weather|spring|autumn|winter|rain|night|sold|seeds|crop-detail|items|item-detail|item-used|item-plot|build|build-place|build-detail|land|workers|worker-detail|plot-plan|gather|gather-detail|vehicle|vehicle-detail|license|research|growth-detail|place|invest|town-detail|tours|tour-detail|contest|contest-detail|story|order|craft|recipe-detail|building|animal|shop|animal-detail|bought|requests|request-delivered|request-detail|skills|skill-bought|skill-detail|bibles|bible-discovered|bible-detail|log|log-filter|log-unread|nightrain|pause|system|settings-audio|slots|mods|help|onboarding|empty-warehouse|empty-shop|empty-workers|empty-log|toast-fail</c>：截图前驱动对应表现层状态；<c>empty-*</c> 需配合 <c>--empty-content</c>。</item>
     /// <item><c>--fontcheck</c>：检查默认中文字体覆盖 HUD 文案，并断言竖屏布局。</item>
     /// <item><c>--uiaudit</c>：遍历 UI 树，断言整数缩放/整数尺寸/最近邻纹理/触控热区。</item>
     /// </list>
@@ -120,6 +120,7 @@ public partial class Main
             case "weather": RunDemoWeather(sim); return;
             case "spring": RunDemoSpring(sim); return;
             case "autumn": RunDemoAutumn(sim); return;
+            case "winter": RunDemoWinter(sim); return;
             case "rain": RunDemoRain(sim); return;
             case "night": RunDemoNight(sim); return;
             case "sold": RunDemoSold(sim); return;
@@ -193,7 +194,7 @@ public partial class Main
             case "stress": RunDemoStress(sim); return;
             default:
                 GD.PushWarning("[Funfun] 未知 --demo 模式：" + _demoMode
-                    + "（支持 select / mature / warehouse / quantity / weather / spring / autumn / rain / night / sold / seeds / crop-detail / items / item-detail / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / growth-detail / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / onboarding / empty-warehouse / empty-shop / empty-workers / empty-log / toast-fail / stress）");
+                    + "（支持 select / mature / warehouse / quantity / weather / spring / autumn / winter / rain / night / sold / seeds / crop-detail / items / item-detail / item-used / item-plot / build / build-place / build-detail / land / workers / worker-detail / plot-plan / gather / gather-detail / vehicle / vehicle-detail / license / research / growth-detail / place / invest / town-detail / tours / tour-detail / contest / contest-detail / story / order / craft / recipe-detail / building / animal / shop / animal-detail / bought / requests / request-delivered / request-detail / skills / skill-bought / skill-detail / bibles / bible-discovered / bible-detail / log / log-filter / log-unread / nightrain / pause / system / settings-audio / slots / mods / help / onboarding / empty-warehouse / empty-shop / empty-workers / empty-log / toast-fail / stress）");
                 return;
         }
     }

@@ -88,7 +88,8 @@ public partial class Main
     /// <summary>截图演示模式：spring。</summary>
     private void RunDemoSpring(ISimulation sim)
     {
-        // 春：09:00 起推进 30 tick 到 11:00，聚焦水池展示春绿与水岸静态高光/波纹。
+        // 春：09:00 起推进 30 tick 到 11:00，聚焦水池展示春绿、水岸静态高光/波纹
+        // 与少量花瓣/柳絮粒子（时间定格）。
         _simHost.StepTicks(30);
         SettleEnvironmentForShot();
         FocusWaterPondForDemo(sim);
@@ -98,8 +99,18 @@ public partial class Main
     /// <summary>截图演示模式：autumn。</summary>
     private void RunDemoAutumn(ISimulation sim)
     {
-        // 秋：只推进 tick 到秋季 09:00，默认全景展示秋黄与丰收季干草垛/木桶。
+        // 秋：只推进 tick 到秋季 09:00，默认全景展示秋黄、丰收季干草垛/木桶
+        // 与秋叶粒子（时间定格）。
         StepToSeason(sim, 2, 9);
+        SettleEnvironmentForShot();
+        return;
+    }
+
+    /// <summary>截图演示模式：winter。</summary>
+    private void RunDemoWinter(ISimulation sim)
+    {
+        // 冬：只推进 tick 到冬季 09:00，默认全景展示冬淡色调与飘雪粒子（时间定格）。
+        StepToSeason(sim, 3, 9);
         SettleEnvironmentForShot();
         return;
     }

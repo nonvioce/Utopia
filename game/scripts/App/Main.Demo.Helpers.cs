@@ -302,13 +302,15 @@ public partial class Main
 
     /// <summary>
     /// 截图用：把环境层定到批量推进后的终态——季节过渡直接走完 0.5s，
-    /// 湿润度按当前天气对齐（雨天 1 / 晴天 0），不在 30 帧窗口里留半截过渡。
+    /// 湿润度按当前天气对齐（雨天 1 / 晴天 0），粒子时间固定到同一定格状态，
+    /// 不在 30 帧窗口里留半截过渡或漂移。
     /// </summary>
     private void SettleEnvironmentForShot()
     {
         _tint.RefreshNow();
         _tint.AdvanceSeasonTransition(WorldTint.SeasonTransitionSeconds + 0.01f);
         _atmosphere.RefreshNow(snapWetness: true);
+        _particles.FreezeForShot(SeasonParticles.DemoShotTime);
     }
 
     /// <summary>截图用：把相机聚焦到地图水池中心（读 MapDef 水面块，不改世界状态）。</summary>
