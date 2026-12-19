@@ -60,6 +60,7 @@ public partial class Main
         string morphDetail = string.Empty;
         bool stepProgressOk = false;
         string stepProgressDetail = string.Empty;
+        bool finishOk = false; string finishDetail = string.Empty;
         int closedCount = 0;
         bool lastSkipped = true;
 
@@ -305,6 +306,8 @@ public partial class Main
             _hud.PressHelpClose();
             bool closed = !_hud.HelpOpen && !_hud.HelpOverlayVisible;
             helpEntryOk = entryVisible && opened && closed && !_hud.OnboardingOpen;
+            // 第 77 项：引导收尾体验；摘掉本段订阅保持既有 closedCount 口径。
+            _hud.OnboardingClosed -= onClosed; finishOk = RunOnboardingFinishSmoke(out finishDetail);
         }
         finally
         {
@@ -388,7 +391,7 @@ public partial class Main
             && helpEntryOk
             && spotlightOk
             && morphOk
-            && stepProgressOk;
+            && stepProgressOk && finishOk;
         report = "onboarding[smoke] steps=" + OnboardingText.StepCount
             + " file=" + settingsFileOk
             + " reload=" + reloadOk
@@ -421,7 +424,7 @@ public partial class Main
             + " cancel=" + spotlightCancelOk
             + "\n"
             + morphDetail
-            + stepProgressDetail;
+            + stepProgressDetail + finishDetail;
         return ok;
     }
 
