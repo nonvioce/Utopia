@@ -555,6 +555,26 @@ public partial class Hud : Control
     /// <summary>仓库子面板入口：Main/smoke 只通过 Hud 调，不直接摸子节点。</summary>
     public void RefreshWarehouse() => _warehouse.Refresh();
 
+    public string WarehouseFilter => _warehouse.ActiveFilter;
+
+    public string WarehouseSort => _warehouse.ActiveSort;
+
+    public string WarehouseFilterOptionText => _warehouse.FilterOptionText;
+
+    public string WarehouseSortOptionText => _warehouse.SortOptionText;
+
+    public int WarehouseCellCount => _warehouse.CellCount;
+
+    public string WarehouseCellOrderText => _warehouse.CellOrderText;
+
+    public string WarehouseCellPriceText(string cropId) => _warehouse.CellPriceText(cropId);
+
+    public string WarehouseCellCountText(string cropId) => _warehouse.CellCountText(cropId);
+
+    public void SetWarehouseFilter(string filter) => _warehouse.SetFilter(filter);
+
+    public void SetWarehouseSort(string sort) => _warehouse.SetSort(sort);
+
     public void SelectWarehouseCrop(string cropId) => _warehouse.SelectCrop(cropId);
 
     public void SellSelected(int units) => _warehouse.SellSelected(units);
