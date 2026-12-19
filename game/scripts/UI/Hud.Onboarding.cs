@@ -26,6 +26,9 @@ public partial class Hud
     /// <summary>高亮框脉冲亮度下限（中性灰系数，不改色相/矩形）。</summary>
     public const float OnboardingHighlightPulseDim = 0.8f;
 
+    /// <summary>切步时挖空矩形形变时长（秒，Cubic Out）。</summary>
+    public const float OnboardingSpotlightMorphSeconds = 0.24f;
+
     private Control _onboardingOverlay = null!;
     private OnboardingSpotlight _onboardingSpotlight = null!;
     private Panel _onboardingHighlight = null!;
@@ -45,6 +48,12 @@ public partial class Hud
     private Tween? _onboardingSpotlightFadeTween;
     private Tween? _onboardingPulseTween;
     private Tween? _onboardingPulseSecondaryTween;
+    private Tween? _onboardingMorphTween;
+    private bool _onboardingSpotlightTargetSet;
+    private bool _onboardingSpotlightTargetHasPrimary;
+    private bool _onboardingSpotlightTargetHasSecondary;
+    private Rect2 _onboardingSpotlightTargetPrimary;
+    private Rect2 _onboardingSpotlightTargetSecondary;
     private Vector2 _lastHelpEntryPosition = new(float.NaN, float.NaN);
 
     public bool OnboardingOpen => _onboardingReady && _onboardingOpen;
@@ -98,6 +107,22 @@ public partial class Hud
     /// <summary>遮罩淡入 Tween 是否在跑；减少动效或已落终态时 false。</summary>
     public bool OnboardingSpotlightFading =>
         _onboardingReady && _onboardingSpotlightFadeTween is not null;
+
+    /// <summary>挖空矩形是否正在形变中（进度未落终态）。</summary>
+    public bool OnboardingSpotlightMorphing =>
+        _onboardingReady && _onboardingSpotlight is not null && _onboardingSpotlight.IsMorphing;
+
+    /// <summary>形变 Tween 是否在跑；减少动效或已落终态时 false。</summary>
+    public bool OnboardingSpotlightMorphTweenActive =>
+        _onboardingReady && _onboardingMorphTween is not null;
+
+    /// <summary>形变终点主挖空矩形（全局坐标）；无目标时为空矩形。</summary>
+    public Rect2 OnboardingSpotlightTargetCutoutRect =>
+        _onboardingSpotlight?.MorphTargetPrimaryGlobal ?? default;
+
+    /// <summary>形变终点次挖空矩形（全局坐标）；无目标时为空矩形。</summary>
+    public Rect2 OnboardingSpotlightTargetCutoutSecondaryRect =>
+        _onboardingSpotlight?.MorphTargetSecondaryGlobal ?? default;
 
     /// <summary>高亮脉冲是否停在定相位（无脉冲 Tween 且两框为原亮度 1.0）。</summary>
     public bool OnboardingHighlightPulseResting =>
@@ -160,6 +185,7 @@ public partial class Hud
         _onboardingSpotlight.Visible = false;
         _onboardingSpotlight.Modulate = Colors.White;
         _onboardingSpotlight.ClearCutouts();
+        ResetOnboardingSpotlightTarget();
         _onboardingHighlightSecondary.Visible = false;
         _onboardingOpen = false;
         _onboardingStep = 0;
@@ -270,6 +296,8 @@ public partial class Hud
         KillOnboardingTween(ref _onboardingSpotlightFadeTween);
         KillOnboardingTween(ref _onboardingPulseTween);
         KillOnboardingTween(ref _onboardingPulseSecondaryTween);
+        KillOnboardingTween(ref _onboardingMorphTween);
+        _onboardingSpotlight.SetMorphProgress(1f);
         _onboardingSpotlight.Modulate = Colors.White;
         _onboardingHighlight.Modulate = Colors.White;
         _onboardingHighlightSecondary.Modulate = Colors.White;
@@ -349,6 +377,8 @@ public partial class Hud
         KillOnboardingTween(ref _onboardingSpotlightFadeTween);
         KillOnboardingTween(ref _onboardingPulseTween);
         KillOnboardingTween(ref _onboardingPulseSecondaryTween);
+        KillOnboardingTween(ref _onboardingMorphTween);
+        ResetOnboardingSpotlightTarget();
         if (_onboardingSpotlight is not null)
         {
             _onboardingSpotlight.Visible = false;
@@ -467,7 +497,7 @@ public partial class Hud
             ApplyRect(_onboardingHighlightSecondary, secondary);
         }
 
-        _onboardingSpotlight.SetHighlightRects(
+        SyncOnboardingSpotlight(
             _onboardingHighlight.GetGlobalRect(),
             showSecondary ? _onboardingHighlightSecondary.GetGlobalRect() : null);
 
@@ -509,9 +539,97 @@ public partial class Hud
         _onboardingSpotlightFadeTween is null
         && _onboardingPulseTween is null
         && _onboardingPulseSecondaryTween is null
+        && _onboardingMorphTween is null
+        && !_onboardingSpotlight.IsMorphing
         && _onboardingSpotlight.Modulate == Colors.White
         && _onboardingHighlight.Modulate == Colors.White
         && _onboardingHighlightSecondary.Modulate == Colors.White;
+
+    /// <summary>
+    /// 每帧对账挖空：目标未变且形变进行中时不打断进度；目标变化（切步/尺寸/安全区）
+    /// 或首次打开时按新目标重启形变（减少动效则直接落位）。
+    /// </summary>
+    private void SyncOnboardingSpotlight(Rect2 primaryHighlight, Rect2? secondaryHighlight)
+    {
+        Rect2 bounds = new(_onboardingSpotlight.GlobalPosition, _onboardingSpotlight.Size);
+        Rect2 primaryTarget = OnboardingSpotlight.CutoutFor(primaryHighlight, bounds);
+        bool hasPrimaryTarget = primaryTarget.HasArea();
+        Rect2 secondaryTarget = secondaryHighlight.HasValue
+            ? OnboardingSpotlight.CutoutFor(secondaryHighlight.Value, bounds)
+            : default;
+        bool hasSecondaryTarget = secondaryTarget.HasArea();
+
+        bool targetChanged = !_onboardingSpotlightTargetSet
+            || _onboardingSpotlightTargetHasPrimary != hasPrimaryTarget
+            || _onboardingSpotlightTargetHasSecondary != hasSecondaryTarget
+            || (hasPrimaryTarget && _onboardingSpotlightTargetPrimary != primaryTarget)
+            || (hasSecondaryTarget && _onboardingSpotlightTargetSecondary != secondaryTarget);
+
+        if (!targetChanged)
+        {
+            if (_onboardingSpotlight.IsMorphing || _onboardingMorphTween is not null)
+            {
+                return;
+            }
+
+            _onboardingSpotlight.SetHighlightRects(primaryHighlight, secondaryHighlight);
+            return;
+        }
+
+        _onboardingSpotlightTargetSet = true;
+        _onboardingSpotlightTargetHasPrimary = hasPrimaryTarget;
+        _onboardingSpotlightTargetHasSecondary = hasSecondaryTarget;
+        _onboardingSpotlightTargetPrimary = primaryTarget;
+        _onboardingSpotlightTargetSecondary = secondaryTarget;
+
+        if (UiMotion.ReducedMotion || !_onboardingSpotlight.IsInsideTree())
+        {
+            KillOnboardingTween(ref _onboardingMorphTween);
+            _onboardingSpotlight.SetHighlightRects(primaryHighlight, secondaryHighlight);
+            return;
+        }
+
+        StartOnboardingSpotlightMorph(primaryHighlight, secondaryHighlight);
+    }
+
+    private void StartOnboardingSpotlightMorph(Rect2 primaryHighlight, Rect2? secondaryHighlight)
+    {
+        KillOnboardingTween(ref _onboardingMorphTween);
+        _onboardingSpotlight.BeginMorph(primaryHighlight, secondaryHighlight);
+        if (!_onboardingSpotlight.IsMorphing)
+        {
+            return;
+        }
+
+        Tween tween = _onboardingSpotlight.CreateTween();
+        tween.TweenMethod(
+                Callable.From<float>(t => _onboardingSpotlight.SetMorphProgress(t)),
+                0f,
+                1f,
+                OnboardingSpotlightMorphSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        tween.TweenCallback(Callable.From(FinishOnboardingMorph));
+        _onboardingMorphTween = tween;
+    }
+
+    private void FinishOnboardingMorph()
+    {
+        _onboardingMorphTween = null;
+        if (_onboardingSpotlight is not null && GodotObject.IsInstanceValid(_onboardingSpotlight))
+        {
+            _onboardingSpotlight.SetMorphProgress(1f);
+        }
+    }
+
+    private void ResetOnboardingSpotlightTarget()
+    {
+        _onboardingSpotlightTargetSet = false;
+        _onboardingSpotlightTargetHasPrimary = false;
+        _onboardingSpotlightTargetHasSecondary = false;
+        _onboardingSpotlightTargetPrimary = default;
+        _onboardingSpotlightTargetSecondary = default;
+    }
 
     private static void ApplyRect(Control control, Rect2 rect)
     {
