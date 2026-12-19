@@ -1,4 +1,4 @@
-[gd_scene load_steps=58 format=3]
+[gd_scene load_steps=59 format=3]
 
 [ext_resource type="Script" path="res://scripts/UI/Hud.cs" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/UI/SafeArea.cs" id="2_safe"]
@@ -36,6 +36,7 @@
 [ext_resource type="Script" path="res://scripts/UI/CropDetailPanel.cs" id="34_crop_detail"]
 [ext_resource type="Script" path="res://scripts/UI/GrowthDetailPanel.cs" id="35_growth_detail"]
 [ext_resource type="Script" path="res://scripts/UI/ItemDetailPanel.cs" id="36_item_detail"]
+[ext_resource type="Script" path="res://scripts/UI/OnboardingSpotlight.cs" id="37_spotlight"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/PanelCard.cs" id="k_card"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/StatChip.cs" id="k_chip"]
 [ext_resource type="Script" path="res://scripts/UI/Kit/IconButton.cs" id="k_iconbtn"]
@@ -1601,6 +1602,12 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 z_index = 18
+
+[node name="OnboardingSpotlight" type="Control" parent="OnboardingOverlay"]
+visible = false
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("37_spotlight")
 
 [node name="OnboardingHighlight" type="Panel" parent="OnboardingOverlay"]
 layout_mode = 0

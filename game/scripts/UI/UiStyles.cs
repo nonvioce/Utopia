@@ -96,6 +96,12 @@ internal static class UiStyles
     // 12 语义色（design/42-视觉规范.md §2）。世界层与确有语义差异的绘制仍用它。
     public static readonly Color Ink = new(0.247f, 0.157f, 0.196f);
     public static readonly Color InkDeep = new(0.094f, 0.078f, 0.145f);
+
+    /// <summary>
+    /// 全屏浮层遮罩色：InkDeep 45%（与 Hud.tscn 各 DetailOverlay Backdrop 同值）；
+    /// 引导聚光遮罩复用同一 token，不新增色板外颜色。
+    /// </summary>
+    public static readonly Color OverlayBackdrop = new(InkDeep, 0.45f);
     public static readonly Color Panel = new(0.894f, 0.651f, 0.447f);
     public static readonly Color PanelLight = new(0.965f, 0.792f, 0.624f);
     public static readonly Color Wood = new(0.722f, 0.435f, 0.314f);

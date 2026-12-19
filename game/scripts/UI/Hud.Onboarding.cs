@@ -17,7 +17,17 @@ public partial class Hud
     private const float HelpEntrySize = 88f;
     private const float HelpEntryGap = 16f;
 
+    /// <summary>聚光遮罩淡入时长（秒）：0 → 0.45，不阻塞输入。</summary>
+    public const float OnboardingSpotlightFadeSeconds = 0.18f;
+
+    /// <summary>高亮框脉冲单程时长（秒）：1.0 ↔ 0.8 一个往返约 0.9s。</summary>
+    public const float OnboardingHighlightPulseHalfSeconds = 0.45f;
+
+    /// <summary>高亮框脉冲亮度下限（中性灰系数，不改色相/矩形）。</summary>
+    public const float OnboardingHighlightPulseDim = 0.8f;
+
     private Control _onboardingOverlay = null!;
+    private OnboardingSpotlight _onboardingSpotlight = null!;
     private Panel _onboardingHighlight = null!;
     private Panel _onboardingHighlightSecondary = null!;
     private PanelContainer _onboardingCard = null!;
@@ -32,6 +42,9 @@ public partial class Hud
     private bool _onboardingReady;
     private bool _onboardingOpen;
     private int _onboardingStep;
+    private Tween? _onboardingSpotlightFadeTween;
+    private Tween? _onboardingPulseTween;
+    private Tween? _onboardingPulseSecondaryTween;
     private Vector2 _lastHelpEntryPosition = new(float.NaN, float.NaN);
 
     public bool OnboardingOpen => _onboardingReady && _onboardingOpen;
@@ -53,8 +66,46 @@ public partial class Hud
     public bool OnboardingInputPassthrough =>
         _onboardingOverlay is not null
         && _onboardingOverlay.MouseFilter == MouseFilterEnum.Ignore
+        && _onboardingSpotlight is not null
+        && _onboardingSpotlight.MouseFilter == MouseFilterEnum.Ignore
         && _onboardingHighlight.MouseFilter == MouseFilterEnum.Ignore
         && _onboardingHighlightSecondary.MouseFilter == MouseFilterEnum.Ignore;
+
+    /// <summary>聚光遮罩当前可见（引导打开且节点可见）；smoke/fontcheck 用。</summary>
+    public bool OnboardingSpotlightVisible =>
+        _onboardingReady
+        && _onboardingOpen
+        && _onboardingOverlay.Visible
+        && _onboardingSpotlight.Visible;
+
+    /// <summary>聚光遮罩有效不透明度（0..0.45）；终态 0.45，关闭 0。</summary>
+    public float OnboardingSpotlightAlpha =>
+        _onboardingReady && _onboardingSpotlight.Visible && _onboardingOverlay.Visible
+            ? OnboardingSpotlight.DimColor.A * _onboardingSpotlight.Modulate.A
+            : 0f;
+
+    /// <summary>聚光遮罩颜色（与 DetailOverlay Backdrop 同一色值/token）。</summary>
+    public Color OnboardingSpotlightColor => OnboardingSpotlight.DimColor;
+
+    /// <summary>主高亮当前挖空矩形（全局坐标，高亮外扩 8px 并裁到遮罩范围）。</summary>
+    public Rect2 OnboardingSpotlightCutoutRect =>
+        _onboardingSpotlight?.PrimaryCutoutGlobal ?? default;
+
+    /// <summary>次高亮当前挖空矩形（全局坐标）；次高亮不可见时为空矩形。</summary>
+    public Rect2 OnboardingSpotlightCutoutSecondaryRect =>
+        _onboardingSpotlight?.SecondaryCutoutGlobal ?? default;
+
+    /// <summary>遮罩淡入 Tween 是否在跑；减少动效或已落终态时 false。</summary>
+    public bool OnboardingSpotlightFading =>
+        _onboardingReady && _onboardingSpotlightFadeTween is not null;
+
+    /// <summary>高亮脉冲是否停在定相位（无脉冲 Tween 且两框为原亮度 1.0）。</summary>
+    public bool OnboardingHighlightPulseResting =>
+        _onboardingReady
+        && _onboardingPulseTween is null
+        && _onboardingPulseSecondaryTween is null
+        && _onboardingHighlight.Modulate == Colors.White
+        && _onboardingHighlightSecondary.Modulate == Colors.White;
 
     public Rect2 OnboardingCardRect => _onboardingCard?.GetGlobalRect() ?? default;
 
@@ -72,6 +123,8 @@ public partial class Hud
         _onboardingTopBar = GetNode<Control>("SafeMargin/VBox/TopBar");
         _onboardingActionBar = GetNode<Control>("SafeMargin/VBox/ActionBar");
         _onboardingOverlay = GetNode<Control>("OnboardingOverlay");
+        _onboardingSpotlight = GetNode<OnboardingSpotlight>(
+            "OnboardingOverlay/OnboardingSpotlight");
         _onboardingHighlight = GetNode<Panel>("OnboardingOverlay/OnboardingHighlight");
         _onboardingHighlightSecondary = GetNode<Panel>(
             "OnboardingOverlay/OnboardingHighlightSecondary");
@@ -104,6 +157,9 @@ public partial class Hud
         _onboardingSkipButton.Pressed += SkipOnboarding;
         _onboardingNextButton.Pressed += AdvanceOnboarding;
         _onboardingOverlay.Visible = false;
+        _onboardingSpotlight.Visible = false;
+        _onboardingSpotlight.Modulate = Colors.White;
+        _onboardingSpotlight.ClearCutouts();
         _onboardingHighlightSecondary.Visible = false;
         _onboardingOpen = false;
         _onboardingStep = 0;
@@ -125,8 +181,11 @@ public partial class Hud
         _onboardingOverlay.Modulate = Colors.White;
         _onboardingCard.Modulate = Colors.White;
         _helpEntryButton.Visible = false;
+        _onboardingSpotlight.Visible = true;
         ApplyOnboardingStep();
         SyncOnboardingLayout();
+        StartOnboardingSpotlightFade();
+        StartOnboardingHighlightPulse();
     }
 
     /// <summary>下一步；第 3 步点完关闭并发 OnboardingClosed(false)。</summary>
@@ -142,6 +201,8 @@ public partial class Hud
             _onboardingStep++;
             ApplyOnboardingStep();
             SyncOnboardingLayout();
+            StartOnboardingSpotlightFade();
+            StartOnboardingHighlightPulse();
             return;
         }
 
@@ -170,6 +231,7 @@ public partial class Hud
         _onboardingOpen = false;
         _onboardingOverlay.Visible = false;
         _onboardingHighlightSecondary.Visible = false;
+        CloseOnboardingSpotlightAndPulse();
         _helpEntryButton.Visible = true;
     }
 
@@ -189,8 +251,130 @@ public partial class Hud
         _onboardingOpen = false;
         _onboardingOverlay.Visible = false;
         _onboardingHighlightSecondary.Visible = false;
+        CloseOnboardingSpotlightAndPulse();
         _helpEntryButton.Visible = true;
         EmitSignal(SignalName.OnboardingClosed, skipped);
+    }
+
+    /// <summary>
+    /// 截图/自检与减少动效收口：停掉遮罩淡入与高亮脉冲 Tween，
+    /// 遮罩落到完全不透明（有效 0.45）、脉冲停在 1.0 固定相位。
+    /// </summary>
+    public void SettleOnboardingMotion()
+    {
+        if (!_onboardingReady)
+        {
+            return;
+        }
+
+        KillOnboardingTween(ref _onboardingSpotlightFadeTween);
+        KillOnboardingTween(ref _onboardingPulseTween);
+        KillOnboardingTween(ref _onboardingPulseSecondaryTween);
+        _onboardingSpotlight.Modulate = Colors.White;
+        _onboardingHighlight.Modulate = Colors.White;
+        _onboardingHighlightSecondary.Modulate = Colors.White;
+    }
+
+    private void StartOnboardingSpotlightFade()
+    {
+        KillOnboardingTween(ref _onboardingSpotlightFadeTween);
+        if (!_onboardingSpotlight.Visible)
+        {
+            return;
+        }
+
+        if (UiMotion.ReducedMotion || !_onboardingSpotlight.IsInsideTree())
+        {
+            _onboardingSpotlight.Modulate = Colors.White;
+            return;
+        }
+
+        _onboardingSpotlight.Modulate = new Color(1f, 1f, 1f, 0f);
+        Tween tween = _onboardingSpotlight.CreateTween();
+        tween.TweenProperty(_onboardingSpotlight, "modulate:a", 1f, OnboardingSpotlightFadeSeconds)
+            .SetTrans(Tween.TransitionType.Cubic)
+            .SetEase(Tween.EaseType.Out);
+        tween.TweenCallback(Callable.From(FinishOnboardingSpotlightFade));
+        _onboardingSpotlightFadeTween = tween;
+    }
+
+    private void FinishOnboardingSpotlightFade()
+    {
+        _onboardingSpotlightFadeTween = null;
+        if (GodotObject.IsInstanceValid(_onboardingSpotlight))
+        {
+            _onboardingSpotlight.Modulate = Colors.White;
+        }
+    }
+
+    private void StartOnboardingHighlightPulse()
+    {
+        KillOnboardingTween(ref _onboardingPulseTween);
+        KillOnboardingTween(ref _onboardingPulseSecondaryTween);
+        _onboardingHighlight.Modulate = Colors.White;
+        _onboardingHighlightSecondary.Modulate = Colors.White;
+        if (UiMotion.ReducedMotion || !_onboardingHighlight.IsInsideTree())
+        {
+            return;
+        }
+
+        _onboardingPulseTween = CreateOnboardingPulseTween(_onboardingHighlight);
+        if (_onboardingHighlightSecondary.Visible && _onboardingHighlightSecondary.IsInsideTree())
+        {
+            _onboardingPulseSecondaryTween = CreateOnboardingPulseTween(
+                _onboardingHighlightSecondary);
+        }
+    }
+
+    private static Tween CreateOnboardingPulseTween(Control target)
+    {
+        Color dim = new(
+            OnboardingHighlightPulseDim,
+            OnboardingHighlightPulseDim,
+            OnboardingHighlightPulseDim,
+            1f);
+        Tween tween = target.CreateTween();
+        tween.SetLoops();
+        tween.TweenProperty(target, "modulate", dim, OnboardingHighlightPulseHalfSeconds)
+            .SetTrans(Tween.TransitionType.Sine)
+            .SetEase(Tween.EaseType.InOut);
+        tween.TweenProperty(target, "modulate", Colors.White, OnboardingHighlightPulseHalfSeconds)
+            .SetTrans(Tween.TransitionType.Sine)
+            .SetEase(Tween.EaseType.InOut);
+        return tween;
+    }
+
+    private void CloseOnboardingSpotlightAndPulse()
+    {
+        KillOnboardingTween(ref _onboardingSpotlightFadeTween);
+        KillOnboardingTween(ref _onboardingPulseTween);
+        KillOnboardingTween(ref _onboardingPulseSecondaryTween);
+        if (_onboardingSpotlight is not null)
+        {
+            _onboardingSpotlight.Visible = false;
+            _onboardingSpotlight.Modulate = Colors.White;
+            _onboardingSpotlight.ClearCutouts();
+        }
+
+        if (_onboardingHighlight is not null)
+        {
+            _onboardingHighlight.Modulate = Colors.White;
+        }
+
+        if (_onboardingHighlightSecondary is not null)
+        {
+            _onboardingHighlightSecondary.Modulate = Colors.White;
+        }
+    }
+
+    private static void KillOnboardingTween(ref Tween? tween)
+    {
+        if (tween is not null && tween.IsValid())
+        {
+            tween.Kill();
+        }
+
+        tween = null;
     }
 
     private void ApplyOnboardingStep()
@@ -233,6 +417,22 @@ public partial class Hud
             return;
         }
 
+        if (UiMotion.ReducedMotion && !OnboardingMotionAtRest)
+        {
+            SettleOnboardingMotion();
+        }
+
+        Vector2 spotlightSize = new(Mathf.Round(viewport.X), Mathf.Round(viewport.Y));
+        if (_onboardingSpotlight.Position != Vector2.Zero)
+        {
+            _onboardingSpotlight.Position = Vector2.Zero;
+        }
+
+        if (_onboardingSpotlight.Size != spotlightSize)
+        {
+            _onboardingSpotlight.Size = spotlightSize;
+        }
+
         Rect2 primary;
         Rect2 secondary = default;
         bool showSecondary = false;
@@ -267,6 +467,10 @@ public partial class Hud
             ApplyRect(_onboardingHighlightSecondary, secondary);
         }
 
+        _onboardingSpotlight.SetHighlightRects(
+            _onboardingHighlight.GetGlobalRect(),
+            showSecondary ? _onboardingHighlightSecondary.GetGlobalRect() : null);
+
         float width = Mathf.Min(OnboardingCardWidth, Mathf.Max(320f, viewport.X - 72f));
         float height = Mathf.Max(
             OnboardingCardMinHeight,
@@ -300,6 +504,14 @@ public partial class Hud
             Mathf.Round(rect.Position.Y),
             Mathf.Round(rect.Size.X),
             Mathf.Round(rect.Size.Y));
+
+    private bool OnboardingMotionAtRest =>
+        _onboardingSpotlightFadeTween is null
+        && _onboardingPulseTween is null
+        && _onboardingPulseSecondaryTween is null
+        && _onboardingSpotlight.Modulate == Colors.White
+        && _onboardingHighlight.Modulate == Colors.White
+        && _onboardingHighlightSecondary.Modulate == Colors.White;
 
     private static void ApplyRect(Control control, Rect2 rect)
     {
