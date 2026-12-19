@@ -128,6 +128,7 @@ public partial class Main
                     (grid.Y + 0.5f) * WorldRoot.CellSize),
                 3.2f);
             RevealSelection(instant: true);
+            _hud.ShowPlotActionHoldPreview("water", 0.6f);
             break;
         }
 
