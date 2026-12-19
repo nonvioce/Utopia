@@ -453,6 +453,8 @@ public partial class Main
                 "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/StateLabel");
             Label infoValue = _hud.GetNode<Label>(
                 "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/ValueLabel");
+            Label infoStatusTag = _hud.GetNode<Label>(
+                "SafeMargin/VBox/InfoSlot/InfoPanel/InfoVBox/TitleRow/StatusTag");
             plotInfoRect = infoPanel.GetGlobalRect();
             plotProgressRect = infoProgress.GetGlobalRect();
             Rect2 infoStateRect = infoState.GetGlobalRect();
@@ -471,6 +473,9 @@ public partial class Main
             plotProgressInside = infoProgress.Visible && InsideInfoPanel(plotProgressRect);
             plotStateInside = infoState.Visible && InsideInfoPanel(infoStateRect);
             plotValueInside = infoValue.Visible && InsideInfoPanel(infoValueRect);
+            bool plotStatusTagInside = !infoStatusTag.Visible
+                || InsideInfoPanel(infoStatusTag.GetGlobalRect());
+            plotValueInside &= plotStatusTagInside;
             plotLabelsUnclipped = infoState.GetMinimumSize().X <= infoState.Size.X + 0.5f
                 && infoValue.GetMinimumSize().X <= infoValue.Size.X + 0.5f;
             plotInfoText = "[" + infoState.Text + "] [" + infoValue.Text + "]";

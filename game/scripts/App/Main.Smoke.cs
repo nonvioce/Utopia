@@ -1688,6 +1688,19 @@ public partial class Main
             guidanceDetail = "guidance: exception=" + exception.Message + "\n";
         }
 
+        // —— 优化期仓库筛选排序 / 地块状态标签 / 只读分类标签（第 65 批）——
+        bool visualAllOk;
+        string visualDetail;
+        try
+        {
+            visualAllOk = RunVisualInfoSmoke(out visualDetail);
+        }
+        catch (Exception exception)
+        {
+            visualAllOk = false;
+            visualDetail = "visualInfo: exception=" + exception.Message + "\n";
+        }
+
         bool mapOk = map.Width >= 18 && map.Height >= 26;
         bool animationsOk = buildingAnimations >= 1
             && animalAnimations == animals
@@ -1811,7 +1824,8 @@ public partial class Main
             && itemDetailAllOk
             && animationAllOk
             && quickActionsAllOk
-            && guidanceAllOk;
+            && guidanceAllOk
+            && visualAllOk;
 
         bool commandCoverageOk = RunCommandCoverageSmoke(out string commandCoverageDetail);
         ok = ok && commandCoverageOk;
@@ -1866,6 +1880,7 @@ public partial class Main
             + animationDetail
             + quickActionsDetail
             + guidanceDetail
+            + visualDetail
             + "nightTint=" + nightTint + " color=" + night.R.ToString("0.00")
             + "/" + night.G.ToString("0.00") + "/" + night.B.ToString("0.00") + "\n"
             + "barnSlots=" + barnSlots + "\n"

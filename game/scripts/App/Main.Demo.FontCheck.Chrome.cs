@@ -236,6 +236,7 @@ public partial class Main
         Rect2 warehouseRect = warehousePanel.GetGlobalRect();
         string[] quantityControls =
         {
+            "FilterOption", "SortOption",
             "QuantityValue", "QtyOneButton", "QtyTenButton", "QtyAllButton",
             "QuantitySlider", "SellButton",
         };
@@ -260,6 +261,10 @@ public partial class Main
         _hud.SetWarehouseQuantity(2);
         bool quantityUiOk = _hud.SelectedWarehouseQuantity == 2
             && _hud.WarehouseQuantityText == "×2";
+        bool warehouseSelectorsOk = _hud.WarehouseFilter == "all"
+            && _hud.WarehouseSort == "qty"
+            && _hud.WarehouseFilterOptionText == "全部"
+            && _hud.WarehouseSortOptionText == "数量";
 
         // Tab 指示条：宽度贴当前 tab、X 对齐，且索引与底栏模式一致。
         Control warehouseTab = _hud.GetNode<Control>(
@@ -267,7 +272,8 @@ public partial class Main
         bool tabIndicatorOk = _hud.TabIndicatorIndex == 1
             && _hud.TabIndicatorWidth == Mathf.RoundToInt(warehouseTab.Size.X)
             && _hud.TabIndicatorX == Mathf.RoundToInt(warehouseTab.Position.X);
-        if (!warehouseFits || !quantityControlsInside || !quantityUiOk || !tabIndicatorOk)
+        if (!warehouseFits || !quantityControlsInside || !quantityUiOk
+            || !warehouseSelectorsOk || !tabIndicatorOk)
         {
             ok = false;
         }
