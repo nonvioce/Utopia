@@ -55,13 +55,13 @@ public partial class Main
             return names;
         }
 
-        BuildDetailText.DetailRow[] ExpectedRows(BuildingDef definition) =>
+        DetailRow[] ExpectedRows(BuildingDef definition) =>
             BuildDetailText.Rows(
                 definition,
                 sim.Calendar.TicksPerHour,
                 ChipItemNamesOf(definition));
 
-        bool RowsMatch(BuildDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.BuildDetailRowCount;
             bool match = count == expected.Length;
@@ -379,7 +379,7 @@ public partial class Main
                 Id = "probe_building",
                 Name = "探针建筑",
             };
-            BuildDetailText.DetailRow[] probeRows = BuildDetailText.Rows(
+            DetailRow[] probeRows = BuildDetailText.Rows(
                 probeDef,
                 ticksPerHour: 15,
                 Array.Empty<string>());
@@ -420,7 +420,7 @@ public partial class Main
                 GroundPower = 7,
                 SeasonBonusPercent = new[] { 10, 0, 0, 0 },
             };
-            BuildDetailText.DetailRow[] valueRows = BuildDetailText.Rows(
+            DetailRow[] valueRows = BuildDetailText.Rows(
                 valueDef,
                 ticksPerHour: 15,
                 new[] { "木牌", "" });

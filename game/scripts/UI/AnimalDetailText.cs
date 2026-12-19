@@ -8,8 +8,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 public static class AnimalDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string KindText = "动物";
     public const string CloseButtonText = "关闭";
     public const string EmptyText = "无";

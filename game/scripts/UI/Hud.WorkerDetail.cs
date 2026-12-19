@@ -36,15 +36,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyWorkerDetail()
     {
-        _workerDetailOverlay = GetNode<Control>("WorkerDetailOverlay");
-        _workerDetailBackdrop = GetNode<ColorRect>(
-            "WorkerDetailOverlay/WorkerDetailBackdrop");
-        _workerDetailPanel = GetNode<WorkerDetailPanel>(
-            "WorkerDetailOverlay/WorkerDetailPanel");
-        _workerDetailOverlay.Visible = false;
-        _workerDetailOpen = false;
-        _workerDetailPanel.Hide();
-        _workerDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Worker",
+            ref _workerDetailOverlay,
+            ref _workerDetailBackdrop,
+            ref _workerDetailPanel);
         _workerDetailPanel.CloseRequested += CloseWorkerDetail;
         _workerDetailBackdrop.GuiInput += OnWorkerDetailBackdropInput;
         _workerPanel.DetailRequested += OpenWorkerDetail;
@@ -137,7 +133,7 @@ public partial class Hud
             equipmentBonusBp = state.WorkBonusBp;
         }
 
-        WorkerDetailText.DetailRow[] rows = WorkerDetailText.Rows(
+        DetailRow[] rows = WorkerDetailText.Rows(
             definition,
             lunchCropName,
             owned,
@@ -155,67 +151,25 @@ public partial class Hud
             equipmentName: equipmentName,
             equipmentBonusBp: equipmentBonusBp);
 
-        bool first = !_workerDetailOpen;
-        _workerDetailOpen = true;
         _workerDetailPanel.Show(
             definition.Name ?? string.Empty,
             WorkerDetailText.KindText,
             rows);
-        _workerDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_workerDetailOverlay).ShowOverlay(
-                _workerDetailOverlay,
-                _workerDetailPanel);
-        }
+        ShowDetailOverlay(_workerDetailOverlay, _workerDetailPanel, ref _workerDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；工人面板保持原样。</summary>
-    public void CloseWorkerDetail()
-    {
-        if (!_workerDetailOpen && !_workerDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _workerDetailOpen = false;
-        if (_workerDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_workerDetailOverlay).HideOverlay(
-                _workerDetailOverlay,
-                _workerDetailPanel,
-                () =>
-                {
-                    _workerDetailPanel.Hide();
-                    _workerDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _workerDetailPanel.Hide();
-        _workerDetailOverlay.Visible = false;
-    }
+    public void CloseWorkerDetail() =>
+        HideDetailOverlay(_workerDetailOverlay, _workerDetailPanel, ref _workerDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressWorkerDetailClose() => _workerDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressWorkerDetailBackdrop() =>
-        OnWorkerDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnWorkerDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnWorkerDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseWorkerDetail();
-        }
-    }
+    private void OnWorkerDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseWorkerDetail);
 }

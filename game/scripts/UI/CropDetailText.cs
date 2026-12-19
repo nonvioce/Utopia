@@ -11,8 +11,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 internal static class CropDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string KindText = "作物";
     public const string CloseButtonText = "关闭";
     public const string NoneText = "无";

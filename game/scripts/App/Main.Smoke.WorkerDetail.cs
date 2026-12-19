@@ -84,7 +84,7 @@ public partial class Main
                 : definition.LunchCrop;
         }
 
-        WorkerDetailText.DetailRow[] ExpectedRows(WorkerDef definition, int handle)
+        DetailRow[] ExpectedRows(WorkerDef definition, int handle)
         {
             if (!TryFindWorker(handle, out _, out Worker state))
             {
@@ -132,7 +132,7 @@ public partial class Main
                 equipmentBonusBp);
         }
 
-        bool RowsMatch(WorkerDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.WorkerDetailRowCount;
             bool match = count == expected.Length;
@@ -196,9 +196,9 @@ public partial class Main
             // —— 农夫（新档未拥有）：7 行只读字段 ——
             _hud.OpenWorkers();
             bool farmerDetailEnabled = _hud.WorkerDetailEnabled("farmer");
-            WorkerDetailText.DetailRow[] farmerExpected =
+            DetailRow[] farmerExpected =
                 farmerDef is null || farmerHandle < 0
-                    ? Array.Empty<WorkerDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(farmerDef, farmerHandle);
             _hud.PressWorkerDetail("farmer");
             int farmerRows = _hud.WorkerDetailRowCount;
@@ -233,9 +233,9 @@ public partial class Main
             ok &= farmerOk;
 
             // —— 不关面板/浮层切到机器人：类型/月薪/午饭取定义 ——
-            WorkerDetailText.DetailRow[] robotExpected =
+            DetailRow[] robotExpected =
                 robotDef is null || robotHandle < 0
-                    ? Array.Empty<WorkerDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(robotDef, robotHandle);
             _hud.PressWorkerDetail("robot");
             int robotRows = _hud.WorkerDetailRowCount;
@@ -261,9 +261,9 @@ public partial class Main
             ok &= robotOk;
 
             // —— 不关面板/浮层切到壮农夫：雇佣费/月薪/初始力量取定义 ——
-            WorkerDetailText.DetailRow[] strongExpected =
+            DetailRow[] strongExpected =
                 strongDef is null || strongHandle < 0
-                    ? Array.Empty<WorkerDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(strongDef, strongHandle);
             _hud.PressWorkerDetail("farmer_strong");
             int strongRows = _hud.WorkerDetailRowCount;
@@ -286,9 +286,9 @@ public partial class Main
             _hud.PressWorkerHire("farmer");
             bool farmerHired = TryFindWorker(farmerHandle, out EntityId hiredEntity, out Worker hiredState);
             int hiredId = farmerHired ? hiredEntity.Value : 0;
-            WorkerDetailText.DetailRow[] ownedExpected =
+            DetailRow[] ownedExpected =
                 farmerDef is null || farmerHandle < 0
-                    ? Array.Empty<WorkerDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(farmerDef, farmerHandle);
             _hud.PressWorkerDetail("farmer");
             int ownedRows = _hud.WorkerDetailRowCount;
@@ -345,9 +345,9 @@ public partial class Main
                 true,
                 equippedName,
                 equippedState.WorkBonusBp);
-            WorkerDetailText.DetailRow[] equippedExpected =
+            DetailRow[] equippedExpected =
                 farmerDef is null || farmerHandle < 0
-                    ? Array.Empty<WorkerDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(farmerDef, farmerHandle);
             _hud.PressWorkerDetail("farmer");
             bool equipOk = farmerDef is not null
@@ -428,9 +428,9 @@ public partial class Main
                 out Worker hiredBeforeState);
             int hiredPowerBefore = hasHiredBefore ? hiredBeforeState.Power : -1;
             int hiredSatisfactionBefore = hasHiredBefore ? hiredBeforeState.Satisfaction : -1;
-            WorkerDetailText.DetailRow[] stateExpected =
+            DetailRow[] stateExpected =
                 farmerDef is null || farmerHandle < 0
-                    ? Array.Empty<WorkerDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(farmerDef, farmerHandle);
             _hud.PressWorkerDetail("farmer");
             bool hasHiredAfter = TryFindWorker(
@@ -473,7 +473,7 @@ public partial class Main
                 LunchUnits = 0,
                 LunchHour = 0,
             };
-            WorkerDetailText.DetailRow[] probeRows = WorkerDetailText.Rows(
+            DetailRow[] probeRows = WorkerDetailText.Rows(
                 probeDef,
                 lunchCropName: string.Empty,
                 owned: false,

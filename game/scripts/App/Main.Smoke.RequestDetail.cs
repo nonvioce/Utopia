@@ -61,7 +61,7 @@ public partial class Main
             return lines;
         }
 
-        RequestDetailText.DetailRow[] ExpectedRows(RequestDef definition, int handle)
+        DetailRow[] ExpectedRows(RequestDef definition, int handle)
         {
             int progressPercent = sim.Rules.Economy.RequestProgressPercent(handle);
             int remainingMonths = sim.Rules.Economy.RequestRemainingMonths(handle);
@@ -84,7 +84,7 @@ public partial class Main
                 deliverError);
         }
 
-        bool RowsMatch(RequestDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.RequestDetailRowCount;
             bool match = count == expected.Length;
@@ -390,7 +390,7 @@ public partial class Main
                 RepeatMonths = 0,
                 Comment = string.Empty,
             };
-            RequestDetailText.DetailRow[] probeRows = RequestDetailText.Rows(
+            DetailRow[] probeRows = RequestDetailText.Rows(
                 probeDef,
                 Array.Empty<string>(),
                 progressPercent: 0,

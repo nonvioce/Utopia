@@ -32,15 +32,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyContestDetail()
     {
-        _contestDetailOverlay = GetNode<Control>("ContestDetailOverlay");
-        _contestDetailBackdrop = GetNode<ColorRect>(
-            "ContestDetailOverlay/ContestDetailBackdrop");
-        _contestDetailPanel = GetNode<ContestDetailPanel>(
-            "ContestDetailOverlay/ContestDetailPanel");
-        _contestDetailOverlay.Visible = false;
-        _contestDetailOpen = false;
-        _contestDetailPanel.Hide();
-        _contestDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Contest",
+            ref _contestDetailOverlay,
+            ref _contestDetailBackdrop,
+            ref _contestDetailPanel);
         _contestDetailPanel.CloseRequested += CloseContestDetail;
         _contestDetailBackdrop.GuiInput += OnContestDetailBackdropInput;
         _contestPanel.ContestDetailRequested += OpenContestDetail;
@@ -73,7 +69,7 @@ public partial class Hud
         string enterError = canEnter ? string.Empty : CommandErrorText.Describe(enter);
         bool canSubmit = submit.IsSuccess;
         string submitError = canSubmit ? string.Empty : CommandErrorText.Describe(submit);
-        ContestDetailText.DetailRow[] rows = ContestDetailText.Rows(
+        DetailRow[] rows = ContestDetailText.Rows(
             definition,
             cropName,
             canEnter,
@@ -81,67 +77,25 @@ public partial class Hud
             canSubmit,
             submitError);
 
-        bool first = !_contestDetailOpen;
-        _contestDetailOpen = true;
         _contestDetailPanel.Show(
             definition.Name ?? string.Empty,
             ContestDetailText.KindText,
             rows);
-        _contestDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_contestDetailOverlay).ShowOverlay(
-                _contestDetailOverlay,
-                _contestDetailPanel);
-        }
+        ShowDetailOverlay(_contestDetailOverlay, _contestDetailPanel, ref _contestDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；评鉴面板保持原样。</summary>
-    public void CloseContestDetail()
-    {
-        if (!_contestDetailOpen && !_contestDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _contestDetailOpen = false;
-        if (_contestDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_contestDetailOverlay).HideOverlay(
-                _contestDetailOverlay,
-                _contestDetailPanel,
-                () =>
-                {
-                    _contestDetailPanel.Hide();
-                    _contestDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _contestDetailPanel.Hide();
-        _contestDetailOverlay.Visible = false;
-    }
+    public void CloseContestDetail() =>
+        HideDetailOverlay(_contestDetailOverlay, _contestDetailPanel, ref _contestDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressContestDetailClose() => _contestDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressContestDetailBackdrop() =>
-        OnContestDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnContestDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnContestDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseContestDetail();
-        }
-    }
+    private void OnContestDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseContestDetail);
 }

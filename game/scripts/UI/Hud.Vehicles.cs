@@ -62,15 +62,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyVehicleDetail()
     {
-        _vehicleDetailOverlay = GetNode<Control>("VehicleDetailOverlay");
-        _vehicleDetailBackdrop = GetNode<ColorRect>(
-            "VehicleDetailOverlay/VehicleDetailBackdrop");
-        _vehicleDetailPanel = GetNode<VehicleDetailPanel>(
-            "VehicleDetailOverlay/VehicleDetailPanel");
-        _vehicleDetailOverlay.Visible = false;
-        _vehicleDetailOpen = false;
-        _vehicleDetailPanel.Hide();
-        _vehicleDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Vehicle",
+            ref _vehicleDetailOverlay,
+            ref _vehicleDetailBackdrop,
+            ref _vehicleDetailPanel);
         _vehicleDetailPanel.CloseRequested += CloseVehicleDetail;
         _vehicleDetailBackdrop.GuiInput += OnVehicleDetailBackdropInput;
         _vehiclePanel.VehicleDetailRequested += OpenVehicleDetail;
@@ -153,7 +149,7 @@ public partial class Hud
             upgradeCost = simulation.Rules.Production.VehicleUpgradeCost(entity);
         }
 
-        VehicleDetailText.DetailRow[] rows = VehicleDetailText.Rows(
+        DetailRow[] rows = VehicleDetailText.Rows(
             definition,
             owned,
             level,
@@ -163,66 +159,24 @@ public partial class Hud
             gridX,
             gridY);
 
-        bool first = !_vehicleDetailOpen;
-        _vehicleDetailOpen = true;
         _vehicleDetailPanel.Show(definition, rows);
-        _vehicleDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_vehicleDetailOverlay).ShowOverlay(
-                _vehicleDetailOverlay,
-                _vehicleDetailPanel);
-        }
+        ShowDetailOverlay(_vehicleDetailOverlay, _vehicleDetailPanel, ref _vehicleDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；车库面板保持原样。</summary>
-    public void CloseVehicleDetail()
-    {
-        if (!_vehicleDetailOpen && !_vehicleDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _vehicleDetailOpen = false;
-        if (_vehicleDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_vehicleDetailOverlay).HideOverlay(
-                _vehicleDetailOverlay,
-                _vehicleDetailPanel,
-                () =>
-                {
-                    _vehicleDetailPanel.Hide();
-                    _vehicleDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _vehicleDetailPanel.Hide();
-        _vehicleDetailOverlay.Visible = false;
-    }
+    public void CloseVehicleDetail() =>
+        HideDetailOverlay(_vehicleDetailOverlay, _vehicleDetailPanel, ref _vehicleDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressVehicleDetailClose() => _vehicleDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressVehicleDetailBackdrop() =>
-        OnVehicleDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnVehicleDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnVehicleDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseVehicleDetail();
-        }
-    }
+    private void OnVehicleDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseVehicleDetail);
 
     private void OnVehicleMenuPressed()
     {

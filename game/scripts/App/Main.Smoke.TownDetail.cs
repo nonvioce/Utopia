@@ -69,8 +69,8 @@ public partial class Main
                 && sim.Rules.Unlocks.IsPlaceOpened(marketHandle);
             bool marketMet = marketHandle >= 0
                 && sim.Rules.Unlocks.ArePlaceConditionsMet(marketHandle);
-            TownDetailText.DetailRow[] expectedPlaceRows = marketDef is null
-                ? Array.Empty<TownDetailText.DetailRow>()
+            DetailRow[] expectedPlaceRows = marketDef is null
+                ? Array.Empty<DetailRow>()
                 : TownDetailText.PlaceRows(marketDef, marketCondition, marketOpened, marketMet);
 
             _hud.OpenTown();
@@ -224,7 +224,7 @@ public partial class Main
             bool siloOk = false;
             if (siloDef is not null)
             {
-                TownDetailText.DetailRow[] siloRows = TownDetailText.InvestmentRows(
+                DetailRow[] siloRows = TownDetailText.InvestmentRows(
                     siloDef,
                     0,
                     0,
@@ -259,7 +259,7 @@ public partial class Main
                 VolatilityBp = 0,
                 SellBonusBp = 0,
             };
-            TownDetailText.DetailRow[] emptyRows = TownDetailText.InvestmentRows(
+            DetailRow[] emptyRows = TownDetailText.InvestmentRows(
                 emptyDef,
                 0,
                 10,

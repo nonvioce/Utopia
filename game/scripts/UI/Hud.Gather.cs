@@ -51,13 +51,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyGatherDetail()
     {
-        _gatherDetailOverlay = GetNode<Control>("GatherDetailOverlay");
-        _gatherDetailBackdrop = GetNode<ColorRect>("GatherDetailOverlay/GatherDetailBackdrop");
-        _gatherDetailPanel = GetNode<GatherDetailPanel>("GatherDetailOverlay/GatherDetailPanel");
-        _gatherDetailOverlay.Visible = false;
-        _gatherDetailOpen = false;
-        _gatherDetailPanel.Hide();
-        _gatherDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Gather",
+            ref _gatherDetailOverlay,
+            ref _gatherDetailBackdrop,
+            ref _gatherDetailPanel);
         _gatherDetailPanel.CloseRequested += CloseGatherDetail;
         _gatherDetailBackdrop.GuiInput += OnGatherDetailBackdropInput;
         _gatherPanel.GatherDetailRequested += OpenGatherDetail;
@@ -141,7 +139,7 @@ public partial class Hud
         string seasonsText = GatherDetailText.SeasonsText(
             definition.Seasons,
             content.Calendar.Seasons);
-        GatherDetailText.DetailRow[] rows = GatherDetailText.Rows(
+        DetailRow[] rows = GatherDetailText.Rows(
             definition,
             cropText,
             seasonsText,
@@ -151,66 +149,24 @@ public partial class Hud
             ticksUntilRegrow,
             errorText);
 
-        bool first = !_gatherDetailOpen;
-        _gatherDetailOpen = true;
         _gatherDetailPanel.Show(definition, rows);
-        _gatherDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_gatherDetailOverlay).ShowOverlay(
-                _gatherDetailOverlay,
-                _gatherDetailPanel);
-        }
+        ShowDetailOverlay(_gatherDetailOverlay, _gatherDetailPanel, ref _gatherDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；采集面板保持原样。</summary>
-    public void CloseGatherDetail()
-    {
-        if (!_gatherDetailOpen && !_gatherDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _gatherDetailOpen = false;
-        if (_gatherDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_gatherDetailOverlay).HideOverlay(
-                _gatherDetailOverlay,
-                _gatherDetailPanel,
-                () =>
-                {
-                    _gatherDetailPanel.Hide();
-                    _gatherDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _gatherDetailPanel.Hide();
-        _gatherDetailOverlay.Visible = false;
-    }
+    public void CloseGatherDetail() =>
+        HideDetailOverlay(_gatherDetailOverlay, _gatherDetailPanel, ref _gatherDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressGatherDetailClose() => _gatherDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressGatherDetailBackdrop() =>
-        OnGatherDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnGatherDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnGatherDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseGatherDetail();
-        }
-    }
+    private void OnGatherDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseGatherDetail);
 
     private void OnGatherMenuPressed()
     {

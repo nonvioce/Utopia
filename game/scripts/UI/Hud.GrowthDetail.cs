@@ -39,15 +39,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyGrowthDetail()
     {
-        _growthDetailOverlay = GetNode<Control>("GrowthDetailOverlay");
-        _growthDetailBackdrop = GetNode<ColorRect>(
-            "GrowthDetailOverlay/GrowthDetailBackdrop");
-        _growthDetailPanel = GetNode<GrowthDetailPanel>(
-            "GrowthDetailOverlay/GrowthDetailPanel");
-        _growthDetailOverlay.Visible = false;
-        _growthDetailOpen = false;
-        _growthDetailPanel.Hide();
-        _growthDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Growth",
+            ref _growthDetailOverlay,
+            ref _growthDetailBackdrop,
+            ref _growthDetailPanel);
         _growthDetailPanel.CloseRequested += CloseGrowthDetail;
         _growthDetailBackdrop.GuiInput += OnGrowthDetailBackdropInput;
         _growthPanel.LicenseDetailRequested += OpenGrowthDetailLicense;
@@ -83,23 +79,15 @@ public partial class Hud
                 definition.Targets[i]));
         }
 
-        GrowthDetailText.DetailRow[] rows = GrowthDetailText.LicenseRows(
+        DetailRow[] rows = GrowthDetailText.LicenseRows(
             definition,
             targetNames,
             unlocked);
-        bool first = !_growthDetailOpen;
-        _growthDetailOpen = true;
         _growthDetailPanel.Show(
             definition.Name ?? string.Empty,
             GrowthDetailText.KindLicense,
             rows);
-        _growthDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_growthDetailOverlay).ShowOverlay(
-                _growthDetailOverlay,
-                _growthDetailPanel);
-        }
+        ShowDetailOverlay(_growthDetailOverlay, _growthDetailPanel, ref _growthDetailOpen);
     }
 
     /// <summary>
@@ -144,73 +132,31 @@ public partial class Hud
                 definition.Target);
         }
 
-        GrowthDetailText.DetailRow[] rows = GrowthDetailText.ResearchRows(
+        DetailRow[] rows = GrowthDetailText.ResearchRows(
             definition,
             done,
             prereqMet,
             prereqName,
             targetName);
-        bool first = !_growthDetailOpen;
-        _growthDetailOpen = true;
         _growthDetailPanel.Show(
             definition.Name ?? string.Empty,
             GrowthDetailText.KindResearch,
             rows);
-        _growthDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_growthDetailOverlay).ShowOverlay(
-                _growthDetailOverlay,
-                _growthDetailPanel);
-        }
+        ShowDetailOverlay(_growthDetailOverlay, _growthDetailPanel, ref _growthDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；成长面板保持原样。</summary>
-    public void CloseGrowthDetail()
-    {
-        if (!_growthDetailOpen && !_growthDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _growthDetailOpen = false;
-        if (_growthDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_growthDetailOverlay).HideOverlay(
-                _growthDetailOverlay,
-                _growthDetailPanel,
-                () =>
-                {
-                    _growthDetailPanel.Hide();
-                    _growthDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _growthDetailPanel.Hide();
-        _growthDetailOverlay.Visible = false;
-    }
+    public void CloseGrowthDetail() =>
+        HideDetailOverlay(_growthDetailOverlay, _growthDetailPanel, ref _growthDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressGrowthDetailClose() => _growthDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressGrowthDetailBackdrop() =>
-        OnGrowthDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnGrowthDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnGrowthDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseGrowthDetail();
-        }
-    }
+    private void OnGrowthDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseGrowthDetail);
 }

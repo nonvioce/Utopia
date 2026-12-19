@@ -10,8 +10,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 internal static class GrowthDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string KindLicense = "执照";
     public const string KindResearch = "研究";
     public const string CloseButtonText = "关闭";

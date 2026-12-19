@@ -46,7 +46,7 @@ public partial class Main
                 ? crop.Name
                 : cropId;
 
-        ContestDetailText.DetailRow[] ExpectedRows(ContestDef definition)
+        DetailRow[] ExpectedRows(ContestDef definition)
         {
             CommandResult enter = sim.Validate(new EnterContest(definition.Id));
             bool canEnter = enter.IsSuccess;
@@ -63,7 +63,7 @@ public partial class Main
                 submitError);
         }
 
-        bool RowsMatch(ContestDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.ContestDetailRowCount;
             bool match = count == expected.Length;
@@ -365,7 +365,7 @@ public partial class Main
                 RivalSpread = 0,
                 Source = string.Empty,
             };
-            ContestDetailText.DetailRow[] probeRows = ContestDetailText.Rows(
+            DetailRow[] probeRows = ContestDetailText.Rows(
                 probeDef,
                 cropName: string.Empty,
                 canEnter: false,

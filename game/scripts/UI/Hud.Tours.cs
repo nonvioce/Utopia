@@ -60,13 +60,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyTourDetail()
     {
-        _tourDetailOverlay = GetNode<Control>("TourDetailOverlay");
-        _tourDetailBackdrop = GetNode<ColorRect>("TourDetailOverlay/TourDetailBackdrop");
-        _tourDetailPanel = GetNode<TourDetailPanel>("TourDetailOverlay/TourDetailPanel");
-        _tourDetailOverlay.Visible = false;
-        _tourDetailOpen = false;
-        _tourDetailPanel.Hide();
-        _tourDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Tour",
+            ref _tourDetailOverlay,
+            ref _tourDetailBackdrop,
+            ref _tourDetailPanel);
         _tourDetailPanel.CloseRequested += CloseTourDetail;
         _tourDetailBackdrop.GuiInput += OnTourDetailBackdropInput;
         _tourPanel.TourDetailRequested += OpenTourDetail;
@@ -142,7 +140,7 @@ public partial class Hud
                 && item is not null
                 ? item.Name ?? itemId
                 : itemId);
-        TourDetailText.DetailRow[] rows = TourDetailText.Rows(
+        DetailRow[] rows = TourDetailText.Rows(
             definition,
             characterName,
             TourPanel.ConditionText(content, definition),
@@ -153,66 +151,24 @@ public partial class Hud
             state.BestScore,
             dropText);
 
-        bool first = !_tourDetailOpen;
-        _tourDetailOpen = true;
         _tourDetailPanel.Show(definition, rows);
-        _tourDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_tourDetailOverlay).ShowOverlay(
-                _tourDetailOverlay,
-                _tourDetailPanel);
-        }
+        ShowDetailOverlay(_tourDetailOverlay, _tourDetailPanel, ref _tourDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；观光面板保持原样。</summary>
-    public void CloseTourDetail()
-    {
-        if (!_tourDetailOpen && !_tourDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _tourDetailOpen = false;
-        if (_tourDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_tourDetailOverlay).HideOverlay(
-                _tourDetailOverlay,
-                _tourDetailPanel,
-                () =>
-                {
-                    _tourDetailPanel.Hide();
-                    _tourDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _tourDetailPanel.Hide();
-        _tourDetailOverlay.Visible = false;
-    }
+    public void CloseTourDetail() =>
+        HideDetailOverlay(_tourDetailOverlay, _tourDetailPanel, ref _tourDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressTourDetailClose() => _tourDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressTourDetailBackdrop() =>
-        OnTourDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnTourDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnTourDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseTourDetail();
-        }
-    }
+    private void OnTourDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseTourDetail);
 
     private void OnToursMenuPressed()
     {

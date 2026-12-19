@@ -55,7 +55,7 @@ public partial class Main
                 ? building.Name ?? string.Empty
                 : string.Empty;
 
-        RecipeDetailText.DetailRow[] ExpectedFactoryRows(FactoryRecipeDef definition)
+        DetailRow[] ExpectedFactoryRows(FactoryRecipeDef definition)
         {
             CommandResult check = _simHost.ValidateStartFactoryJob(definition.Id);
             bool canRun = check.IsSuccess;
@@ -75,7 +75,7 @@ public partial class Main
                 errorText);
         }
 
-        RecipeDetailText.DetailRow[] ExpectedCombinationRows(
+        DetailRow[] ExpectedCombinationRows(
             CombinationRecipeDef definition)
         {
             CommandResult check = _simHost.ValidateCombine(definition.Id);
@@ -91,7 +91,7 @@ public partial class Main
                 errorText);
         }
 
-        bool RowsMatch(RecipeDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.RecipeDetailRowCount;
             bool match = count == expected.Length;
@@ -454,7 +454,7 @@ public partial class Main
                 DurationTicks = 7,
                 ElementWeights = Array.Empty<int>(),
             };
-            RecipeDetailText.DetailRow[] probeRows = RecipeDetailText.FactoryRows(
+            DetailRow[] probeRows = RecipeDetailText.FactoryRows(
                 probeDef,
                 buildingName: "加工坊",
                 inputsText: string.Empty,

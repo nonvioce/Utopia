@@ -33,15 +33,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyAnimalDetail()
     {
-        _animalDetailOverlay = GetNode<Control>("AnimalDetailOverlay");
-        _animalDetailBackdrop = GetNode<ColorRect>(
-            "AnimalDetailOverlay/AnimalDetailBackdrop");
-        _animalDetailPanel = GetNode<AnimalDetailPanel>(
-            "AnimalDetailOverlay/AnimalDetailPanel");
-        _animalDetailOverlay.Visible = false;
-        _animalDetailOpen = false;
-        _animalDetailPanel.Hide();
-        _animalDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Animal",
+            ref _animalDetailOverlay,
+            ref _animalDetailBackdrop,
+            ref _animalDetailPanel);
         _animalDetailPanel.CloseRequested += CloseAnimalDetail;
         _animalDetailBackdrop.GuiInput += OnAnimalDetailBackdropInput;
         _shopPanel.AnimalDetailRequested += OpenAnimalDetail;
@@ -72,7 +68,7 @@ public partial class Hud
         CommandResult check = _host.ValidateBuyAnimal(definition.Id);
         bool canBuy = check.IsSuccess;
         string errorText = canBuy ? string.Empty : CommandErrorText.Describe(check);
-        AnimalDetailText.DetailRow[] rows = AnimalDetailText.Rows(
+        DetailRow[] rows = AnimalDetailText.Rows(
             definition,
             productName,
             feedName,
@@ -81,69 +77,27 @@ public partial class Hud
             canBuy,
             errorText);
 
-        bool first = !_animalDetailOpen;
-        _animalDetailOpen = true;
         _animalDetailPanel.Show(
             definition.Name ?? string.Empty,
             AnimalDetailText.KindText,
             rows);
-        _animalDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_animalDetailOverlay).ShowOverlay(
-                _animalDetailOverlay,
-                _animalDetailPanel);
-        }
+        ShowDetailOverlay(_animalDetailOverlay, _animalDetailPanel, ref _animalDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；动物商店保持原样。</summary>
-    public void CloseAnimalDetail()
-    {
-        if (!_animalDetailOpen && !_animalDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _animalDetailOpen = false;
-        if (_animalDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_animalDetailOverlay).HideOverlay(
-                _animalDetailOverlay,
-                _animalDetailPanel,
-                () =>
-                {
-                    _animalDetailPanel.Hide();
-                    _animalDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _animalDetailPanel.Hide();
-        _animalDetailOverlay.Visible = false;
-    }
+    public void CloseAnimalDetail() =>
+        HideDetailOverlay(_animalDetailOverlay, _animalDetailPanel, ref _animalDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressAnimalDetailClose() => _animalDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressAnimalDetailBackdrop() =>
-        OnAnimalDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnAnimalDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnAnimalDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseAnimalDetail();
-        }
-    }
+    private void OnAnimalDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseAnimalDetail);
 
     private static string CropNameOrId(IContent content, string cropId)
     {

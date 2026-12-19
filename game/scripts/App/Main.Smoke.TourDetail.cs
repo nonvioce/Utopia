@@ -55,7 +55,7 @@ public partial class Main
             return character.Name ?? string.Empty;
         }
 
-        TourDetailText.DetailRow[] ExpectedRows(TourDef definition, int handle)
+        DetailRow[] ExpectedRows(TourDef definition, int handle)
         {
             TourState state = TourPanel.StateOf(sim, handle);
             return TourDetailText.Rows(
@@ -70,7 +70,7 @@ public partial class Main
                 TourDetailText.DropText(definition.DropItems, ItemName));
         }
 
-        bool RowsMatch(TourDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.TourDetailRowCount;
             bool match = count == expected.Length;
@@ -107,8 +107,8 @@ public partial class Main
 
             // —— 星光露营详情：行内「详情」入口、规则评分同源与字段展示 ——
             sim.Content.Tours.TryGet("starlight", out TourDef? starlightDef, out int starlightHandle);
-            TourDetailText.DetailRow[] starExpected = starlightDef is null || starlightHandle < 0
-                ? Array.Empty<TourDetailText.DetailRow>()
+            DetailRow[] starExpected = starlightDef is null || starlightHandle < 0
+                ? Array.Empty<DetailRow>()
                 : ExpectedRows(starlightDef, starlightHandle);
             _hud.OpenTours();
             bool starDetailEnabled = _hud.TourDetailEnabled("starlight");
@@ -176,8 +176,8 @@ public partial class Main
 
             // —— 不关面板/浮层切到谷仓品鉴：标题、掉落名与零研究点兜底 ——
             sim.Content.Tours.TryGet("barn_tasting", out TourDef? barnDef, out int barnHandle);
-            TourDetailText.DetailRow[] barnExpected = barnDef is null || barnHandle < 0
-                ? Array.Empty<TourDetailText.DetailRow>()
+            DetailRow[] barnExpected = barnDef is null || barnHandle < 0
+                ? Array.Empty<DetailRow>()
                 : ExpectedRows(barnDef, barnHandle);
             _hud.PressTourDetail("barn_tasting");
             int barnRows = _hud.TourDetailRowCount;
@@ -208,8 +208,8 @@ public partial class Main
             TourState barnState = barnHandle >= 0
                 ? TourPanel.StateOf(sim, barnHandle)
                 : default;
-            TourDetailText.DetailRow[] barnAfterExpected = barnDef is null || barnHandle < 0
-                ? Array.Empty<TourDetailText.DetailRow>()
+            DetailRow[] barnAfterExpected = barnDef is null || barnHandle < 0
+                ? Array.Empty<DetailRow>()
                 : ExpectedRows(barnDef, barnHandle);
             _hud.PressTourDetail("barn_tasting");
             int barnAfterRows = _hud.TourDetailRowCount;
@@ -313,7 +313,7 @@ public partial class Main
                 DropItems = Array.Empty<TourDropDef>(),
             };
             string probeDrop = TourDetailText.DropText(probeDef.DropItems, id => id);
-            TourDetailText.DetailRow[] probeRows = TourDetailText.Rows(
+            DetailRow[] probeRows = TourDetailText.Rows(
                 probeDef,
                 characterName: string.Empty,
                 conditionText: string.Empty,

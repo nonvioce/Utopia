@@ -9,8 +9,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 public static class TownDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string PlaceKindText = "场所";
     public const string InvestmentKindText = "投资";
     public const string CloseButtonText = "关闭";

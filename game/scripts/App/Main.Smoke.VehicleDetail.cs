@@ -66,7 +66,7 @@ public partial class Main
             return count;
         }
 
-        VehicleDetailText.DetailRow[] ExpectedRows(
+        DetailRow[] ExpectedRows(
             VehicleDef definition,
             int handle)
         {
@@ -94,7 +94,7 @@ public partial class Main
                 gridY: state.GridY);
         }
 
-        bool RowsMatch(VehicleDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.VehicleDetailRowCount;
             bool match = count == expected.Length;
@@ -145,9 +145,9 @@ public partial class Main
             // —— 手推车（新档未拥有）：行内「详情」入口与 12 行只读字段 ——
             _hud.OpenVehicles();
             bool handcartDetailEnabled = _hud.VehicleDetailEnabled("handcart");
-            VehicleDetailText.DetailRow[] handcartExpected =
+            DetailRow[] handcartExpected =
                 handcartDef is null || handcartHandle < 0
-                    ? Array.Empty<VehicleDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(handcartDef, handcartHandle);
             _hud.PressVehicleDetail("handcart");
             int handcartRows = _hud.VehicleDetailRowCount;
@@ -190,9 +190,9 @@ public partial class Main
             ok &= handcartOk;
 
             // —— 不关面板/浮层切到货运马车：数值取 VehicleDef ——
-            VehicleDetailText.DetailRow[] wagonExpected =
+            DetailRow[] wagonExpected =
                 wagonDef is null || wagonHandle < 0
-                    ? Array.Empty<VehicleDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(wagonDef, wagonHandle);
             _hud.PressVehicleDetail("wagon");
             int wagonRows = _hud.VehicleDetailRowCount;
@@ -239,9 +239,9 @@ public partial class Main
                 handcartHandle,
                 out EntityId handcartEntity,
                 out Vehicle handcartState);
-            VehicleDetailText.DetailRow[] ownedExpected =
+            DetailRow[] ownedExpected =
                 handcartDef is null || handcartHandle < 0
-                    ? Array.Empty<VehicleDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(handcartDef, handcartHandle);
             _hud.PressVehicleDetail("handcart");
             int ownedRows = _hud.VehicleDetailRowCount;
@@ -290,9 +290,9 @@ public partial class Main
                 out handcartState);
             int level2Capacity = sim.Rules.Production.VehicleCapacity(handcartEntity);
             long level2Cost = sim.Rules.Production.VehicleUpgradeCost(handcartEntity);
-            VehicleDetailText.DetailRow[] level2Expected =
+            DetailRow[] level2Expected =
                 handcartDef is null || handcartHandle < 0
-                    ? Array.Empty<VehicleDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(handcartDef, handcartHandle);
             _hud.PressVehicleDetail("handcart");
             bool level2Ok = handcartDef is not null
@@ -323,9 +323,9 @@ public partial class Main
                 out handcartEntity,
                 out handcartState);
             int maxCapacity = sim.Rules.Production.VehicleCapacity(handcartEntity);
-            VehicleDetailText.DetailRow[] maxExpected =
+            DetailRow[] maxExpected =
                 handcartDef is null || handcartHandle < 0
-                    ? Array.Empty<VehicleDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(handcartDef, handcartHandle);
             _hud.PressVehicleDetail("handcart");
             bool maxOk = handcartDef is not null
@@ -406,9 +406,9 @@ public partial class Main
                 out _,
                 out Vehicle handcartBeforeState);
             int handcartLevelBefore = hasHandcartBefore ? handcartBeforeState.Level : -1;
-            VehicleDetailText.DetailRow[] stateExpected =
+            DetailRow[] stateExpected =
                 handcartDef is null || handcartHandle < 0
-                    ? Array.Empty<VehicleDetailText.DetailRow>()
+                    ? Array.Empty<DetailRow>()
                     : ExpectedRows(handcartDef, handcartHandle);
             _hud.PressVehicleDetail("handcart");
             bool hasHandcartAfter = TryFindVehicle(
@@ -445,7 +445,7 @@ public partial class Main
                 UpgradeCapacity = 0,
                 MaxLevel = 1,
             };
-            VehicleDetailText.DetailRow[] probeRows = VehicleDetailText.Rows(
+            DetailRow[] probeRows = VehicleDetailText.Rows(
                 probeDef,
                 owned: false,
                 level: 9,

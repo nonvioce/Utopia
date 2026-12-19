@@ -33,15 +33,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyRequestDetail()
     {
-        _requestDetailOverlay = GetNode<Control>("RequestDetailOverlay");
-        _requestDetailBackdrop = GetNode<ColorRect>(
-            "RequestDetailOverlay/RequestDetailBackdrop");
-        _requestDetailPanel = GetNode<RequestDetailPanel>(
-            "RequestDetailOverlay/RequestDetailPanel");
-        _requestDetailOverlay.Visible = false;
-        _requestDetailOpen = false;
-        _requestDetailPanel.Hide();
-        _requestDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Request",
+            ref _requestDetailOverlay,
+            ref _requestDetailBackdrop,
+            ref _requestDetailPanel);
         _requestDetailPanel.CloseRequested += CloseRequestDetail;
         _requestDetailBackdrop.GuiInput += OnRequestDetailBackdropInput;
         _requestPanel.RequestDetailRequested += OpenRequestDetail;
@@ -86,7 +82,7 @@ public partial class Hud
         CommandResult deliver = _host.ValidateDeliverRequestAll(definition.Id);
         bool canDeliver = deliver.IsSuccess;
         string deliverError = canDeliver ? string.Empty : CommandErrorText.Describe(deliver);
-        RequestDetailText.DetailRow[] rows = RequestDetailText.Rows(
+        DetailRow[] rows = RequestDetailText.Rows(
             definition,
             requirementLines,
             progressPercent,
@@ -97,67 +93,25 @@ public partial class Hud
             canDeliver,
             deliverError);
 
-        bool first = !_requestDetailOpen;
-        _requestDetailOpen = true;
         _requestDetailPanel.Show(
             definition.Name ?? string.Empty,
             RequestDetailText.KindText,
             rows);
-        _requestDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_requestDetailOverlay).ShowOverlay(
-                _requestDetailOverlay,
-                _requestDetailPanel);
-        }
+        ShowDetailOverlay(_requestDetailOverlay, _requestDetailPanel, ref _requestDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；委托面板保持原样。</summary>
-    public void CloseRequestDetail()
-    {
-        if (!_requestDetailOpen && !_requestDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _requestDetailOpen = false;
-        if (_requestDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_requestDetailOverlay).HideOverlay(
-                _requestDetailOverlay,
-                _requestDetailPanel,
-                () =>
-                {
-                    _requestDetailPanel.Hide();
-                    _requestDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _requestDetailPanel.Hide();
-        _requestDetailOverlay.Visible = false;
-    }
+    public void CloseRequestDetail() =>
+        HideDetailOverlay(_requestDetailOverlay, _requestDetailPanel, ref _requestDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressRequestDetailClose() => _requestDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressRequestDetailBackdrop() =>
-        OnRequestDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnRequestDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnRequestDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseRequestDetail();
-        }
-    }
+    private void OnRequestDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseRequestDetail);
 }

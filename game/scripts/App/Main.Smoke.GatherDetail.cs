@@ -47,7 +47,7 @@ public partial class Main
                 ? sim.Content.Calendar.Seasons[index].Name ?? string.Empty
                 : "--";
 
-        GatherDetailText.DetailRow[] ExpectedRows(GatheringNodeDef definition, int handle)
+        DetailRow[] ExpectedRows(GatheringNodeDef definition, int handle)
         {
             CommandResult check = sim.Validate(new Gather(definition.Id));
             bool canGather = check.IsSuccess;
@@ -78,7 +78,7 @@ public partial class Main
                 errorText);
         }
 
-        bool RowsMatch(GatherDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.GatherDetailRowCount;
             bool match = count == expected.Length;
@@ -124,8 +124,8 @@ public partial class Main
             // —— 老橡树：行内「详情」入口与只读字段 ——
             _hud.OpenGathering();
             bool oakDetailEnabled = _hud.GatherDetailEnabled("oak_grove");
-            GatherDetailText.DetailRow[] oakExpected = oakDef is null || oakHandle < 0
-                ? Array.Empty<GatherDetailText.DetailRow>()
+            DetailRow[] oakExpected = oakDef is null || oakHandle < 0
+                ? Array.Empty<DetailRow>()
                 : ExpectedRows(oakDef, oakHandle);
             _hud.PressGatherDetail("oak_grove");
             int oakRows = _hud.GatherDetailRowCount;
@@ -173,8 +173,8 @@ public partial class Main
             ok &= oakOk;
 
             // —— 不关面板/浮层切到碎石坡与红叶林 ——
-            GatherDetailText.DetailRow[] stoneExpected = stoneDef is null || stoneHandle < 0
-                ? Array.Empty<GatherDetailText.DetailRow>()
+            DetailRow[] stoneExpected = stoneDef is null || stoneHandle < 0
+                ? Array.Empty<DetailRow>()
                 : ExpectedRows(stoneDef, stoneHandle);
             _hud.PressGatherDetail("stone_pit");
             int stoneRows = _hud.GatherDetailRowCount;
@@ -209,8 +209,8 @@ public partial class Main
             AppendGatherDetailRows(detail, "stoneRow", stoneRows);
             ok &= stoneOk;
 
-            GatherDetailText.DetailRow[] mapleExpected = mapleDef is null || mapleHandle < 0
-                ? Array.Empty<GatherDetailText.DetailRow>()
+            DetailRow[] mapleExpected = mapleDef is null || mapleHandle < 0
+                ? Array.Empty<DetailRow>()
                 : ExpectedRows(mapleDef, mapleHandle);
             _hud.PressGatherDetail("maple_grove");
             int mapleRows = _hud.GatherDetailRowCount;
@@ -371,7 +371,7 @@ public partial class Main
             string probeSeasons = GatherDetailText.SeasonsText(
                 probeDef.Seasons,
                 sim.Content.Calendar.Seasons);
-            GatherDetailText.DetailRow[] probeRows = GatherDetailText.Rows(
+            DetailRow[] probeRows = GatherDetailText.Rows(
                 probeDef,
                 cropText: string.Empty,
                 seasonsText: probeSeasons,

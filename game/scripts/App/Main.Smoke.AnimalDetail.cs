@@ -48,7 +48,7 @@ public partial class Main
                 ? crop.Name
                 : cropId;
 
-        AnimalDetailText.DetailRow[] ExpectedRows(AnimalDef definition, int handle)
+        DetailRow[] ExpectedRows(AnimalDef definition, int handle)
         {
             CommandResult check = sim.Validate(new BuyAnimal(definition.Id));
             bool canBuy = check.IsSuccess;
@@ -69,7 +69,7 @@ public partial class Main
                 errorText);
         }
 
-        bool RowsMatch(AnimalDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.AnimalDetailRowCount;
             bool match = count == expected.Length;
@@ -384,7 +384,7 @@ public partial class Main
                 YieldUnits = 0,
                 Source = string.Empty,
             };
-            AnimalDetailText.DetailRow[] probeRows = AnimalDetailText.Rows(
+            DetailRow[] probeRows = AnimalDetailText.Rows(
                 probeDef,
                 productName: string.Empty,
                 feedName: string.Empty,

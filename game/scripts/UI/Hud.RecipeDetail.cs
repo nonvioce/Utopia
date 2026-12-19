@@ -39,15 +39,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyRecipeDetail()
     {
-        _recipeDetailOverlay = GetNode<Control>("RecipeDetailOverlay");
-        _recipeDetailBackdrop = GetNode<ColorRect>(
-            "RecipeDetailOverlay/RecipeDetailBackdrop");
-        _recipeDetailPanel = GetNode<RecipeDetailPanel>(
-            "RecipeDetailOverlay/RecipeDetailPanel");
-        _recipeDetailOverlay.Visible = false;
-        _recipeDetailOpen = false;
-        _recipeDetailPanel.Hide();
-        _recipeDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Recipe",
+            ref _recipeDetailOverlay,
+            ref _recipeDetailBackdrop,
+            ref _recipeDetailPanel);
         _recipeDetailPanel.CloseRequested += CloseRecipeDetail;
         _recipeDetailBackdrop.GuiInput += OnRecipeDetailBackdropInput;
         _buildPanel.FactoryDetailRequested += OpenFactoryRecipeDetail;
@@ -93,7 +89,7 @@ public partial class Hud
         CommandResult check = _host.ValidateStartFactoryJob(recipe.Id);
         bool canRun = check.IsSuccess;
         string errorText = canRun ? string.Empty : CommandErrorText.Describe(check);
-        RecipeDetailText.DetailRow[] rows = RecipeDetailText.FactoryRows(
+        DetailRow[] rows = RecipeDetailText.FactoryRows(
             recipe,
             buildingName,
             inputsText,
@@ -137,7 +133,7 @@ public partial class Hud
         CommandResult check = _host.ValidateCombine(recipe.Id);
         bool canRun = check.IsSuccess;
         string errorText = canRun ? string.Empty : CommandErrorText.Describe(check);
-        RecipeDetailText.DetailRow[] rows = RecipeDetailText.CombinationRows(
+        DetailRow[] rows = RecipeDetailText.CombinationRows(
             recipe,
             inputsText,
             outputText,
@@ -153,68 +149,26 @@ public partial class Hud
     private void ShowRecipeDetail(
         string title,
         string kind,
-        IReadOnlyList<RecipeDetailText.DetailRow> rows)
+        IReadOnlyList<DetailRow> rows)
     {
-        bool first = !_recipeDetailOpen;
-        _recipeDetailOpen = true;
         _recipeDetailPanel.Show(title, kind, rows);
-        _recipeDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_recipeDetailOverlay).ShowOverlay(
-                _recipeDetailOverlay,
-                _recipeDetailPanel);
-        }
+        ShowDetailOverlay(_recipeDetailOverlay, _recipeDetailPanel, ref _recipeDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；建造面板保持原样。</summary>
-    public void CloseRecipeDetail()
-    {
-        if (!_recipeDetailOpen && !_recipeDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _recipeDetailOpen = false;
-        if (_recipeDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_recipeDetailOverlay).HideOverlay(
-                _recipeDetailOverlay,
-                _recipeDetailPanel,
-                () =>
-                {
-                    _recipeDetailPanel.Hide();
-                    _recipeDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _recipeDetailPanel.Hide();
-        _recipeDetailOverlay.Visible = false;
-    }
+    public void CloseRecipeDetail() =>
+        HideDetailOverlay(_recipeDetailOverlay, _recipeDetailPanel, ref _recipeDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressRecipeDetailClose() => _recipeDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressRecipeDetailBackdrop() =>
-        OnRecipeDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnRecipeDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnRecipeDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseRecipeDetail();
-        }
-    }
+    private void OnRecipeDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseRecipeDetail);
 
     private static string CropName(IContent content, string cropId)
     {

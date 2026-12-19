@@ -42,7 +42,7 @@ public partial class Main
         bool dimOk = false;
         Control overlay = _hud.GetNode<Control>("GrowthDetailOverlay");
 
-        GrowthDetailText.DetailRow[] ExpectedLicenseRows(string licenseId)
+        DetailRow[] ExpectedLicenseRows(string licenseId)
         {
             if (!content.Licenses.TryGet(
                     licenseId,
@@ -50,7 +50,7 @@ public partial class Main
                     out int handle)
                 || definition is null)
             {
-                return Array.Empty<GrowthDetailText.DetailRow>();
+                return Array.Empty<DetailRow>();
             }
 
             var targetNames = new List<string>(definition.Targets.Count);
@@ -66,7 +66,7 @@ public partial class Main
             return GrowthDetailText.LicenseRows(definition, targetNames, unlocked);
         }
 
-        GrowthDetailText.DetailRow[] ExpectedResearchRows(string researchId)
+        DetailRow[] ExpectedResearchRows(string researchId)
         {
             if (!content.Research.TryGet(
                     researchId,
@@ -74,7 +74,7 @@ public partial class Main
                     out int handle)
                 || definition is null)
             {
-                return Array.Empty<GrowthDetailText.DetailRow>();
+                return Array.Empty<DetailRow>();
             }
 
             bool done = sim.Rules.Unlocks.IsResearchUnlocked(handle);
@@ -108,7 +108,7 @@ public partial class Main
                 targetName);
         }
 
-        bool MatchesExpected(GrowthDetailText.DetailRow[] expected)
+        bool MatchesExpected(DetailRow[] expected)
         {
             int count = _hud.GrowthDetailRowCount;
             bool match = count == expected.Length;
@@ -147,7 +147,7 @@ public partial class Main
         }
 
         static bool Spec(
-            IReadOnlyList<GrowthDetailText.DetailRow> rows,
+            IReadOnlyList<DetailRow> rows,
             params string[] expected)
         {
             if (rows.Count != expected.Length)
@@ -167,7 +167,7 @@ public partial class Main
         }
 
         static string ValueOf(
-            IReadOnlyList<GrowthDetailText.DetailRow> rows,
+            IReadOnlyList<DetailRow> rows,
             string label)
         {
             for (int i = 0; i < rows.Count; i++)
@@ -718,7 +718,7 @@ public partial class Main
                 Id = "probe_license",
                 Name = "探针执照",
             };
-            GrowthDetailText.DetailRow[] probeLicenseRows =
+            DetailRow[] probeLicenseRows =
                 GrowthDetailText.LicenseRows(probeLicense, Array.Empty<string>(), false);
             bool probeLicenseOk = Spec(
                 probeLicenseRows,
@@ -739,7 +739,7 @@ public partial class Main
                 Cost = 250,
                 UnlockedByDefault = true,
             };
-            GrowthDetailText.DetailRow[] probeLicense2Rows =
+            DetailRow[] probeLicense2Rows =
                 GrowthDetailText.LicenseRows(probeLicense2, new[] { "甲", "乙" }, true);
             bool probeLicense2Ok = Spec(
                 probeLicense2Rows,
@@ -755,7 +755,7 @@ public partial class Main
                 Id = "probe_research",
                 Name = "探针研究",
             };
-            GrowthDetailText.DetailRow[] probeResearchRows = GrowthDetailText.ResearchRows(
+            DetailRow[] probeResearchRows = GrowthDetailText.ResearchRows(
                 probeResearch,
                 false,
                 false,
@@ -781,7 +781,7 @@ public partial class Main
                 Target = "carrot",
                 Value = 500,
             };
-            GrowthDetailText.DetailRow[] probeResearch2MetRows =
+            DetailRow[] probeResearch2MetRows =
                 GrowthDetailText.ResearchRows(
                     probeResearch2,
                     false,
@@ -797,7 +797,7 @@ public partial class Main
                 "前置状态 已满足",
                 "当前状态 未完成");
 
-            GrowthDetailText.DetailRow[] probeResearch2DoneRows =
+            DetailRow[] probeResearch2DoneRows =
                 GrowthDetailText.ResearchRows(
                     probeResearch2,
                     true,
@@ -821,7 +821,7 @@ public partial class Main
                 Target = "strawberry",
                 Value = 0,
             };
-            GrowthDetailText.DetailRow[] unlockProbeRows =
+            DetailRow[] unlockProbeRows =
                 GrowthDetailText.ResearchRows(
                     unlockProbe,
                     false,
@@ -830,7 +830,7 @@ public partial class Main
                     "草莓");
             bool unlockProbeOk = ValueOf(unlockProbeRows, "研究效果") == "解锁作物 草莓";
 
-            GrowthDetailText.DetailRow[] missingPrereqRows =
+            DetailRow[] missingPrereqRows =
                 GrowthDetailText.ResearchRows(
                     probeResearch2,
                     false,

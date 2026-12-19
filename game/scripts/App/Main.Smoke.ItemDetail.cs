@@ -40,7 +40,7 @@ public partial class Main
         bool dimOk = false;
         Control overlay = _hud.GetNode<Control>("ItemDetailOverlay");
 
-        ItemDetailText.DetailRow[] ExpectedItemRows(string itemId)
+        DetailRow[] ExpectedItemRows(string itemId)
         {
             if (!content.Items.TryGet(
                     itemId,
@@ -48,14 +48,14 @@ public partial class Main
                     out int handle)
                 || definition is null)
             {
-                return Array.Empty<ItemDetailText.DetailRow>();
+                return Array.Empty<DetailRow>();
             }
 
             int units = sim.Rules.Inventory.CountItems(handle);
             return ItemDetailText.Rows(definition, units);
         }
 
-        bool MatchesExpected(ItemDetailText.DetailRow[] expected)
+        bool MatchesExpected(DetailRow[] expected)
         {
             int count = _hud.ItemDetailRowCount;
             bool match = count == expected.Length;
@@ -81,7 +81,7 @@ public partial class Main
         }
 
         static bool Spec(
-            IReadOnlyList<ItemDetailText.DetailRow> rows,
+            IReadOnlyList<DetailRow> rows,
             params string[] expected)
         {
             if (rows.Count != expected.Length)
@@ -101,7 +101,7 @@ public partial class Main
         }
 
         static string ValueOf(
-            IReadOnlyList<ItemDetailText.DetailRow> rows,
+            IReadOnlyList<DetailRow> rows,
             string label)
         {
             for (int i = 0; i < rows.Count; i++)
@@ -585,7 +585,7 @@ public partial class Main
                 Value = 20,
                 HaveMax = 0,
             };
-            ItemDetailText.DetailRow[] workRows =
+            DetailRow[] workRows =
                 ItemDetailText.Rows(workProbe, 0);
             bool workProbeOk = ValueOf(workRows, "效果") == "工量+20"
                 && ValueOf(workRows, "持有上限") == "不限";

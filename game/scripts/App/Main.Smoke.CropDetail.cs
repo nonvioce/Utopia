@@ -57,7 +57,7 @@ public partial class Main
             content.Crops.TryGetHandle(cropId, out int handle)
             && sim.Rules.Unlocks.IsCropAllowed(handle);
 
-        CropDetailText.DetailRow[] ExpectedRows(
+        DetailRow[] ExpectedRows(
             CropDef definition,
             bool unlocked,
             string unlockHint) =>
@@ -68,7 +68,7 @@ public partial class Main
                 unlockHint,
                 seasonNames);
 
-        bool RowsMatch(CropDetailText.DetailRow[] expected)
+        bool RowsMatch(DetailRow[] expected)
         {
             int count = _hud.CropDetailRowCount;
             bool match = count == expected.Length;
@@ -418,7 +418,7 @@ public partial class Main
                 Name = "探针作物",
                 MaxHarvests = 0,
             };
-            CropDetailText.DetailRow[] probeRows = CropDetailText.Rows(
+            DetailRow[] probeRows = CropDetailText.Rows(
                 probeDef,
                 15,
                 true,
@@ -457,7 +457,7 @@ public partial class Main
                 WaterRangeMax = 100,
                 Seasons = Array.Empty<int>(),
             };
-            CropDetailText.DetailRow[] productRows = CropDetailText.Rows(
+            DetailRow[] productRows = CropDetailText.Rows(
                 productDef,
                 15,
                 true,
@@ -500,7 +500,7 @@ public partial class Main
                 BumperCropRatio = 8,
                 Taste = new[] { 12, 8, 6, 10 },
             };
-            CropDetailText.DetailRow[] valueRows = CropDetailText.Rows(
+            DetailRow[] valueRows = CropDetailText.Rows(
                 valueDef,
                 15,
                 false,
@@ -588,7 +588,7 @@ public partial class Main
         return ok;
     }
 
-    private static string RowsText(IReadOnlyList<CropDetailText.DetailRow> rows)
+    private static string RowsText(IReadOnlyList<DetailRow> rows)
     {
         var builder = new StringBuilder();
         for (int i = 0; i < rows.Count; i++)

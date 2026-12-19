@@ -9,8 +9,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 public static class VehicleDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string KindText = "车辆";
     public const string CloseButtonText = "关闭";
     public const string EmptyText = "无";

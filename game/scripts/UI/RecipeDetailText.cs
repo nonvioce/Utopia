@@ -11,8 +11,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 public static class RecipeDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string FactoryKindText = "加工";
     public const string CombinationKindText = "组合";
     public const string CloseButtonText = "关闭";

@@ -33,15 +33,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyBuildDetail()
     {
-        _buildDetailOverlay = GetNode<Control>("BuildDetailOverlay");
-        _buildDetailBackdrop = GetNode<ColorRect>(
-            "BuildDetailOverlay/BuildDetailBackdrop");
-        _buildDetailPanel = GetNode<BuildDetailPanel>(
-            "BuildDetailOverlay/BuildDetailPanel");
-        _buildDetailOverlay.Visible = false;
-        _buildDetailOpen = false;
-        _buildDetailPanel.Hide();
-        _buildDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Build",
+            ref _buildDetailOverlay,
+            ref _buildDetailBackdrop,
+            ref _buildDetailPanel);
         _buildDetailPanel.CloseRequested += CloseBuildDetail;
         _buildDetailBackdrop.GuiInput += OnBuildDetailBackdropInput;
         _buildPanel.BuildDetailRequested += OpenBuildDetail;
@@ -78,72 +74,30 @@ public partial class Hud
                     : id);
         }
 
-        BuildDetailText.DetailRow[] rows = BuildDetailText.Rows(
+        DetailRow[] rows = BuildDetailText.Rows(
             definition,
             simulation.Calendar.TicksPerHour,
             chipItemNames);
 
-        bool first = !_buildDetailOpen;
-        _buildDetailOpen = true;
         _buildDetailPanel.Show(
             definition.Name ?? string.Empty,
             BuildDetailText.KindText,
             rows);
-        _buildDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_buildDetailOverlay).ShowOverlay(
-                _buildDetailOverlay,
-                _buildDetailPanel);
-        }
+        ShowDetailOverlay(_buildDetailOverlay, _buildDetailPanel, ref _buildDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；建造面板保持原样。</summary>
-    public void CloseBuildDetail()
-    {
-        if (!_buildDetailOpen && !_buildDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _buildDetailOpen = false;
-        if (_buildDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_buildDetailOverlay).HideOverlay(
-                _buildDetailOverlay,
-                _buildDetailPanel,
-                () =>
-                {
-                    _buildDetailPanel.Hide();
-                    _buildDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _buildDetailPanel.Hide();
-        _buildDetailOverlay.Visible = false;
-    }
+    public void CloseBuildDetail() =>
+        HideDetailOverlay(_buildDetailOverlay, _buildDetailPanel, ref _buildDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressBuildDetailClose() => _buildDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressBuildDetailBackdrop() =>
-        OnBuildDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnBuildDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnBuildDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseBuildDetail();
-        }
-    }
+    private void OnBuildDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseBuildDetail);
 }

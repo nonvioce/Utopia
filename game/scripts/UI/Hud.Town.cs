@@ -72,13 +72,11 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyTownDetail()
     {
-        _townDetailOverlay = GetNode<Control>("TownDetailOverlay");
-        _townDetailBackdrop = GetNode<ColorRect>("TownDetailOverlay/TownDetailBackdrop");
-        _townDetailPanel = GetNode<TownDetailPanel>("TownDetailOverlay/TownDetailPanel");
-        _townDetailOverlay.Visible = false;
-        _townDetailOpen = false;
-        _townDetailPanel.Hide();
-        _townDetailPanel.ApplyStyles();
+        InitDetailOverlay(
+            "Town",
+            ref _townDetailOverlay,
+            ref _townDetailBackdrop,
+            ref _townDetailPanel);
         _townDetailPanel.CloseRequested += CloseTownDetail;
         _townDetailBackdrop.GuiInput += OnTownDetailBackdropInput;
         _townPanel.PlaceDetailRequested += OpenTownDetailPlace;
@@ -138,16 +136,8 @@ public partial class Hud
             ? TownPanel.ConditionText(simulation.Content, definition)
             : definition.TermExplain;
 
-        bool first = !_townDetailOpen;
-        _townDetailOpen = true;
         _townDetailPanel.ShowPlace(definition, condition, opened, conditionsMet);
-        _townDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_townDetailOverlay).ShowOverlay(
-                _townDetailOverlay,
-                _townDetailPanel);
-        }
+        ShowDetailOverlay(_townDetailOverlay, _townDetailPanel, ref _townDetailOpen);
     }
 
     /// <summary>
@@ -175,66 +165,24 @@ public partial class Hud
         int monthIndex = simulation.Date.Year * 12 + simulation.Date.Month;
         long currentDividend = simulation.Rules.Economy.InvestmentDividend(handle, monthIndex);
 
-        bool first = !_townDetailOpen;
-        _townDetailOpen = true;
         _townDetailPanel.ShowInvestment(definition, shares, currentCost, currentDividend);
-        _townDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_townDetailOverlay).ShowOverlay(
-                _townDetailOverlay,
-                _townDetailPanel);
-        }
+        ShowDetailOverlay(_townDetailOverlay, _townDetailPanel, ref _townDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；城镇面板保持原样。</summary>
-    public void CloseTownDetail()
-    {
-        if (!_townDetailOpen && !_townDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _townDetailOpen = false;
-        if (_townDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_townDetailOverlay).HideOverlay(
-                _townDetailOverlay,
-                _townDetailPanel,
-                () =>
-                {
-                    _townDetailPanel.Hide();
-                    _townDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _townDetailPanel.Hide();
-        _townDetailOverlay.Visible = false;
-    }
+    public void CloseTownDetail() =>
+        HideDetailOverlay(_townDetailOverlay, _townDetailPanel, ref _townDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressTownDetailClose() => _townDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressTownDetailBackdrop() =>
-        OnTownDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnTownDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnTownDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseTownDetail();
-        }
-    }
+    private void OnTownDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseTownDetail);
 
     private void OnTownMenuPressed()
     {

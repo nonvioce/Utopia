@@ -35,17 +35,13 @@ public partial class Hud
     /// <summary>_Ready 期间取详情浮层与种子详情按钮并接线；只此一处初始化。</summary>
     private void ReadyCropDetail()
     {
-        _cropDetailOverlay = GetNode<Control>("CropDetailOverlay");
-        _cropDetailBackdrop = GetNode<ColorRect>(
-            "CropDetailOverlay/CropDetailBackdrop");
-        _cropDetailPanel = GetNode<CropDetailPanel>(
-            "CropDetailOverlay/CropDetailPanel");
+        InitDetailOverlay(
+            "Crop",
+            ref _cropDetailOverlay,
+            ref _cropDetailBackdrop,
+            ref _cropDetailPanel);
         _seedDetailButton = GetNode<Button>(
             "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/SeedPanel/SeedHeader/SeedDetailButton");
-        _cropDetailOverlay.Visible = false;
-        _cropDetailOpen = false;
-        _cropDetailPanel.Hide();
-        _cropDetailPanel.ApplyStyles();
         UiStyles.ApplyCompactButtonStyle(_seedDetailButton);
         _cropDetailPanel.CloseRequested += CloseCropDetail;
         _cropDetailBackdrop.GuiInput += OnCropDetailBackdropInput;
@@ -81,74 +77,32 @@ public partial class Hud
             seasonNames.Add(seasons[i].Name ?? string.Empty);
         }
 
-        CropDetailText.DetailRow[] rows = CropDetailText.Rows(
+        DetailRow[] rows = CropDetailText.Rows(
             definition,
             simulation.Calendar.TicksPerHour,
             unlocked,
             unlockHint,
             seasonNames);
 
-        bool first = !_cropDetailOpen;
-        _cropDetailOpen = true;
         _cropDetailPanel.Show(
             definition.Name ?? string.Empty,
             CropDetailText.KindText,
             rows);
-        _cropDetailOverlay.Visible = true;
-        if (first)
-        {
-            UiMotionHost.For(_cropDetailOverlay).ShowOverlay(
-                _cropDetailOverlay,
-                _cropDetailPanel);
-        }
+        ShowDetailOverlay(_cropDetailOverlay, _cropDetailPanel, ref _cropDetailOpen);
     }
 
     /// <summary>关闭详情浮层与遮罩；种子面板保持原样。</summary>
-    public void CloseCropDetail()
-    {
-        if (!_cropDetailOpen && !_cropDetailOverlay.Visible)
-        {
-            return;
-        }
-
-        _cropDetailOpen = false;
-        if (_cropDetailOverlay.Visible)
-        {
-            UiMotionHost.For(_cropDetailOverlay).HideOverlay(
-                _cropDetailOverlay,
-                _cropDetailPanel,
-                () =>
-                {
-                    _cropDetailPanel.Hide();
-                    _cropDetailOverlay.Visible = false;
-                });
-            return;
-        }
-
-        _cropDetailPanel.Hide();
-        _cropDetailOverlay.Visible = false;
-    }
+    public void CloseCropDetail() =>
+        HideDetailOverlay(_cropDetailOverlay, _cropDetailPanel, ref _cropDetailOpen);
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressCropDetailClose() => _cropDetailPanel.PressClose();
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressCropDetailBackdrop() =>
-        OnCropDetailBackdropInput(new InputEventMouseButton
-        {
-            Pressed = true,
-            ButtonIndex = MouseButton.Left,
-        });
+        OnCropDetailBackdropInput(BackdropClickEvent());
 
     /// <summary>点遮罩关闭；鼠标左键与触屏都接受，不处理滚动或移动。</summary>
-    private void OnCropDetailBackdropInput(InputEvent @event)
-    {
-        if ((@event is InputEventMouseButton mouse
-                && mouse.Pressed
-                && mouse.ButtonIndex == MouseButton.Left)
-            || (@event is InputEventScreenTouch touch && touch.Pressed))
-        {
-            CloseCropDetail();
-        }
-    }
+    private void OnCropDetailBackdropInput(InputEvent @event) =>
+        HandleDetailBackdrop(@event, CloseCropDetail);
 }

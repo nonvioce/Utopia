@@ -10,8 +10,6 @@ namespace Funfun.Game.UI;
 /// </summary>
 internal static class ItemDetailText
 {
-    public readonly record struct DetailRow(string Label, string Value);
-
     public const string KindText = "道具";
     public const string NoneText = "无";
     public const string UnlimitedText = "不限";
