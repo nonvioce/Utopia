@@ -39,15 +39,38 @@ public partial class AudioService : Node
         ScheduleSave();
     }
 
-    /// <summary>完成或跳过引导后置真；与音量/动效共用 settings.json 落盘。</summary>
+    /// <summary>
+    /// 完成或跳过引导后置真，同时把分步进度归 0（完成/跳过不再续看）；
+    /// 与音量/动效共用 settings.json 落盘。置 false 不动分步进度。
+    /// </summary>
     public void SetOnboardingDone(bool done)
     {
-        if (_settings.OnboardingDone == done)
+        bool doneChanged = _settings.OnboardingDone != done;
+        bool stepReset = done && _settings.OnboardingStep != DefaultOnboardingStep;
+        if (!doneChanged && !stepReset)
         {
             return;
         }
 
         _settings.OnboardingDone = done;
+        if (done)
+        {
+            _settings.OnboardingStep = DefaultOnboardingStep;
+        }
+
+        ScheduleSave();
+    }
+
+    /// <summary>引导断点续看进度落盘（clamp 到 0..2）；值未变不写盘，走既有防抖。</summary>
+    public void SetOnboardingStep(int step)
+    {
+        int clamped = Math.Clamp(step, 0, MaxOnboardingStep);
+        if (_settings.OnboardingStep == clamped)
+        {
+            return;
+        }
+
+        _settings.OnboardingStep = clamped;
         ScheduleSave();
     }
 
@@ -111,6 +134,20 @@ public partial class AudioService : Node
         return true;
     }
 
+    /// <summary>smoke 用：只读文件里的引导分步进度；缺字段/坏文件回落 0，不改当前设置。</summary>
+    public bool TryReadSavedOnboardingStep(out int step)
+    {
+        step = DefaultOnboardingStep;
+        SettingsData? data = ReadSettingsFile();
+        if (data is null)
+        {
+            return false;
+        }
+
+        step = Math.Clamp(data.OnboardingStep, 0, MaxOnboardingStep);
+        return true;
+    }
+
     /// <summary>smoke 用：只读文件里的静音开关，不改变当前设置。</summary>
     public bool TryReadSavedMuted(out bool muted)
     {
@@ -148,6 +185,11 @@ public partial class AudioService : Node
         _settings.Music = data?.Music ?? DefaultMusic;
         _settings.ReducedMotion = data?.ReducedMotion ?? DefaultReducedMotion;
         _settings.OnboardingDone = data?.OnboardingDone ?? DefaultOnboardingDone;
+        // v5 旧文件缺 onboardingStep 时按默认 0 处理（v5 <= v6 照常接受，不丢数据）。
+        _settings.OnboardingStep = Math.Clamp(
+            data?.OnboardingStep ?? DefaultOnboardingStep,
+            0,
+            MaxOnboardingStep);
         _settings.Muted = data?.Muted ?? DefaultMuted;
         _settings.ScreenShake = data?.ScreenShake ?? DefaultScreenShake;
 

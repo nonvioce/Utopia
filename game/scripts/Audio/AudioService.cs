@@ -29,12 +29,19 @@ public partial class AudioService : Node
 
     public const string SettingsPath = "user://settings.json";
 
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
     public const float DefaultMaster = 0.8f;
     public const float DefaultSfx = 0.8f;
     public const float DefaultMusic = 0.5f;
     public const bool DefaultReducedMotion = false;
     public const bool DefaultOnboardingDone = false;
+
+    /// <summary>引导分步进度默认从第 1 步（索引 0）开始。</summary>
+    public const int DefaultOnboardingStep = 0;
+
+    /// <summary>引导进度上限（0..2，与 OnboardingText.StepCount - 1 对齐；Audio 层不引 UI 命名空间）。</summary>
+    public const int MaxOnboardingStep = 2;
+
     public const bool DefaultMuted = false;
     public const bool DefaultScreenShake = true;
 
@@ -91,6 +98,9 @@ public partial class AudioService : Node
 
     /// <summary>新手引导是否已完成/跳过；只存在 settings.json，不进入模拟存档。</summary>
     public bool OnboardingDone => _settings.OnboardingDone;
+
+    /// <summary>新手引导断点续看的当前步（0..2）；只存在 settings.json，不进入模拟存档。</summary>
+    public int OnboardingStep => _settings.OnboardingStep;
 
     /// <summary>屏幕震动开关；与减少动效独立，默认开。</summary>
     public bool ScreenShakeEnabled => _settings.ScreenShake;
@@ -378,6 +388,8 @@ public partial class AudioService : Node
         public bool ReducedMotion { get; set; } = DefaultReducedMotion;
 
         public bool OnboardingDone { get; set; } = DefaultOnboardingDone;
+
+        public int OnboardingStep { get; set; } = DefaultOnboardingStep;
 
         public bool Muted { get; set; } = DefaultMuted;
 
