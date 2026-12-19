@@ -11,6 +11,10 @@ public partial class Hud
     [Signal]
     public delegate void OnboardingClosedEventHandler(bool skipped);
 
+    /// <summary>切步成功进入下一步（1/2）时发出；Main 订阅后落盘 settings.json。</summary>
+    [Signal]
+    public delegate void OnboardingStepChangedEventHandler(int step);
+
     private const float OnboardingCardWidth = 840f;
     private const float OnboardingCardMinHeight = 280f;
     private const float OnboardingGap = 24f;
@@ -37,6 +41,11 @@ public partial class Hud
     private Label _onboardingStepLabel = null!;
     private Label _onboardingTitle = null!;
     private Label _onboardingDesc = null!;
+    private HBoxContainer _onboardingDots = null!;
+    private Panel[] _onboardingDotPanels = System.Array.Empty<Panel>();
+    private StyleBoxFlat _onboardingDotActiveStyle = null!;
+    private StyleBoxFlat _onboardingDotInactiveStyle = null!;
+    private int _onboardingActiveDot;
     private Button _onboardingSkipButton = null!;
     private Button _onboardingNextButton = null!;
     private Button _helpEntryButton = null!;
@@ -59,6 +68,12 @@ public partial class Hud
     public bool OnboardingOpen => _onboardingReady && _onboardingOpen;
 
     public int OnboardingStep => _onboardingStep;
+
+    /// <summary>步骤进度点数量（3，与 OnboardingText.StepCount 一致）；未就绪为 0。</summary>
+    public int OnboardingDotCount => _onboardingReady ? _onboardingDotPanels.Length : 0;
+
+    /// <summary>当前高亮进度点索引（0..2）；未就绪为 -1。</summary>
+    public int OnboardingActiveDot => _onboardingReady ? _onboardingActiveDot : -1;
 
     public string OnboardingTitleText => _onboardingTitle?.Text ?? string.Empty;
 
@@ -160,6 +175,16 @@ public partial class Hud
             "OnboardingOverlay/OnboardingCard/OnboardingVBox/HeaderRow/OnboardingTitle");
         _onboardingDesc = GetNode<Label>(
             "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDesc");
+        _onboardingDots = GetNode<HBoxContainer>(
+            "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDots");
+        _onboardingDotPanels = new Panel[OnboardingText.StepCount];
+        for (int i = 0; i < OnboardingText.StepCount; i++)
+        {
+            _onboardingDotPanels[i] = _onboardingDots.GetNode<Panel>("Dot" + i);
+        }
+
+        _onboardingDotActiveStyle = UiStyles.MakeOnboardingDotStyle(active: true);
+        _onboardingDotInactiveStyle = UiStyles.MakeOnboardingDotStyle(active: false);
         _onboardingSkipButton = GetNode<Button>(
             "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingButtons/SkipButton");
         _onboardingNextButton = GetNode<Button>(
@@ -194,7 +219,13 @@ public partial class Hud
     }
 
     /// <summary>打开引导并回到第 1 步；不写 settings、不改任何模拟状态。</summary>
-    public void OpenOnboarding()
+    public void OpenOnboarding() => OpenOnboarding(0);
+
+    /// <summary>
+    /// 从指定步（clamp 0..2）打开引导用于断点续看：文案/进度点/高亮/聚光一次落对，
+    /// 形变/淡入/脉冲走既有门控；不写 settings、不改任何模拟状态。
+    /// </summary>
+    public void OpenOnboarding(int startStep)
     {
         if (!_onboardingReady)
         {
@@ -202,7 +233,7 @@ public partial class Hud
         }
 
         _onboardingOpen = true;
-        _onboardingStep = 0;
+        _onboardingStep = Mathf.Clamp(startStep, 0, OnboardingText.StepCount - 1);
         _onboardingOverlay.Visible = true;
         _onboardingOverlay.Modulate = Colors.White;
         _onboardingCard.Modulate = Colors.White;
@@ -229,6 +260,7 @@ public partial class Hud
             SyncOnboardingLayout();
             StartOnboardingSpotlightFade();
             StartOnboardingHighlightPulse();
+            EmitSignal(SignalName.OnboardingStepChanged, _onboardingStep);
             return;
         }
 
@@ -415,6 +447,18 @@ public partial class Hud
         _onboardingDesc.Text = step.Description;
         _onboardingSkipButton.Text = OnboardingText.SkipButtonText;
         _onboardingNextButton.Text = OnboardingText.NextButtonText;
+        if (_onboardingDotPanels.Length > 0)
+        {
+            _onboardingActiveDot = Mathf.Clamp(_onboardingStep, 0, _onboardingDotPanels.Length - 1);
+            for (int i = 0; i < _onboardingDotPanels.Length; i++)
+            {
+                _onboardingDotPanels[i].AddThemeStyleboxOverride(
+                    "panel",
+                    i == _onboardingActiveDot
+                        ? _onboardingDotActiveStyle
+                        : _onboardingDotInactiveStyle);
+            }
+        }
     }
 
     /// <summary>

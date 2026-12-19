@@ -56,16 +56,24 @@ public partial class Main : Node
         _audioService.SetScreenShake(enabled);
     }
 
-    /// <summary>完成或跳过引导都记为已见，立即写 user://settings.json。</summary>
+    /// <summary>切步成功：把当前步写入 settings.json（断点续看），立即落盘。</summary>
+    private void OnOnboardingStepChanged(int step)
+    {
+        _audioService.SetOnboardingStep(step);
+        _audioService.FlushSave();
+    }
+
+    /// <summary>完成或跳过引导都记为已见并清分步进度，立即写 user://settings.json。</summary>
     private void OnOnboardingClosed(bool skipped)
     {
         _audioService.SetOnboardingDone(true);
+        _audioService.SetOnboardingStep(0);
         _audioService.FlushSave();
     }
 
     /// <summary>
-    /// 仅新档首次进入弹引导：老档（任一存档存在）直接记完成不弹；
-    /// 截图/自检/压测与续档提示期间不触发。只写 settings，不碰模拟状态。
+    /// 仅新档首次进入弹引导：老档（任一存档存在）直接记完成不弹且清分步进度；
+    /// 新档从上次保存的步数续看；截图/自检/压测与续档提示期间不触发。只写 settings，不碰模拟状态。
     /// </summary>
     private void MaybeShowOnboarding()
     {
@@ -78,6 +86,7 @@ public partial class Main : Node
         if (!_audioService.OnboardingDone && hasAnySave)
         {
             _audioService.SetOnboardingDone(true);
+            _audioService.SetOnboardingStep(0);
             _audioService.FlushSave();
             return;
         }
@@ -92,7 +101,7 @@ public partial class Main : Node
             return;
         }
 
-        _hud.OpenOnboarding();
+        _hud.OpenOnboarding(_audioService.OnboardingStep);
     }
 
     private void OnSystemMenuRequested()

@@ -334,6 +334,23 @@ internal static class UiStyles
         });
     }
 
+    /// <summary>
+    /// 引导步骤进度点样式：当前步金色、其余低饱和木色；16 直径圆点（圆角 8），
+    /// 不引入色板外新颜色。节点由 Hud.ReadyOnboarding 统一套用，切步只换引用不建新节点。
+    /// </summary>
+    public static StyleBoxFlat MakeOnboardingDotStyle(bool active)
+    {
+        return new StyleBoxFlat
+        {
+            AntiAliasing = false,
+            BgColor = active ? Gold : Muted,
+            CornerRadiusTopLeft = 8,
+            CornerRadiusTopRight = 8,
+            CornerRadiusBottomLeft = 8,
+            CornerRadiusBottomRight = 8,
+        };
+    }
+
     /// <summary>木框九宫格面板；角区 24/24/24/33，中心纯色，底色 95% 不透明。</summary>
     public static StyleBoxTexture MakePanelStyle(
         int left = 24,

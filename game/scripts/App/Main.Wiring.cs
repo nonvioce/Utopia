@@ -48,6 +48,7 @@ public partial class Main
         _hud.MotionPreferenceChanged += OnMotionPreferenceChanged;
         _hud.ScreenShakePreferenceChanged += OnScreenShakePreferenceChanged;
         _hud.OnboardingClosed += OnOnboardingClosed;
+        _hud.OnboardingStepChanged += OnOnboardingStepChanged;
 
         _simHost.CropPlanted += (plotId, cropHandle) =>
         {
