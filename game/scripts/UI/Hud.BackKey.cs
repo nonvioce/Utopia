@@ -28,6 +28,13 @@ public partial class Hud : Control
             return true;
         }
 
+        // 新手引导（含帮助内重看）：先关引导，再关其它浮层。
+        if (OnboardingOpen)
+        {
+            SkipOnboarding();
+            return true;
+        }
+
         // 天气/季节详情是顶栏浮层：只关它，不穿透到选中或暂停。
         if (_weatherPanel.IsOpen)
         {

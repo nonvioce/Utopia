@@ -196,6 +196,16 @@ public partial class UiMotionHost : Node
         }));
     }
 
+    /// <summary>浮层直接隐藏：停掉开合 Tween 并复位，避免与上层引导叠加动效。</summary>
+    public void HideOverlayImmediate(Control root, Control panel)
+    {
+        StopTween();
+        root.Visible = false;
+        root.Modulate = Colors.White;
+        RestoreOverlay(panel);
+        panel.Modulate = Colors.White;
+    }
+
     private void CaptureOverlayRest(Control panel)
     {
         if (_hasOverlayRest)

@@ -10,6 +10,7 @@ public partial class Hud
     private Label _helpTitle = null!;
     private VBoxContainer _helpRows = null!;
     private Button _helpCloseButton = null!;
+    private Button _helpReplayButton = null!;
     private Button _helpButton = null!;
     private bool _helpReady;
     private bool _helpOpen;
@@ -24,6 +25,11 @@ public partial class Hud
 
     public int HelpRowCount => _helpRowCount;
 
+    public string HelpReplayButtonText => _helpReplayButton?.Text ?? string.Empty;
+
+    public bool HelpReplayButtonVisible =>
+        _helpReplayButton is not null && _helpReplayButton.IsVisibleInTree();
+
     /// <summary>HUD 就绪时取节点并一次性构建静态说明行；HelpOverlay 与系统面板同场景。</summary>
     private void ReadyHelp()
     {
@@ -34,13 +40,18 @@ public partial class Hud
             "HelpOverlay/HelpPanel/HelpVBox/HelpScroll/HelpRows");
         _helpCloseButton = GetNode<Button>(
             "HelpOverlay/HelpPanel/HelpVBox/HeaderRow/HelpCloseButton");
+        _helpReplayButton = GetNode<Button>(
+            "HelpOverlay/HelpPanel/HelpVBox/HelpFooterRow/ReplayOnboardingButton");
         Control dim = GetNode<Control>("HelpOverlay/HelpDim");
         _helpButton = GetNode<Button>(
             "SystemOverlay/SystemPanel/SystemVBox/SystemButtons/HelpButton");
         _helpButton.Pressed += OnHelpMenuPressed;
         _helpCloseButton.Pressed += CloseHelp;
+        _helpReplayButton.Pressed += OnHelpReplayOnboardingPressed;
         dim.GuiInput += OnHelpDimInput;
         UiStyles.ApplyLabel(_helpTitle, UiStyles.LabelTier.Heading, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyButtonStyle(_helpReplayButton);
+        _helpReplayButton.Text = HelpText.ReplayOnboardingText;
         _helpOverlay.Visible = false;
         _helpOpen = false;
         _helpReady = true;
@@ -90,6 +101,10 @@ public partial class Hud
 
     /// <summary>smoke/演示用：走与点击「关闭」按钮相同的信号链路。</summary>
     public void PressHelpClose() => _helpCloseButton.EmitSignal(BaseButton.SignalName.Pressed);
+
+    /// <summary>smoke/演示用：走与点击「重看新手引导」按钮相同的信号链路。</summary>
+    public void PressHelpReplayOnboarding() =>
+        _helpReplayButton.EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>smoke/演示用：走与点击遮罩相同的处理函数。</summary>
     public void PressHelpBackdrop() =>
@@ -143,6 +158,22 @@ public partial class Hud
     {
         CloseSystemPanel();
         EmitSignal(SignalName.HelpRequested);
+    }
+
+    /// <summary>
+    /// 帮助内「重看新手引导」：直接隐藏帮助（不播退场动效），再打开引导并回到第 1 步；
+    /// 引导完成/跳过走既有 OnboardingClosed 链路，不改 settings 字段、不碰模拟状态。
+    /// </summary>
+    private void OnHelpReplayOnboardingPressed()
+    {
+        if (!_helpReady)
+        {
+            return;
+        }
+
+        _helpOpen = false;
+        UiMotionHost.For(_helpOverlay).HideOverlayImmediate(_helpOverlay, _helpPanel);
+        OpenOnboarding();
     }
 
     private void OnHelpDimInput(InputEvent @event)
