@@ -69,7 +69,10 @@ public partial class Main
         bool buttonsHitAll = true;
         bool inputOk = true;
         bool hiddenEntryOk = true;
+        bool spotlightAllOk = true;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
+        Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
+        Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
         Control highlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingHighlight");
         Control highlightSecondary = _hud.GetNode<Control>(
             "OnboardingOverlay/OnboardingHighlightSecondary");
@@ -85,6 +88,7 @@ public partial class Main
             "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingButtons/NextButton");
 
         _hud.OpenOnboarding();
+        _hud.SettleOnboardingMotion();
         await TwoLayoutFramesAsync();
         for (int step = 0; step < OnboardingText.StepCount; step++)
         {
@@ -116,9 +120,10 @@ public partial class Main
                 && highlightRect.Size.X > 0f
                 && highlightRect.Size.Y > 0f;
             bool secondaryOk = true;
+            Rect2 secondaryRect = default;
             if (step == 2)
             {
-                Rect2 secondaryRect = _hud.OnboardingHighlightSecondaryRect;
+                secondaryRect = _hud.OnboardingHighlightSecondaryRect;
                 secondaryOk = _hud.OnboardingHighlightSecondaryVisible
                     && highlightSecondary.IsVisibleInTree()
                     && RectInside(secondaryRect, safeRect, 0.5f)
@@ -129,6 +134,47 @@ public partial class Main
                 secondaryOk = !_hud.OnboardingHighlightSecondaryVisible
                     && !highlightSecondary.IsVisibleInTree();
             }
+
+            // 聚光遮罩：满屏、在卡片之前绘制（卡片不被压暗）、MouseFilter=Ignore；
+            // 挖空矩形 = 高亮矩形外扩 8px 裁到遮罩内，主/次两边都与高亮一致且不越屏。
+            Rect2 spotRect = spotlight.GetGlobalRect();
+            bool spotlightOn = spotlight.IsVisibleInTree()
+                && _hud.OnboardingSpotlightVisible
+                && Math.Abs(_hud.OnboardingSpotlightAlpha - OnboardingSpotlight.DimColor.A) <= 0.001f
+                && !_hud.OnboardingSpotlightFading
+                && _hud.OnboardingHighlightPulseResting;
+            bool spotlightCovers = Math.Abs(spotRect.Position.X) <= 0.5f
+                && Math.Abs(spotRect.Position.Y) <= 0.5f
+                && Math.Abs(spotRect.Size.X - viewport.X) <= 0.5f
+                && Math.Abs(spotRect.Size.Y - viewport.Y) <= 0.5f;
+            bool spotlightBelowCard = spotlight.GetIndex() == 0
+                && spotlight.GetIndex() < highlight.GetIndex()
+                && spotlight.GetIndex() < card.GetIndex();
+            bool spotlightPass = spotlight.MouseFilter == Control.MouseFilterEnum.Ignore;
+            Rect2 primaryCutoutExpected = OnboardingSpotlight.CutoutFor(highlightRect, spotRect);
+            Rect2 primaryCutout = _hud.OnboardingSpotlightCutoutRect;
+            bool primaryCutoutOk = primaryCutoutExpected.HasArea()
+                && primaryCutout.IsEqualApprox(primaryCutoutExpected)
+                && primaryCutout.Encloses(highlightRect)
+                && RectInside(primaryCutout, viewportBounds, 0.5f);
+            Rect2 secondaryCutout = _hud.OnboardingSpotlightCutoutSecondaryRect;
+            bool secondaryCutoutOk;
+            if (step == 2)
+            {
+                Rect2 secondaryExpected = OnboardingSpotlight.CutoutFor(secondaryRect, spotRect);
+                secondaryCutoutOk = secondaryExpected.HasArea()
+                    && secondaryCutout.IsEqualApprox(secondaryExpected)
+                    && secondaryCutout.Encloses(secondaryRect)
+                    && RectInside(secondaryCutout, viewportBounds, 0.5f);
+            }
+            else
+            {
+                secondaryCutoutOk = !secondaryCutout.HasArea();
+            }
+
+            bool spotlightOk = spotlightOn && spotlightCovers && spotlightBelowCard
+                && spotlightPass && primaryCutoutOk && secondaryCutoutOk;
+            spotlightAllOk &= spotlightOk;
 
             bool descOk = desc.IsVisibleInTree()
                 && RectInside(desc.GetGlobalRect(), cardRect, 1f)
@@ -180,11 +226,17 @@ public partial class Main
 
         _hud.CancelOnboarding();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        bool spotlightClosed = !spotlight.IsVisibleInTree()
+            && !_hud.OnboardingSpotlightVisible
+            && _hud.OnboardingSpotlightAlpha == 0f
+            && _hud.OnboardingHighlightPulseResting;
         bool closedOk = !_hud.OnboardingOpen
             && !overlay.Visible
-            && _hud.OnboardingHelpEntryVisible;
+            && _hud.OnboardingHelpEntryVisible
+            && spotlightClosed;
 
-        bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk;
+        bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
+            && spotlightAllOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -204,6 +256,7 @@ public partial class Main
             + " input=" + inputOk
             + " hiddenEntry=" + hiddenEntryOk
             + " closed=" + closedOk
+            + " spotlight=" + spotlightAllOk
             + " ok=" + ok);
         return ok;
     }
