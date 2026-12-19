@@ -562,6 +562,9 @@ guidanceText: 金币不足，还差 12 金，先去仓库卖货 | 已满仓（�
 visualWarehouse: default=True allQty=True crop=[carrot,corn,tomato,pumpkin,strawberry] cropOk=True product=[egg,milk,flour,apple,stew,stone] selected=egg productOk=True price=[stew,flour,apple,milk,stone,egg] priceOk=True restoreSort=True restore=True ok=True
 plotStatusTag: plot=4 emptyHidden=True fallow=[撂荒/TagLabelMuted] fallowOk=True tillHidden=True growPlot=66 crop=胡萝卜 dry=[缺水/TagLabelWarning] value=[预计 5 单位 · 约 150 金 · 本阶段还差约 62668 小时] dryOk=True estimateKept=True mature=[可收获/TagLabelGold] matureOk=True ok=True
 readOnlyTags: skills=3 skillOk=True bibleCropRows=1 bibleProductRows=2 bibleHiddenRows=4 bibleOk=True ok=True
+environment: paletteOk=True springOk=True accentTotal=6 summer=True/True/True autumn=True/True decorStable=True winter=True/True reducedSnap=True transitionOk=True
+weatherFx: dry=True rain=True held=True stopped=True wet=0.50->0.00->0.00 fadeOk=True rainOk=True
+waterFx: cells=6 edges=10 ripples=12 nodes=1 animated=False waterOk=True ok=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=24
