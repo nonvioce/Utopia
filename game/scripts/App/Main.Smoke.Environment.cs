@@ -28,6 +28,7 @@ public partial class Main
             new NewGameOptions(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
         ApplyLoadedSimulation(envSim);
         UiMotion.ReducedMotion = false;
+        _particles.RefreshMotionState();
 
         Color spring = WorldTint.SeasonTint(0);
         Color summer = WorldTint.SeasonTint(1);
@@ -47,6 +48,36 @@ public partial class Main
         _tint.RefreshNow();
         int decorNodesAtStart = _world.DecorNodeCount;
         int accentTotal = _world.SeasonAccentTotal;
+        int particleNodesAtStart = _particles.NodeCount;
+        bool particlesSpring = envSim.Date.SeasonIndex == 0
+            && _particles.SeasonIndex == 0
+            && _particles.ActiveParticleCount == SeasonParticles.SpringCount
+            && _particles.ConfiguredParticleCount == SeasonParticles.SpringCount
+            && SeasonParticles.SpringCount > 0
+            && _particles.Visible
+            && !_particles.IsMotionSuppressed
+            && _particles.ParticleCapacity == SeasonParticles.MaxParticles
+            && SeasonParticles.SpringCount <= SeasonParticles.MaxParticles
+            && SeasonParticles.SummerCount == 0
+            && SeasonParticles.AutumnCount > 0
+            && SeasonParticles.AutumnCount <= SeasonParticles.MaxParticles
+            && SeasonParticles.WinterCount > 0
+            && SeasonParticles.WinterCount <= SeasonParticles.MaxParticles
+            && _particles.NodeCount == 1
+            && _particles.GetChildCount() == 0
+            && _particles.MouseFilter == Control.MouseFilterEnum.Ignore;
+
+        // AdvanceFx 只推进时间与重绘：不增节点、不生成子节点、不改变粒子数。
+        float particleTimeBefore = _particles.ParticleTime;
+        int treeNodesBefore = GetTree().GetNodeCount();
+        int activeParticlesBefore = _particles.ActiveParticleCount;
+        _particles.AdvanceFx(0.5f);
+        bool particleAdvanceOk = _particles.ActiveParticleCount == activeParticlesBefore
+            && _particles.ConfiguredParticleCount == SeasonParticles.SpringCount
+            && _particles.NodeCount == particleNodesAtStart
+            && _particles.GetChildCount() == 0
+            && GetTree().GetNodeCount() == treeNodesBefore
+            && Mathf.Abs(_particles.ParticleTime - (particleTimeBefore + 0.5f)) < 0.001f;
         bool springOk = envSim.Date.SeasonIndex == 0
             && _tint.SeasonIndex == 0
             && _world.SeasonIndex == 0
@@ -65,6 +96,12 @@ public partial class Main
             && _tint.SeasonTransitionActive
             && ColorsNear(_tint.Color, spring)
             && ColorsNear(_tint.SeasonTargetColor, summer);
+        bool particlesSummer = envSim.Date.SeasonIndex == 1
+            && _particles.SeasonIndex == 1
+            && _particles.ConfiguredParticleCount == SeasonParticles.SummerCount
+            && _particles.ActiveParticleCount == 0
+            && !_particles.Visible
+            && _particles.NodeCount == particleNodesAtStart;
         _tint.AdvanceSeasonTransition(WorldTint.SeasonTransitionSeconds * 0.5f);
         Color expectedMid = spring.Lerp(summer, 0.5f);
         bool summerMid = _tint.SeasonTransitionActive
@@ -74,7 +111,7 @@ public partial class Main
             && ColorsNear(_tint.Color, summer)
             && ColorsNear(_tint.SeasonTargetColor, summer);
 
-        // 夏 → 秋：丰收季装饰从隐藏变可见，节点数不增。
+        // 夏 → 秋：丰收季装饰从隐藏变可见，节点数不增；秋叶粒子可见。
         _simHost.StepTicks(4320);
         _tint.RefreshNow();
         bool autumnSwitched = envSim.Date.SeasonIndex == 2
@@ -82,13 +119,19 @@ public partial class Main
             && _world.SeasonIndex == 2
             && _tint.SeasonTransitionActive
             && _world.VisibleSeasonAccentCount == accentTotal;
+        bool particlesAutumn = envSim.Date.SeasonIndex == 2
+            && _particles.SeasonIndex == 2
+            && _particles.ActiveParticleCount == SeasonParticles.AutumnCount
+            && _particles.ActiveParticleCount > 0
+            && _particles.Visible
+            && _particles.NodeCount == particleNodesAtStart;
         bool decorStable = _world.DecorNodeCount == decorNodesAtStart;
         _tint.AdvanceSeasonTransition(WorldTint.SeasonTransitionSeconds + 0.01f);
         bool autumnDone = !_tint.SeasonTransitionActive
             && ColorsNear(_tint.Color, autumn)
             && ColorsNear(_tint.SeasonTargetColor, autumn);
 
-        // 秋 → 冬：秋季装饰隐藏，冬淡目标色落定。
+        // 秋 → 冬：秋季装饰隐藏，冬淡目标色落定；飘雪粒子可见。
         _simHost.StepTicks(4320);
         _tint.RefreshNow();
         bool winterSwitched = envSim.Date.SeasonIndex == 3
@@ -96,12 +139,18 @@ public partial class Main
             && _world.SeasonIndex == 3
             && _tint.SeasonTransitionActive
             && _world.VisibleSeasonAccentCount == 0;
+        bool particlesWinter = envSim.Date.SeasonIndex == 3
+            && _particles.SeasonIndex == 3
+            && _particles.ActiveParticleCount == SeasonParticles.WinterCount
+            && _particles.ActiveParticleCount > 0
+            && _particles.Visible
+            && _particles.NodeCount == particleNodesAtStart;
         _tint.AdvanceSeasonTransition(WorldTint.SeasonTransitionSeconds + 0.01f);
         bool winterDone = !_tint.SeasonTransitionActive
             && ColorsNear(_tint.Color, winter)
             && ColorsNear(_tint.SeasonTargetColor, winter);
 
-        // 减少动效：冬 → 春切换直接落终态，不进入过渡帧。
+        // 减少动效：冬 → 春切换直接落终态，不进入过渡帧；粒子隐藏且时间不推进。
         UiMotion.ReducedMotion = true;
         _simHost.StepTicks(4320);
         _tint.RefreshNow();
@@ -111,7 +160,19 @@ public partial class Main
             && !_tint.SeasonTransitionActive
             && ColorsNear(_tint.Color, spring)
             && _world.VisibleSeasonAccentCount == 0;
+        bool particlesReduced = envSim.Date.SeasonIndex == 0
+            && _particles.SeasonIndex == 0
+            && !_particles.Visible
+            && _particles.ActiveParticleCount == 0
+            && _particles.IsMotionSuppressed
+            && _particles.NodeCount == particleNodesAtStart;
+        float reducedTimeBefore = _particles.ParticleTime;
+        _particles.AdvanceFx(0.5f);
+        particlesReduced &= Mathf.Abs(_particles.ParticleTime - reducedTimeBefore) < 0.0001f;
         UiMotion.ReducedMotion = false;
+        _particles.RefreshMotionState();
+        bool particlesRestored = _particles.Visible
+            && _particles.ActiveParticleCount == SeasonParticles.SpringCount;
 
         // 雨天湿润：09:00 晴 → 19:00 雨（未入夜）湿润度 1 → 次日 00:00 晴后 2s 淡出。
         _atmosphere.RefreshNow(snapWetness: true);
@@ -155,7 +216,11 @@ public partial class Main
             && autumnSwitched && decorStable && autumnDone
             && winterSwitched && winterDone && reducedSnap;
         bool rainOk = dryOk && rainStarted && rainHeld && rainStopped && fadeOk;
-        bool ok = paletteOk && springOk && transitionOk && rainOk && waterOk;
+        bool particlesOk = particlesSpring && particleAdvanceOk
+            && particlesSummer && particlesAutumn && particlesWinter
+            && particlesReduced && particlesRestored
+            && particleNodesAtStart == 1;
+        bool ok = paletteOk && springOk && transitionOk && rainOk && waterOk && particlesOk;
 
         UiMotion.ReducedMotion = previousReduced;
 
@@ -167,6 +232,18 @@ public partial class Main
             + " winter=" + winterSwitched + "/" + winterDone
             + " reducedSnap=" + reducedSnap
             + " transitionOk=" + transitionOk + "\n"
+            + "seasonParticles: spring=" + particlesSpring
+            + " advance=" + particleAdvanceOk
+            + " summer=" + particlesSummer
+            + " autumn=" + particlesAutumn
+            + " winter=" + particlesWinter
+            + " reduced=" + particlesReduced
+            + " restored=" + particlesRestored
+            + " nodes=" + particleNodesAtStart
+            + " counts=" + SeasonParticles.SpringCount + "/" + SeasonParticles.SummerCount
+            + "/" + SeasonParticles.AutumnCount + "/" + SeasonParticles.WinterCount
+            + " cap=" + SeasonParticles.MaxParticles
+            + " particlesOk=" + particlesOk + "\n"
             + "weatherFx: dry=" + dryOk + " rain=" + rainStarted + " held=" + rainHeld
             + " stopped=" + rainStopped
             + " wet=" + wetAfterOne.ToString("0.00") + "->"
