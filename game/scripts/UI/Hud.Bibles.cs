@@ -25,6 +25,20 @@ public partial class Hud
 
     public string BibleKindVariation(int handle) => _biblePanel.KindVariationAt(handle);
 
+    public string BibleFilter => _biblePanel.Filter;
+
+    public int BibleFilterTabs => _biblePanel.FilterTabCount;
+
+    public Control BibleFilterRow => _biblePanel.FilterRowNode;
+
+    public int BibleVisibleRowCount => _biblePanel.VisibleRowCount;
+
+    public string BibleVisibleHandlesText => _biblePanel.VisibleHandlesText;
+
+    public bool BibleRowVisible(int handle) => _biblePanel.RowVisible(handle);
+
+    public void SetBibleFilter(string kind) => _biblePanel.SetFilter(kind);
+
     public bool BibleDetailOpen => _bibleDetailOpen;
 
     public string BibleDetailTitle => _bibleDetailPanel.TitleText;

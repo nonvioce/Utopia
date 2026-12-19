@@ -18,6 +18,9 @@ public partial class BiblePanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息/商店/委托/技能面板一致，底部停靠。</summary>
     public const float PanelHeight = 324f;
 
+    /// <summary>分类 tab 行高（设计像素）：与日志面板一致。</summary>
+    public const float FilterRowHeight = 64f;
+
     // 复用 HUD 正文金与仓库面板的灰色，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
     private static readonly Color MutedColor = UiStyles.Muted;
@@ -38,6 +41,7 @@ public partial class BiblePanel : PanelContainer
         public string Name = string.Empty;
         public string Kind = string.Empty;
         public string Target = string.Empty;
+        public Control Outer = null!;
         public Label NameLabel = null!;
         public Label KindLabel = null!;
         public Label CountLabel = null!;
@@ -46,16 +50,69 @@ public partial class BiblePanel : PanelContainer
     }
 
     private readonly List<Row> _rows = new();
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKinds = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
     private Tween? _slideTween;
     private bool _shown;
     private Label _title = null!;
     private Button _closeButton = null!;
+    private HBoxContainer _filterRow = null!;
     private VBoxContainer _rowBox = null!;
     private SimHost? _host;
+    private string _filter = string.Empty;
 
     public bool IsOpen => _shown;
 
     public int RowCount => _rows.Count;
+
+    /// <summary>当前分类；空字符串表示「全部」。</summary>
+    public string Filter => _filter;
+
+    /// <summary>分类 tab 数（含「全部」）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    /// <summary>分类 tab 行节点（fontcheck 检查矩形用）。</summary>
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    /// <summary>当前筛选下可见的行数。</summary>
+    public int VisibleRowCount
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Outer.Visible)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>可见行 handle 按展示顺序逗号拼接；无可见行为空串。</summary>
+    public string VisibleHandlesText
+    {
+        get
+        {
+            var parts = new List<string>();
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Outer.Visible)
+                {
+                    parts.Add(_rows[i].Handle.ToString());
+                }
+            }
+
+            return string.Join(",", parts);
+        }
+    }
+
+    /// <summary>smoke/fontcheck 用：指定条目行当前是否可见。</summary>
+    public bool RowVisible(int handle) => FindRow(handle)?.Outer.Visible ?? false;
 
     /// <summary>smoke 用：未发现条目的「详情」按钮必须是禁用态。</summary>
     public bool DetailButtonDisabled(int handle)
@@ -81,6 +138,7 @@ public partial class BiblePanel : PanelContainer
     {
         _title = GetNode<Label>("BibleVBox/HeaderRow/BibleTitle");
         _closeButton = GetNode<Button>("BibleVBox/HeaderRow/BibleCloseButton");
+        _filterRow = GetNode<HBoxContainer>("BibleVBox/BibleFilterRow");
         _rowBox = GetNode<VBoxContainer>("BibleVBox/BibleScroll/BibleRows");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
@@ -90,6 +148,25 @@ public partial class BiblePanel : PanelContainer
     {
         _host = host;
         BuildRows();
+        BuildFilterTabs();
+        Refresh();
+    }
+
+    /// <summary>
+    /// 切换分类：空字符串表示「全部」。筛选只切换行显隐，不重建行、不改发现判定与标题口径。
+    /// 同步按下态不触发 Pressed，避免按钮回调与 SetFilter 递归。
+    /// </summary>
+    public void SetFilter(string kind)
+    {
+        kind ??= string.Empty;
+        if (kind == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = kind;
+        SyncFilterButtons();
         Refresh();
     }
 
@@ -143,6 +220,11 @@ public partial class BiblePanel : PanelContainer
         }
 
         _title.Text = "图鉴 已发现 " + discovered + "/" + _rows.Count;
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            Row row = _rows[i];
+            row.Outer.Visible = _filter.Length == 0 || row.Kind == _filter;
+        }
     }
 
     /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
@@ -211,6 +293,71 @@ public partial class BiblePanel : PanelContainer
                 "图鉴还没有条目",
                 "去种地",
                 () => EmitSignal(SignalName.NextStepRequested, "seeds")));
+        }
+    }
+
+    /// <summary>
+    /// tab 必须等 Bind 拿到内容表后才能建：第一个固定「全部」，其余按
+    /// Content.Bibles 的声明顺序收集首次出现的非空 Kind。
+    /// </summary>
+    private void BuildFilterTabs()
+    {
+        foreach (Node child in _filterRow.GetChildren())
+        {
+            _filterRow.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _filterButtons.Clear();
+        _filterKinds.Clear();
+        if (_host is null)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部");
+
+        IContentTable<BibleDef> bibles = _host.Simulation.Content.Bibles;
+        for (int i = 0; i < bibles.Count; i++)
+        {
+            string kind = bibles[i].Kind ?? string.Empty;
+            if (kind.Length == 0 || _filterKinds.Contains(kind))
+            {
+                continue;
+            }
+
+            AddFilterButton(kind, KindName(kind));
+        }
+
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string kind, string label)
+    {
+        var button = new TouchTarget
+        {
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(120f, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyDenseButtonStyle(button);
+        button.Pressed += () => SetFilter(kind);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKinds.Add(kind);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKinds[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
         }
     }
 
@@ -293,6 +440,7 @@ public partial class BiblePanel : PanelContainer
             Name = definition.Name ?? string.Empty,
             Kind = definition.Kind ?? string.Empty,
             Target = definition.Target ?? string.Empty,
+            Outer = outer,
             NameLabel = name,
             KindLabel = kind,
             CountLabel = count,

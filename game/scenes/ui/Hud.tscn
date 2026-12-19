@@ -1090,6 +1090,10 @@ layout_mode = 2
 text = "关闭"
 script = ExtResource("k_touch")
 
+[node name="BibleFilterRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
 [node name="BibleScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox"]
 layout_mode = 2
 size_flags_vertical = 3
