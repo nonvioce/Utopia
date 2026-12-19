@@ -568,6 +568,7 @@ environment: paletteOk=True springOk=True accentTotal=6 summer=True/True/True au
 seasonParticles: spring=True advance=True summer=True autumn=True winter=True reduced=True restored=True nodes=1 counts=20/0/28/56 cap=64 particlesOk=True
 weatherFx: dry=True rain=True held=True stopped=True wet=0.50->0.00->0.00 fadeOk=True rainOk=True
 waterFx: cells=6 edges=10 ripples=12 nodes=1 animated=False waterOk=True ok=True
+rainSplash: dry=True rain=True advance=True reduced=True restored=True frozen=True stopped=True t=0.28 nodes=1 cap=32 count=24 ok=True
 nightTint=True color=0.55/0.62/0.85
 barnSlots=7
 noticesAdded=3 queue=24

@@ -29,6 +29,7 @@ public partial class Main
         ApplyLoadedSimulation(envSim);
         UiMotion.ReducedMotion = false;
         _particles.RefreshMotionState();
+        _rainSplash.RefreshMotionState();
 
         Color spring = WorldTint.SeasonTint(0);
         Color summer = WorldTint.SeasonTint(1);
@@ -46,6 +47,19 @@ public partial class Main
             && winter.B >= winter.G && winter.B >= winter.R;
 
         _tint.RefreshNow();
+        int splashNodesAtStart = _rainSplash.NodeCount;
+        bool splashDry = !_rainSplash.IsRainingNow
+            && !_rainSplash.Visible
+            && _rainSplash.ActiveSplashCount == 0
+            && _rainSplash.ConfiguredSplashCount == 0
+            && _rainSplash.NodeCount == 1
+            && _rainSplash.GetChildCount() == 0
+            && _rainSplash.MouseFilter == Control.MouseFilterEnum.Ignore
+            && _rainSplash.SplashCapacity == RainSplashFx.MaxSplashes
+            && RainSplashFx.RainCount > 0
+            && RainSplashFx.RainCount <= RainSplashFx.MaxSplashes
+            && !_rainSplash.IsFrozen
+            && Mathf.Abs(_rainSplash.FxTime) < 0.0001f;
         int decorNodesAtStart = _world.DecorNodeCount;
         int accentTotal = _world.SeasonAccentTotal;
         int particleNodesAtStart = _particles.NodeCount;
@@ -187,6 +201,48 @@ public partial class Main
             && Mathf.Abs(_atmosphere.Wetness - 1f) < 0.001f
             && _tint.IsRainNow
             && !_tint.IsNightNow;
+        bool splashRain = _rainSplash.IsRainingNow
+            && _rainSplash.Visible
+            && _rainSplash.ConfiguredSplashCount == RainSplashFx.RainCount
+            && _rainSplash.ActiveSplashCount == _rainSplash.ConfiguredSplashCount
+            && RainSplashFx.RainCount > 0
+            && RainSplashFx.RainCount <= _rainSplash.SplashCapacity
+            && _rainSplash.NodeCount == splashNodesAtStart;
+        float splashTimeBefore = _rainSplash.FxTime;
+        int splashTreeNodesBefore = GetTree().GetNodeCount();
+        _rainSplash.AdvanceFx(0.25f);
+        bool splashAdvance = Mathf.Abs(_rainSplash.FxTime - (splashTimeBefore + 0.25f)) < 0.001f
+            && _rainSplash.ActiveSplashCount == RainSplashFx.RainCount
+            && _rainSplash.NodeCount == splashNodesAtStart
+            && _rainSplash.GetChildCount() == 0
+            && GetTree().GetNodeCount() == splashTreeNodesBefore;
+
+        UiMotion.ReducedMotion = true;
+        _rainSplash.RefreshMotionState();
+        float splashReducedTime = _rainSplash.FxTime;
+        _rainSplash.AdvanceFx(0.5f);
+        bool splashReduced = _rainSplash.IsMotionSuppressed
+            && !_rainSplash.Visible
+            && _rainSplash.ActiveSplashCount == 0
+            && _rainSplash.ConfiguredSplashCount == RainSplashFx.RainCount
+            && Mathf.Abs(_rainSplash.FxTime - splashReducedTime) < 0.0001f;
+        UiMotion.ReducedMotion = false;
+        _rainSplash.RefreshMotionState();
+        bool splashRestored = !_rainSplash.IsMotionSuppressed
+            && _rainSplash.Visible
+            && _rainSplash.ActiveSplashCount == _rainSplash.ConfiguredSplashCount
+            && _rainSplash.ActiveSplashCount == RainSplashFx.RainCount;
+
+        _rainSplash.FreezeForShot(0.28f);
+        float splashFrozenTime = _rainSplash.FxTime;
+        _rainSplash.AdvanceFx(0.5f);
+        bool splashFrozen = _rainSplash.IsFrozen
+            && Mathf.Abs(splashFrozenTime - 0.28f) < 0.0001f
+            && Mathf.Abs(_rainSplash.FxTime - splashFrozenTime) < 0.0001f
+            && _rainSplash.Visible
+            && _rainSplash.ActiveSplashCount == RainSplashFx.RainCount
+            && _rainSplash.NodeCount == splashNodesAtStart;
+
         _atmosphere.AdvanceFx(0.5f);
         bool rainHeld = Mathf.Abs(_atmosphere.Wetness - 1f) < 0.001f;
         _simHost.StepTicks(75);
@@ -196,6 +252,11 @@ public partial class Main
             && !_tint.IsRainNow
             && envSim.Date.Hour == 0
             && Mathf.Abs(_atmosphere.Wetness - 1f) < 0.001f;
+        bool splashStopped = !_rainSplash.IsRainingNow
+            && !_rainSplash.Visible
+            && _rainSplash.ConfiguredSplashCount == 0
+            && _rainSplash.ActiveSplashCount == 0
+            && _rainSplash.NodeCount == splashNodesAtStart;
         _atmosphere.AdvanceFx(1.0f);
         float wetAfterOne = _atmosphere.Wetness;
         _atmosphere.AdvanceFx(1.0f);
@@ -220,7 +281,10 @@ public partial class Main
             && particlesSummer && particlesAutumn && particlesWinter
             && particlesReduced && particlesRestored
             && particleNodesAtStart == 1;
-        bool ok = paletteOk && springOk && transitionOk && rainOk && waterOk && particlesOk;
+        bool splashOk = splashDry && splashRain && splashAdvance
+            && splashReduced && splashRestored && splashFrozen && splashStopped;
+        bool ok = paletteOk && springOk && transitionOk && rainOk && waterOk
+            && particlesOk && splashOk;
 
         UiMotion.ReducedMotion = previousReduced;
 
@@ -254,7 +318,19 @@ public partial class Main
             + " ripples=" + _world.WaterRippleCount
             + " nodes=" + _world.WaterFxNodeCount
             + " animated=" + _world.WaterFxAnimated
-            + " waterOk=" + waterOk + " ok=" + ok + "\n";
+            + " waterOk=" + waterOk + " ok=" + ok + "\n"
+            + "rainSplash: dry=" + splashDry
+            + " rain=" + splashRain
+            + " advance=" + splashAdvance
+            + " reduced=" + splashReduced
+            + " restored=" + splashRestored
+            + " frozen=" + splashFrozen
+            + " stopped=" + splashStopped
+            + " t=" + splashFrozenTime.ToString("0.00")
+            + " nodes=" + splashNodesAtStart
+            + " cap=" + _rainSplash.SplashCapacity
+            + " count=" + RainSplashFx.RainCount
+            + " ok=" + splashOk + "\n";
         return ok;
     }
 
