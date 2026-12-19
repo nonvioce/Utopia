@@ -75,6 +75,7 @@ public partial class Main
         bool finishButtonOk = true;
         bool cardFadeOk = true;
         bool typewriterAllOk = true;
+        bool slideAllOk = true;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
         Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
         Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
@@ -105,12 +106,18 @@ public partial class Main
         bool previousReducedMotion = UiMotion.ReducedMotion;
         UiMotion.ReducedMotion = false;
         _hud.OpenOnboarding();
+        bool slideStartOk = _hud.OnboardingCardSliding
+            && _hud.OnboardingCardSlideOffsetY > 0f;
+        slideAllOk &= slideStartOk;
         bool typewriterStartOk = _hud.OnboardingTypewriterActive
             && _hud.OnboardingTypewriterVisibleChars == 0
             && _hud.OnboardingTypewriterTotalChars
                 == OnboardingText.Steps[0].Description.Length;
         typewriterAllOk &= typewriterStartOk;
         _hud.SettleOnboardingMotion();
+        bool slideSettleOk = !_hud.OnboardingCardSliding
+            && _hud.OnboardingCardSlideOffsetY == 0f;
+        slideAllOk &= slideSettleOk;
         await TwoLayoutFramesAsync();
         for (int step = 0; step < OnboardingText.StepCount; step++)
         {
@@ -118,10 +125,15 @@ public partial class Main
             {
                 _hud.PressOnboardingNext();
                 await TwoLayoutFramesAsync();
+                bool slideStepOk = _hud.OnboardingCardSliding
+                    && _hud.OnboardingCardSlideOffsetY > 0f;
+                slideAllOk &= slideStepOk;
             }
 
-            Rect2 cardRectWhileTyping = _hud.OnboardingCardRect;
+            // 第 79 项：入场位移走独立 Tween，中途采样的卡片矩形会带 Y 偏移，
+            // 因此落终态后再取比对基准（各步 resting rect），断言口径不弱化。
             _hud.SettleOnboardingMotion();
+            Rect2 cardRectWhileTyping = _hud.OnboardingCardRect;
             OnboardingText.OnboardingStep expected = OnboardingText.Steps[step];
             bool typewriterStepOk = !_hud.OnboardingTypewriterActive
                 && _hud.OnboardingTypewriterVisibleChars == expected.Description.Length
@@ -318,7 +330,7 @@ public partial class Main
 
         bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
             && spotlightAllOk && morphAllOk && dotsAllOk && finishButtonOk && cardFadeOk
-            && typewriterAllOk;
+            && typewriterAllOk && slideAllOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -344,6 +356,7 @@ public partial class Main
             + " finish_button=" + finishButtonOk
             + " card_fade=" + cardFadeOk
             + " typewriter=" + typewriterAllOk
+            + " slide=" + slideAllOk
             + " ok=" + ok);
         return ok;
     }

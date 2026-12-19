@@ -163,8 +163,9 @@ public partial class Main
             UiMotion.ReducedMotion = previousMotion;
         }
 
+        bool slideOk = RunOnboardingSlideSmoke(out string slideDetail);
         bool ok = startZero && mid && full && inactive && stepReset
-            && reducedFull && finishSound && skipSilent && closeCleared;
+            && reducedFull && finishSound && skipSilent && closeCleared && slideOk;
         detail = "onboardingTypewriter: startZero=" + startZero
             + " mid=" + mid
             + " full=" + full
@@ -175,6 +176,7 @@ public partial class Main
             + " skipSilent=" + skipSilent
             + " closeCleared=" + closeCleared
             + " ok=" + ok + "\n";
+        detail += slideDetail;
         return ok;
     }
 }
