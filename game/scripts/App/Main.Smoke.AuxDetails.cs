@@ -186,7 +186,8 @@ public partial class Main
         {
             onboardingAllOk = false;
             onboardingDetail = "onboarding[smoke] steps=3 file=False reload=False"
-                + " skip=False complete=False old_save=False passthrough=False help=False ok=False\n"
+                + " skip=False complete=False old_save=False passthrough=False help=False"
+                + " spotlight=False ok=False\n"
                 + "onboardingDetail: exception=" + exception.Message + "\n";
         }
 
