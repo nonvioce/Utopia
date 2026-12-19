@@ -74,6 +74,7 @@ public partial class Main
         bool dotsAllOk = true;
         bool finishButtonOk = true;
         bool cardFadeOk = true;
+        bool typewriterAllOk = true;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
         Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
         Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
@@ -99,7 +100,16 @@ public partial class Main
         Control nextButton = _hud.GetNode<Control>(
             "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingButtons/NextButton");
 
+        // 第 78 项：逐字显示受 UiMotion.ReducedMotion 门控；fontcheck 全局以减少动效保证
+        // 其它布局确定性，这里仅在本段引导检查内临时关闭，结束立即还原。
+        bool previousReducedMotion = UiMotion.ReducedMotion;
+        UiMotion.ReducedMotion = false;
         _hud.OpenOnboarding();
+        bool typewriterStartOk = _hud.OnboardingTypewriterActive
+            && _hud.OnboardingTypewriterVisibleChars == 0
+            && _hud.OnboardingTypewriterTotalChars
+                == OnboardingText.Steps[0].Description.Length;
+        typewriterAllOk &= typewriterStartOk;
         _hud.SettleOnboardingMotion();
         await TwoLayoutFramesAsync();
         for (int step = 0; step < OnboardingText.StepCount; step++)
@@ -110,8 +120,13 @@ public partial class Main
                 await TwoLayoutFramesAsync();
             }
 
+            Rect2 cardRectWhileTyping = _hud.OnboardingCardRect;
             _hud.SettleOnboardingMotion();
             OnboardingText.OnboardingStep expected = OnboardingText.Steps[step];
+            bool typewriterStepOk = !_hud.OnboardingTypewriterActive
+                && _hud.OnboardingTypewriterVisibleChars == expected.Description.Length
+                && _hud.OnboardingCardRect == cardRectWhileTyping;
+            typewriterAllOk &= typewriterStepOk;
             bool textOk = _hud.OnboardingOpen
                 && _hud.OnboardingStep == step
                 && _hud.OnboardingStepText == OnboardingText.StepLabel(step)
@@ -289,6 +304,7 @@ public partial class Main
         _hud.SettleOnboardingMotion();
         await TwoLayoutFramesAsync();
         _hud.CancelOnboarding();
+        UiMotion.ReducedMotion = previousReducedMotion;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         bool spotlightClosed = !spotlight.IsVisibleInTree()
             && !_hud.OnboardingSpotlightVisible
@@ -301,7 +317,8 @@ public partial class Main
             && spotlightClosed;
 
         bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
-            && spotlightAllOk && morphAllOk && dotsAllOk && finishButtonOk && cardFadeOk;
+            && spotlightAllOk && morphAllOk && dotsAllOk && finishButtonOk && cardFadeOk
+            && typewriterAllOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -326,6 +343,7 @@ public partial class Main
             + " dots=" + dotsAllOk
             + " finish_button=" + finishButtonOk
             + " card_fade=" + cardFadeOk
+            + " typewriter=" + typewriterAllOk
             + " ok=" + ok);
         return ok;
     }

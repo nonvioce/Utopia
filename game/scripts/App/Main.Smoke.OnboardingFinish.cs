@@ -170,9 +170,10 @@ public partial class Main
             UiMotion.ReducedMotion = previousMotion;
         }
 
+        bool typewriterOk = RunOnboardingTypewriterSmoke(out string typewriterDetail);
         bool ok = step0Next && step1Next && step2Finish
             && fadeStart && fadeMid && fadeRest && dotFade
-            && reduced && skipNoNotice && finishNotice && closeCleared;
+            && reduced && skipNoNotice && finishNotice && closeCleared && typewriterOk;
         detail = "onboardingFinish: step0Next=" + step0Next
             + " step1Next=" + step1Next
             + " step2Finish=" + step2Finish
@@ -185,6 +186,7 @@ public partial class Main
             + " finishNotice=" + finishNotice
             + " closeCleared=" + closeCleared
             + " ok=" + ok + "\n";
+        detail += typewriterDetail;
         return ok;
     }
 }
