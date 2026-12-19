@@ -25,8 +25,8 @@ Godot 的 .NET 导出插件要求 `project.godot` 同目录有解决方案文件
 # Debug：引用 game/dev 假模拟器
 python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Debug
 
-# Release：不引用 dev 假模拟器
-python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Release
+# Release：不引用 dev 假模拟器（CI 口径：warnings are errors）
+python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Release -warnaserror
 
 # ExportDebug：Android 导出插件实际 publish 用的配置（同样带 DevSim）
 python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c ExportDebug
@@ -147,14 +147,36 @@ python3 -I tools/godot.py --headless --path game -- --fontcheck
 python3 -I tools/godot.py --headless --path game -- --uiaudit
 ```
 
-`--uiaudit` 会遍历默认 HUD 与 21 个功能面板，检查：
+`--uiaudit` 会遍历默认 HUD 与 **22 个面板/浮层状态**（仓库、种子、道具、建造、系统、天气、
+商店、委托、技能、图鉴、日志、工人、采集、车辆、成长、城镇、观光、评鉴、剧情、Mod、
+续档提示、新手引导），检查：
 
 1. 所有 Control 的 `scale` 为整数；可见节点 `position/size/global_position` 为整数。
 2. 所有 CanvasItem 的纹理 filter 解析为 Nearest（显式设置或项目默认）。
 3. 主题 `StyleBox` 的 content/texture margin、border、corner radius 为整数；
    `StyleBoxFlat.ShadowSize` 必须为 0（禁止模糊阴影），有圆角/描边时关闭抗锯齿。
 4. 所有 `BaseButton` 的 `_HasPoint` 命中区 ≥88×88（覆盖 `TouchTarget` 扩展区）。
-5. 成功打印 `uiaudit ... result=PASS`；任一失败以非 0 退出。
+5. 一致性扩展：色板、描边色、图标尺寸分组、间距阶梯（0/8/16/24）、字号阶梯
+   （20/24/28/32/48）、圆角 token、阴影方向、真实开合动效（天气浮层 760×860 不越界）。
+6. 成功打印 `uiaudit ... result=PASS`；任一失败以非 0 退出。
+
+本机实测（Debug 构建）：
+
+```text
+[main] controls=1470 buttons=273 textures=48 styleboxes=34 shadows=310 strokes=40 fail=0 ok=True
+overlay_motion: weather_rect=160,530 760x860 size_ok=True fits=True ok=True
+...
+[onboarding] controls=1500 buttons=285 textures=51 styleboxes=34 shadows=322 strokes=40 fail=0 ok=True
+touch_targets: checked=285 below88=235 fail=0 ok=True
+theme_consistency: types=85 styleboxes=32 checked=814
+theme: default_texture_filter=0 fail=0 ok=True
+consistency: icons=874 icon_sizes=[32x32,48x48] texts=15506 font_sizes=[20,24,28,32] spacings=6358 spacing_values=[0,8,16] styleboxes=814 radii=[16/16/16/16,6/6/6/6,8/8/8/8] icon_groups=[bible.rows=32,bottom.tabs=48,seed.grid=48,topbar=48,warehouse.grid=48,worker.rows=48]
+violations: palette=0 stroke=0 icon=0 spacing=0 font_size=0 corner=0 shadow=0 layout=0 touch=0 total=0
+result=PASS
+```
+
+> 235 个按钮原生尺寸小于 88，但通过 `TouchTarget` 扩展命中区后 `_HasPoint` 全部 ≥88，
+> 所以 `touch_targets` 是 `below88=235 fail=0`。
 
 配套的 `tools/check_pixel_imports.py` 检查 `game/assets/ui/**` 的 `.import`：
 `mipmaps/generate=false`、`compress/mode=0`，以及项目默认纹理 filter=0。
@@ -179,7 +201,7 @@ python3 -I tools/godot.py --headless --path game -- --smoke --stress
 
 ```text
 stress: map=30x30 plots=64 crops=64 buildings=20 animals=20 workers=10 contentOk=True
-stressNodes: start=181 mid=181 end=181 actors=52->52 plotNodes=64 cropNodes=64 stable=True
+stressNodes: start=181 mid=181 end=181 actors=52->52 plotNodes=64 cropNodes=64 planMarkNodes=128->128 planMarkVisible=0 stable=True
 stressPools: buildings=20 animals=20 workers=10 activeCrops=64 plotNodes=64 ok=True
 stressQueries: cap=64 firstPeak=34 secondPeak=34 firstAvg=4.2 secondAvg=4.1 samples=270/270 ok=True
 stressTick: tick=735 ok=True
@@ -210,12 +232,13 @@ python3 -I tools/godot.py --headless --path game -- --smoke --soak --soak-ticks=
 
 ```text
 soak: requestedTicks=50000 warmup=2000 sampleTicks=5000 samples=10 ...
-soakNodes: ... stable=True
+soakTicks: start=2135 end=52135 delta=50000 expected=50000 ok=True
+soakNodes: ... hud=1295 ... stable=True
 soakPools: ... stable=True actorPoolSum=53/53 plotPool=64/64 cropPool=64/64
-soakHeap: baseline=2244696 end=2312440 range=68864 growth=68864 slopePerSample=6384 slopeLimit=233016 ok=True
-soakFrame: beforeMs=0.740 afterMs=0.653 deltaPct=-11.7 ok=True
+soakHeap: baseline=2280872 end=2348584 ... growth=68832 slopePerSample=6376 slopeLimit=233016 ok=True
+soakFrame: beforeMs=0.686 afterMs=0.604 deltaPct=-11.9 ok=True
 soakQueries: cap=64 maxPeak=36 ok=True
-soakSignals: baseline=187 withProbes=187 end=187 cycles=130 probeHits=2203 leaks=0 silent=True ok=True
+soakSignals: baseline=188 withProbes=188 end=188 cycles=130 probeHits=2203 leaks=0 silent=True ok=True
 soakTimers: timerNodes=1/1 tweens=0/0 noticeQueue=20/24 bounded=True ok=True
 result=PASS
 ```
@@ -243,41 +266,62 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 ```
 
 `--view=` 强制窗口物理尺寸（默认 CI 截图口径 1080x1920）；三档截图为
-`1080x1920`（基准）、`1170x2532`（19.5:9）、`1536x2048`（4:3），CI 会对每张 PNG
-断言实际宽高。
+`1080x1920`（基准 79 张）、`1170x2532`（19.5:9 共 2 张）、`1536x2048`（4:3 共 2 张），
+合计 **83 张**，CI 会对每张 PNG 断言实际宽高。下表按 CI `capture` 顺序排列（与
+`Main.Demo.cs` 的 78 个 `case` + `main` + 4 张多分辨率一一对应）：
 
 | 截图名 | `--demo` | 画面证据 |
 |---|---|---|
 | `main` | —（默认启动） | 首屏农场、顶栏/底栏、相机铺满 |
+| `selected` | `select` | 选中地块、黄色高亮与信息条 |
+| `mature` | `mature` | 600 tick 后成熟作物、选中框与信息条 |
+| `warehouse` | `warehouse` | 仓库估值/单价/卖货按钮 |
+| `main-1170x2532` | —（`--view=1170x2532`） | 19.5:9 首屏 |
+| `warehouse-1170x2532` | `warehouse`（`--view=1170x2532`） | 19.5:9 仓库面板 |
+| `main-1536x2048` | —（`--view=1536x2048`） | 4:3 首屏 |
+| `warehouse-1536x2048` | `warehouse`（`--view=1536x2048`） | 4:3 仓库面板 |
+| `quantity` | `quantity` | 1/10/全部、滑条与「卖出」 |
 | `empty-warehouse` | `empty-warehouse` + `--empty-content` | 仓库空态：图标+说明+「去选种子」 |
 | `empty-shop` | `empty-shop` + `--empty-content` | 商店空态：图标+说明+「去种地」 |
 | `empty-workers` | `empty-workers` + `--empty-content` | 工人面板空态：图标+说明+下一步 |
 | `empty-log` | `empty-log` + `--empty-content` | 事件日志空态：图标+说明+「去种地」 |
 | `toast-fail` | `toast-fail` | 失败 toast：红色底 + 告警图标，位于顶栏下方 |
-| `selected` | `select` | 选中地块、黄色高亮与信息条 |
-| `mature` | `mature` | 600 tick 后成熟作物、选中框与信息条 |
-| `warehouse` | `warehouse` | 仓库估值/单价/卖货按钮 |
-| `quantity` | `quantity` | 1/10/全部、滑条与「卖出」 |
 | `weather` | `weather` | 本周/下周/当季作物浮层 |
+| `spring` | `spring` | 春绿地形、水岸高光与静态波纹（相机聚焦水池） |
+| `autumn` | `autumn` | 秋黄地形、6 个丰收季干草垛/木桶、秋日期 |
+| `rain` | `rain` | 19:00 雨天雨丝 + 轻微湿润色 + 水岸高光 |
+| `night` | `night` | 次日 04:00 夜间偏蓝色调、晴天无雨湿残留 |
 | `sold` | `sold` | 卖光提示、库存归零与金币变化 |
 | `seeds` | `seeds` | 种子选择面板 |
+| `crop-detail` | `crop-detail` | 作物详情浮层：胡萝卜 12 行只读字段 |
 | `items` | `items` | 6 条道具、持有数与单价 |
+| `item-detail` | `item-detail` | 道具详情浮层：肥料 6 行只读字段 |
 | `item-used` | `item-used` | 全田使用道具与飘字 |
 | `item-plot` | `item-plot` | 单地块使用与目标 #N |
 | `build` | `build` | 8 栋建筑、造价与铺路/拆除入口 |
 | `build-place` | `build-place` | 地图绿色可放格高亮 |
+| `build-detail` | `build-detail` | 建筑详情浮层：住宅 15 行只读字段 |
 | `land` | `land` | 土地区待售/已购/清障 |
 | `craft` | `craft` | 加工与组合配方、开工状态 |
+| `recipe-detail` | `recipe-detail` | 配方详情浮层：炖菜预制 8 行只读字段 |
+| `animal-detail` | `animal-detail` | 动物详情浮层：奶牛 7 行只读字段 |
 | `gather` | `gather` | 可采/冷却/季节关闭与采集飘字 |
+| `gather-detail` | `gather-detail` | 采集点详情浮层：红叶林 8 行只读字段 |
 | `vehicle` | `vehicle` | 手推车购买与 2 级载重 |
+| `vehicle-detail` | `vehicle-detail` | 车辆详情浮层：手推车 12 行只读字段 |
+| `worker-detail` | `worker-detail` | 工人详情浮层：农夫模板 16 行只读字段 |
 | `workers` | `workers` | 雇佣/装备/在岗工人与相机定位 |
 | `plot-plan` | `plot-plan` | 复耕/撂荒/种植计划/指定工人 |
 | `license` | `license` | 草莓执照购买后解锁 |
 | `research` | `research` | 研究树前置禁用与可研究行 |
+| `growth-detail` | `growth-detail` | 成长详情浮层：「胡萝卜育种」6 行只读字段 |
 | `place` | `place` | 场所开放条件/已开放 |
 | `invest` | `invest` | 投资份额/分红/追加 |
+| `town-detail` | `town-detail` | 城镇详情浮层：农夫市集 5 行 / 面包坊债券 7 行 |
 | `tours` | `tours` | 发现/冷却/未发现与奖励飘字 |
+| `tour-detail` | `tour-detail` | 观光详情浮层：星光露营 13 行只读字段 |
 | `contest` | `contest` | 已评/开放/已报名与奖金 |
+| `contest-detail` | `contest-detail` | 评鉴详情浮层：鲜蛋品鉴 12 行只读字段 |
 | `story` | `story` | 剧情标题/正文/选项弹窗 |
 | `order` | `order` | 顶栏顾客订单条与「交付」 |
 | `building` | `building` | 多格建筑选中框、进度条与开工 |
@@ -286,6 +330,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 | `bought` | `bought` | 买动物后的计数/金币/飘字 |
 | `requests` | `requests` | 两条可接委托 |
 | `request-delivered` | `request-delivered` | 一键交付后的完成状态 |
+| `request-detail` | `request-detail` | 委托详情浮层：农场早餐 11 行只读字段 |
 | `request-partial` | `request-partial` | 只交 3/6 的部分进度 |
 | `skills` | `skills` | 技能商店 3 槽位 |
 | `skill-bought` | `skill-bought` | 买下后「已售」与扣费 |
@@ -302,11 +347,14 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 | `settings-audio` | `settings-audio` | 主/音效/音乐三条音量滑条 |
 | `slots` | `slots` | 三档存档保存/读取/删除 |
 | `mods` | `mods` | 已加载/跳过/失败/隔离与 Mod 面板 |
+| `help` | `help` | 帮助浮层：玩法说明四段标题与滚动区 |
+| `onboarding` | `onboarding` | 新手引导第 1 步「点地块」高亮框、说明与下一步/跳过 |
+| `quick-water` | `quick-water` | 顶栏收/喂/浇三徽标，并选中缺水未成熟地块 |
+| `anim-crop` | `anim-crop` | 作物阶段弹跳与成熟淡金闪定格 |
+| `anim-harvest` | `anim-harvest` | 收获粒子与「+N」数量飘字 |
+| `anim-build` | `anim-build` | 建造落地烟尘与轻微震动定格 |
+| `anim-animal` | `anim-animal` | 动物产出头顶图标气泡 |
 | `stress` | `stress` + `--stress` | 30×30 压测世界与调试 HUD |
-| `main-1170x2532` | —（`--view=1170x2532`） | 19.5:9 首屏 |
-| `warehouse-1170x2532` | `warehouse`（`--view=1170x2532`） | 19.5:9 仓库面板 |
-| `main-1536x2048` | —（`--view=1536x2048`） | 4:3 首屏 |
-| `warehouse-1536x2048` | `warehouse`（`--view=1536x2048`） | 4:3 仓库面板 |
 
 `tools/check_demo_coverage.py` 会断言上表与 `Main.Demo.cs` 的 `case` 一一对应；
 CI 的 `screenshots` job 逐张产出并做 md5 两两去重，任何一张缺失或重复都会红。
@@ -317,7 +365,7 @@ CI 的 `screenshots` job 逐张产出并做 md5 两两去重，任何一张缺�
 截图模式必须用 Debug 构建（依赖 `game/dev` 假模拟器）。本机没有 Xvfb，
 `--headless --shot` 走 dummy renderer 拿不到纹理，真实截图由 CI 的 `screenshots` job 产出。
 
-### 4.4 全量覆盖检查（本地 / CI）
+### 4.7 全量覆盖与样式门禁（本地 / CI）
 
 ```bash
 # 52 条契约命令是否都在 Main.Smoke* 里有执行或校验路径
@@ -325,10 +373,28 @@ python3 -I tools/check_command_coverage.py
 
 # 每个 --demo 是否都有 CI 截图，截图清单与去重门禁是否同步
 python3 -I tools/check_demo_coverage.py
+
+# UI 纹理导入：关 mipmap、关压缩；项目默认 filter = Nearest
+python3 -I tools/check_pixel_imports.py
+
+# 正文/按钮/禁用态文字对比度 ≥ 4.5:1（主题与九宫格取样底色）
+python3 -I tools/check_contrast.py
+
+# 失败码中文文案：除 None 外零缺项，不出现「错误码」裸码文案
+python3 -I tools/check_error_text.py
 ```
 
-两条脚本都是纯标准库、只读源码；CI 的 `build` job 在 `--fontcheck` 之后执行。
-`--smoke` 末尾新增 `commands:` 行，汇总本轮补齐的 12 条命令断言（WaterPlot、
+全部脚本都是纯标准库、只读源码；CI 的 `build` job 在 `--uiaudit` 之后执行。本机实测：
+
+```text
+command coverage: PASS commands=52/52
+demo coverage: PASS demos=78 captures=83 gate=83
+pixel_imports: checked=59 errors=0
+contrast: PASS checks=69 min=3.12 min_body=4.52
+error_text: PASS enum=71 translated=70 missing=0
+```
+
+`--smoke` 末尾的 `commands:` 行汇总 12 条命令断言（WaterPlot、
 PlaceBuildingAtNextFree、PlaceRoadAny、RemoveRoadAny、FeedAnimals、UpgradeVehicle、
 PurchaseLicense、GrantSkill、DiscoverTours、SetSpeed、ScheduleDelayedEvent、
 AppendEventLog）。
@@ -368,13 +434,16 @@ AppendEventLog）。
 「正式模拟层 Funfun.Sim 尚未交付」并退出；Debug 包引用 `game/dev` 假模拟器，
 安装后能真正打开看画面。因此 CI 的 `android` job 目前：
 
-1. `dotnet build game/Funfun.Game.csproj -c Debug`
+1. `dotnet build game/Funfun.Game.sln -c Debug` 与 `-c ExportDebug`（后者是 Godot
+   导出插件实际 publish 的配置），并断言 `Funfun.Game.dll` / `Funfun.Game.DevSim.dll` /
+   `Funfun.Sim.Abstractions.dll` 三份都在对应 bin 目录。
 2. `godot --headless --path game --export-debug "Android" .../funfun-demo-debug.apk`
-3. 用 `aapt2 dump badging` 断言包名/版本，用 `aapt2 dump xmltree` 断言
-   `screenOrientation=0x1`（竖屏），并检查 APK 内含
-   `Funfun.Game.dll`、`Funfun.Game.DevSim.dll` 与中文字体
-   （`.fontdata` 或 `assets/fonts/`，缺任一项 job 直接红）
-4. 上传 artifact `funfun-demo-apk`
+   （CI 在 runner 工作区注入 debug keystore，不改仓库里的 `export_presets.cfg`）。
+3. 用 `unzip -l` 断言 APK 内含 `classes.dex`、`lib/arm64-v8a/libgodot_android.so`、
+   publish 目录下三份 DLL 与中文字体（`.fontdata` 或 `assets/fonts/`）；
+   用 `aapt2 dump badging` 断言包名 `com.nonvioce.funfun` / `versionCode=1`，
+   用 `aapt2 dump xmltree` 断言 `screenOrientation=0x1`（竖屏），缺任一项 job 直接红。
+4. 上传 artifact `funfun-demo-apk`。
 
 **演示包数据来自假模拟器，不代表正式玩法数值。**
 
