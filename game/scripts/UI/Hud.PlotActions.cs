@@ -12,17 +12,25 @@ public partial class Hud
     /// <summary>按住多久算长按：达到后立即请求对同状态地块串行执行。</summary>
     public const float HoldTriggerSeconds = 0.45f;
 
+    /// <summary>长按蓄力分格数：0.45s 分 4 格，25%/50%/75% 各响一声，100% 由触发音负责。</summary>
+    public const int PlotActionHoldTickSteps = 4;
+
     [Signal]
     public delegate void PlotActionChainRequestedEventHandler(string action);
 
     [Signal]
     public delegate void PlotActionContinuationCancelledEventHandler();
 
+    /// <summary>长按蓄力跨过 25%/50%/75% 格时发一次节拍信号（每次推进至多一次）。</summary>
+    [Signal]
+    public delegate void PlotActionHoldTickEventHandler();
+
     private readonly Dictionary<string, Button> _plotActionButtons = new();
     private readonly Dictionary<string, ProgressBar> _holdProgress = new();
     private string _pressAction = string.Empty;
     private float _pressElapsed;
     private bool _pressLongFired;
+    private int _holdTickStep;
     private string _suppressClickAction = string.Empty;
     private string _continuationAction = string.Empty;
     private int _continuationRemaining;
@@ -84,6 +92,7 @@ public partial class Hud
         _pressAction = action;
         _pressElapsed = 0f;
         _pressLongFired = false;
+        _holdTickStep = 0;
         _suppressClickAction = string.Empty;
     }
 
@@ -121,6 +130,19 @@ public partial class Hud
         if (_holdProgress.TryGetValue(_pressAction, out ProgressBar? holdBar) && holdBar is not null)
         {
             holdBar.Value = Mathf.Clamp(_pressElapsed / HoldTriggerSeconds, 0.0, 1.0);
+        }
+
+        int step = Mathf.Clamp(
+            (int)Mathf.Floor(_pressElapsed / HoldTriggerSeconds * PlotActionHoldTickSteps),
+            0,
+            PlotActionHoldTickSteps);
+        if (step > _holdTickStep)
+        {
+            _holdTickStep = step;
+            if (step < PlotActionHoldTickSteps)
+            {
+                EmitSignal(SignalName.PlotActionHoldTick);
+            }
         }
 
         if (_pressElapsed < HoldTriggerSeconds)
@@ -224,6 +246,9 @@ public partial class Hud
 
     public double PlotActionHoldProgressValue(string action) =>
         _holdProgress.TryGetValue(action, out ProgressBar? bar) && bar is not null ? bar.Value : 0.0;
+
+    /// <summary>当前长按已跨过的蓄力格号（0..4）；smoke/fontcheck 只读探针。</summary>
+    public int PlotActionHoldTickStep => _holdTickStep;
 
     /// <summary>
     /// 演示/自测预制定格：只把该按钮进度条置可见并写值，不开始长按、不发信号、不执行命令。

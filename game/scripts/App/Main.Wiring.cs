@@ -50,6 +50,7 @@ public partial class Main
         _hud.OnboardingClosed += OnOnboardingClosed;
         _hud.OnboardingStepChanged += OnOnboardingStepChanged;
         _hud.OnboardingTypingTick += () => _audioService.PlayTypeTick();
+        _hud.PlotActionHoldTick += () => _audioService.PlayHoldTick();
 
         _simHost.CropPlanted += (plotId, cropHandle) =>
         {

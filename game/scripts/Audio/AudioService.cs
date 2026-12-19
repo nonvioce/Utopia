@@ -68,6 +68,8 @@ public partial class AudioService : Node
     private AudioStreamPlayer _fail = null!;
     private AudioStreamPlayer _confirm = null!;
     private AudioStreamPlayer _typeTick = null!;
+    private AudioStreamPlayer _holdTick = null!;
+    private AudioStreamPlayer _holdDone = null!;
     private AudioStreamPlayer _bgmA = null!;
     private AudioStreamPlayer _bgmB = null!;
     private AudioStreamPlayer _rain = null!;
@@ -86,6 +88,8 @@ public partial class AudioService : Node
     private bool _atmosphereSet;
     private int _confirmPlayCount;
     private int _typeTickPlayCount;
+    private int _holdTickPlayCount;
+    private int _holdDonePlayCount;
 
     public float MasterVolume => _settings.Master;
 
@@ -208,6 +212,24 @@ public partial class AudioService : Node
     /// <summary>逐字节拍音累计播放次数（smoke 检测逐字节拍与收口静音）。</summary>
     public int TypeTickPlayCount => _typeTickPlayCount;
 
+    /// <summary>smoke/fontcheck 用：底栏长按蓄力节拍已挂流并落在 SFX 总线。</summary>
+    public bool HoldTickReady => _holdTick.Stream is not null && _holdTick.Bus == SfxBus;
+
+    /// <summary>底栏长按蓄力节拍播放器在 SFX 总线上（静音/音量由总线统一生效）。</summary>
+    public bool HoldTickOnSfxBus => _holdTick.Bus == SfxBus;
+
+    /// <summary>底栏长按蓄力节拍累计播放次数（smoke 检测分格发拍与松手静音）。</summary>
+    public int HoldTickPlayCount => _holdTickPlayCount;
+
+    /// <summary>smoke/fontcheck 用：底栏长按触发确认音已挂流并落在 SFX 总线。</summary>
+    public bool HoldDoneReady => _holdDone.Stream is not null && _holdDone.Bus == SfxBus;
+
+    /// <summary>底栏长按触发确认音播放器在 SFX 总线上（静音/音量由总线统一生效）。</summary>
+    public bool HoldDoneOnSfxBus => _holdDone.Bus == SfxBus;
+
+    /// <summary>底栏长按触发确认音累计播放次数（smoke 检测满格触发与屏幕震动开关）。</summary>
+    public int HoldDonePlayCount => _holdDonePlayCount;
+
     public override void _Ready()
     {
         EnsureBus(MasterBus);
@@ -220,6 +242,8 @@ public partial class AudioService : Node
         _fail = GetNode<AudioStreamPlayer>("Fail");
         _confirm = GetNode<AudioStreamPlayer>("Confirm");
         _typeTick = GetNode<AudioStreamPlayer>("TypeTick");
+        _holdTick = GetNode<AudioStreamPlayer>("HoldTick");
+        _holdDone = GetNode<AudioStreamPlayer>("HoldDone");
         _bgmA = GetNode<AudioStreamPlayer>("BgmA");
         _bgmB = GetNode<AudioStreamPlayer>("BgmB");
         _rain = GetNode<AudioStreamPlayer>("Rain");
@@ -232,6 +256,12 @@ public partial class AudioService : Node
         _typeTick.Stream = ResourceCatalog.Instance.ClickSound;
         _typeTick.PitchScale = 1.25f;
         _typeTick.VolumeDb = -14f;
+        _holdTick.Stream = ResourceCatalog.Instance.ClickSound;
+        _holdTick.PitchScale = 1.1f;
+        _holdTick.VolumeDb = -16f;
+        _holdDone.Stream = ResourceCatalog.Instance.CoinSound;
+        _holdDone.PitchScale = 1.0f;
+        _holdDone.VolumeDb = -10f;
 
         _saveTimer = GetNode<Godot.Timer>("SaveTimer");
         _saveTimer.Timeout += SaveToDisk;
@@ -272,6 +302,8 @@ public partial class AudioService : Node
         _fail.Stop();
         _confirm.Stop();
         _typeTick.Stop();
+        _holdTick.Stop();
+        _holdDone.Stop();
         _bgmA.Stop();
         _bgmB.Stop();
         _rain.Stop();
@@ -404,7 +436,19 @@ public partial class AudioService : Node
         Play(_typeTick);
     }
 
+    /// <summary>底栏长按蓄力节拍；音量与静音由 SFX 总线与静音开关统一生效，不在此处判。</summary>
+    public void PlayHoldTick()
+    {
+        _holdTickPlayCount++;
+        Play(_holdTick);
+    }
 
+    /// <summary>底栏长按触发确认；音量与静音由 SFX 总线与静音开关统一生效，不在此处判。</summary>
+    public void PlayHoldDone()
+    {
+        _holdDonePlayCount++;
+        Play(_holdDone);
+    }
 
     private sealed class SettingsData
     {
