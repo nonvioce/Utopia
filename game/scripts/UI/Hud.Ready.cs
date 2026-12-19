@@ -332,6 +332,11 @@ public partial class Hud : Control
             SyncOnboardingLayout();
         }
 
+        if ((SoakProcessMask & 32) == 0)
+        {
+            AdvanceOnboardingTypewriter((float)delta);
+        }
+
         if ((SoakProcessMask & 16) != 0)
         {
             return;

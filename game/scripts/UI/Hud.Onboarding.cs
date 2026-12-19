@@ -39,6 +39,9 @@ public partial class Hud
     /// <summary>切步卡片淡入起始 alpha；当前活动进度点从 0.4 提亮到 1。</summary>
     public const float OnboardingCardFadeFrom = 0.35f;
 
+    /// <summary>引导正文逐字显示速度（字/秒）；三步说明均 20–30 字，总时长 &lt; 1s。</summary>
+    public const float OnboardingTypewriterCharsPerSecond = 32f;
+
     private Control _onboardingOverlay = null!;
     private OnboardingSpotlight _onboardingSpotlight = null!;
     private Panel _onboardingHighlight = null!;
@@ -71,6 +74,8 @@ public partial class Hud
     private Rect2 _onboardingSpotlightTargetPrimary;
     private Rect2 _onboardingSpotlightTargetSecondary;
     private Vector2 _lastHelpEntryPosition = new(float.NaN, float.NaN);
+    private bool _onboardingTypewriterActive;
+    private float _onboardingTypewriterElapsed;
 
     public bool OnboardingOpen => _onboardingReady && _onboardingOpen;
 
@@ -108,6 +113,32 @@ public partial class Hud
         && _onboardingDotPanels[_onboardingActiveDot] is not null
             ? _onboardingDotPanels[_onboardingActiveDot].Modulate.A
             : 1f;
+
+    /// <summary>正文逐字显示是否进行中；未就绪为 false。</summary>
+    public bool OnboardingTypewriterActive => _onboardingReady && _onboardingTypewriterActive;
+
+    /// <summary>当前引导正文总字数；未就绪/节点缺失为 0。</summary>
+    public int OnboardingTypewriterTotalChars =>
+        _onboardingDesc is not null && GodotObject.IsInstanceValid(_onboardingDesc)
+            ? _onboardingDesc.Text.Length
+            : 0;
+
+    /// <summary>当前已显示字数（VisibleCharacters &lt; 0 视为全文可见）；安全 clamp 0..total。</summary>
+    public int OnboardingTypewriterVisibleChars
+    {
+        get
+        {
+            int total = OnboardingTypewriterTotalChars;
+            if (_onboardingDesc is null
+                || !GodotObject.IsInstanceValid(_onboardingDesc)
+                || _onboardingDesc.VisibleCharacters < 0)
+            {
+                return total;
+            }
+
+            return Mathf.Clamp(_onboardingDesc.VisibleCharacters, 0, total);
+        }
+    }
 
     public bool OnboardingHelpEntryVisible => _helpEntryButton is not null && _helpEntryButton.Visible;
 
@@ -266,6 +297,7 @@ public partial class Hud
         ApplyOnboardingStep();
         SyncOnboardingLayout();
         StartOnboardingCardFade();
+        StartOnboardingTypewriter();
         StartOnboardingSpotlightFade();
         StartOnboardingHighlightPulse();
     }
@@ -284,6 +316,7 @@ public partial class Hud
             ApplyOnboardingStep();
             SyncOnboardingLayout();
             StartOnboardingCardFade();
+            StartOnboardingTypewriter();
             StartOnboardingSpotlightFade();
             StartOnboardingHighlightPulse();
             EmitSignal(SignalName.OnboardingStepChanged, _onboardingStep);
@@ -316,6 +349,7 @@ public partial class Hud
         _onboardingOverlay.Visible = false;
         _onboardingHighlightSecondary.Visible = false;
         CloseOnboardingSpotlightAndPulse();
+        FinishOnboardingTypewriter();
         _helpEntryButton.Visible = true;
     }
 
@@ -336,6 +370,7 @@ public partial class Hud
         _onboardingOverlay.Visible = false;
         _onboardingHighlightSecondary.Visible = false;
         CloseOnboardingSpotlightAndPulse();
+        FinishOnboardingTypewriter();
         _helpEntryButton.Visible = true;
         EmitSignal(SignalName.OnboardingClosed, skipped);
         if (!skipped)
@@ -365,6 +400,7 @@ public partial class Hud
         _onboardingHighlight.Modulate = Colors.White;
         _onboardingHighlightSecondary.Modulate = Colors.White;
         ResetOnboardingCardModulate();
+        FinishOnboardingTypewriter();
     }
 
     /// <summary>smoke 用：同步推进卡片淡入 Tween（不等真实帧），只驱动既有 Modulate 补间。</summary>
@@ -556,6 +592,7 @@ public partial class Hud
         _onboardingStepLabel.Text = OnboardingText.StepLabel(_onboardingStep);
         _onboardingTitle.Text = step.Title;
         _onboardingDesc.Text = step.Description;
+        _onboardingDesc.VisibleCharacters = -1;
         _onboardingSkipButton.Text = OnboardingText.SkipButtonText;
         _onboardingNextButton.Text = OnboardingText.NextButtonLabel(_onboardingStep);
         if (_onboardingDotPanels.Length > 0)
@@ -701,7 +738,71 @@ public partial class Hud
         && _onboardingHighlight.Modulate == Colors.White
         && _onboardingHighlightSecondary.Modulate == Colors.White
         && _onboardingCard.Modulate == Colors.White
-        && OnboardingCardDotsAtWhite();
+        && OnboardingCardDotsAtWhite()
+        && !_onboardingTypewriterActive;
+
+    /// <summary>
+    /// 正文逐字显示：只写 Label.VisibleCharacters（不改文字/字号/换行/几何/颜色）；
+    /// 减少动效或不在场景树时直接落全文可见终态，不启动。
+    /// </summary>
+    private void StartOnboardingTypewriter()
+    {
+        FinishOnboardingTypewriter();
+        if (_onboardingDesc is null || !GodotObject.IsInstanceValid(_onboardingDesc))
+        {
+            return;
+        }
+
+        if (UiMotion.ReducedMotion || !_onboardingDesc.IsInsideTree())
+        {
+            return;
+        }
+
+        _onboardingDesc.VisibleCharacters = 0;
+        _onboardingTypewriterElapsed = 0f;
+        _onboardingTypewriterActive = true;
+    }
+
+    /// <summary>每帧推进正文逐字显示；显示满全文后收口为 -1（全部可见）。</summary>
+    internal void AdvanceOnboardingTypewriter(float deltaSeconds)
+    {
+        if (!_onboardingTypewriterActive
+            || _onboardingDesc is null
+            || !GodotObject.IsInstanceValid(_onboardingDesc))
+        {
+            return;
+        }
+
+        _onboardingTypewriterElapsed += Mathf.Max(0f, deltaSeconds);
+        int total = _onboardingDesc.Text.Length;
+        int visible = Mathf.Clamp(
+            Mathf.FloorToInt(_onboardingTypewriterElapsed * OnboardingTypewriterCharsPerSecond),
+            0,
+            total);
+        if (_onboardingDesc.VisibleCharacters != visible)
+        {
+            _onboardingDesc.VisibleCharacters = visible;
+        }
+
+        if (visible >= total)
+        {
+            FinishOnboardingTypewriter();
+        }
+    }
+
+    private void FinishOnboardingTypewriter()
+    {
+        _onboardingTypewriterActive = false;
+        _onboardingTypewriterElapsed = 0f;
+        if (_onboardingDesc is not null && GodotObject.IsInstanceValid(_onboardingDesc))
+        {
+            _onboardingDesc.VisibleCharacters = -1;
+        }
+    }
+
+    /// <summary>smoke 用：同步推进逐字显示进度（不等真实帧）。</summary>
+    internal void StepOnboardingTypewriterForSmoke(float deltaSeconds) =>
+        AdvanceOnboardingTypewriter(deltaSeconds);
 
     private bool OnboardingCardDotsAtWhite()
     {
