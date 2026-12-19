@@ -290,7 +290,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 | `spring` | `spring` | 春绿地形、水岸高光与静态波纹（相机聚焦水池） |
 | `autumn` | `autumn` | 秋黄地形、6 个丰收季干草垛/木桶、秋日期 |
 | `winter` | `winter` | 冬季 09:00 默认全景：冬淡色调 + 飘雪粒子 |
-| `rain` | `rain` | 19:00 雨天雨丝 + 轻微湿润色 + 水岸高光 |
+| `rain` | `rain` | 19:00 雨天雨丝 + 轻微湿润色 + 地面溅水涟漪 + 水岸高光 |
 | `night` | `night` | 次日 04:00 夜间偏蓝色调、晴天无雨湿残留 |
 | `sold` | `sold` | 卖光提示、库存归零与金币变化 |
 | `seeds` | `seeds` | 种子选择面板 |
@@ -342,7 +342,7 @@ python3 -I tools/godot.py --path game -- "--shot=$PWD/artifacts/<name>.png" [--v
 | `log` | `log` | 收获/卖货两条日志 |
 | `log-filter` | `log-filter` | 5 个分类 tab 与市场筛选 |
 | `log-unread` | `log-unread` | 顶栏「日志」未读红点 |
-| `nightrain` | `nightrain` | 20:00 夜晚 + 雨天色调 |
+| `nightrain` | `nightrain` | 20:00 夜晚 + 雨天色调 + 地面溅水涟漪 |
 | `pause` | `pause` | 全屏 30% 暗层、「已暂停」缎带与置灰的速度按钮 |
 | `system` | `system` | 系统面板槽位时间与 tick |
 | `settings-audio` | `settings-audio` | 主/音效/音乐三条音量滑条 |
