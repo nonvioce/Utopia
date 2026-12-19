@@ -37,6 +37,7 @@ public partial class Main : Node
     private WorldAtmosphere _atmosphere = null!;
     private WorldTint _tint = null!;
     private SeasonParticles _particles = null!;
+    private RainSplashFx _rainSplash = null!;
     private Hud _hud = null!;
     private Camera2D _camera = null!;
     private ISimulationFactory? _factory;
@@ -66,6 +67,7 @@ public partial class Main : Node
         _atmosphere = GetNode<WorldAtmosphere>("Atmosphere/Overlay");
         _tint = GetNode<WorldTint>("WorldTint");
         _particles = GetNode<SeasonParticles>("Atmosphere/SeasonFx");
+        _rainSplash = GetNode<RainSplashFx>("Atmosphere/RainSplash");
         _hud = GetNode<Hud>("UI/Hud");
         _debugHud = GetNode<DebugHud>("UI/DebugHud");
         _mods = GetNode<ModFeatureHost>("Mods");
@@ -103,6 +105,8 @@ public partial class Main : Node
         _tint.Bind(sim);
         _particles.Bind(sim);
         _particles.SetAtmosphere(_tint.IsNightNow, _tint.IsRainNow);
+        _rainSplash.Reset();
+        _rainSplash.SetAtmosphere(_tint.IsRainNow);
         _hud.Bind(_simHost, _world);
         _hud.BindMotion(_audioService.ReducedMotion);
         _hud.BindScreenShake(_audioService.ScreenShakeEnabled);
@@ -167,8 +171,9 @@ public partial class Main : Node
 
         if (_shotPath.Length > 0)
         {
-            // 截图统一把粒子时间定格到同一状态，避免 30 帧等待窗口内漂移。
+            // 截图统一把粒子/水花时间定格到同一状态，避免 30 帧等待窗口内漂移。
             _particles.FreezeForShot();
+            _rainSplash.FreezeForShot();
             ApplyDemoMode(sim);
         }
 
@@ -293,6 +298,8 @@ public partial class Main : Node
         _tint.Bind(simulation);
         _particles.Bind(simulation);
         _particles.SetAtmosphere(_tint.IsNightNow, _tint.IsRainNow);
+        _rainSplash.Reset();
+        _rainSplash.SetAtmosphere(_tint.IsRainNow);
         _audioService.SetAtmosphere(_tint.IsNightNow, _tint.IsRainNow);
         _world.SetShadowStrength(_tint.ShadowStrength);
         _hud.Bind(_simHost, _world);

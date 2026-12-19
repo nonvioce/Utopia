@@ -45,6 +45,7 @@ public partial class Main : Node
     {
         UiMotion.ReducedMotion = reduced;
         _particles?.RefreshMotionState();
+        _rainSplash?.RefreshMotionState();
         _audioService.SetReducedMotion(reduced);
     }
 

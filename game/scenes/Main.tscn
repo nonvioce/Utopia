@@ -29,6 +29,7 @@
 [ext_resource type="Script" path="res://scripts/World/WorldFxLayer.cs" id="24_fx"]
 [ext_resource type="Script" path="res://scripts/World/WaterShoreFx.cs" id="25_water"]
 [ext_resource type="Script" path="res://scripts/World/SeasonParticles.cs" id="26_season"]
+[ext_resource type="Script" path="res://scripts/World/RainSplashFx.cs" id="27_splash"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -165,6 +166,16 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("26_season")
+
+[node name="RainSplash" type="Control" parent="Atmosphere"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("27_splash")
 
 [node name="UI" type="CanvasLayer" parent="."]
 layer = 10

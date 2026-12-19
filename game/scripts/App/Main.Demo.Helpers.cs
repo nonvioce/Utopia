@@ -311,6 +311,7 @@ public partial class Main
         _tint.AdvanceSeasonTransition(WorldTint.SeasonTransitionSeconds + 0.01f);
         _atmosphere.RefreshNow(snapWetness: true);
         _particles.FreezeForShot(SeasonParticles.DemoShotTime);
+        _rainSplash.FreezeForShot(RainSplashFx.DemoShotTime);
     }
 
     /// <summary>截图用：把相机聚焦到地图水池中心（读 MapDef 水面块，不改世界状态）。</summary>
