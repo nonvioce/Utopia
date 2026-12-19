@@ -39,6 +39,12 @@ public partial class Hud
     /// <summary>切步卡片淡入起始 alpha；当前活动进度点从 0.4 提亮到 1。</summary>
     public const float OnboardingCardFadeFrom = 0.35f;
 
+    /// <summary>切步卡片入场位移时长（秒，Back Out 带轻微过冲）。</summary>
+    public const float OnboardingCardSlideSeconds = 0.30f;
+
+    /// <summary>切步卡片入场起始偏移（落点下方 24px，向上滑入）。</summary>
+    public const float OnboardingCardSlideOffset = 24f;
+
     /// <summary>引导正文逐字显示速度（字/秒）；三步说明均 20–30 字，总时长 &lt; 1s。</summary>
     public const float OnboardingTypewriterCharsPerSecond = 32f;
 
@@ -68,6 +74,8 @@ public partial class Hud
     private Tween? _onboardingPulseSecondaryTween;
     private Tween? _onboardingMorphTween;
     private Tween? _onboardingCardTween;
+    private Tween? _onboardingCardSlideTween;
+    private float _onboardingCardSlideOffsetY;
     private bool _onboardingSpotlightTargetSet;
     private bool _onboardingSpotlightTargetHasPrimary;
     private bool _onboardingSpotlightTargetHasSecondary;
@@ -99,6 +107,12 @@ public partial class Hud
 
     /// <summary>卡片淡入 Tween 是否在跑；减少动效或已落终态时 false。</summary>
     public bool OnboardingCardFading => _onboardingCardTween is not null;
+
+    /// <summary>卡片入场位移 Tween 是否在跑；减少动效或已落终态时 false。</summary>
+    public bool OnboardingCardSliding => _onboardingReady && _onboardingCardSlideTween is not null;
+
+    /// <summary>卡片当前入场 Y 偏移（落点下方为正）；未就绪安全返回 0。</summary>
+    public float OnboardingCardSlideOffsetY => _onboardingReady ? _onboardingCardSlideOffsetY : 0f;
 
     /// <summary>卡片当前 Modulate alpha；未就绪安全返回 1。</summary>
     public float OnboardingCardAlpha =>
@@ -298,6 +312,7 @@ public partial class Hud
         SyncOnboardingLayout();
         StartOnboardingCardFade();
         StartOnboardingTypewriter();
+        StartOnboardingCardSlide();
         StartOnboardingSpotlightFade();
         StartOnboardingHighlightPulse();
     }
@@ -317,6 +332,7 @@ public partial class Hud
             SyncOnboardingLayout();
             StartOnboardingCardFade();
             StartOnboardingTypewriter();
+            StartOnboardingCardSlide();
             StartOnboardingSpotlightFade();
             StartOnboardingHighlightPulse();
             EmitSignal(SignalName.OnboardingStepChanged, _onboardingStep);
@@ -350,6 +366,7 @@ public partial class Hud
         _onboardingHighlightSecondary.Visible = false;
         CloseOnboardingSpotlightAndPulse();
         FinishOnboardingTypewriter();
+        ResetOnboardingCardSlide();
         _helpEntryButton.Visible = true;
     }
 
@@ -371,6 +388,7 @@ public partial class Hud
         _onboardingHighlightSecondary.Visible = false;
         CloseOnboardingSpotlightAndPulse();
         FinishOnboardingTypewriter();
+        ResetOnboardingCardSlide();
         _helpEntryButton.Visible = true;
         EmitSignal(SignalName.OnboardingClosed, skipped);
         if (!skipped)
@@ -380,8 +398,8 @@ public partial class Hud
     }
 
     /// <summary>
-    /// 截图/自检与减少动效收口：停掉遮罩淡入、高亮脉冲与卡片淡入 Tween，
-    /// 遮罩落到完全不透明（有效 0.45）、脉冲停在 1.0 固定相位、卡片与进度点 alpha 落回 1。
+    /// 截图/自检与减少动效收口：停掉遮罩淡入、高亮脉冲、卡片淡入与卡片入场位移 Tween，
+    /// 遮罩落到完全不透明（有效 0.45）、脉冲停在 1.0 固定相位、卡片与进度点 alpha 落回 1、位移归零落回落点。
     /// </summary>
     public void SettleOnboardingMotion()
     {
@@ -401,6 +419,7 @@ public partial class Hud
         _onboardingHighlightSecondary.Modulate = Colors.White;
         ResetOnboardingCardModulate();
         FinishOnboardingTypewriter();
+        ResetOnboardingCardSlide();
     }
 
     /// <summary>smoke 用：同步推进卡片淡入 Tween（不等真实帧），只驱动既有 Modulate 补间。</summary>
@@ -477,6 +496,65 @@ public partial class Hud
                 _onboardingDotPanels[i].Modulate = Colors.White;
             }
         }
+    }
+
+    /// <summary>
+    /// 切步卡片入场位移 + 轻微过冲：只动卡片节点 Y 偏移（落点下方 24px → 0，Back Out）；
+    /// 独立于淡入 Tween，减少动效或不在场景树时直接落终态，不建 Tween。
+    /// </summary>
+    private void StartOnboardingCardSlide()
+    {
+        KillOnboardingTween(ref _onboardingCardSlideTween);
+        SetOnboardingCardSlideOffsetY(0f);
+        if (UiMotion.ReducedMotion || !_onboardingCard.IsInsideTree())
+        {
+            return;
+        }
+
+        SetOnboardingCardSlideOffsetY(OnboardingCardSlideOffset);
+        Tween tween = _onboardingCard.CreateTween();
+        tween.TweenMethod(
+                Callable.From<float>(SetOnboardingCardSlideOffsetY),
+                OnboardingCardSlideOffset,
+                0f,
+                OnboardingCardSlideSeconds)
+            .SetTrans(Tween.TransitionType.Back)
+            .SetEase(Tween.EaseType.Out);
+        tween.TweenCallback(Callable.From(FinishOnboardingCardSlide));
+        _onboardingCardSlideTween = tween;
+    }
+
+    private void FinishOnboardingCardSlide()
+    {
+        _onboardingCardSlideTween = null;
+        SetOnboardingCardSlideOffsetY(0f);
+    }
+
+    private void ResetOnboardingCardSlide()
+    {
+        KillOnboardingTween(ref _onboardingCardSlideTween);
+        SetOnboardingCardSlideOffsetY(0f);
+    }
+
+    /// <summary>写入卡片入场 Y 偏移并当帧重排位置；非有限数按 0 处理。</summary>
+    private void SetOnboardingCardSlideOffsetY(float offsetY)
+    {
+        _onboardingCardSlideOffsetY = float.IsFinite(offsetY) ? offsetY : 0f;
+        if (_onboardingReady)
+        {
+            SyncOnboardingLayout();
+        }
+    }
+
+    /// <summary>smoke 用：同步推进入场位移 Tween（不等真实帧）。</summary>
+    internal void StepOnboardingCardSlideForSmoke(float deltaSeconds)
+    {
+        if (_onboardingCardSlideTween is null || !_onboardingCardSlideTween.IsValid())
+        {
+            return;
+        }
+
+        _onboardingCardSlideTween.CustomStep(deltaSeconds);
     }
 
     private void StartOnboardingSpotlightFade()
@@ -713,7 +791,7 @@ public partial class Hud
             y = minY;
         }
 
-        Vector2 cardPosition = new(x, y);
+        Vector2 cardPosition = new(x, Mathf.Round(y) + _onboardingCardSlideOffsetY);
         if (_onboardingCard.Position != cardPosition)
         {
             _onboardingCard.Position = cardPosition;
@@ -733,6 +811,8 @@ public partial class Hud
         && _onboardingPulseSecondaryTween is null
         && _onboardingMorphTween is null
         && _onboardingCardTween is null
+        && _onboardingCardSlideTween is null
+        && _onboardingCardSlideOffsetY == 0f
         && !_onboardingSpotlight.IsMorphing
         && _onboardingSpotlight.Modulate == Colors.White
         && _onboardingHighlight.Modulate == Colors.White
