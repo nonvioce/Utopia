@@ -19,8 +19,8 @@
   `--emptycheck`（空列表内容逐面板校验空态图标/说明/下一步按钮与无工人/无作物引导）。
 - mod features：启动读取 `Content.Mods`，只加载 `Type=gdscript` 的包内 `.gd`；
   单功能失败隔离并记日志，非法清单由模拟层整包隔离；无 mod 时零脚本、零行为变化。
-- 截图：74 个 `--demo` 场景 + 默认首屏 + 三档分辨率补充（1170x2532 / 1536x2048
-  各 main/warehouse）= 79 张，由 CI 的 `screenshots` job 按目标尺寸逐张断言 PNG
+- 截图：78 个 `--demo` 场景 + 默认首屏 + 三档分辨率补充（1170x2532 / 1536x2048
+  各 main/warehouse）= 83 张，由 CI 的 `screenshots` job 按目标尺寸逐张断言 PNG
   宽高并做 md5 两两去重。
 - Release 构建可编译，但正式模拟层未交付时启动会明确报错退出（退出码 2），
   不会偷偷使用 dev 假数据。
@@ -92,7 +92,7 @@ python3 -I tools/check_pixel_imports.py
    `--smoke --stress` + `--smoke --soak`（master/手动触发）+ `--fontcheck` +
    `--uiaudit` + `--emptycheck` + 像素导入/对比度/覆盖率检查。
 2. `screenshots`：xvfb + llvmpipe 逐张截图，1080x1920 基准 + 1170x2532 / 1536x2048
-   共 79 张，逐张断言尺寸并 md5 去重。
+   共 83 张，逐张断言尺寸并 md5 去重。
 3. `android`：Debug 演示 APK，断言包名、竖屏、DLL 与中文字体。
 
 当前 APK 是 **Debug 演示包**（dev 假模拟器），不代表正式玩法数值；Release 包等正式
