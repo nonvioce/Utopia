@@ -23,18 +23,29 @@ public partial class DecorView : Node2D
     private readonly List<Sprite2D> _shadows = new();
     private readonly List<Sprite2D> _ao = new();
     private readonly List<TreeProp> _trees = new();
+    private readonly List<SeasonProp> _seasonProps = new();
     private readonly HashSet<(int X, int Y)> _occupied = new();
     private readonly HashSet<(int X, int Y)> _farmland = new();
     private readonly HashSet<(int X, int Y)> _road = new();
     private float _shadowStrength = 0.55f;
     private Rect2I _pen;
     private bool _hasPen;
+    private int _seasonIndex;
     private float _cellSize = WorldMetrics.CellSize;
 
     public int DecorCount => _sprites.Count;
 
     /// <summary>树冠装饰数量；smoke 与遮挡探针读取。</summary>
     public int TreeCount => _trees.Count;
+
+    /// <summary>当前季节索引（0 春 .. 3 冬）；smoke 只读断言。</summary>
+    public int SeasonIndex => _seasonIndex;
+
+    /// <summary>丰收季装饰总数（干草垛 + 木桶）；smoke 只读断言。</summary>
+    public int SeasonAccentTotal => _seasonProps.Count;
+
+    /// <summary>当前季节可见的丰收季装饰数；smoke 只读断言。</summary>
+    public int VisibleSeasonAccentCount { get; private set; }
 
     /// <summary>当前目标为淡出的树数量（目标值，不等动画）。</summary>
     public int OccludedTreeCount
@@ -69,8 +80,10 @@ public partial class DecorView : Node2D
             MarkOccupied(sim, world, map);
             AddEdgeTreeBelt(map);
             AddInteriorClusters(map);
+            AddSeasonAccents(map);
         }
 
+        SetSeason(sim.Date.SeasonIndex);
         BindPen(world, map);
         QueueRedraw();
     }
@@ -383,6 +396,156 @@ public partial class DecorView : Node2D
             AddTree(cx, cy);
             Reserve(cx, cy, 1);
         }
+    }
+
+    /// <summary>
+    /// 丰收季（秋）少量装饰点缀：4 个干草垛 + 2 个木桶，确定性放在未占用草地格，
+    /// 避开耕地/道路/水面/建筑/实体及 1 格禁区；只切可见性，不参与任何规则。
+    /// </summary>
+    private void AddSeasonAccents(MapDef map)
+    {
+        const int autumnMask = 1 << 2;
+        int placedHay = 0;
+        int placedBarrel = 0;
+        for (int attempt = 0; attempt < 600 && (placedHay < 4 || placedBarrel < 2); attempt++)
+        {
+            int x = 2 + Hash(attempt, 131, 132) % Mathf.Max(1, map.Width - 4);
+            int y = 2 + Hash(attempt, 131, 133) % Mathf.Max(1, map.Height - 4);
+            if (_occupied.Contains((x, y)))
+            {
+                continue;
+            }
+
+            bool nearFarm = Near(_farmland, x, y, 3);
+            bool nearRoad = Near(_road, x, y, 2);
+            if (!nearFarm && !nearRoad && attempt % 4 != 0)
+            {
+                continue;
+            }
+
+            if (placedHay < 4)
+            {
+                AddSeasonProp(
+                    ResourceCatalog.Instance.HayBale(1),
+                    x,
+                    y,
+                    autumnMask,
+                    withShadow: true,
+                    withAO: true);
+                placedHay++;
+            }
+            else
+            {
+                int col = 3 + Hash(x, y, 91) % 2;
+                AddSeasonProp(
+                    ResourceCatalog.Instance.BarrelSprite(col, 0),
+                    x,
+                    y,
+                    autumnMask,
+                    withShadow: true,
+                    withAO: true);
+                placedBarrel++;
+            }
+
+            Reserve(x, y, 0);
+        }
+
+        // 兜底扫描：小地图或候选哈希不理想时也保证 4 草垛 + 2 木桶。
+        for (int y = 2; y < map.Height - 2 && (placedHay < 4 || placedBarrel < 2); y++)
+        {
+            for (int x = 2; x < map.Width - 2 && (placedHay < 4 || placedBarrel < 2); x++)
+            {
+                if (_occupied.Contains((x, y)))
+                {
+                    continue;
+                }
+
+                if (placedHay < 4)
+                {
+                    AddSeasonProp(
+                        ResourceCatalog.Instance.HayBale(1),
+                        x,
+                        y,
+                        autumnMask,
+                        withShadow: true,
+                        withAO: true);
+                    placedHay++;
+                }
+                else
+                {
+                    int col = 3 + Hash(x, y, 91) % 2;
+                    AddSeasonProp(
+                        ResourceCatalog.Instance.BarrelSprite(col, 0),
+                        x,
+                        y,
+                        autumnMask,
+                        withShadow: true,
+                        withAO: true);
+                    placedBarrel++;
+                }
+
+                Reserve(x, y, 0);
+            }
+        }
+    }
+
+    private void AddSeasonProp(
+        Texture2D texture,
+        int cellX,
+        int cellY,
+        int seasonsMask,
+        bool withShadow,
+        bool withAO)
+    {
+        int spritesBefore = _sprites.Count;
+        int shadowsBefore = _shadows.Count;
+        int aoBefore = _ao.Count;
+        Sprite2D sprite = Add(texture, cellX, cellY, WorldMetrics.Scale, withShadow, withAO);
+        var nodes = new List<CanvasItem> { sprite };
+        for (int i = shadowsBefore; i < _shadows.Count; i++)
+        {
+            nodes.Add(_shadows[i]);
+        }
+
+        for (int i = aoBefore; i < _ao.Count; i++)
+        {
+            nodes.Add(_ao[i]);
+        }
+
+        if (_sprites.Count <= spritesBefore)
+        {
+            return;
+        }
+
+        _seasonProps.Add(new SeasonProp
+        {
+            Sprite = sprite,
+            Nodes = nodes.ToArray(),
+            SeasonsMask = seasonsMask,
+        });
+    }
+
+    /// <summary>按季节切丰收季装饰可见性；只改 Visible，不增删节点。</summary>
+    public void SetSeason(int seasonIndex)
+    {
+        _seasonIndex = ((seasonIndex % 4) + 4) % 4;
+        int bit = 1 << _seasonIndex;
+        int visible = 0;
+        foreach (SeasonProp prop in _seasonProps)
+        {
+            bool show = (prop.SeasonsMask & bit) != 0;
+            for (int i = 0; i < prop.Nodes.Length; i++)
+            {
+                prop.Nodes[i].Visible = show;
+            }
+
+            if (show)
+            {
+                visible++;
+            }
+        }
+
+        VisibleSeasonAccentCount = visible;
     }
 
     /// <summary>种一棵树并登记树冠矩形，供遮挡淡出使用。</summary>
@@ -730,6 +893,15 @@ public partial class DecorView : Node2D
         _shadows.Clear();
         _ao.Clear();
         _trees.Clear();
+        _seasonProps.Clear();
+        VisibleSeasonAccentCount = 0;
+    }
+
+    private sealed class SeasonProp
+    {
+        public Sprite2D Sprite = null!;
+        public CanvasItem[] Nodes = Array.Empty<CanvasItem>();
+        public int SeasonsMask;
     }
 
     private sealed class TreeProp

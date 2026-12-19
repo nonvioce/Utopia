@@ -44,6 +44,7 @@ public partial class WorldRoot : Node2D
 
     private readonly Dictionary<(int X, int Y), int> _cellToPlot = new();
     private TerrainView _terrain = null!;
+    private WaterShoreFx _waterFx = null!;
     private PlotLayerView _plots = null!;
     private CropLayerView _crops = null!;
     private Node2D _actors = null!;
@@ -98,6 +99,30 @@ public partial class WorldRoot : Node2D
 
     /// <summary>装饰树数量；遮挡探针与 smoke 读取。</summary>
     public int TreeDecorCount => _decor?.TreeCount ?? 0;
+
+    /// <summary>当前季节索引（由 WorldTint.SeasonChanged 驱动）；smoke 只读断言。</summary>
+    public int SeasonIndex => _decor?.SeasonIndex ?? 0;
+
+    /// <summary>丰收季装饰总数（秋季干草垛/木桶）。</summary>
+    public int SeasonAccentTotal => _decor?.SeasonAccentTotal ?? 0;
+
+    /// <summary>当前季节可见的丰收季装饰数。</summary>
+    public int VisibleSeasonAccentCount => _decor?.VisibleSeasonAccentCount ?? 0;
+
+    /// <summary>水面格数；smoke 只读断言。</summary>
+    public int WaterCellCount => _waterFx?.WaterCellCount ?? 0;
+
+    /// <summary>水岸高光边数；smoke 只读断言。</summary>
+    public int WaterShoreEdgeCount => _waterFx?.ShoreEdgeCount ?? 0;
+
+    /// <summary>静态波纹短划数；smoke 只读断言。</summary>
+    public int WaterRippleCount => _waterFx?.RippleCount ?? 0;
+
+    /// <summary>水岸节点子树节点数（应为 1）；smoke 只读断言。</summary>
+    public int WaterFxNodeCount => _waterFx?.NodeCount ?? 0;
+
+    /// <summary>水岸层是否逐帧处理（应为 false，静态轻量）。</summary>
+    public bool WaterFxAnimated => _waterFx?.IsProcessing() == true;
 
     /// <summary>当前目标为淡出的树（装饰树 + 采集树）数量。</summary>
     public int OccludedTreeCount =>
@@ -224,6 +249,7 @@ public partial class WorldRoot : Node2D
     public override void _Ready()
     {
         _terrain = GetNode<TerrainView>("Terrain");
+        _waterFx = GetNode<WaterShoreFx>("WaterFx");
         _plots = GetNode<PlotLayerView>("Plots");
         _crops = GetNode<CropLayerView>("Crops");
         _actors = GetNode<Node2D>("Actors");
@@ -319,6 +345,7 @@ public partial class WorldRoot : Node2D
         _view = new CountingWorldView(sim.World, _queryStats);
 
         _terrain.Bind(sim, _view, _map, CellSize);
+        _waterFx.Bind(sim, _view, _map, CellSize);
         _crops.Bind(sim, _view, CellSize);
         _buildings.Bind(sim, _view, CellSize, _actors);
         _animals.Bind(sim, _view, CellSize, _actors);
@@ -389,6 +416,9 @@ public partial class WorldRoot : Node2D
         _shadowStrength = Mathf.Clamp(strength, 0f, 1f);
         ApplyShadowStrength();
     }
+
+    /// <summary>季节切换入口：Main.Wiring 把 WorldTint.SeasonChanged 转发到这里，只切装饰可见性。</summary>
+    public void SetSeason(int seasonIndex) => _decor?.SetSeason(seasonIndex);
 
     private void ApplyShadowStrength()
     {
