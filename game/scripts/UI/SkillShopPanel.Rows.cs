@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using Funfun.Game.Sim;
+using Funfun.Sim;
+using Funfun.Sim.Content;
+using Funfun.Sim.Rules;
+using Godot;
+
+namespace Funfun.Game.UI;
+
+/// <summary>
+/// 技能商店：按 Rules.Skills 的货架槽位生成行，技能名/稀有度/说明/售价全部来自内容与规则；
+/// 购买与刷新意图交给 HUD/Main，表现层不自己判金币、拥有状态或货架内容。
+/// </summary>
+public partial class SkillShopPanel : PanelContainer
+{
+
+    private void OnRefreshPressed()
+    {
+        if (_host is not null && _host.CanRefreshSkillShop())
+        {
+            EmitSignal(SignalName.RefreshRequested);
+        }
+    }
+
+    private void BuildRows()
+    {
+        foreach (Node child in _rowBox.GetChildren())
+        {
+            if (child == _emptyState)
+            {
+                continue;
+            }
+
+            _rowBox.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _rows.Clear();
+        if (_host is null)
+        {
+            return;
+        }
+
+        int slots = _host.Simulation.Rules.Skills.ShopSlotCount;
+        for (int slot = 0; slot < slots; slot++)
+        {
+            _rowBox.AddChild(MakeRow(slot));
+        }
+
+        _rowBox.MoveChild(_emptyState, _rowBox.GetChildCount() - 1);
+    }
+
+    private HBoxContainer MakeRow(int slot)
+    {
+        var outer = new HBoxContainer
+        {
+            CustomMinimumSize = new Vector2(0, 70),
+        };
+        outer.AddThemeConstantOverride("separation", 8);
+
+        var info = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        info.AddThemeConstantOverride("separation", 0);
+
+        var titleLine = new HBoxContainer();
+        titleLine.AddThemeConstantOverride("separation", 8);
+
+        var name = new Label
+        {
+            Text = "—",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipText = true,
+        };
+        UiStyles.ApplyLabel(name, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(name);
+        titleLine.AddChild(name);
+
+        var rarity = new Label
+        {
+            Text = string.Empty,
+            CustomMinimumSize = new Vector2(76, 0),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        UiStyles.ApplyTag(rarity, UiStyles.TagTone.Common);
+        titleLine.AddChild(rarity);
+
+        var price = new Label
+        {
+            Text = "—",
+            CustomMinimumSize = new Vector2(120, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        UiStyles.ApplyLabel(price, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        titleLine.AddChild(price);
+        info.AddChild(titleLine);
+
+        var description = new Label
+        {
+            Text = string.Empty,
+            ClipText = true,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        UiStyles.ApplyLabel(description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyEllipsis(description);
+        info.AddChild(description);
+        outer.AddChild(info);
+
+        var detail = new TouchTarget
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(96, 60),
+        };
+        UiStyles.ApplyDenseButtonStyle(detail);
+
+        var buy = new TouchTarget
+        {
+            Text = "购买",
+            CustomMinimumSize = new Vector2(130, 66),
+        };
+        UiStyles.ApplyDenseButtonStyle(buy);
+
+        var row = new Row
+        {
+            Slot = slot,
+            Parent = outer,
+            Name = name,
+            Rarity = rarity,
+            Description = description,
+            Price = price,
+            Detail = detail,
+            Buy = buy,
+        };
+        detail.Pressed += () => OnDetailPressed(row);
+        buy.Pressed += () => OnBuyPressed(row);
+        outer.AddChild(detail);
+        outer.AddChild(buy);
+        _rows.Add(row);
+        return outer;
+    }
+
+    /// <summary>详情只转发当前行技能 id；空槽位不打开浮层。</summary>
+    private void OnDetailPressed(Row row)
+    {
+        if (string.IsNullOrEmpty(row.SkillId))
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.DetailRequested, row.SkillId);
+    }
+
+    /// <summary>按钮意图只按当前货架内容发出；空槽/已售不产生命令。</summary>
+    private void OnBuyPressed(Row row)
+    {
+        if (string.IsNullOrEmpty(row.SkillId))
+        {
+            return;
+        }
+
+        EmitSignal(SignalName.BuyRequested, row.SkillId);
+    }
+
+    private Row? FindRow(int slot)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Slot == slot)
+            {
+                return _rows[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static string RarityName(SkillRarity rarity)
+    {
+        return rarity switch
+        {
+            SkillRarity.Common => "普通",
+            SkillRarity.Rare => "稀有",
+            SkillRarity.Legendary => "传说",
+            _ => string.Empty,
+        };
+    }
+}
