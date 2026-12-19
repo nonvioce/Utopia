@@ -188,6 +188,7 @@ public partial class Main
         // 帮助浮层静态文案：标题、关闭按钮与四段说明全部进字形样本。
         sample.Append(HelpText.OverlayTitle);
         sample.Append(HelpText.CloseButtonText);
+        sample.Append(HelpText.ReplayOnboardingText);
         for (int i = 0; i < HelpText.Sections.Length; i++)
         {
             HelpText.HelpSection section = HelpText.Sections[i];

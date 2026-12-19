@@ -160,6 +160,21 @@ public partial class Main
                 + "helpDetail: exception=" + exception.Message + "\n";
         }
 
+        // —— 帮助内重看新手引导（第 71 批）——
+        bool helpReplayAllOk;
+        string helpReplayDetail;
+        try
+        {
+            helpReplayAllOk = RunHelpReplaySmoke(out helpReplayDetail);
+        }
+        catch (Exception exception)
+        {
+            helpReplayAllOk = false;
+            helpReplayDetail = "helpReplay[smoke] button=False open=False complete=False"
+                + " skip=False old_save=False reopen=False echo=False back=False sim=False ok=False\n"
+                + "helpReplayDetail: exception=" + exception.Message + "\n";
+        }
+
         // —— 新手引导与首次进入（第 58 批）——
         bool onboardingAllOk;
         string onboardingDetail;
@@ -431,8 +446,8 @@ public partial class Main
             environmentDetail = "environment: exception=" + exception.Message + "\n";
         }
 
-        string details = harvestBadgeDetail + plotGrowthDetail + plotTagDetail + opportunitiesDetail + feedBadgeDetail + topBarTextDetail + seedsDetail + plotPlanMarkDetail + motionDetail + helpDetail + onboardingDetail + townDetailDetail + tourDetailDetail + gatherDetailDetail + vehicleDetailDetail + workerDetailDetail + recipeDetailDetail + animalDetailDetail + contestDetailDetail + requestDetailDetail + buildDetailDetail + cropDetailDetail + growthDetailDetail + itemDetailDetail + animationDetail + quickActionsDetail + guidanceDetail + visualDetail + environmentDetail;
+        string details = harvestBadgeDetail + plotGrowthDetail + plotTagDetail + opportunitiesDetail + feedBadgeDetail + topBarTextDetail + seedsDetail + plotPlanMarkDetail + motionDetail + helpDetail + helpReplayDetail + onboardingDetail + townDetailDetail + tourDetailDetail + gatherDetailDetail + vehicleDetailDetail + workerDetailDetail + recipeDetailDetail + animalDetailDetail + contestDetailDetail + requestDetailDetail + buildDetailDetail + cropDetailDetail + growthDetailDetail + itemDetailDetail + animationDetail + quickActionsDetail + guidanceDetail + visualDetail + environmentDetail;
         report = details;
-        return harvestBadgeAllOk && plotGrowthAllOk && plotTagAllOk && opportunitiesAllOk && feedBadgeAllOk && topBarTextAllOk && seedsAllOk && plotPlanMarkAllOk && motionAllOk && helpAllOk && onboardingAllOk && townDetailAllOk && tourDetailAllOk && gatherDetailAllOk && vehicleDetailAllOk && workerDetailAllOk && recipeDetailAllOk && animalDetailAllOk && contestDetailAllOk && requestDetailAllOk && buildDetailAllOk && cropDetailAllOk && growthDetailAllOk && itemDetailAllOk && animationAllOk && quickActionsAllOk && guidanceAllOk && visualAllOk && environmentAllOk;
+        return harvestBadgeAllOk && plotGrowthAllOk && plotTagAllOk && opportunitiesAllOk && feedBadgeAllOk && topBarTextAllOk && seedsAllOk && plotPlanMarkAllOk && motionAllOk && helpAllOk && helpReplayAllOk && onboardingAllOk && townDetailAllOk && tourDetailAllOk && gatherDetailAllOk && vehicleDetailAllOk && workerDetailAllOk && recipeDetailAllOk && animalDetailAllOk && contestDetailAllOk && requestDetailAllOk && buildDetailAllOk && cropDetailAllOk && growthDetailAllOk && itemDetailAllOk && animationAllOk && quickActionsAllOk && guidanceAllOk && visualAllOk && environmentAllOk;
     }
 }

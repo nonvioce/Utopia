@@ -11,7 +11,7 @@ public partial class Main
 {
     /// <summary>
     /// 三档分辨率下检查帮助浮层：面板 720×980 落在竖屏与安全区内，
-    /// 关闭按钮在面板内且 k_touch 热区达标，说明行自动换行不越面板右界。
+    /// 关闭按钮与「重看新手引导」按钮在面板内且 88 热区达标，说明行自动换行不越面板右界。
     /// </summary>
     private async Task<bool> CheckTierHelpAsync(
         LayoutTier tier,
@@ -29,6 +29,8 @@ public partial class Main
             "HelpOverlay/HelpPanel/HelpVBox/HelpScroll/HelpRows");
         Control closeButton = _hud.GetNode<Control>(
             "HelpOverlay/HelpPanel/HelpVBox/HeaderRow/HelpCloseButton");
+        Control replayButton = _hud.GetNode<Control>(
+            "HelpOverlay/HelpPanel/HelpVBox/HelpFooterRow/ReplayOnboardingButton");
 
         Rect2 panelRect = panel.GetGlobalRect();
         Rect2 closeRect = closeButton.GetGlobalRect();
@@ -44,6 +46,26 @@ public partial class Main
             && closeBase._HasPoint(new Vector2(
                 closeRect.Size.X * 0.5f,
                 closeRect.Size.Y * 0.5f - 43f));
+        Rect2 replayRect = replayButton.GetGlobalRect();
+        bool replayInside = Inside(replayButton, panelRect)
+            && RectInside(replayRect, safeRect, 0.5f)
+            && RectInside(replayRect, viewportBounds, 0.5f);
+        bool replayTextOk = replayButton is Button replayBtn
+            && replayBtn.Text == HelpText.ReplayOnboardingText
+            && _hud.HelpReplayButtonText == HelpText.ReplayOnboardingText
+            && _hud.HelpReplayButtonVisible;
+        bool replaySizeOk = replayRect.Size.Y >= 88f - 0.5f
+            && replayRect.Size.X >= 88f - 0.5f;
+        bool replayHitOk = replayButton is TouchTarget replayTouch
+            && replayTouch._HasPoint(new Vector2(
+                replayRect.Size.X * 0.5f,
+                replayRect.Size.Y * 0.5f))
+            && replayTouch._HasPoint(new Vector2(
+                replayRect.Size.X * 0.5f,
+                replayRect.Size.Y * 0.5f - 43f))
+            && replayTouch._HasPoint(new Vector2(
+                replayRect.Size.X * 0.5f,
+                replayRect.Size.Y * 0.5f + 43f));
 
         int expectedRows = 0;
         var expectedTitles = new HashSet<string>();
@@ -96,7 +118,8 @@ public partial class Main
             && _hud.HelpRowCount == expectedRows
             && labelCount == expectedRows;
         bool inside = panelInsideViewport && panelInsideSafe && panelSizeOk;
-        bool ok = visible && inside && closeInside && closeHitOk && rowsOk;
+        bool replayOk = replayInside && replayTextOk && replaySizeOk && replayHitOk;
+        bool ok = visible && inside && closeInside && closeHitOk && replayOk && rowsOk;
 
         _hud.CloseHelp();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -106,6 +129,11 @@ public partial class Main
             "help[" + tier.Name + "] sections=" + _hud.HelpSectionCount
             + " rows_ok=" + rowsOk
             + " inside=" + inside
+            + " replay=" + replayOk
+            + "(in=" + replayInside
+            + " text=" + replayTextOk
+            + " size=" + replaySizeOk
+            + " hit=" + replayHitOk + ")"
             + " ok=" + ok);
         return ok;
     }

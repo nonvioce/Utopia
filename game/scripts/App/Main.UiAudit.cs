@@ -60,6 +60,7 @@ public partial class Main
             ("contests", _hud.OpenContests, _hud.CloseContests),
             ("story", _hud.OpenStories, _hud.CloseStory),
             ("mods", _hud.OpenMods, _hud.CloseMods),
+            ("help", _hud.OpenHelp, _hud.CloseHelp),
             ("resume", () => _hud.ShowResumePrompt("uiaudit"), _hud.CloseResumePrompt),
             ("onboarding", _hud.OpenOnboarding, _hud.CancelOnboarding),
         };
