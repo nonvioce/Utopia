@@ -399,6 +399,47 @@ PlaceBuildingAtNextFree、PlaceRoadAny、RemoveRoadAny、FeedAnimals、UpgradeVe
 PurchaseLicense、GrantSkill、DiscoverTours、SetSpeed、ScheduleDelayedEvent、
 AppendEventLog）。
 
+### 4.8 最终验收回归实测（2026-12-19）
+
+在基线 `e0ddd6f` 上按顺序重跑：
+
+```bash
+python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Debug
+python3 -I tools/dotnet9.py build game/Funfun.Game.sln -c Release -warnaserror
+python3 -I tools/godot.py --headless --path game --import
+python3 -I tools/godot.py --headless --path game -- --smoke
+python3 -I tools/godot.py --headless --path game -- --smoke --stress
+python3 -I tools/godot.py --headless --path game -- --fontcheck
+python3 -I tools/godot.py --headless --path game -- --uiaudit
+python3 -I tools/godot.py --headless --path game -- --emptycheck
+python3 -I tools/godot.py --headless --path game -- --smoke --soak
+python3 -I tools/check_command_coverage.py
+python3 -I tools/check_demo_coverage.py
+python3 -I tools/check_pixel_imports.py
+python3 -I tools/check_contrast.py
+python3 -I tools/check_error_text.py
+```
+
+实测结果：
+
+```text
+Debug build:     Build succeeded. 0 Warning(s) 0 Error(s)
+Release build:   Build succeeded. 0 Warning(s) 0 Error(s)
+--import:        完成（本机无 Android SDK 的探测提示不影响退出码）
+--smoke:         result=PASS（tick=2110）
+--smoke --stress: result=PASS（nodes 181 稳定，queries peak=34<=64）
+--fontcheck:     result=PASS（1080x1920 / 1170x2532 / 1536x2048 三档）
+--uiaudit:       result=PASS（checked=285 below88=235 fail=0；violations total=0）
+--emptycheck:    result=PASS
+--smoke --soak:  result=PASS（50000 tick，heap growth=68832）
+契约 diff:       docs/ 与 src/Funfun.Sim.Abstractions/ 均为空
+截图核验:        83/83 存在、尺寸匹配、md5 两两不同（交付/表现层截图）
+```
+
+本机没有 Xvfb / libGL，截图不在本机重渲染；`交付/表现层截图/` 83 张为 CI
+xvfb 产出，推送后 CI `screenshots` job 会按同清单重出并执行同一 md5 门禁。
+完整结论与已知限制见 `design/最终验收报告.md`。
+
 ## 5. Debug / Release 行为差异
 
 - **Debug**：`SimulationBootstrap` 使用 `game/dev` 的 `DevSimulationFactory`，
