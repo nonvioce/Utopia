@@ -211,8 +211,12 @@ public partial class Main
 
         (bool holdBarsOk, bool holdPreviewOk) = await CheckActionRowHoldProgressAsync(
             actionRow, actionBar, viewport);
+        bool holdSoundOk = _audioService.HoldTickReady
+            && _audioService.HoldTickOnSfxBus
+            && _audioService.HoldDoneReady
+            && _audioService.HoldDoneOnSfxBus;
 
-        if (!statsInside || !actionButtonsInside || !holdBarsOk || !holdPreviewOk)
+        if (!statsInside || !actionButtonsInside || !holdBarsOk || !holdPreviewOk || !holdSoundOk)
         {
             ok = false;
         }
@@ -504,7 +508,8 @@ public partial class Main
             + " weather_fits=" + weatherFits
             + " weather_controls=" + weatherControlsInside
             + " rain=" + atmosphereLayer.Layer + " ui=" + uiLayer.Layer
-            + " hold_bars=" + holdBarsOk + " hold_preview=" + holdPreviewOk);
+            + " hold_bars=" + holdBarsOk + " hold_preview=" + holdPreviewOk
+            + " hold_sound=" + holdSoundOk);
         return ok;
     }
 

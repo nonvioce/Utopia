@@ -567,6 +567,7 @@ quickChain: harvest: rapidFail=True long=True
 quickWater: water: badge=True rapid=True long=True
 quickKeys: keys: p=True w=True h=True b=True echo=True noSel=True modal=True esc=True table=True allOk=True
 plotHoldProgress: nodes=3 hidden=True start=True mid=True midValue=0.5 full=True fired=True released=True cleared=True others=False ok=True
+plotHoldFeedback: ready=True ticked=True chunked=True trigger=True haptic=True trailingSilent=True releasedSilent=True singleTapSilent=True shakeOffNoHaptic=True ok=True
 guidance: textOk=True shopGold=True buildGold=True itemGold=True buttonsDisabled=True goldRestored=True cap=True[已满仓（最多 5），先用掉再买] noCrop=True[无作物，先播种再使用道具]
 guidanceText: 金币不足，还差 12 金，先去仓库卖货 | 已满仓（最多 5），先用掉再买 | 住房已满，先建造住宅再雇佣 | 没有空位（满仓），先腾出空间 | 无作物，先选种子播种 | 无作物，先播种再使用道具
 visualWarehouse: default=True allQty=True crop=[carrot,corn,tomato,pumpkin,strawberry] cropOk=True product=[egg,milk,flour,apple,stew,stone] selected=egg productOk=True price=[stew,flour,apple,milk,stone,egg] priceOk=True restoreSort=True restore=True ok=True
