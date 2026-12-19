@@ -71,6 +71,12 @@ public partial class BiblePanel : PanelContainer
         return true;
     }
 
+    /// <summary>smoke/fontcheck 用：指定条目的分类标签文案。</summary>
+    public string KindTextAt(int handle) => FindRow(handle)?.KindLabel.Text ?? string.Empty;
+
+    /// <summary>smoke 用：指定条目分类标签的主题变体名。</summary>
+    public string KindVariationAt(int handle) => FindRow(handle)?.KindLabel.ThemeTypeVariation ?? string.Empty;
+
     public override void _Ready()
     {
         _title = GetNode<Label>("BibleVBox/HeaderRow/BibleTitle");
@@ -112,6 +118,7 @@ public partial class BiblePanel : PanelContainer
             {
                 row.NameLabel.Text = "？？？";
                 row.KindLabel.Text = "未发现";
+                UiStyles.ApplyTag(row.KindLabel, UiStyles.TagTone.DenseMuted);
                 row.CountLabel.Text = string.Empty;
                 row.DetailButton.Disabled = true;
                 ApplyRowColor(row, MutedColor);
@@ -123,6 +130,12 @@ public partial class BiblePanel : PanelContainer
             BibleEntry entry = _host.Simulation.World.Get<BibleEntry>(entity);
             row.NameLabel.Text = row.Name;
             row.KindLabel.Text = KindName(row.Kind);
+            UiStyles.ApplyTag(row.KindLabel, row.Kind switch
+            {
+                "crop" => UiStyles.TagTone.DenseSuccess,
+                "product" => UiStyles.TagTone.DenseGold,
+                _ => UiStyles.TagTone.DenseMuted,
+            });
             row.CountLabel.Text = "×" + entry.Count;
             row.DetailButton.Disabled = false;
             ApplyRowColor(row, TextColor);
@@ -245,11 +258,11 @@ public partial class BiblePanel : PanelContainer
         {
             Text = "未发现",
             CustomMinimumSize = new Vector2(76, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        UiStyles.ApplyLabel(kind, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyTag(kind, UiStyles.TagTone.DenseMuted);
         outer.AddChild(kind);
 
         var count = new Label
@@ -293,8 +306,20 @@ public partial class BiblePanel : PanelContainer
     private static void ApplyRowColor(Row row, Color color)
     {
         UiStyles.ApplyStateLabel(row.NameLabel, color, UiStyles.LabelTier.Dense);
-        UiStyles.ApplyStateLabel(row.KindLabel, color, UiStyles.LabelTier.Dense);
         UiStyles.ApplyStateLabel(row.CountLabel, color, UiStyles.LabelTier.Dense);
+    }
+
+    private Row? FindRow(int handle)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Handle == handle)
+            {
+                return _rows[i];
+            }
+        }
+
+        return null;
     }
 
     private static string KindName(string kind)

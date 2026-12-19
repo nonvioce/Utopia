@@ -21,6 +21,10 @@ public partial class Hud
 
     public int BibleRowCount => _biblePanel.RowCount;
 
+    public string BibleKindText(int handle) => _biblePanel.KindTextAt(handle);
+
+    public string BibleKindVariation(int handle) => _biblePanel.KindVariationAt(handle);
+
     public bool BibleDetailOpen => _bibleDetailOpen;
 
     public string BibleDetailTitle => _bibleDetailPanel.TitleText;

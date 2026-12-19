@@ -64,6 +64,12 @@ public partial class SkillShopPanel : PanelContainer
 
     public int RowCount => _rows.Count;
 
+    /// <summary>smoke 用：指定槽位稀有度文案（空槽返回空串）。</summary>
+    public string RowRarityText(int slot) => FindRow(slot)?.Rarity.Text ?? string.Empty;
+
+    /// <summary>smoke 用：指定槽位稀有度标签的主题变体名。</summary>
+    public string RowRarityVariation(int slot) => FindRow(slot)?.Rarity.ThemeTypeVariation ?? string.Empty;
+
     public override void _Ready()
     {
         _title = GetNode<Label>("SkillShopVBox/HeaderRow/SkillShopTitle");
@@ -147,6 +153,7 @@ public partial class SkillShopPanel : PanelContainer
                 row.SkillId = string.Empty;
                 row.Name.Text = "—";
                 row.Rarity.Text = string.Empty;
+                row.Rarity.Visible = false;
                 row.Description.Text = "本期没有可上架的技能。";
                 row.Price.Text = "—";
                 row.Buy.Text = "购买";
@@ -160,7 +167,8 @@ public partial class SkillShopPanel : PanelContainer
             row.Detail.Disabled = false;
             row.Name.Text = definition.Name;
             row.Rarity.Text = RarityName(definition.Rarity);
-            UiStyles.ApplyRarityLabel(row.Rarity, definition.Rarity);
+            row.Rarity.Visible = true;
+            UiStyles.ApplyRarityTag(row.Rarity, definition.Rarity);
             row.Description.Text = definition.Description;
             row.Price.Text = rules.ShopPriceAt(row.Slot) + " 金";
 
@@ -288,11 +296,12 @@ public partial class SkillShopPanel : PanelContainer
         var rarity = new Label
         {
             Text = string.Empty,
-            CustomMinimumSize = new Vector2(84, 0),
+            CustomMinimumSize = new Vector2(76, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
         };
-        UiStyles.ApplyLabel(rarity, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyTag(rarity, UiStyles.TagTone.Common);
         titleLine.AddChild(rarity);
 
         var price = new Label
@@ -370,6 +379,19 @@ public partial class SkillShopPanel : PanelContainer
         }
 
         EmitSignal(SignalName.BuyRequested, row.SkillId);
+    }
+
+    private Row? FindRow(int slot)
+    {
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Slot == slot)
+            {
+                return _rows[i];
+            }
+        }
+
+        return null;
     }
 
     private static string RarityName(SkillRarity rarity)

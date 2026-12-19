@@ -18,6 +18,10 @@ public partial class Hud
 
     public int SkillShopRowCount => _skillShopPanel.RowCount;
 
+    public string SkillShopRarityText(int slot) => _skillShopPanel.RowRarityText(slot);
+
+    public string SkillShopRarityVariation(int slot) => _skillShopPanel.RowRarityVariation(slot);
+
     public bool SkillDetailOpen => _skillDetailOpen;
 
     public string SkillDetailTitle => _skillDetailPanel.TitleText;
