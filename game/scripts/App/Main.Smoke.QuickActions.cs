@@ -471,6 +471,9 @@ public partial class Main
         waterDetail = "water: badge=" + waterBadgeOk + " rapid=" + waterRapidOk
             + " long=" + waterLongOk;
 
+        // —— 5.5) 按住进度条反馈：放在 keys 段之前，保持既有 simH 为终态 ——
+        bool plotHoldOk = RunPlotHoldSmoke(out string plotHoldDetail);
+
         // —— 6) 键盘快捷键：P/W/H/B/Esc、Echo/无选中/模态遮蔽与系统面板快捷键表 ——
         ISimulation simH = QuickFreshSim(now);
         _simHost.StepTicks(160);
@@ -587,12 +590,13 @@ public partial class Main
         bool ok = plantRapidOk && plantTimeoutOk && plantLongOk
             && harvestRapidFailOk && harvestLongOk
             && waterBadgeOk && waterRapidOk && waterLongOk
-            && shortcutOk;
+            && shortcutOk && plotHoldOk;
         sb.Append("quickActions: ").Append(plantDetail).Append('\n');
         sb.Append("quickChain: ").Append(harvestDetail).Append('\n');
         sb.Append("quickWater: ").Append(waterDetail).Append('\n');
         sb.Append("quickKeys: ").Append(shortcutDetail)
             .Append(" allOk=").Append(ok).Append('\n');
+        sb.Append(plotHoldDetail);
         detail = sb.ToString();
         return ok;
     }
