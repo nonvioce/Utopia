@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Funfun.Game.UI;
 using Funfun.Sim;
@@ -57,6 +58,8 @@ public partial class Main
         bool spotlightCancelOk = false;
         bool morphOk = false;
         string morphDetail = string.Empty;
+        bool stepProgressOk = false;
+        string stepProgressDetail = string.Empty;
         int closedCount = 0;
         bool lastSkipped = true;
 
@@ -79,6 +82,9 @@ public partial class Main
 
             // 0) 第 74 项：切步挖空形变（85% 进入 / 切步插值 / 次挖空扩散收拢 / 减少动效 / 关闭收口）。
             morphOk = RunOnboardingMorphSmoke(out morphDetail);
+
+            // 0b) 第 75 项：分步进度持久化（settings v6 onboardingStep）与步骤进度点。
+            stepProgressOk = RunOnboardingStepProgressSmoke(out stepProgressDetail);
 
             // 1) settings.json 读写往返：false → 落盘读回 false → true → reload 后仍 true。
             _audioService.SetOnboardingDone(false);
@@ -381,7 +387,8 @@ public partial class Main
             && helpHiddenDuringGuide
             && helpEntryOk
             && spotlightOk
-            && morphOk;
+            && morphOk
+            && stepProgressOk;
         report = "onboarding[smoke] steps=" + OnboardingText.StepCount
             + " file=" + settingsFileOk
             + " reload=" + reloadOk
@@ -413,7 +420,118 @@ public partial class Main
             + " complete=" + spotlightCompleteOk
             + " cancel=" + spotlightCancelOk
             + "\n"
-            + morphDetail;
+            + morphDetail
+            + stepProgressDetail;
+        return ok;
+    }
+
+    /// <summary>
+    /// 第 75 项 smoke：新档自动弹出从第 1 步、切步落盘/进度点跟随、模拟重启续看、
+    /// 跳过/完成/老档清进度、减少动效门控与透传保持。
+    /// </summary>
+    private bool RunOnboardingStepProgressSmoke(out string detail)
+    {
+        bool prevMotion = UiMotion.ReducedMotion, prevAuto = _autoSaveEnabled;
+        Dictionary<string, string?> backup = CaptureSaveSlotBackup();
+        bool fresh = false, advance = false, resume = false, oldSave = false;
+        bool skip = false, complete = false, reduced = false, passthrough = false;
+        int closedCount = 0;
+        bool lastSkipped = true;
+        Hud.OnboardingClosedEventHandler onClosed = s => { closedCount++; lastSkipped = s; };
+        _hud.OnboardingClosed += onClosed;
+        try
+        {
+            _hud.CancelOnboarding(); _hud.CloseResumePrompt();
+            OnboardingSpotlight spot = _hud.GetNode<OnboardingSpotlight>("OnboardingOverlay/OnboardingSpotlight");
+            Control dots = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDots");
+            // 1) 新档首次自动弹出：清空槽位 + done=false → MaybeShowOnboarding 从第 1 步打开。
+            foreach (string slot in SaveService.AllSlots)
+            {
+                string path = _saveService.SlotPath(slot);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            _audioService.SetOnboardingDone(false); _audioService.SetOnboardingStep(0);
+            _audioService.FlushSave(); _audioService.ReloadSettings();
+            _autoSaveEnabled = true; UiMotion.ReducedMotion = false;
+            _hud.CancelOnboarding(); MaybeShowOnboarding();
+            fresh = _hud.OnboardingOpen && _hud.OnboardingStep == 0 && _hud.OnboardingActiveDot == 0
+                && _hud.OnboardingDotCount == 3 && dots.GetChildCount() == 3
+                && _hud.OnboardingStepText == OnboardingText.StepLabel(0) && _hud.OnboardingInputPassthrough;
+            // 2) 切步 0→1→2：信号落盘，内存与磁盘逐步一致，进度点跟随。
+            _hud.PressOnboardingNext();
+            bool step1 = _hud.OnboardingStep == 1 && _hud.OnboardingActiveDot == 1
+                && _hud.OnboardingStepText == OnboardingText.StepLabel(1) && _audioService.OnboardingStep == 1
+                && _audioService.TryReadSavedOnboardingStep(out int s1) && s1 == 1;
+            _hud.PressOnboardingNext();
+            advance = step1 && _hud.OnboardingStep == 2 && _hud.OnboardingActiveDot == 2
+                && _hud.OnboardingStepText == OnboardingText.StepLabel(2) && _audioService.OnboardingStep == 2
+                && _audioService.TryReadSavedOnboardingStep(out int s2) && s2 == 2;
+            // 3) 模拟被杀重启：Cancel 不写 settings，Reload 读盘后打开即第 3 步一次落对。
+            _hud.CancelOnboarding(); _audioService.ReloadSettings();
+            int reopened = 0;
+            bool reloaded = _audioService.OnboardingStep == 2
+                && _audioService.TryReadSavedOnboardingStep(out reopened) && reopened == 2;
+            _hud.OpenOnboarding(reopened); _hud.SettleOnboardingMotion();
+            Rect2 spotRect = spot.GetGlobalRect();
+            resume = reloaded && _hud.OnboardingOpen && _hud.OnboardingStep == 2 && _hud.OnboardingActiveDot == 2
+                && _hud.OnboardingStepText == OnboardingText.StepLabel(2)
+                && _hud.OnboardingTitleText == OnboardingText.Steps[2].Title
+                && _hud.OnboardingDescriptionText == OnboardingText.Steps[2].Description
+                && _hud.OnboardingHighlightSecondaryVisible
+                && !_hud.OnboardingSpotlightMorphing && !_hud.OnboardingSpotlightMorphTweenActive
+                && _hud.OnboardingSpotlightCutoutRect == _hud.OnboardingSpotlightTargetCutoutRect
+                && _hud.OnboardingSpotlightCutoutRect == OnboardingSpotlight.CutoutFor(_hud.OnboardingHighlightRect, spotRect)
+                && _hud.OnboardingSpotlightCutoutSecondaryRect == _hud.OnboardingSpotlightTargetCutoutSecondaryRect
+                && _hud.OnboardingSpotlightCutoutSecondaryRect
+                    == OnboardingSpotlight.CutoutFor(_hud.OnboardingHighlightSecondaryRect, spotRect);
+            // 4) 跳过 + 老档分支：done=true、step 归 0 落盘；老档不弹并清进度。
+            closedCount = 0;
+            bool stepBeforeSkip = _audioService.OnboardingStep == 2;
+            _hud.PressOnboardingSkip();
+            skip = stepBeforeSkip && closedCount == 1 && lastSkipped && !_hud.OnboardingOpen
+                && _audioService.OnboardingDone && _audioService.OnboardingStep == 0
+                && _audioService.TryReadSavedOnboardingStep(out int skipStep) && skipStep == 0
+                && _audioService.TryReadSavedOnboardingDone(out bool skippedSaved) && skippedSaved
+                && _hud.OnboardingHelpEntryVisible;
+            string autoPath = _saveService.SlotPath(SaveService.AutoSlot);
+            string? autoDir = Path.GetDirectoryName(autoPath);
+            if (!string.IsNullOrEmpty(autoDir)) Directory.CreateDirectory(autoDir);
+            File.WriteAllText(autoPath, "volatile");
+            _audioService.SetOnboardingDone(false); _audioService.SetOnboardingStep(2);
+            _audioService.FlushSave(); _audioService.ReloadSettings();
+            _hud.CancelOnboarding(); MaybeShowOnboarding();
+            oldSave = !_hud.OnboardingOpen && _audioService.OnboardingDone && _audioService.OnboardingStep == 0
+                && _audioService.TryReadSavedOnboardingStep(out int oldStep) && oldStep == 0
+                && _audioService.TryReadSavedOnboardingDone(out bool oldDone) && oldDone;
+            // 5) 末步完成：done=true、step 归 0 落盘；减少动效开/关透传与收口保持。
+            _audioService.SetOnboardingDone(false); _audioService.SetOnboardingStep(0);
+            _audioService.FlushSave(); UiMotion.ReducedMotion = false; closedCount = 0;
+            _hud.OpenOnboarding(0);
+            _hud.PressOnboardingNext(); _hud.PressOnboardingNext(); _hud.PressOnboardingNext();
+            complete = closedCount == 1 && !lastSkipped && !_hud.OnboardingOpen
+                && _audioService.OnboardingDone && _audioService.OnboardingStep == 0
+                && _audioService.TryReadSavedOnboardingStep(out int doneStep) && doneStep == 0
+                && _hud.OnboardingInputPassthrough;
+            UiMotion.ReducedMotion = true;
+            _hud.OpenOnboarding(1); _hud.SettleOnboardingMotion();
+            bool reducedDots = _hud.OnboardingActiveDot == 1
+                && _hud.OnboardingStepText == OnboardingText.StepLabel(1);
+            _hud.CancelOnboarding();
+            reduced = reducedDots && !_hud.OnboardingSpotlightMorphing && _hud.OnboardingHighlightPulseResting;
+            passthrough = _hud.OnboardingInputPassthrough && _hud.OnboardingHighlightPulseResting;
+        }
+        finally
+        {
+            _hud.OnboardingClosed -= onClosed;
+            _hud.CancelOnboarding(); _hud.CloseResumePrompt();
+            RestoreSaveSlotBackup(backup);
+            _autoSaveEnabled = prevAuto; UiMotion.ReducedMotion = prevMotion;
+        }
+        bool ok = fresh && advance && resume && oldSave && skip && complete && reduced && passthrough;
+        detail = "onboardingStepProgress: fresh=" + fresh + " advance=" + advance
+            + " resume=" + resume + " oldSave=" + oldSave + " skip=" + skip
+            + " complete=" + complete + " reduced=" + reduced
+            + " passthrough=" + passthrough + " ok=" + ok + "\n";
         return ok;
     }
 

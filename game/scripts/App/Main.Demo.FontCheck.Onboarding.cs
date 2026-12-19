@@ -71,12 +71,21 @@ public partial class Main
         bool hiddenEntryOk = true;
         bool spotlightAllOk = true;
         bool morphAllOk = true;
+        bool dotsAllOk = true;
         Control overlay = _hud.GetNode<Control>("OnboardingOverlay");
         Control spotlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingSpotlight");
         Control card = _hud.GetNode<Control>("OnboardingOverlay/OnboardingCard");
         Control highlight = _hud.GetNode<Control>("OnboardingOverlay/OnboardingHighlight");
         Control highlightSecondary = _hud.GetNode<Control>(
             "OnboardingOverlay/OnboardingHighlightSecondary");
+        Control dots = _hud.GetNode<Control>(
+            "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDots");
+        Control dot0 = _hud.GetNode<Control>(
+            "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDots/Dot0");
+        Control dot1 = _hud.GetNode<Control>(
+            "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDots/Dot1");
+        Control dot2 = _hud.GetNode<Control>(
+            "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDots/Dot2");
         Control desc = _hud.GetNode<Control>(
             "OnboardingOverlay/OnboardingCard/OnboardingVBox/OnboardingDesc");
         Control stepLabel = _hud.GetNode<Control>(
@@ -186,6 +195,28 @@ public partial class Main
                     == _hud.OnboardingSpotlightTargetCutoutSecondaryRect;
             morphAllOk &= morphOk;
 
+            // 步骤进度点：3 个都在卡片矩形与竖屏内，当前步高亮随 0→1→2 变化。
+            Rect2 dot0Rect = dot0.GetGlobalRect();
+            Rect2 dot1Rect = dot1.GetGlobalRect();
+            Rect2 dot2Rect = dot2.GetGlobalRect();
+            Vector2 dotSize = new(16f, 16f);
+            bool dotsOk = dots.IsVisibleInTree()
+                && dots.GetChildCount() == OnboardingText.StepCount
+                && _hud.OnboardingDotCount == OnboardingText.StepCount
+                && _hud.OnboardingActiveDot == step
+                && dot0.IsVisibleInTree() && dot1.IsVisibleInTree() && dot2.IsVisibleInTree()
+                && dot0Rect.Size == dotSize && dot1Rect.Size == dotSize && dot2Rect.Size == dotSize
+                && RectInside(dot0Rect, cardRect, 1f)
+                && RectInside(dot1Rect, cardRect, 1f)
+                && RectInside(dot2Rect, cardRect, 1f)
+                && RectInside(dot0Rect, viewportBounds, 0.5f)
+                && RectInside(dot1Rect, viewportBounds, 0.5f)
+                && RectInside(dot2Rect, viewportBounds, 0.5f)
+                && DotColorMatches(dot0, step == 0)
+                && DotColorMatches(dot1, step == 1)
+                && DotColorMatches(dot2, step == 2);
+            dotsAllOk &= dotsOk;
+
             bool descOk = desc.IsVisibleInTree()
                 && RectInside(desc.GetGlobalRect(), cardRect, 1f)
                 && desc is Label descLabel
@@ -247,7 +278,7 @@ public partial class Main
             && spotlightClosed;
 
         bool ok = entryOk && stepsOk && layoutOk && inputOk && hiddenEntryOk && closedOk
-            && spotlightAllOk && morphAllOk;
+            && spotlightAllOk && morphAllOk && dotsAllOk;
         report.AppendLine(
             "onboarding[" + tier.Name + "]"
             + " entry=" + entryOk + "(in=" + entryInside
@@ -269,8 +300,16 @@ public partial class Main
             + " closed=" + closedOk
             + " spotlight=" + spotlightAllOk
             + " morph=" + morphAllOk
+            + " dots=" + dotsAllOk
             + " ok=" + ok);
         return ok;
+    }
+
+    private static bool DotColorMatches(Control dot, bool active)
+    {
+        Color expected = active ? UiStyles.Gold : UiStyles.Muted;
+        return dot.GetThemeStylebox("panel") is StyleBoxFlat flat
+            && flat.BgColor.IsEqualApprox(expected);
     }
 
     private static bool ButtonsFitText(Control control)
