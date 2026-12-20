@@ -1049,6 +1049,14 @@ public partial class Main
             && itemRect.End.Y <= panelBodyBottomForItems + 0.5f
             && _hud.ItemRowCount == sim.Content.Items.Count;
         bool itemButtonsInside = itemPanel.Visible;
+        Control itemScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemScroll");
+        Rect2 itemScrollRect = itemScroll.GetGlobalRect();
+        Rect2 itemRowsRect = itemRows.GetGlobalRect();
+        bool itemScrollClipOk = itemScroll.ClipContents
+            && itemRowsRect.Position.X >= itemRect.Position.X - 0.5f
+            && itemRowsRect.End.X <= itemRect.End.X + 0.5f;
+        itemButtonsInside &= itemScrollClipOk;
         bool itemButtonsSeparated = itemPanel.Visible;
         int itemButtonsSeen = 0;
         int itemDetailButtonsSeen = 0;
@@ -1080,12 +1088,15 @@ public partial class Main
                     }
                 }
 
+                // 搜索行加入后固定 258 面板的滚动视口变矮，视口外行由 ScrollContainer 裁切：
+                // 按钮要么整体落在面板内，要么落在被裁切的滚动内容内且滚动内容宽度不越面板。
                 bool inside = buttonRect.Size.X > 0f
                     && buttonRect.Size.Y > 0f
-                    && buttonRect.Position.X >= itemRect.Position.X - 0.5f
-                    && buttonRect.Position.Y >= itemRect.Position.Y - 0.5f
-                    && buttonRect.End.X <= itemRect.End.X + 0.5f
-                    && buttonRect.End.Y <= itemRect.End.Y + 0.5f;
+                    && ((buttonRect.Position.X >= itemRect.Position.X - 0.5f
+                            && buttonRect.Position.Y >= itemRect.Position.Y - 0.5f
+                            && buttonRect.End.X <= itemRect.End.X + 0.5f
+                            && buttonRect.End.Y <= itemRect.End.Y + 0.5f)
+                        || (itemScrollClipOk && Inside(buttonRect, itemRowsRect)));
                 if (!inside && itemButtonsDetail.Length == 0)
                 {
                     itemButtonsDetail = button.Text + "@"
@@ -1168,10 +1179,101 @@ public partial class Main
                 tabsInside &= !tabRects[i].Intersects(tabRects[j]);
             }
         }
+
+        // 道具名称搜索行：位于 ItemHeader 与 ItemScroll 之间；占位「搜索名称」+ 触控清除按钮；
+        // 命中过滤只切行显隐，无命中走搜索空态「没有匹配的道具 / 清除搜索」，清除后还原全量。
+        Control itemSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemSearchRow");
+        LineEdit itemSearchEdit = _hud.GetNode<LineEdit>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemSearchRow/ItemSearchEdit");
+        Button itemSearchClear = _hud.GetNode<Button>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemSearchRow/ItemSearchClearButton");
+        Rect2 itemSearchRowRect = itemSearchRow.GetGlobalRect();
+        Rect2 itemSearchEditRect = itemSearchEdit.GetGlobalRect();
+        Rect2 itemSearchClearRect = itemSearchClear.GetGlobalRect();
+        bool itemSearchOk = itemSearchRow.Visible
+            && itemSearchRow is HBoxContainer
+            && itemSearchRowRect.Size.X > 0f
+            && itemSearchRowRect.Size.Y > 0f
+            && itemHeader.GetIndex() < itemSearchRow.GetIndex()
+            && itemSearchRow.GetIndex() < itemScroll.GetIndex()
+            && itemSearchRowRect.Position.Y >= itemHeader.GetGlobalRect().End.Y - 0.5f
+            && itemSearchRowRect.End.Y <= itemScrollRect.Position.Y + 0.5f
+            && !itemSearchRowRect.Intersects(itemScrollRect)
+            && itemSearchEdit.Visible
+            && itemSearchEdit.IsVisibleInTree()
+            && itemSearchEdit.Size.X > 0f
+            && itemSearchEdit.Size.Y >= 56f - 0.5f
+            && itemSearchEdit.PlaceholderText == "搜索名称"
+            && itemSearchEdit.ClearButtonEnabled
+            && Inside(itemSearchEditRect, itemPanel.GetGlobalRect())
+            && itemSearchClear.Visible
+            && itemSearchClear.IsVisibleInTree()
+            && itemSearchClear is TouchTarget
+            && itemSearchClear.Text == "清除"
+            && itemSearchClear.Size.X >= 88f - 0.5f
+            && itemSearchClear.Size.Y >= 56f - 0.5f
+            && Inside(itemSearchClearRect, itemPanel.GetGlobalRect())
+            && !itemSearchEditRect.Intersects(itemSearchClearRect)
+            && _hud.ItemSearch == string.Empty
+            && _hud.ItemSearchText == string.Empty
+            && !_hud.ItemSearchEmpty
+            && !_hud.ItemSearchEmptyVisible
+            && _hud.ItemVisibleRowCount == sim.Content.Items.Count;
+        string itemSearchQuery = string.Empty;
+        if (sim.Content.Items.Count > 0)
+        {
+            string probeName = (sim.Content.Items[0].Name ?? string.Empty).Trim();
+            itemSearchQuery = probeName.Length >= 2
+                ? probeName.Substring(0, 2)
+                : probeName;
+        }
+
+        string itemSearchNormalized = itemSearchQuery.Trim().ToLowerInvariant();
+        int itemSearchMatches = 0;
+        for (int i = 0; i < sim.Content.Items.Count; i++)
+        {
+            string definitionName = sim.Content.Items[i].Name ?? string.Empty;
+            if (itemSearchNormalized.Length == 0
+                || definitionName.ToLowerInvariant()
+                    .Contains(itemSearchNormalized, StringComparison.Ordinal))
+            {
+                itemSearchMatches++;
+            }
+        }
+
+        _hud.SetItemSearch(itemSearchQuery);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSearchOk &= itemSearchQuery.Length > 0
+            && itemSearchMatches > 0
+            && _hud.ItemSearch == itemSearchNormalized
+            && _hud.ItemVisibleRowCount == itemSearchMatches
+            && !_hud.ItemSearchEmpty;
+        _hud.SetItemSearch("__none__");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSearchOk &= _hud.ItemSearchEmpty
+            && _hud.ItemSearchEmptyVisible
+            && _hud.ItemVisibleRowCount == 0
+            && _hud.ItemSearchEmptyText == "没有匹配的道具"
+            && _hud.ItemSearchEmptyActionText == "清除搜索";
+        Control? itemSearchEmptyNode = _hud.GetNodeOrNull<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/EmptyStateSearch");
+        itemSearchOk &= itemSearchEmptyNode is not null
+            && itemSearchEmptyNode.Visible
+            && Inside(itemSearchEmptyNode.GetGlobalRect(), itemPanel.GetGlobalRect());
+        _hud.ClearItemSearch();
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSearchOk &= _hud.ItemSearch == string.Empty
+            && itemSearchEdit.Text == string.Empty
+            && _hud.ItemVisibleRowCount == sim.Content.Items.Count
+            && !_hud.ItemSearchEmpty
+            && !_hud.ItemSearchEmptyVisible;
+
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
             || itemDetailButtonsSeen != sim.Content.Items.Count
-            || !itemDetailRowsOk || !itemDescriptionsVisible)
+            || !itemDetailRowsOk || !itemDescriptionsVisible
+            || !itemSearchOk)
         {
             ok = false;
         }
@@ -1234,6 +1336,7 @@ public partial class Main
             + " item_bottom=" + itemRect.End.Y.ToString("0.0")
             + " panel_body_bottom=" + panelBodyBottomForItems.ToString("0.0")
             + " item_rows=" + _hud.ItemRowCount + "/" + sim.Content.Items.Count
+            + " item_search=" + itemSearchOk
             + " item_buttons_inside=" + itemButtonsInside
             + " item_buttons_separated=" + itemButtonsSeparated
             + " item_buttons_seen=" + itemButtonsSeen

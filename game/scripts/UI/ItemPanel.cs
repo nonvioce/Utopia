@@ -51,11 +51,55 @@ public partial class ItemPanel : VBoxContainer
     private Label _targetLabel = null!;
     private VBoxContainer _rowBox = null!;
     private Label _guidance = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
+    private EmptyState _searchEmpty = null!;
     private SimHost? _host;
     private long _gold;
     private int _targetPlot;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
 
     public int RowCount => _rows.Count;
+
+    public int VisibleRowCount
+    {
+        get
+        {
+            int visible = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Parent.Visible)
+                {
+                    visible++;
+                }
+            }
+
+            return visible;
+        }
+    }
+
+    /// <summary>归一后的搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string ActiveSearch => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>搜索词非空且无可见行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    public bool RowVisible(string itemId) => FindRow(itemId)?.Parent.Visible ?? false;
 
     public override void _Ready()
     {
@@ -63,15 +107,69 @@ public partial class ItemPanel : VBoxContainer
         _goldLabel = GetNode<Label>("ItemHeader/ItemGold");
         _targetLabel = GetNode<Label>("ItemHeader/ItemTarget");
         _rowBox = GetNode<VBoxContainer>("ItemScroll/ItemRows");
+        _searchEdit = GetNode<LineEdit>("ItemSearchRow/ItemSearchEdit");
+        _searchClear = GetNode<Button>("ItemSearchRow/ItemSearchClearButton");
         _guidance = PanelChrome.AddGuidance(this);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
         SetTargetPlot(_targetPlot);
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        if (_searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "bag",
+                "没有匹配的道具",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            AddChild(_searchEmpty);
+        }
+
+        _searchEmpty.Visible = false;
         BuildRows();
         ApplyStyles();
+        Refresh();
+    }
+
+    /// <summary>按道具名搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        _searchEdit.Text = raw;
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
         Refresh();
     }
 
@@ -107,6 +205,7 @@ public partial class ItemPanel : VBoxContainer
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_targetLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
 
         for (int i = 0; i < _rows.Count; i++)
         {
@@ -166,10 +265,12 @@ public partial class ItemPanel : VBoxContainer
                 row.Buy.Disabled = true;
                 row.Use.Disabled = true;
                 row.UseAt.Disabled = true;
+                row.Parent.Visible = MatchesName(string.Empty, _search);
                 continue;
             }
 
             int units = _host.Simulation.Rules.Inventory.CountItems(handle);
+            row.Parent.Visible = MatchesName(definition.Name ?? string.Empty, _search);
             row.Name.Text = definition.Name;
             row.Effect.Text = EffectLabel(definition);
             row.Description.Text = definition.Description;
@@ -194,6 +295,15 @@ public partial class ItemPanel : VBoxContainer
                 row.UseAt.Disabled = !useAtCheck.IsSuccess;
                 Consider(useAtCheck);
             }
+        }
+
+        bool searchEmpty = _rows.Count > 0
+            && _search.Length > 0
+            && VisibleRowCount == 0;
+        _searchEmptyActive = searchEmpty;
+        if (_searchEmpty is not null)
+        {
+            _searchEmpty.Visible = searchEmpty;
         }
 
         PanelChrome.SetGuidance(_guidance, guidance);
@@ -337,5 +447,21 @@ public partial class ItemPanel : VBoxContainer
     private static string EffectLabel(ItemDef definition)
     {
         return ItemDetailText.EffectText(definition.Kind, definition.Value);
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>道具名子串匹配：空查询全通过；内容缺失行按空名不匹配处理。</summary>
+    private static bool MatchesName(string? name, string normalizedSearch)
+    {
+        if (normalizedSearch.Length == 0)
+        {
+            return true;
+        }
+
+        return (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedSearch, StringComparison.Ordinal);
     }
 }
