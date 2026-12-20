@@ -63,6 +63,24 @@ public partial class Hud
 
     public string BibleFilterEmptyText => _biblePanel.FilterEmptyText;
 
+    public string BibleSearch => _biblePanel.ActiveSearch;
+
+    public string BibleSearchText => _biblePanel.SearchText;
+
+    public bool BibleSearchEmptyVisible => _biblePanel.SearchEmptyVisible;
+
+    public string BibleSearchEmptyText => _biblePanel.SearchEmptyText;
+
+    public LineEdit BibleSearchField => _biblePanel.SearchFieldNode;
+
+    public Button BibleSearchClearButton => _biblePanel.SearchClearButtonNode;
+
+    public void SetBibleSearch(string text) => _biblePanel.SetSearch(text);
+
+    public void ClearBibleSearch() => _biblePanel.ClearSearch();
+
+    public void PressBibleSearchClear() => _biblePanel.PressSearchClear();
+
     public void SetBibleOnlyUndiscovered(bool on) => _biblePanel.SetOnlyUndiscovered(on);
 
     public void ToggleBibleOnlyUndiscovered() => _biblePanel.ToggleOnlyUndiscovered();

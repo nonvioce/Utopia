@@ -68,10 +68,14 @@ public partial class BiblePanel : PanelContainer
     private Button _sortButton = null!;
     private Button _undiscoveredButton = null!;
     private EmptyState _filterEmpty = null!;
+    private EmptyState _searchEmpty = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
     private HBoxContainer _filterRow = null!;
     private VBoxContainer _rowBox = null!;
     private SimHost? _host;
     private string _filter = string.Empty;
+    private string _search = string.Empty;
     private string _sort = SortRarity;
     private bool _onlyUndiscovered;
 
@@ -114,6 +118,22 @@ public partial class BiblePanel : PanelContainer
 
     /// <summary>筛选空态说明文案。</summary>
     public string FilterEmptyText => _filterEmpty.MessageText;
+
+    /// <summary>归一后的搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string ActiveSearch => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit.Text;
+
+    /// <summary>搜索空态说明文案。</summary>
+    public string SearchEmptyText => _searchEmpty.MessageText;
+
+    /// <summary>筛选叠加后零可见行且由搜索无命中导致时的空态是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty.Visible;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
 
     /// <summary>全表 handle 按当前展示顺序逗号拼接，不筛可见性；空表为空串。</summary>
     public string HandlesText
@@ -196,6 +216,8 @@ public partial class BiblePanel : PanelContainer
         _sortButton = GetNode<Button>("BibleVBox/HeaderRow/BibleSortButton");
         _undiscoveredButton = GetNode<Button>("BibleVBox/HeaderRow/BibleUndiscoveredButton");
         _filterRow = GetNode<HBoxContainer>("BibleVBox/BibleFilterRow");
+        _searchEdit = GetNode<LineEdit>("BibleVBox/BibleSearchRow/BibleSearchEdit");
+        _searchClear = GetNode<Button>("BibleVBox/BibleSearchRow/BibleSearchClearButton");
         _rowBox = GetNode<VBoxContainer>("BibleVBox/BibleScroll/BibleRows");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
@@ -205,11 +227,20 @@ public partial class BiblePanel : PanelContainer
         UiStyles.ApplyDenseButtonStyle(_undiscoveredButton);
         _undiscoveredButton.Toggled += OnUndiscoveredToggled;
         SyncUndiscoveredButton();
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        _search = string.Empty;
+        if (_searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
         if (_filterEmpty is null)
         {
             _filterEmpty = PanelChrome.MakeEmptyState(
@@ -221,8 +252,50 @@ public partial class BiblePanel : PanelContainer
             _filterEmpty.Visible = false;
         }
 
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "book",
+                "没有匹配的条目",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            _rowBox.AddChild(_searchEmpty);
+        }
+
+        _searchEmpty.Visible = false;
         BuildRows();
         BuildFilterTabs();
+        Refresh();
+    }
+
+    /// <summary>按条目定义名搜索：归一后值变化才刷新；只改表现层可见集合，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        _searchEdit.Text = raw;
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走 SearchClearButton.Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
         Refresh();
     }
 
@@ -331,6 +404,7 @@ public partial class BiblePanel : PanelContainer
     {
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCloseButton(_closeButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
     }
 
     /// <summary>重新读取条目状态；只刷新标签与图标明暗，不增删行。</summary>
@@ -381,11 +455,13 @@ public partial class BiblePanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
-            bool kindOk = _filter.Length == 0 || row.Kind == _filter;
-            row.Outer.Visible = kindOk && (!_onlyUndiscovered || !row.Found);
+            row.Outer.Visible = MatchesRow(row, _filter, _search, _onlyUndiscovered);
         }
 
-        bool filterEmpty = _rows.Count > 0 && VisibleRowCount == 0;
+        bool anyVisible = VisibleRowCount > 0;
+        bool searchEmpty = _rows.Count > 0 && !anyVisible && _search.Length > 0;
+        bool filterEmpty = _rows.Count > 0 && !anyVisible && _search.Length == 0;
+        _searchEmpty.Visible = searchEmpty;
         _filterEmpty.Visible = filterEmpty;
     }
 
@@ -417,7 +493,7 @@ public partial class BiblePanel : PanelContainer
     {
         foreach (Node child in _rowBox.GetChildren())
         {
-            if (child == _filterEmpty)
+            if (child == _filterEmpty || child == _searchEmpty)
             {
                 continue;
             }
@@ -471,7 +547,15 @@ public partial class BiblePanel : PanelContainer
                 () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
 
-        _rowBox.MoveChild(_filterEmpty, _rowBox.GetChildCount() - 1);
+        if (_filterEmpty is not null)
+        {
+            _rowBox.MoveChild(_filterEmpty, _rowBox.GetChildCount() - 1);
+        }
+
+        if (_searchEmpty is not null)
+        {
+            _rowBox.MoveChild(_searchEmpty, _rowBox.GetChildCount() - 1);
+        }
     }
 
     /// <summary>
@@ -656,6 +740,29 @@ public partial class BiblePanel : PanelContainer
             "product" => "产物",
             _ => kind,
         };
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>条目定义名子串匹配：空查询全通过；未发现行也按定义名参与（不看「？？？」）。</summary>
+    private static bool MatchesSearch(string name, string normalizedQuery)
+    {
+        if (normalizedQuery.Length == 0)
+        {
+            return true;
+        }
+
+        return (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedQuery, StringComparison.Ordinal);
+    }
+
+    private static bool MatchesRow(Row row, string kind, string normalizedSearch, bool onlyUndiscovered)
+    {
+        return (kind.Length == 0 || row.Kind == kind)
+            && (!onlyUndiscovered || !row.Found)
+            && MatchesSearch(row.Name, normalizedSearch);
     }
 
 }
