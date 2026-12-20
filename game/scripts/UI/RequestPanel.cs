@@ -43,6 +43,7 @@ public partial class RequestPanel : PanelContainer
 
     private sealed class Row
     {
+        public VBoxContainer Box = null!;
         public string RequestId = string.Empty;
         public int RequestHandle;
         public Label Info = null!;
@@ -59,12 +60,57 @@ public partial class RequestPanel : PanelContainer
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
     private Button _closeButton = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
+    private EmptyState _searchEmpty = null!;
     private SimHost? _host;
     private long _gold;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
 
     public bool IsOpen => _shown;
 
     public int RowCount => _rows.Count;
+
+    public int VisibleRowCount
+    {
+        get
+        {
+            int visible = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Box.Visible)
+                {
+                    visible++;
+                }
+            }
+
+            return visible;
+        }
+    }
+
+    /// <summary>归一后的搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string ActiveSearch => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>搜索词非空且无可见行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    /// <summary>断言入口：某委托行（外层 box）当前是否可见。</summary>
+    public bool RowVisible(string requestId) => FindRow(requestId)?.Box.Visible ?? false;
 
     /// <summary>需求行总数（每条委托的每种需求作物各一行）。</summary>
     public int CropRowCount
@@ -149,21 +195,80 @@ public partial class RequestPanel : PanelContainer
         _goldLabel = GetNode<Label>("RequestVBox/HeaderRow/RequestGoldLabel");
         _closeButton = GetNode<Button>("RequestVBox/HeaderRow/RequestCloseButton");
         _rowBox = GetNode<VBoxContainer>("RequestVBox/RequestScroll/RequestRows");
+        _searchEdit = GetNode<LineEdit>("RequestVBox/RequestSearchRow/RequestSearchEdit");
+        _searchClear = GetNode<Button>("RequestVBox/RequestSearchRow/RequestSearchClearButton");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        if (_searchEdit is not null && _searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "log",
+                "没有匹配的委托",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            AddChild(_searchEmpty);
+        }
+
+        _searchEmpty.Visible = false;
         BuildRows();
         Refresh();
     }
 
-    /// <summary>HUD 主题统一入口：标题、金币与关闭按钮。</summary>
+    /// <summary>按委托名搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        if (_searchEdit is not null)
+        {
+            _searchEdit.Text = raw;
+        }
+
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
+    /// <summary>HUD 主题统一入口：标题、金币、关闭按钮与搜索清除按钮。</summary>
     public void ApplyStyles()
     {
         UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
     }
 
     public void SetGold(long gold)
@@ -187,10 +292,13 @@ public partial class RequestPanel : PanelContainer
             Row row = _rows[i];
             if (!content.Requests.Contains(row.RequestHandle))
             {
+                row.Box.Visible = _search.Length == 0;
                 continue;
             }
 
             RequestDef definition = content.Requests[row.RequestHandle];
+            bool matched = MatchesName(definition.Name, _search);
+            row.Box.Visible = matched;
             int progress = _host.Simulation.Rules.Economy.RequestProgressPercent(row.RequestHandle);
             int remainingMonths = _host.Simulation.Rules.Economy.RequestRemainingMonths(row.RequestHandle);
             bool completed = _host.Simulation.Rules.Economy.IsRequestCompleted(row.RequestHandle);
@@ -249,7 +357,31 @@ public partial class RequestPanel : PanelContainer
                 crop.HandIn.Disabled = !_host.CanDeliverRequest(row.RequestId, crop.CropId, 1);
             }
         }
+
+        int visible = VisibleRowCount;
+        _searchEmptyActive = _rows.Count > 0 && _search.Length > 0 && visible == 0;
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "log",
+                "没有匹配的委托",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            AddChild(_searchEmpty);
+        }
+
+        _searchEmpty.Visible = _searchEmptyActive;
     }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>委托名子串匹配：空查询全通过。</summary>
+    private static bool MatchesName(string name, string normalizedSearch) =>
+        normalizedSearch.Length == 0
+        || name.ToLowerInvariant().Contains(normalizedSearch, System.StringComparison.Ordinal);
 
     /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
     public void OpenPanel()

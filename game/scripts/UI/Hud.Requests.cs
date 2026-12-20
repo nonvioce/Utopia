@@ -26,6 +26,33 @@ public partial class Hud
     public string RequestHandInText(string requestId, string cropId) =>
         _requestPanel.HandInText(requestId, cropId);
 
+    /// <summary>归一后的委托名称搜索词。</summary>
+    public string RequestSearch => _requestPanel.ActiveSearch;
+
+    public string RequestSearchText => _requestPanel.SearchText;
+
+    public bool RequestSearchEmpty => _requestPanel.SearchEmpty;
+
+    public bool RequestSearchEmptyVisible => _requestPanel.SearchEmptyVisible;
+
+    public string RequestSearchEmptyText => _requestPanel.SearchEmptyText;
+
+    public string RequestSearchEmptyActionText => _requestPanel.SearchEmptyActionText;
+
+    public LineEdit RequestSearchField => _requestPanel.SearchFieldNode;
+
+    public Button RequestSearchClearButton => _requestPanel.SearchClearButtonNode;
+
+    public int RequestVisibleRowCount => _requestPanel.VisibleRowCount;
+
+    public bool RequestRowVisible(string requestId) => _requestPanel.RowVisible(requestId);
+
+    public void SetRequestSearch(string text) => _requestPanel.SetSearch(text);
+
+    public void ClearRequestSearch() => _requestPanel.ClearSearch();
+
+    public void PressRequestSearchClear() => _requestPanel.PressSearchClear();
+
     /// <summary>打开委托面板；与信息面板、商店、仓库面板互斥。</summary>
     public void OpenRequests()
     {

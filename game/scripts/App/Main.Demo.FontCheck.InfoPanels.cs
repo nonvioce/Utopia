@@ -123,11 +123,125 @@ public partial class Main
             && requestCropButtonsSeparated
             && requestCropRowsSeen == expectedRequestCropRows
             && _hud.RequestCropRowCount == expectedRequestCropRows;
+
+        // 委托名称搜索行：位于 HeaderRow 与 RequestScroll 之间；占位「搜索名称」+ 触控清除按钮；
+        // 命中过滤只切外层行显隐，无命中走搜索空态「没有匹配的委托 / 清除搜索」，清除后还原全量。
+        Control requestVBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox");
+        Control requestHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/HeaderRow");
+        Control requestScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/RequestScroll");
+        Rect2 requestScrollRect = requestScroll.GetGlobalRect();
+        Control requestSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/RequestSearchRow");
+        LineEdit requestSearchEdit = _hud.GetNode<LineEdit>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/RequestSearchRow/RequestSearchEdit");
+        Button requestSearchClear = _hud.GetNode<Button>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/RequestSearchRow/RequestSearchClearButton");
+        Rect2 requestSearchRowRect = requestSearchRow.GetGlobalRect();
+        Rect2 requestSearchEditRect = requestSearchEdit.GetGlobalRect();
+        Rect2 requestSearchClearRect = requestSearchClear.GetGlobalRect();
+        bool InsideRequestRect(Rect2 inner) =>
+            inner.Position.X >= requestRect.Position.X - 0.5f
+            && inner.Position.Y >= requestRect.Position.Y - 0.5f
+            && inner.End.X <= requestRect.End.X + 0.5f
+            && inner.End.Y <= requestRect.End.Y + 0.5f;
+        bool OverlapBeyondHalf(Rect2 a, Rect2 b) =>
+            MathF.Min(a.End.X, b.End.X) - MathF.Max(a.Position.X, b.Position.X) > 0.5f
+            && MathF.Min(a.End.Y, b.End.Y) - MathF.Max(a.Position.Y, b.Position.Y) > 0.5f;
+        bool requestSearchOk = requestPanel.Visible
+            && requestSearchRow.Visible
+            && requestSearchRow is HBoxContainer
+            && requestSearchRow.GetParent() == requestVBox
+            && requestSearchRowRect.Size.X > 0f
+            && requestSearchRowRect.Size.Y > 0f
+            && requestHeader.GetIndex() < requestSearchRow.GetIndex()
+            && requestSearchRow.GetIndex() < requestScroll.GetIndex()
+            && requestSearchRowRect.End.Y <= requestScrollRect.Position.Y + 0.5f
+            && requestSearchEdit.Visible
+            && requestSearchEdit.IsVisibleInTree()
+            && requestSearchEdit.Size.X > 0f
+            && requestSearchEdit.Size.Y > 0f
+            && requestSearchEdit.Size.Y >= 56f - 0.5f
+            && requestSearchEdit.PlaceholderText == "搜索名称"
+            && requestSearchEdit.ClearButtonEnabled
+            && InsideRequestRect(requestSearchEditRect)
+            && requestSearchClear.Visible
+            && requestSearchClear.IsVisibleInTree()
+            && requestSearchClear is TouchTarget
+            && requestSearchClear.Text == "清除"
+            && requestSearchClear.Size.X > 0f
+            && requestSearchClear.Size.Y > 0f
+            && requestSearchClear.Size.X >= 88f - 0.5f
+            && requestSearchClear.Size.Y >= 56f - 0.5f
+            && InsideRequestRect(requestSearchClearRect)
+            && !OverlapBeyondHalf(requestSearchEditRect, requestSearchClearRect)
+            && _hud.RequestSearch == string.Empty
+            && _hud.RequestSearchText == string.Empty
+            && !_hud.RequestSearchEmpty
+            && !_hud.RequestSearchEmptyVisible
+            && _hud.RequestVisibleRowCount == sim.Content.Requests.Count;
+        string requestSearchQuery = string.Empty;
+        if (sim.Content.Requests.Count > 0)
+        {
+            string probeName = (sim.Content.Requests[0].Name ?? string.Empty).Trim();
+            requestSearchQuery = probeName.Length >= 2
+                ? probeName.Substring(0, 2)
+                : probeName;
+        }
+
+        string requestSearchNormalized = requestSearchQuery.Trim().ToLowerInvariant();
+        int requestSearchMatches = 0;
+        for (int i = 0; i < sim.Content.Requests.Count; i++)
+        {
+            string definitionName = sim.Content.Requests[i].Name ?? string.Empty;
+            if (requestSearchNormalized.Length == 0
+                || definitionName.ToLowerInvariant()
+                    .Contains(requestSearchNormalized, StringComparison.Ordinal))
+            {
+                requestSearchMatches++;
+            }
+        }
+
+        int requestRowCountBefore = _hud.RequestRowCount;
+        int requestCropRowCountBefore = _hud.RequestCropRowCount;
+        _hud.SetRequestSearch(requestSearchQuery);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestSearchOk &= requestSearchQuery.Length > 0
+            && requestSearchMatches > 0
+            && _hud.RequestSearch == requestSearchNormalized
+            && _hud.RequestVisibleRowCount == requestSearchMatches
+            && _hud.RequestRowCount == requestRowCountBefore
+            && _hud.RequestCropRowCount == requestCropRowCountBefore
+            && !_hud.RequestSearchEmpty;
+        _hud.SetRequestSearch("__none__");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestSearchOk &= _hud.RequestSearchEmpty
+            && _hud.RequestSearchEmptyVisible
+            && _hud.RequestVisibleRowCount == 0
+            && _hud.RequestSearchEmptyText == "没有匹配的委托"
+            && _hud.RequestSearchEmptyActionText == "清除搜索";
+        Control? requestSearchEmptyNode = _hud.GetNodeOrNull<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/EmptyStateSearch");
+        requestSearchOk &= requestSearchEmptyNode is not null
+            && requestSearchEmptyNode.Visible
+            && requestSearchEmptyNode.IsVisibleInTree()
+            && InsideRequestRect(requestSearchEmptyNode.GetGlobalRect());
+        _hud.ClearRequestSearch();
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestSearchOk &= _hud.RequestSearch == string.Empty
+            && requestSearchEdit.Text == string.Empty
+            && _hud.RequestVisibleRowCount == sim.Content.Requests.Count
+            && !_hud.RequestSearchEmpty
+            && !_hud.RequestSearchEmptyVisible;
+
         bool requestsFit = requestPanel.Visible
             && requestRect.Size.Y > 0f
             && requestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.RequestRowCount == sim.Content.Requests.Count
-            && requestCropRowsOk;
+            && requestCropRowsOk
+            && requestSearchOk;
         _hud.CloseRequests();
         if (!requestsFit)
         {
@@ -1293,6 +1407,7 @@ public partial class Main
             + " request_crop_rows=" + requestCropRowsSeen + "/" + expectedRequestCropRows
             + " request_crop_rows_ok=" + requestCropRowsOk
             + " request_crop_detail=" + requestCropDetail
+            + " request_search=" + requestSearchOk
             + " skills_fits=" + skillsFit
             + " skill_rect=" + skillRect.Position.X.ToString("0.0") + "," + skillRect.Position.Y.ToString("0.0")
             + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")

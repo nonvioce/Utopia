@@ -136,6 +136,7 @@ public partial class RequestPanel : PanelContainer
 
         var entry = new Row
         {
+            Box = box,
             RequestId = definition.Id,
             RequestHandle = handle,
             Info = info,
