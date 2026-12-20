@@ -192,6 +192,7 @@ public partial class TownPanel : PanelContainer
         UiStyles.ApplyLabel(_placeTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
         UiStyles.ApplyLabel(_investmentTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
         UiStyles.ApplyCloseButton(_closeButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
 
         StyleRows(_placeRows);
         StyleRows(_investmentRows);

@@ -45,6 +45,49 @@ public partial class Hud
     public bool InvestmentDetailEnabled(string investmentId) =>
         _townPanel.InvestmentDetailEnabled(investmentId);
 
+    public string TownSearch => _townPanel.Search;
+
+    public string TownSearchText => _townPanel.SearchText;
+
+    public int TownSearchMatchCount => _townPanel.SearchMatchCount;
+
+    public bool TownSearchEmpty => _townPanel.SearchEmpty;
+
+    public bool TownSearchEmptyVisible => _townPanel.SearchEmptyVisible;
+
+    public string TownSearchEmptyText => _townPanel.SearchEmptyText;
+
+    public string TownSearchEmptyActionText => _townPanel.SearchEmptyActionText;
+
+    public Button TownSearchEmptyActionNode => _townPanel.SearchEmptyActionNode;
+
+    public LineEdit TownSearchField => _townPanel.SearchFieldNode;
+
+    public Button TownSearchClearButton => _townPanel.SearchClearButtonNode;
+
+    public HBoxContainer TownSearchRowNode => _townPanel.SearchRowNode;
+
+    public int VisiblePlaceRowCount => _townPanel.VisiblePlaceRowCount;
+
+    public int VisibleInvestmentRowCount => _townPanel.VisibleInvestmentRowCount;
+
+    public int TownVisibleRowCount => _townPanel.VisibleRowCount;
+
+    public bool PlaceRowVisible(string placeId) => _townPanel.PlaceRowVisible(placeId);
+
+    public bool InvestmentRowVisible(string investmentId) =>
+        _townPanel.InvestmentRowVisible(investmentId);
+
+    public bool PlaceTitleVisible => _townPanel.PlaceTitleVisible;
+
+    public bool InvestmentTitleVisible => _townPanel.InvestmentTitleVisible;
+
+    public void SetTownSearch(string text) => _townPanel.SetSearch(text);
+
+    public void ClearTownSearch() => _townPanel.ClearSearch();
+
+    public void PressTownSearchClear() => _townPanel.PressSearchClear();
+
     public bool TownDetailOpen => _townDetailOpen;
 
     public string TownDetailTitle => _townDetailPanel.TitleText;

@@ -407,6 +407,144 @@ public partial class Main
             && _hud.InvestmentRowText("bakery_bond").Contains(
                 "月分红",
                 StringComparison.Ordinal);
+
+        // 名称搜索行：位于 HeaderRow 与 TownScroll 之间，面板高 444（380+64）；
+        // 默认空搜索全量，命中现场统计，无命中出搜索空态，清除后还原全量；测完复位再关面板。
+        Control townHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/HeaderRow");
+        Control townScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownScroll");
+        Control townSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownSearchRow");
+        Control townSearchEditNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownSearchRow/TownSearchEdit");
+        Control townSearchClearNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownSearchRow/TownSearchClearButton");
+        Rect2 townHeaderRect = townHeader.GetGlobalRect();
+        Rect2 townScrollRect = townScroll.GetGlobalRect();
+        Rect2 townSearchRowRect = townSearchRow.GetGlobalRect();
+        Rect2 townSearchEditRect = townSearchEditNode.GetGlobalRect();
+        Rect2 townSearchClearRect = townSearchClearNode.GetGlobalRect();
+        bool InsideTownRect(Rect2 inner) =>
+            inner.Position.X >= townRect.Position.X - 0.5f
+            && inner.Position.Y >= townRect.Position.Y - 0.5f
+            && inner.End.X <= townRect.End.X + 0.5f
+            && inner.End.Y <= townRect.End.Y + 0.5f;
+        int townPlaceRows = _hud.PlaceRowCount;
+        int townInvestmentRows = _hud.InvestmentRowCount;
+        int townTotalRows = townPlaceRows + townInvestmentRows;
+        bool townSearchOk = townPanel.Visible
+            && townRect.Size.Y > 0f
+            && Mathf.Abs(townRect.Size.Y - 444f) <= 1f
+            && townRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && townRect.Position.X >= -0.5f
+            && townRect.End.X <= viewport.X + 0.5f
+            && townSearchRow is HBoxContainer
+            && townSearchRow.Visible
+            && townSearchRow.IsVisibleInTree()
+            && townHeader.Visible
+            && townScroll.Visible
+            && townSearchEditNode is LineEdit townSearchEdit
+            && townSearchClearNode is Button townSearchClear
+            && townSearchClear is TouchTarget
+            && townSearchEdit.Visible
+            && townSearchEdit.IsVisibleInTree()
+            && townSearchClear.Visible
+            && townSearchClear.IsVisibleInTree()
+            && townSearchRow.GetParent() == townHeader.GetParent()
+            && townSearchEdit.GetParent() == townSearchRow
+            && townSearchClear.GetParent() == townSearchRow
+            && townHeader.GetIndex() < townSearchRow.GetIndex()
+            && townSearchRow.GetIndex() < townScroll.GetIndex()
+            && townSearchEdit.PlaceholderText == "搜索名称"
+            && townSearchEdit.ClearButtonEnabled
+            && townSearchClear.Text == "清除"
+            && townSearchRowRect.Size.X > 0f
+            && townSearchRowRect.Size.Y > 0f
+            && townSearchEditRect.Size.X > 0f
+            && townSearchEditRect.Size.Y >= 56f - 0.5f
+            && townSearchClearRect.Size.X >= 88f - 0.5f
+            && townSearchClearRect.Size.Y >= 56f - 0.5f
+            && InsideTownRect(townSearchRowRect)
+            && InsideTownRect(townSearchEditRect)
+            && InsideTownRect(townSearchClearRect)
+            && !OverlapBeyondHalf(townSearchEditRect, townSearchClearRect)
+            && townSearchRowRect.Position.Y >= townHeaderRect.End.Y - 0.5f
+            && townSearchRowRect.End.Y <= townScrollRect.Position.Y + 0.5f
+            && _hud.TownSearch == string.Empty
+            && _hud.TownSearchMatchCount == townTotalRows
+            && _hud.TownVisibleRowCount == townTotalRows
+            && _hud.PlaceTitleVisible
+            && _hud.InvestmentTitleVisible;
+
+        string townSearchQuery = string.Empty;
+        for (int h = 0; h < sim.Content.Places.Count && townSearchQuery.Length == 0; h++)
+        {
+            string name = (sim.Content.Places[h].Name ?? string.Empty).Trim();
+            if (name.Length > 0)
+            {
+                townSearchQuery = name.Length >= 2 ? name.Substring(0, 2) : name;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Investments.Count && townSearchQuery.Length == 0; h++)
+        {
+            string name = (sim.Content.Investments[h].Name ?? string.Empty).Trim();
+            if (name.Length > 0)
+            {
+                townSearchQuery = name.Length >= 2 ? name.Substring(0, 2) : name;
+            }
+        }
+
+        string normalizedTownSearchQuery = SearchNorm(townSearchQuery);
+        int expectedTownSearchHits = 0;
+        for (int h = 0; h < sim.Content.Places.Count; h++)
+        {
+            if (SearchNameMatches(sim.Content.Places[h].Name, normalizedTownSearchQuery))
+            {
+                expectedTownSearchHits++;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Investments.Count; h++)
+        {
+            if (SearchNameMatches(sim.Content.Investments[h].Name, normalizedTownSearchQuery))
+            {
+                expectedTownSearchHits++;
+            }
+        }
+
+        if (townSearchQuery.Length > 0 && expectedTownSearchHits > 0)
+        {
+            _hud.SetTownSearch(townSearchQuery);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            townSearchOk &= _hud.TownSearch == normalizedTownSearchQuery
+                && _hud.TownVisibleRowCount == expectedTownSearchHits
+                && _hud.PlaceRowCount == townPlaceRows
+                && _hud.InvestmentRowCount == townInvestmentRows;
+            _hud.SetTownSearch("__none__");
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            townSearchOk &= _hud.TownSearchEmpty
+                && _hud.TownSearchEmptyVisible
+                && _hud.TownVisibleRowCount == 0
+                && (sim.Content.Places.Count == 0 || !_hud.PlaceTitleVisible)
+                && (sim.Content.Investments.Count == 0 || !_hud.InvestmentTitleVisible);
+            _hud.ClearTownSearch();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            townSearchOk &= _hud.TownSearch == string.Empty
+                && _hud.TownVisibleRowCount == townTotalRows
+                && _hud.TownSearchMatchCount == townTotalRows
+                && !_hud.TownSearchEmpty
+                && !_hud.TownSearchEmptyVisible
+                && _hud.PlaceTitleVisible
+                && _hud.InvestmentTitleVisible;
+        }
+        else
+        {
+            townSearchOk = false;
+        }
+
+        _hud.ClearTownSearch();
         _hud.CloseTown();
 
         // 观光面板：行数必须等于内容表，行内按钮横向与纵向都不出面板，
@@ -501,7 +639,7 @@ public partial class Main
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk
-            || !townPanelOk || !tourPanelOk || !contestPanelOk)
+            || !townPanelOk || !townSearchOk || !tourPanelOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -519,6 +657,7 @@ public partial class Main
             + " town_fits=" + townRowsInside
             + " town_buttons=" + townButtonsSeen
             + " town_ok=" + townPanelOk
+            + " town_search=" + townSearchOk
             + " tour_fits=" + tourRowsInside
             + " tour_rect=" + tourRect.Position.X.ToString("0.0") + ","
             + tourRect.Position.Y.ToString("0.0") + " "

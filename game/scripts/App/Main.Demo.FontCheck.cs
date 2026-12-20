@@ -154,6 +154,7 @@ public partial class Main
         sample.Append("全部可买已完成这一类还没有条目看全部");
         sample.Append("搜索名称清除没有匹配的条目清除搜索");
         sample.Append("城镇场所投资份额分红追加已满额未入股开放已开放条件农夫市集茶馆天文台面包坊债券粮仓基金磨坊股份建成任意栋完成研究");
+        sample.Append("搜索名称清除没有匹配的条目清除搜索");
         sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");
         sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("只看未发现");
