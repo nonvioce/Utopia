@@ -23,6 +23,13 @@ public partial class SkillShopPanel : PanelContainer
     private const string ModeShelf = "shelf";
     private const string ModeOwned = "owned";
 
+    /// <summary>已习得列表排序模式：获得顺序（默认）、稀有度降序、名称序数升序。</summary>
+    public const string OwnedSortGranted = "granted";
+
+    public const string OwnedSortRarity = "rarity";
+
+    public const string OwnedSortName = "name";
+
     [Signal]
     public delegate void BuyRequestedEventHandler(string skillId);
 
@@ -64,6 +71,7 @@ public partial class SkillShopPanel : PanelContainer
 
     private readonly List<Row> _rows = new();
     private readonly List<OwnedRow> _ownedRows = new();
+    private readonly List<Button> _tabButtons = new();
     private readonly ButtonGroup _tabGroup = new() { AllowUnpress = false };
     private Tween? _slideTween;
     private bool _shown;
@@ -75,7 +83,9 @@ public partial class SkillShopPanel : PanelContainer
     private HBoxContainer _tabRow = null!;
     private Button _shelfTab = null!;
     private Button _ownedTab = null!;
+    private Button _ownedSortButton = null!;
     private string _mode = ModeShelf;
+    private string _ownedSort = OwnedSortGranted;
     private VBoxContainer _rowBox = null!;
     private VBoxContainer _ownedBox = null!;
     private EmptyState _ownedEmpty = null!;
@@ -90,7 +100,7 @@ public partial class SkillShopPanel : PanelContainer
 
     public string Mode => _mode;
 
-    public int TabCount => _tabRow.GetChildCount();
+    public int TabCount => _tabButtons.Count;
 
     public string ShelfTabLabel => _shelfTab.Text;
 
@@ -101,6 +111,12 @@ public partial class SkillShopPanel : PanelContainer
     public bool OwnedTabPressed => _ownedTab.ButtonPressed;
 
     public HBoxContainer TabRow => _tabRow;
+
+    public string OwnedSort => _ownedSort;
+
+    public string OwnedSortLabel => _ownedSortButton.Text;
+
+    public Control OwnedSortButtonNode => _ownedSortButton;
 
     public int OwnedRowCount => _ownedRows.Count;
 
@@ -165,6 +181,23 @@ public partial class SkillShopPanel : PanelContainer
         _rowBox = GetNode<VBoxContainer>("SkillShopVBox/SkillShopScroll/SkillShopRows");
         _shelfTab = AddTab("货架", ModeShelf);
         _ownedTab = AddTab("已习得 0", ModeOwned);
+        _tabRow.AddChild(new Control
+        {
+            Name = "SkillShopTabSpacer",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+        _ownedSortButton = new TouchTarget
+        {
+            Name = "SkillShopOwnedSortButton",
+            Text = "排序：获得顺序",
+            CustomMinimumSize = new Vector2(220f, 56f),
+            ClipText = true,
+            FocusMode = FocusModeEnum.None,
+        };
+        UiStyles.ApplyDenseButtonStyle(_ownedSortButton);
+        _ownedSortButton.Pressed += CycleOwnedSort;
+        _tabRow.AddChild(_ownedSortButton);
         _shelfTab.ButtonPressed = true;
         _ownedBox = new VBoxContainer
         {
@@ -248,6 +281,7 @@ public partial class SkillShopPanel : PanelContainer
         UiStyles.ApplyDenseButtonStyle(button);
         button.Pressed += () => SetMode(mode);
         _tabRow.AddChild(button);
+        _tabButtons.Add(button);
         return button;
     }
 
@@ -257,6 +291,52 @@ public partial class SkillShopPanel : PanelContainer
         _ownedTab.SetPressedNoSignal(_mode == ModeOwned);
         int grantedCount = _host is null ? 0 : _host.Simulation.Rules.Skills.Granted.Count;
         _ownedTab.Text = "已习得 " + grantedCount;
+    }
+
+    /// <summary>三态循环：获得顺序 → 稀有度↓ → 名称 → 获得顺序。</summary>
+    public void CycleOwnedSort()
+    {
+        SetOwnedSort(_ownedSort switch
+        {
+            OwnedSortGranted => OwnedSortRarity,
+            OwnedSortRarity => OwnedSortName,
+            _ => OwnedSortGranted,
+        });
+    }
+
+    /// <summary>
+    /// 切换已习得列表排序：只改展示顺序，不发命令、不刷新货架、不改金币/售价/已售状态；
+    /// 非法/空值（大小写不敏感）归一为获得顺序；非 owned 模式只换状态与文案，切回时再建行。
+    /// </summary>
+    public void SetOwnedSort(string sort)
+    {
+        string normalized = string.Equals(sort, OwnedSortRarity, StringComparison.OrdinalIgnoreCase)
+            ? OwnedSortRarity
+            : string.Equals(sort, OwnedSortName, StringComparison.OrdinalIgnoreCase)
+                ? OwnedSortName
+                : OwnedSortGranted;
+        if (normalized == _ownedSort)
+        {
+            SyncOwnedSortButton();
+            return;
+        }
+
+        _ownedSort = normalized;
+        SyncOwnedSortButton();
+        if (_mode == ModeOwned)
+        {
+            RefreshOwned();
+        }
+    }
+
+    private void SyncOwnedSortButton()
+    {
+        _ownedSortButton.Text = _ownedSort switch
+        {
+            OwnedSortRarity => "排序：稀有度↓",
+            OwnedSortName => "排序：名称",
+            _ => "排序：获得顺序",
+        };
     }
 
     /// <summary>刷新货架、售价、已售状态与按钮可用性；金币数值只显示，不参与规则判断。</summary>
@@ -348,6 +428,8 @@ public partial class SkillShopPanel : PanelContainer
         {
             RefreshOwned();
         }
+
+        SyncOwnedSortButton();
     }
 
     public string GuidanceText => _guidance.Text;

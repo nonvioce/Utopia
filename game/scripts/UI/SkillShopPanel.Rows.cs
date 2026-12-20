@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Funfun.Game.Sim;
 using Funfun.Sim;
 using Funfun.Sim.Content;
@@ -145,7 +146,10 @@ public partial class SkillShopPanel : PanelContainer
         return outer;
     }
 
-    /// <summary>已习得列表：只读 Rules.Skills.Granted 顺序与 Content.Skills，不重建货架行。</summary>
+    /// <summary>
+    /// 已习得列表：只读 Rules.Skills.Granted 与 Content.Skills，按当前排序构建；
+    /// 稀有度降序/名称排序均保持同键的获得顺序（稳定），不重建货架行。
+    /// </summary>
     private void RefreshOwned()
     {
         foreach (Node child in _ownedBox.GetChildren())
@@ -167,6 +171,7 @@ public partial class SkillShopPanel : PanelContainer
 
         IContent content = _host.Simulation.Content;
         IReadOnlyList<int> granted = _host.Simulation.Rules.Skills.Granted;
+        var definitions = new List<SkillDef>(granted.Count);
         for (int i = 0; i < granted.Count; i++)
         {
             int handle = granted[i];
@@ -175,8 +180,21 @@ public partial class SkillShopPanel : PanelContainer
                 continue;
             }
 
-            SkillDef definition = content.Skills[handle];
-            OwnedRow row = MakeOwnedRow(definition);
+            definitions.Add(content.Skills[handle]);
+        }
+
+        List<SkillDef> ordered = _ownedSort switch
+        {
+            OwnedSortRarity => definitions.OrderByDescending(definition => definition.Rarity).ToList(),
+            OwnedSortName => definitions
+                .OrderBy(definition => definition.Name ?? string.Empty, StringComparer.Ordinal)
+                .ThenBy(definition => definition.Id ?? string.Empty, StringComparer.Ordinal)
+                .ToList(),
+            _ => definitions,
+        };
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            OwnedRow row = MakeOwnedRow(ordered[i]);
             _ownedRows.Add(row);
             _ownedBox.AddChild(row.Parent);
         }

@@ -36,6 +36,12 @@ public partial class Hud
 
     public HBoxContainer SkillShopTabRow => _skillShopPanel.TabRow;
 
+    public string SkillShopOwnedSort => _skillShopPanel.OwnedSort;
+
+    public string SkillShopOwnedSortLabel => _skillShopPanel.OwnedSortLabel;
+
+    public Control SkillShopOwnedSortButton => _skillShopPanel.OwnedSortButtonNode;
+
     public int SkillShopOwnedRowCount => _skillShopPanel.OwnedRowCount;
 
     public string SkillShopOwnedHandlesText => _skillShopPanel.OwnedHandlesText;
@@ -55,6 +61,10 @@ public partial class Hud
     public string SkillShopOwnedEmptyActionText => _skillShopPanel.OwnedEmptyActionText;
 
     public void SetSkillShopMode(string mode) => _skillShopPanel.SetMode(mode);
+
+    public void SetSkillShopOwnedSort(string sort) => _skillShopPanel.SetOwnedSort(sort);
+
+    public void CycleSkillShopOwnedSort() => _skillShopPanel.CycleOwnedSort();
 
     public bool PressSkillShopOwnedEmptyAction() => _skillShopPanel.PressOwnedEmptyAction();
 
