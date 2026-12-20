@@ -641,7 +641,7 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -300.0
+offset_top = -324.0
 grow_horizontal = 2
 grow_vertical = 0
 clip_contents = true
@@ -675,6 +675,10 @@ custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
 script = ExtResource("k_touch")
+
+[node name="GatherFilterRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="GatherScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]
 layout_mode = 2

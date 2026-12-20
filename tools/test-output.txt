@@ -664,6 +664,7 @@ vehicleBuy: events=1 value=852 world=0->0 capacity=4 again=AlreadyOwned ok=True
 vehicleUpgrade: events=1 level=2 cost=120 capacity=4->7 unknown=UnknownContent ok=True invalidOk=True
 gatherVehicleSave: saveOk=True allOk=True
 gatherAll: button=True label=True enabled=True ready=True batch=True yields=True gold=True empty=True reopened=True ok=True
+gatherFilter: field=True tabs=True filter=True batch=True empty=True action=True noCommand=True restore=True ok=True
 growth: licenseRows=3/3 researchRows=4/4 panelOk=True textOk=True
 license: id=strawberry_license cost=160 locked=CropLocked events=1 gold=1003305->1003145 unlocked=True planted=True lockedOk=True buyOk=True
 research: prereq=PrerequisiteNotMet prereqOk=True soilEvents=1 carrotEvents=1 gold=1003123->1002843 soil=True carrot=True buyOk=True

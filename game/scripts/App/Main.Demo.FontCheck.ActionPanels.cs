@@ -380,19 +380,26 @@ public partial class Main
 
         // 采集/车库面板：与工人面板同一停靠位；行数与内容表一致，
         // 采集每行 2 个按钮（详情 + 采集）、车库每行 1 个按钮且不出面板。
+        // 第 97 项起采集面板多出状态筛选行，3 行内容高于 GatherScroll 视口（172 > 140），
+        // 纵向滚动是设计内行为：断言滚动区在面板内、每行按钮横向不出界。
         _hud.OpenGathering();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
         Control gatherPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/GatherPanel");
+        Control gatherScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherScroll");
         Control gatherRows = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherScroll/GatherRows");
         Rect2 gatherRect = gatherPanel.GetGlobalRect();
+        Rect2 gatherScrollRect = gatherScroll.GetGlobalRect();
+        Rect2 gatherRowsRect = gatherRows.GetGlobalRect();
         int gatherRowsSeen = 0;
         int gatherButtonsSeen = 0;
         bool gatherRowsInside = gatherPanel.Visible
             && gatherRect.Size.Y > 0f
             && gatherRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && gatherRect.Position.X >= -0.5f
-            && gatherRect.End.X <= viewport.X + 0.5f;
+            && gatherRect.End.X <= viewport.X + 0.5f
+            && RectInside(gatherScrollRect, gatherRect, 0.5f);
         foreach (Node rowNode in gatherRows.GetChildren())
         {
             gatherRowsSeen++;
@@ -411,8 +418,8 @@ public partial class Main
                     && buttonRect.Size.Y > 0f
                     && buttonRect.Position.X >= gatherRect.Position.X - 0.5f
                     && buttonRect.End.X <= gatherRect.End.X + 0.5f
-                    && buttonRect.Position.Y >= gatherRect.Position.Y - 0.5f
-                    && buttonRect.End.Y <= gatherRect.End.Y + 0.5f;
+                    && buttonRect.Position.Y >= gatherRowsRect.Position.Y - 0.5f
+                    && buttonRect.End.Y <= gatherRowsRect.End.Y + 0.5f;
             }
 
             gatherRowsInside &= rowButtons == 2;
@@ -423,6 +430,142 @@ public partial class Main
             && gatherRowsSeen == _hud.GatherRowCount
             && _hud.GatherRowCount == sim.Content.GatheringNodes.Count;
         bool gatherAllHeaderOk = GatherAllHeaderOk(out string gatherAllDetail);
+
+        // 采集状态筛选行：HeaderRow 与 GatherScroll 之间的四个互斥按钮（全部/可采/冷却/季节关闭），
+        // 默认「全部」按下；切换只改可见行数，行数不变，0 行档位显示筛选空态。
+        Control gatherVBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox");
+        Control gatherHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow");
+        Control gatherFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherFilterRow");
+        Rect2 gatherFilterRowRect = gatherFilterRow.GetGlobalRect();
+        bool InsideGatherRect(Rect2 inner) =>
+            inner.Position.X >= gatherRect.Position.X - 0.5f
+            && inner.Position.Y >= gatherRect.Position.Y - 0.5f
+            && inner.End.X <= gatherRect.End.X + 0.5f
+            && inner.End.Y <= gatherRect.End.Y + 0.5f;
+        bool GatherOverlapBeyondHalf(Rect2 a, Rect2 b) =>
+            MathF.Min(a.End.X, b.End.X) - MathF.Max(a.Position.X, b.Position.X) > 0.5f
+            && MathF.Min(a.End.Y, b.End.Y) - MathF.Max(a.Position.Y, b.Position.Y) > 0.5f;
+
+        int gatherReadyExpected = 0;
+        int gatherCooldownExpected = 0;
+        int gatherClosedExpected = 0;
+        for (int i = 0; i < sim.Content.GatheringNodes.Count; i++)
+        {
+            CommandResult gatherCheck = sim.Validate(new Gather(sim.Content.GatheringNodes[i].Id));
+            if (gatherCheck.IsSuccess)
+            {
+                gatherReadyExpected++;
+            }
+            else if (gatherCheck.Error == CommandError.SeasonClosed)
+            {
+                gatherClosedExpected++;
+            }
+            else
+            {
+                gatherCooldownExpected++;
+            }
+        }
+
+        bool GatherFilterCountOk(int expected) =>
+            expected > 0
+                ? _hud.GatherVisibleRowCount == expected && !_hud.GatherFilterEmptyVisible
+                : sim.Content.GatheringNodes.Count > 0
+                    ? _hud.GatherVisibleRowCount == 0 && _hud.GatherFilterEmptyVisible
+                    : _hud.GatherVisibleRowCount == 0 && !_hud.GatherFilterEmptyVisible;
+
+        string[] gatherFilterLabels = { "全部", "可采", "冷却", "季节关闭" };
+        float[] gatherFilterWidths = { 88f, 120f, 120f, 144f };
+        var gatherFilterRects = new List<Rect2>();
+        int gatherRowCountBefore = _hud.GatherRowCount;
+        bool gatherFilterOk = gatherPanel.Visible
+            && gatherFilterRow.Visible
+            && gatherFilterRow.IsVisibleInTree()
+            && gatherFilterRow is HBoxContainer
+            && gatherFilterRow.GetParent() == gatherVBox
+            && gatherHeader.GetIndex() < gatherFilterRow.GetIndex()
+            && gatherFilterRow.GetIndex() < gatherScroll.GetIndex()
+            && gatherFilterRowRect.Size.X > 0f
+            && gatherFilterRowRect.Size.Y > 0f
+            && gatherFilterRowRect.Size.Y <= 56.5f
+            && gatherFilterRowRect.End.Y <= gatherScrollRect.Position.Y + 0.5f
+            && InsideGatherRect(gatherFilterRowRect)
+            && _hud.GatherFilter == string.Empty
+            && _hud.GatherFilterTabs == 4
+            && _hud.GatherFilterPressedAt(0)
+            && !_hud.GatherFilterPressedAt(1)
+            && !_hud.GatherFilterPressedAt(2)
+            && !_hud.GatherFilterPressedAt(3)
+            && _hud.GatherVisibleRowCount == sim.Content.GatheringNodes.Count
+            && _hud.GatherRowCount == gatherRowCountBefore;
+        for (int i = 0; i < 4; i++)
+        {
+            Button gatherFilterButton = _hud.GatherFilterButton(i);
+            if (gatherFilterButton is null)
+            {
+                gatherFilterOk = false;
+                continue;
+            }
+
+            Rect2 gatherFilterRect = gatherFilterButton.GetGlobalRect();
+            bool singleOk = gatherFilterButton is TouchTarget
+                && gatherFilterButton.Visible
+                && gatherFilterButton.IsVisibleInTree()
+                && gatherFilterButton.Text == gatherFilterLabels[i]
+                && _hud.GatherFilterTextAt(i) == gatherFilterLabels[i]
+                && gatherFilterButton.GetParent() == gatherFilterRow
+                && gatherFilterButton.Size.X >= gatherFilterWidths[i] - 0.5f
+                && gatherFilterButton.Size.Y >= 56f - 0.5f
+                && InsideGatherRect(gatherFilterRect);
+            for (int r = 0; r < gatherFilterRects.Count; r++)
+            {
+                singleOk &= !GatherOverlapBeyondHalf(gatherFilterRects[r], gatherFilterRect);
+            }
+
+            gatherFilterRects.Add(gatherFilterRect);
+            gatherFilterOk &= singleOk;
+        }
+
+        _hud.SetGatherFilter("ready");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        gatherFilterOk &= _hud.GatherFilter == "ready"
+            && _hud.GatherFilterPressedAt(1)
+            && !_hud.GatherFilterPressedAt(0)
+            && !_hud.GatherFilterPressedAt(2)
+            && !_hud.GatherFilterPressedAt(3)
+            && GatherFilterCountOk(gatherReadyExpected)
+            && _hud.GatherRowCount == gatherRowCountBefore;
+        _hud.SetGatherFilter("closed");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        gatherFilterOk &= _hud.GatherFilter == "closed"
+            && _hud.GatherFilterPressedAt(3)
+            && !_hud.GatherFilterPressedAt(0)
+            && !_hud.GatherFilterPressedAt(1)
+            && !_hud.GatherFilterPressedAt(2)
+            && GatherFilterCountOk(gatherClosedExpected)
+            && _hud.GatherRowCount == gatherRowCountBefore;
+        _hud.SetGatherFilter("cooldown");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        gatherFilterOk &= _hud.GatherFilter == "cooldown"
+            && _hud.GatherFilterPressedAt(2)
+            && !_hud.GatherFilterPressedAt(0)
+            && !_hud.GatherFilterPressedAt(1)
+            && !_hud.GatherFilterPressedAt(3)
+            && GatherFilterCountOk(gatherCooldownExpected)
+            && _hud.GatherRowCount == gatherRowCountBefore;
+        _hud.SetGatherFilter(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        gatherFilterOk &= _hud.GatherFilter == string.Empty
+            && _hud.GatherFilterPressedAt(0)
+            && !_hud.GatherFilterPressedAt(1)
+            && !_hud.GatherFilterPressedAt(2)
+            && !_hud.GatherFilterPressedAt(3)
+            && _hud.GatherVisibleRowCount == gatherRowCountBefore
+            && _hud.GatherRowCount == gatherRowCountBefore
+            && !_hud.GatherFilterEmptyVisible;
+
         _hud.CloseGathering();
 
         _hud.OpenVehicles();
@@ -469,7 +612,7 @@ public partial class Main
             && _hud.VehicleRowCount == sim.Content.Vehicles.Count;
         _hud.CloseVehicles();
         if (!buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
-            || !gatherPanelOk || !gatherAllHeaderOk || !vehiclePanelOk)
+            || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !vehiclePanelOk)
         {
             ok = false;
         }
@@ -507,7 +650,8 @@ public partial class Main
             + " worker_buttons_inside=" + workerButtonsInside
             + " worker_ok=" + workerPanelOk
             + " gather_all_header=" + gatherAllHeaderOk
-            + "[" + gatherAllDetail + "]");
+            + "[" + gatherAllDetail + "]"
+            + " gather_filter=" + gatherFilterOk);
         return ok;
     }
 

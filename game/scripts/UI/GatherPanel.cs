@@ -15,8 +15,8 @@ namespace Funfun.Game.UI;
 /// </summary>
 public partial class GatherPanel : PanelContainer
 {
-    /// <summary>与工人面板同一停靠位：固定高度，不挤压底部操作栏。</summary>
-    public const float PanelHeight = 300f;
+    /// <summary>与委托/工人面板同一停靠位：固定高度，不挤压底部操作栏。</summary>
+    public const float PanelHeight = 324f;
 
     [Signal]
     public delegate void GatherRequestedEventHandler(string nodeId);
@@ -36,22 +36,30 @@ public partial class GatherPanel : PanelContainer
     private sealed class Row
     {
         public string NodeId = string.Empty;
+        public Control Parent = null!;
         public Label Info = null!;
         public Button Detail = null!;
         public Button Gather = null!;
     }
 
     private readonly List<Row> _rows = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
+    private HBoxContainer _filterRow = null!;
     private Button _closeButton = null!;
     private Button _gatherAllButton = null!;
+    private EmptyState _filterEmpty = null!;
     private Tween? _slideTween;
     private bool _shown;
     private SimHost? _host;
     private long _gold;
     private int _readyCount;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
 
     public int RowCount => _rows.Count;
 
@@ -63,6 +71,57 @@ public partial class GatherPanel : PanelContainer
 
     public bool GatherAllEnabled => _gatherAllButton.Disabled == false;
 
+    /// <summary>当前采集点状态筛选；空字符串表示「全部」，"ready" 可采，"cooldown" 冷却，"closed" 季节关闭。</summary>
+    public string Filter => _filter;
+
+    /// <summary>状态筛选按钮数（全部 / 可采 / 冷却 / 季节关闭）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>状态筛选后无可见行（且非内容空）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>状态筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    /// <summary>状态筛选后的可见行数。</summary>
+    public int VisibleRowCount
+    {
+        get
+        {
+            int visible = 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Parent.Visible)
+                {
+                    visible++;
+                }
+            }
+
+            return visible;
+        }
+    }
+
+    /// <summary>断言入口：某采集点行（外层容器）当前是否可见。</summary>
+    public bool RowVisible(string nodeId) => FindRow(nodeId)?.Parent.Visible ?? false;
+
     public override void _Ready()
     {
         _title = GetNode<Label>("GatherVBox/HeaderRow/GatherTitle");
@@ -70,18 +129,118 @@ public partial class GatherPanel : PanelContainer
         _gatherAllButton = GetNode<Button>("GatherVBox/HeaderRow/GatherAllButton");
         _closeButton = GetNode<Button>("GatherVBox/HeaderRow/GatherCloseButton");
         _rowBox = GetNode<VBoxContainer>("GatherVBox/GatherScroll/GatherRows");
+        _filterRow = GetNode<HBoxContainer>("GatherVBox/GatherFilterRow");
         Modulate = new Color(1f, 1f, 1f, 0f);
         UiStyles.ApplyDenseButtonStyle(_gatherAllButton);
         _gatherAllButton.Pressed += () => EmitSignal(SignalName.GatherAllRequested);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        BuildFilterButtons();
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        _filter = string.Empty;
+        _filterEmptyActive = false;
+        SyncFilterButtons();
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "seed",
+                "这一类还没有采集点",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+        }
+
+        _filterEmpty.Visible = false;
         BuildRows();
         ApplyStyles();
         Refresh();
+    }
+
+    /// <summary>切到指定状态筛选档（"" / "ready" / "cooldown" / "closed"，其余归一为 ""）。</summary>
+    public void SetFilter(string key)
+    {
+        key ??= string.Empty;
+        if (key != "ready" && key != "cooldown" && key != "closed")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>状态筛选复位回「全部」。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    private void BuildFilterButtons()
+    {
+        if (_filterButtons.Count > 0)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部", 88f);
+        AddFilterButton("ready", "可采", 120f);
+        AddFilterButton("cooldown", "冷却", 120f);
+        AddFilterButton("closed", "季节关闭", 144f);
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, 56f),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
     }
 
     public void SetGold(long gold)
@@ -109,6 +268,7 @@ public partial class GatherPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Gather.Disabled = true;
+                row.Parent.Visible = _filter.Length == 0;
                 continue;
             }
 
@@ -118,6 +278,8 @@ public partial class GatherPanel : PanelContainer
                 ready++;
             }
 
+            string state = RowState(check);
+            row.Parent.Visible = _filter.Length == 0 || state == _filter;
             row.Info.Text = definition.Name
                 + " · " + GatherDetailText.KindTextOf(definition.Kind)
                 + " · " + StateText(check, definition, handle);
@@ -127,6 +289,22 @@ public partial class GatherPanel : PanelContainer
         _readyCount = ready;
         _title.Text = "采集 · 可采 " + ready + "/" + _rows.Count;
         _gatherAllButton.Disabled = _readyCount == 0;
+        int visible = VisibleRowCount;
+        _filterEmptyActive = _rows.Count > 0 && visible == 0;
+        if (_filterEmpty is not null)
+        {
+            _filterEmpty.Visible = _filterEmptyActive;
+        }
+    }
+
+    private static string RowState(CommandResult check)
+    {
+        if (check.IsSuccess)
+        {
+            return "ready";
+        }
+
+        return check.Error == CommandError.SeasonClosed ? "closed" : "cooldown";
     }
 
     public bool GatherEnabled(string nodeId) => FindRow(nodeId)?.Gather.Disabled == false;
@@ -244,6 +422,7 @@ public partial class GatherPanel : PanelContainer
         _rows.Add(new Row
         {
             NodeId = nodeId,
+            Parent = parent,
             Info = info,
             Detail = detail,
             Gather = gather,
@@ -277,6 +456,11 @@ public partial class GatherPanel : PanelContainer
             UiStyles.ApplyLabel(_rows[i].Info, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_rows[i].Gather);
+        }
+
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
         }
     }
 

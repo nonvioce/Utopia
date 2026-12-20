@@ -59,6 +59,40 @@ public partial class Hud
 
     public void BindGather(SimHost host) => _gatherPanel.Bind(host);
 
+    public string GatherFilter => _gatherPanel.Filter;
+
+    public int GatherFilterTabs => _gatherPanel.FilterTabCount;
+
+    public Button GatherFilterButton(int index) => _gatherPanel.FilterButtonNodeAt(index);
+
+    public string GatherFilterTextAt(int index) => _gatherPanel.FilterButtonTextAt(index);
+
+    public bool GatherFilterPressedAt(int index) => _gatherPanel.FilterButtonPressedAt(index);
+
+    public Control GatherFilterRowNode => _gatherPanel.FilterRowNode;
+
+    public bool GatherFilterEmpty => _gatherPanel.FilterEmpty;
+
+    public bool GatherFilterEmptyVisible => _gatherPanel.FilterEmptyVisible;
+
+    public string GatherFilterEmptyText => _gatherPanel.FilterEmptyText;
+
+    public string GatherFilterEmptyActionText => _gatherPanel.FilterEmptyActionText;
+
+    public Button GatherFilterEmptyActionNode => _gatherPanel.FilterEmptyActionNode;
+
+    public int GatherVisibleRowCount => _gatherPanel.VisibleRowCount;
+
+    public bool GatherRowVisible(string nodeId) => _gatherPanel.RowVisible(nodeId);
+
+    public void SetGatherFilter(string key) => _gatherPanel.SetFilter(key);
+
+    public void ResetGatherFilter() => _gatherPanel.ResetFilterToAll();
+
+    public void PressGatherFilter(int index) => _gatherPanel.PressFilter(index);
+
+    public void PressGatherFilterEmptyAction() => _gatherPanel.PressFilterEmptyAction();
+
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyGatherDetail()
     {

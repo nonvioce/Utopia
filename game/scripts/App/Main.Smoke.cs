@@ -405,6 +405,9 @@ public partial class Main
         // —— 第 86 项：采集面板「全部采集」一键批量（逻辑在 Main.Smoke.GatherAll.cs）——
         bool gatherAllOk = RunGatherAllSmoke(live, out string gatherAllReport);
 
+        // —— 第 97 项：采集面板状态筛选（全部/可采/冷却/季节关闭）（逻辑在 Main.Smoke.GatherFilter.cs）——
+        bool gatherFilterAllOk = RunGatherFilterSmoke(live, out string gatherFilterReport);
+
         // —— 执照 / 研究（第 29 批，逻辑在 Main.Smoke.GatherGrowth.cs）——
         bool growthAllOk = RunGrowthSmoke(live, out string growthReport);
 
@@ -539,6 +542,7 @@ public partial class Main
             && craftAllOk
             && gatherVehicleAllOk
             && gatherAllOk
+            && gatherFilterAllOk
             && growthAllOk
             && townAllOk
             && toursAllOk
@@ -628,6 +632,7 @@ public partial class Main
                 .Replace("@b74_season@", live.Date.SeasonIndex.ToString())
                 .Replace("@b74_world@", _world.VehicleCount.ToString())
             + gatherAllReport
+            + gatherFilterReport
             + growthReport
             + System.Text.RegularExpressions.Regex.Replace(
                 townReport,
