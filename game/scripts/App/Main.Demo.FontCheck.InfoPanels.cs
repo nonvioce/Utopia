@@ -552,6 +552,52 @@ public partial class Main
             && _hud.BibleFilter.Length == 0;
         bibleUndiscoveredOk &= bibleFilterEmptyOk;
 
+        // 名称搜索行：分类 tab 行下、滚动区上；占位「搜索名称」+ 88 触控清除按钮；
+        // 搜索无命中走空态「没有匹配的条目 / 清除搜索」，真实信号清除后还原全量。
+        Control bibleSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/BibleSearchRow");
+        LineEdit bibleSearchEdit = _hud.GetNode<LineEdit>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/BibleSearchRow/BibleSearchEdit");
+        Button bibleSearchClear = _hud.GetNode<Button>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/BibleSearchRow/BibleSearchClearButton");
+        Control bibleScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/BibleScroll");
+        Rect2 bibleSearchRowRect = bibleSearchRow.GetGlobalRect();
+        Rect2 bibleSearchEditRect = bibleSearchEdit.GetGlobalRect();
+        Rect2 bibleSearchClearRect = bibleSearchClear.GetGlobalRect();
+        Rect2 bibleScrollRect = bibleScroll.GetGlobalRect();
+        bool bibleSearchOk = bibleSearchRow.Visible
+            && bibleSearchRow is HBoxContainer
+            && bibleSearchRowRect.Size.X > 0f
+            && bibleSearchRowRect.Size.Y > 0f
+            && Inside(bibleSearchRowRect, bibleRect)
+            && bibleSearchRowRect.Position.Y >= bibleFilterRowRect.End.Y - 0.5f
+            && bibleSearchRowRect.End.Y <= bibleScrollRect.Position.Y + 0.5f
+            && !bibleSearchRowRect.Intersects(bibleFilterRowRect)
+            && !bibleSearchRowRect.Intersects(bibleScrollRect)
+            && bibleSearchEdit.Visible
+            && bibleSearchEdit.Size.X > 0f
+            && bibleSearchEdit.Size.Y > 0f
+            && bibleSearchEdit.PlaceholderText == "搜索名称"
+            && Inside(bibleSearchEditRect, bibleRect)
+            && bibleSearchClear.Visible
+            && bibleSearchClear is TouchTarget
+            && bibleSearchClear.Text == "清除"
+            && bibleSearchClearRect.Size.X >= 88f - 0.5f
+            && Mathf.Max(bibleSearchClearRect.Size.Y, TouchTarget.MinHitSize.Y) >= 88f - 0.5f
+            && Inside(bibleSearchClearRect, bibleRect);
+        _hud.SetBibleSearch("zzzz-no-match");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        bibleSearchOk &= _hud.BibleSearchEmptyVisible
+            && _hud.BibleSearchEmptyText == "没有匹配的条目"
+            && _hud.BibleVisibleRowCount == 0
+            && !_hud.BibleFilterEmptyVisible;
+        _hud.PressBibleSearchClear();
+        bibleSearchOk &= _hud.BibleSearch == string.Empty
+            && _hud.BibleSearchText == string.Empty
+            && !_hud.BibleSearchEmptyVisible
+            && _hud.BibleVisibleRowCount == _hud.BibleRowCount;
+
         // 条目详情浮层：必须完整落在竖屏内；标题与正文最长文案不得截断。
         bool bibleDetailFits = false;
         bool bibleDetailTitleFits = false;
@@ -640,7 +686,8 @@ public partial class Main
             || !bibleDetailBodyFits
             || !bibleFilterOk
             || !bibleSortOk
-            || !bibleUndiscoveredOk)
+            || !bibleUndiscoveredOk
+            || !bibleSearchOk)
         {
             ok = false;
         }
@@ -1089,6 +1136,7 @@ public partial class Main
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
             + " bible_sort=" + bibleSortOk
             + " bible_undiscovered=" + bibleUndiscoveredOk
+            + " bible_search=" + bibleSearchOk
             + " bible_filter=" + bibleFilterOk
             + " bible_detail_buttons_inside=" + bibleDetailButtonsInside
             + " bible_detail_buttons=" + bibleDetailButtonsSeen + "/" + sim.Content.Bibles.Count
