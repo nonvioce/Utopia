@@ -611,6 +611,7 @@ bibleFail: unknown=1 zero=3 failuresOk=True saveOk=True
 bibleDetail: open=True buttonClose=True backdropClose=True escClose=True disabled=True undiscovered=3 product=True title=胡萝卜 kind=作物 rows=8 count=累计发现：2 次
 bibleFilter: tabs=3 all=True crops=True products=True backToAll=True detailState=True rowCountStable=True reopened=True ok=True
 bibleSort: modes=3 default=True desc=True name=True filterKept=True rowCountStable=True detailState=True reopened=True ok=True
+bibleUndiscovered: toggle=True filtered=True combined=True empty=True reset=True detailState=True sortKept=True reopened=True ok=True
 items: count=6 kinds=15 contentOk=True defsOk=True kindsOk=True initialOk=True
 itemsBuy: before=1 goldDelta=-60 amount=2 events=1 units=2 buyOk=True unknownOk=True
 itemsCap: capOk=True required=5 poorOk=True

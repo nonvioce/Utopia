@@ -193,7 +193,7 @@ public partial class Main
         int bibleDetailButtonsSeen = 0;
         foreach (Node rowNode in bibleRows.GetChildren())
         {
-            if (rowNode is not HBoxContainer row || row.GetChildCount() == 0)
+            if (rowNode is not HBoxContainer row || row is EmptyState || row.GetChildCount() == 0)
             {
                 continue;
             }
@@ -286,6 +286,61 @@ public partial class Main
             && bibleTitleLabel.Size.X > 0f
             && bibleTitleLabel.GetMinimumSize().X <= bibleTitleLabel.Size.X + 0.5f;
 
+        // 「只看未发现」开关：标题行内可见、宽高 > 0、在面板矩形内、与标题/排序/关闭不重叠；
+        // 默认未按下且筛选空态隐藏；随后切到不存在的分类验证列表空态矩形与复位。
+        Control bibleUndiscoveredButton = _hud.BibleUndiscoveredButton;
+        Rect2 bibleUndiscoveredRect = bibleUndiscoveredButton.GetGlobalRect();
+        bool bibleUndiscoveredOk = bibleUndiscoveredButton.Visible
+            && bibleUndiscoveredRect.Size.X > 0f
+            && bibleUndiscoveredRect.Size.Y > 0f
+            && bibleUndiscoveredRect.Position.X >= bibleRect.Position.X - 0.5f
+            && bibleUndiscoveredRect.Position.Y >= bibleRect.Position.Y - 0.5f
+            && bibleUndiscoveredRect.End.X <= bibleRect.End.X + 0.5f
+            && bibleUndiscoveredRect.End.Y <= bibleRect.End.Y + 0.5f
+            && bibleUndiscoveredButton is Button undiscoveredButton
+            && undiscoveredButton.Text == "只看未发现"
+            && !bibleUndiscoveredRect.Intersects(bibleTitleRect)
+            && !bibleUndiscoveredRect.Intersects(bibleSortRect)
+            && !bibleUndiscoveredRect.Intersects(bibleCloseRect)
+            && bibleTitleLabel.GetMinimumSize().X <= bibleTitleLabel.Size.X + 0.5f
+            && !_hud.BibleOnlyUndiscovered
+            && !_hud.BibleFilterEmptyVisible;
+
+        _hud.SetBibleFilter("__none__");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        bool bibleFilterEmptyOk = _hud.BibleFilterEmptyVisible
+            && _hud.BibleFilterEmptyText == "这一类还没有记录"
+            && _hud.BibleVisibleRowCount == 0;
+        Control? bibleFilterEmptyNode = null;
+        foreach (Node rowNode in bibleRows.GetChildren())
+        {
+            if (rowNode is Control rowControl && rowControl.Visible)
+            {
+                bibleFilterEmptyNode = rowControl;
+            }
+        }
+
+        if (bibleFilterEmptyNode is null)
+        {
+            bibleFilterEmptyOk = false;
+        }
+        else
+        {
+            Rect2 emptyRect = bibleFilterEmptyNode.GetGlobalRect();
+            bibleFilterEmptyOk &= emptyRect.Size.X > 0f
+                && emptyRect.Size.Y > 0f
+                && emptyRect.Position.X >= bibleRect.Position.X - 0.5f
+                && emptyRect.Position.Y >= bibleRect.Position.Y - 0.5f
+                && emptyRect.End.X <= bibleRect.End.X + 0.5f
+                && emptyRect.End.Y <= bibleRect.End.Y + 0.5f;
+        }
+
+        _hud.ResetBibleFilters();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        bibleFilterEmptyOk &= !_hud.BibleFilterEmptyVisible
+            && _hud.BibleFilter.Length == 0;
+        bibleUndiscoveredOk &= bibleFilterEmptyOk;
+
         // 条目详情浮层：必须完整落在竖屏内；标题与正文最长文案不得截断。
         bool bibleDetailFits = false;
         bool bibleDetailTitleFits = false;
@@ -373,7 +428,8 @@ public partial class Main
             || !bibleDetailTitleFits
             || !bibleDetailBodyFits
             || !bibleFilterOk
-            || !bibleSortOk)
+            || !bibleSortOk
+            || !bibleUndiscoveredOk)
         {
             ok = false;
         }
@@ -770,6 +826,7 @@ public partial class Main
             + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
             + " bible_sort=" + bibleSortOk
+            + " bible_undiscovered=" + bibleUndiscoveredOk
             + " bible_filter=" + bibleFilterOk
             + " bible_detail_buttons_inside=" + bibleDetailButtonsInside
             + " bible_detail_buttons=" + bibleDetailButtonsSeen + "/" + sim.Content.Bibles.Count

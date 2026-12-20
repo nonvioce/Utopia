@@ -302,6 +302,8 @@ public partial class Main
         bool bibleFilterAllOk = RunBibleFilterSmoke(out string bibleFilterReport);
         // —— 第 83 批：图鉴列表排序切换（逻辑在 Main.Smoke.BibleSort.cs）——
         bool bibleSortAllOk = RunBibleSortSmoke(out string bibleSortReport);
+        // —— 第 84 批：图鉴只看未发现与筛选空态（逻辑在 Main.Smoke.BibleUndiscovered.cs）——
+        bool bibleUndiscoveredAllOk = RunBibleUndiscoveredSmoke(out string bibleUndiscoveredReport);
 
         int noticeBefore = _hud.NoticeTotal;
         _hud.ShowNotice("通知一");
@@ -492,6 +494,7 @@ public partial class Main
             && bibleDetailAllOk
             && bibleFilterAllOk
             && bibleSortAllOk
+            && bibleUndiscoveredAllOk
             && itemsOk
             && logAllOk
             && buildLandAllOk
@@ -567,6 +570,7 @@ public partial class Main
             + bibleDetailReport
             + bibleFilterReport
             + bibleSortReport
+            + bibleUndiscoveredReport
             + itemsReport
                 .Replace("@b78_item_rows@", _hud.ItemRowCount.ToString())
             + logReport

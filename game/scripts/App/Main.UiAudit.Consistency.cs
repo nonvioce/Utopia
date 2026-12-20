@@ -176,6 +176,11 @@ public partial class Main
             return "warehouse.grid";
         }
 
+        if (path.Contains("/BibleRows/EmptyState", StringComparison.Ordinal))
+        {
+            return "bible.empty";
+        }
+
         if (path.Contains("/BibleRows/", StringComparison.Ordinal))
         {
             return "bible.rows";
