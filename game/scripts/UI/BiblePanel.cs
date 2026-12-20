@@ -21,6 +21,13 @@ public partial class BiblePanel : PanelContainer
     /// <summary>分类 tab 行高（设计像素）：与日志面板一致。</summary>
     public const float FilterRowHeight = 64f;
 
+    /// <summary>排序模式：稀有度升序（现状默认）、稀有度降序、名称序数升序。</summary>
+    public const string SortRarity = "rarity";
+
+    public const string SortRarityDesc = "rarity_desc";
+
+    public const string SortName = "name";
+
     // 复用 HUD 正文金与仓库面板的灰色，不引入新配色。
     private static readonly Color TextColor = UiStyles.Ink;
     private static readonly Color MutedColor = UiStyles.Muted;
@@ -57,10 +64,12 @@ public partial class BiblePanel : PanelContainer
     private bool _shown;
     private Label _title = null!;
     private Button _closeButton = null!;
+    private Button _sortButton = null!;
     private HBoxContainer _filterRow = null!;
     private VBoxContainer _rowBox = null!;
     private SimHost? _host;
     private string _filter = string.Empty;
+    private string _sort = SortRarity;
 
     public bool IsOpen => _shown;
 
@@ -74,6 +83,30 @@ public partial class BiblePanel : PanelContainer
 
     /// <summary>分类 tab 行节点（fontcheck 检查矩形用）。</summary>
     public HBoxContainer FilterRowNode => _filterRow;
+
+    /// <summary>当前排序模式。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案。</summary>
+    public string SortLabel => _sortButton.Text;
+
+    /// <summary>排序按钮节点（fontcheck 检查矩形用）。</summary>
+    public Control SortButtonNode => _sortButton;
+
+    /// <summary>全表 handle 按当前展示顺序逗号拼接，不筛可见性；空表为空串。</summary>
+    public string HandlesText
+    {
+        get
+        {
+            var parts = new List<string>(_rows.Count);
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                parts.Add(_rows[i].Handle.ToString());
+            }
+
+            return string.Join(",", parts);
+        }
+    }
 
     /// <summary>当前筛选下可见的行数。</summary>
     public int VisibleRowCount
@@ -138,10 +171,14 @@ public partial class BiblePanel : PanelContainer
     {
         _title = GetNode<Label>("BibleVBox/HeaderRow/BibleTitle");
         _closeButton = GetNode<Button>("BibleVBox/HeaderRow/BibleCloseButton");
+        _sortButton = GetNode<Button>("BibleVBox/HeaderRow/BibleSortButton");
         _filterRow = GetNode<HBoxContainer>("BibleVBox/BibleFilterRow");
         _rowBox = GetNode<VBoxContainer>("BibleVBox/BibleScroll/BibleRows");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        UiStyles.ApplyDenseButtonStyle(_sortButton);
+        _sortButton.Pressed += CycleSort;
+        SyncSortButton();
     }
 
     public void Bind(SimHost host)
@@ -168,6 +205,53 @@ public partial class BiblePanel : PanelContainer
         _filter = kind;
         SyncFilterButtons();
         Refresh();
+    }
+
+    /// <summary>三态循环：稀有度 → 稀有度↓ → 名称 → 稀有度。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortRarity => SortRarityDesc,
+            SortRarityDesc => SortName,
+            _ => SortRarity,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序：只重建展示顺序，保留筛选、发现判定、标题与详情口径；
+    /// 空值或未知模式直接忽略（仅同步按钮文案）。
+    /// </summary>
+    public void SetSort(string sort)
+    {
+        if (sort != SortRarity && sort != SortRarityDesc && sort != SortName)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        if (sort == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = sort;
+        SyncSortButton();
+        BuildRows();
+        Refresh();
+    }
+
+    private void SyncSortButton()
+    {
+        string label = _sort switch
+        {
+            SortRarityDesc => "稀有度↓",
+            SortName => "名称",
+            _ => "稀有度",
+        };
+        _sortButton.Text = "排序：" + label;
     }
 
     /// <summary>HUD 主题统一入口：标题与关闭按钮。</summary>
@@ -272,13 +356,22 @@ public partial class BiblePanel : PanelContainer
             order.Add(handle);
         }
 
-        // Rank 升序；同 Rank 按 id 序数，保证每次构建顺序稳定。
+        // 展示顺序：稀有度升序 / 稀有度降序 / 名称序数升序；同键按 id 序数，保证每次构建顺序稳定。
         order.Sort((a, b) =>
         {
-            int byRank = bibles[a].Rank.CompareTo(bibles[b].Rank);
-            return byRank != 0
-                ? byRank
-                : string.CompareOrdinal(bibles[a].Id, bibles[b].Id);
+            BibleDef left = bibles[a];
+            BibleDef right = bibles[b];
+            int primary = _sort switch
+            {
+                SortRarityDesc => right.Rank.CompareTo(left.Rank),
+                SortName => string.CompareOrdinal(
+                    left.Name ?? string.Empty,
+                    right.Name ?? string.Empty),
+                _ => left.Rank.CompareTo(right.Rank),
+            };
+            return primary != 0
+                ? primary
+                : string.CompareOrdinal(left.Id, right.Id);
         });
 
         for (int i = 0; i < order.Count; i++)

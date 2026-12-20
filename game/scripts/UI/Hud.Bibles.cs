@@ -39,6 +39,18 @@ public partial class Hud
 
     public void SetBibleFilter(string kind) => _biblePanel.SetFilter(kind);
 
+    public string BibleSort => _biblePanel.Sort;
+
+    public string BibleSortLabel => _biblePanel.SortLabel;
+
+    public string BibleHandlesText => _biblePanel.HandlesText;
+
+    public Control BibleSortButton => _biblePanel.SortButtonNode;
+
+    public void SetBibleSort(string sort) => _biblePanel.SetSort(sort);
+
+    public void CycleBibleSort() => _biblePanel.CycleSort();
+
     public bool BibleDetailOpen => _bibleDetailOpen;
 
     public string BibleDetailTitle => _bibleDetailPanel.TitleText;
