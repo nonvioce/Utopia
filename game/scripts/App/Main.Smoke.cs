@@ -359,6 +359,9 @@ public partial class Main
         // —— 第 85 批：技能商店「已习得」列表 tab（逻辑在 Main.Smoke.SkillOwned.cs）——
         bool skillOwnedAllOk = RunSkillOwnedSmoke(out string skillOwnedReport);
 
+        // —— 第 87 批：技能商店「已习得」列表排序（逻辑在 Main.Smoke.SkillOwnedSort.cs）——
+        bool skillOwnedSortAllOk = RunSkillOwnedSortSmoke(out string skillOwnedSortReport);
+
         // —— 第 17 / 18 批：道具商店与单地块使用（逻辑在 Main.Smoke.Items.cs）——
         bool itemsOk = RunItemsSmoke(out string itemsReport);
 
@@ -488,6 +491,7 @@ public partial class Main
             && skillsAllOk
             && skillDetailAllOk
             && skillOwnedAllOk
+            && skillOwnedSortAllOk
             && bibleContentOk
             && bibleNewGameEmpty
             && bibleRowCount == bibleContentCount
@@ -559,6 +563,7 @@ public partial class Main
             + skillsReport
             + skillDetailReport
             + skillOwnedReport
+            + skillOwnedSortReport
             + "bibles: count=" + bibleContentCount + " crops=" + bibleCropEntries
             + " rows=" + bibleRowCount + "/" + bibleContentCount
             + " contentOk=" + bibleContentOk + " newGameEmpty=" + bibleNewGameEmpty + "\n"

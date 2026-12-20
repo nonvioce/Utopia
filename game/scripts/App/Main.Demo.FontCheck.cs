@@ -144,6 +144,9 @@ public partial class Main
         sample.Append("已习得");
         sample.Append("还没有习得技能");
         sample.Append("货架");
+        sample.Append("排序：获得顺序");
+        sample.Append("排序：稀有度↓");
+        sample.Append("排序：名称");
         sample.Append("成长执照研究树已解锁已完成覆盖作物建筑配方前置未满足已满足购买研究全局售价改良品种提高草莓栽培土壤学胡萝卜育种南瓜育种草莓执照商店执照加工执照");
         sample.Append("城镇场所投资份额分红追加已满额未入股开放已开放条件农夫市集茶馆天文台面包坊债券粮仓基金磨坊股份建成任意栋完成研究");
         sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");

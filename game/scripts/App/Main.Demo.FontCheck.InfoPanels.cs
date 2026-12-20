@@ -220,8 +220,59 @@ public partial class Main
 
         _hud.SetSkillShopMode("shelf");
         skillOwnedOk &= _hud.SkillShopMode == "shelf";
+
+        // 已习得排序按钮：三态循环文案/状态、几何在 tab 行内且不吃掉两个 tab，
+        // 切 rarity 后已习得行数与空态口径不回归，最后还原 granted + shelf。
+        _hud.SetSkillShopMode("owned");
+        Control skillSortButton = _hud.SkillShopOwnedSortButton;
+        bool skillOwnedSortOk = _hud.SkillShopMode == "owned"
+            && tabRow.Visible
+            && _hud.SkillShopOwnedSort == "granted"
+            && _hud.SkillShopOwnedSortLabel == "排序：获得顺序"
+            && _hud.SkillShopTabCount == 2;
+        if (skillSortButton is null || shelfTab is null || ownedTab is null)
+        {
+            skillOwnedSortOk = false;
+        }
+        else
+        {
+            Rect2 sortRect = skillSortButton.GetGlobalRect();
+            Rect2 shelfTabRect = shelfTab.GetGlobalRect();
+            Rect2 ownedTabRect = ownedTab.GetGlobalRect();
+            skillOwnedSortOk &= skillSortButton.Visible
+                && skillSortButton.IsVisibleInTree()
+                && skillSortButton is TouchTarget
+                && sortRect.Size.X >= 88f
+                && sortRect.Size.Y > 0f
+                && Mathf.Max(sortRect.Size.Y, TouchTarget.MinHitSize.Y) >= 88f
+                && Inside(sortRect, skillRect)
+                && !sortRect.Intersects(shelfTabRect)
+                && !sortRect.Intersects(ownedTabRect)
+                && sortRect.End.Y <= scrollRect.Position.Y + 0.5f;
+        }
+
+        _hud.CycleSkillShopOwnedSort();
+        skillOwnedSortOk &= _hud.SkillShopOwnedSort == "rarity"
+            && _hud.SkillShopOwnedSortLabel == "排序：稀有度↓";
+        _hud.CycleSkillShopOwnedSort();
+        skillOwnedSortOk &= _hud.SkillShopOwnedSort == "name"
+            && _hud.SkillShopOwnedSortLabel == "排序：名称";
+        _hud.CycleSkillShopOwnedSort();
+        skillOwnedSortOk &= _hud.SkillShopOwnedSort == "granted"
+            && _hud.SkillShopOwnedSortLabel == "排序：获得顺序";
+        _hud.SetSkillShopOwnedSort("rarity");
+        skillOwnedSortOk &= _hud.SkillShopOwnedSort == "rarity"
+            && _hud.SkillShopOwnedSortLabel == "排序：稀有度↓"
+            && _hud.SkillShopOwnedRowCount == grantedCount
+            && (grantedCount != 0 || _hud.SkillShopOwnedEmptyVisible);
+        _hud.SetSkillShopOwnedSort("granted");
+        _hud.SetSkillShopMode("shelf");
+        skillOwnedSortOk &= _hud.SkillShopOwnedSort == "granted"
+            && _hud.SkillShopOwnedSortLabel == "排序：获得顺序"
+            && _hud.SkillShopMode == "shelf";
+
         _hud.CloseSkillShop();
-        if (!skillsFit || !skillOwnedOk)
+        if (!skillsFit || !skillOwnedOk || !skillOwnedSortOk)
         {
             ok = false;
         }
@@ -897,6 +948,7 @@ public partial class Main
             + " skill_bottom=" + skillRect.End.Y.ToString("0.0")
             + " skill_rows=" + _hud.SkillShopRowCount + "/" + skillSlotCount
             + " skill_owned=" + skillOwnedOk
+            + " skill_owned_sort=" + skillOwnedSortOk
             + " bibles_fits=" + biblesFit
             + " bible_rect=" + bibleRect.Position.X.ToString("0.0") + "," + bibleRect.Position.Y.ToString("0.0")
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
