@@ -168,6 +168,7 @@ public partial class SkillShopPanel : PanelContainer
         if (_host is null)
         {
             _ownedSearchEmpty = false;
+            _ownedRarityEmpty = false;
             return;
         }
 
@@ -186,16 +187,29 @@ public partial class SkillShopPanel : PanelContainer
         }
 
         bool hasGranted = definitions.Count > 0;
-        var filtered = new List<SkillDef>(definitions.Count);
+        var rarityFiltered = new List<SkillDef>(definitions.Count);
         for (int i = 0; i < definitions.Count; i++)
         {
-            if (MatchesOwnedSearch(definitions[i], _ownedSearch))
+            if (MatchesOwnedRarity(definitions[i], _ownedRarity))
             {
-                filtered.Add(definitions[i]);
+                rarityFiltered.Add(definitions[i]);
+            }
+        }
+
+        var filtered = new List<SkillDef>(rarityFiltered.Count);
+        for (int i = 0; i < rarityFiltered.Count; i++)
+        {
+            if (MatchesOwnedSearch(rarityFiltered[i], _ownedSearch))
+            {
+                filtered.Add(rarityFiltered[i]);
             }
         }
 
         _ownedSearchEmpty = hasGranted && _ownedSearch.Length > 0 && filtered.Count == 0;
+        _ownedRarityEmpty = hasGranted
+            && !_ownedSearchEmpty
+            && _ownedRarity.Length > 0
+            && rarityFiltered.Count == 0;
         List<SkillDef> ordered = _ownedSort switch
         {
             OwnedSortRarity => filtered.OrderByDescending(definition => definition.Rarity).ToList(),
@@ -229,6 +243,15 @@ public partial class SkillShopPanel : PanelContainer
                 "没有匹配的技能",
                 "清除搜索",
                 ClearOwnedSearch);
+            _ownedEmpty.Visible = true;
+        }
+        else if (_ownedRarityEmpty)
+        {
+            _ownedEmpty.Configure(
+                ResourceCatalog.Instance.KitIcon("star"),
+                "这一稀有度还没有习得",
+                "看全部稀有度",
+                ResetOwnedRarity);
             _ownedEmpty.Visible = true;
         }
         else
@@ -350,6 +373,23 @@ public partial class SkillShopPanel : PanelContainer
         }
 
         return null;
+    }
+
+    private static bool MatchesOwnedRarity(SkillDef definition, string rarity)
+    {
+        if (rarity.Length == 0)
+        {
+            return true;
+        }
+
+        string mapped = definition.Rarity switch
+        {
+            SkillRarity.Common => OwnedRarityCommon,
+            SkillRarity.Rare => OwnedRarityRare,
+            SkillRarity.Legendary => OwnedRarityLegendary,
+            _ => string.Empty,
+        };
+        return string.Equals(mapped, rarity, StringComparison.Ordinal);
     }
 
     private static string RarityName(SkillRarity rarity)

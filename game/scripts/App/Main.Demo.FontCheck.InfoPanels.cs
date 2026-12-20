@@ -355,8 +355,78 @@ public partial class Main
             && ownedSearchRow is not null
             && !ownedSearchRow.Visible;
 
+        // 已习得稀有度筛选：行首 OptionButton（全部稀有度/普通/稀有/传说），
+        // owned 态可见、TouchOptionTarget 触控档、几何落在搜索行内且不压搜索框/清除按钮；
+        // 选传说过滤后行数按现场计算，复位回全部。
+        Control ownedRarityControl = _hud.SkillShopOwnedRarityOption;
+        OptionButton? ownedRarityOption = ownedRarityControl as OptionButton;
+        bool skillOwnedRarityOk = ownedRarityControl is not null
+            && ownedRarityControl is TouchOptionTarget
+            && ownedRarityOption is not null;
+        _hud.SetSkillShopMode("owned");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        if (ownedRarityControl is not null && ownedRarityOption is not null
+            && ownedSearchRow is not null && ownedSearchEdit is not null
+            && ownedSearchClear is not null)
+        {
+            Rect2 rarityRect = ownedRarityControl.GetGlobalRect();
+            Rect2 searchRowRectNow = ownedSearchRow.GetGlobalRect();
+            Rect2 searchEditRectNow = ownedSearchEdit.GetGlobalRect();
+            Rect2 searchClearRectNow = ownedSearchClear.GetGlobalRect();
+            Rect2 tabRowRectNow = tabRow.GetGlobalRect();
+            Control ownedScrollAfter = _hud.GetNode<Control>(
+                "SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopScroll");
+            Rect2 ownedScrollRectNow = ownedScrollAfter.GetGlobalRect();
+            bool Overlaps(Rect2 a, Rect2 b) =>
+                a.Position.X < b.End.X - 0.5f
+                && b.Position.X < a.End.X - 0.5f
+                && a.Position.Y < b.End.Y - 0.5f
+                && b.Position.Y < a.End.Y - 0.5f;
+            skillOwnedRarityOk &= ownedRarityControl.Visible
+                && ownedRarityControl.IsVisibleInTree()
+                && rarityRect.Size.X > 0f
+                && rarityRect.Size.Y >= 56f
+                && Inside(rarityRect, searchRowRectNow)
+                && Inside(rarityRect, skillRect)
+                && !Overlaps(rarityRect, searchEditRectNow)
+                && !Overlaps(rarityRect, searchClearRectNow)
+                && searchRowRectNow.Position.Y >= tabRowRectNow.End.Y - 0.5f
+                && searchRowRectNow.End.Y <= ownedScrollRectNow.Position.Y + 0.5f
+                && _hud.SkillShopOwnedRarityOptionCount == 4
+                && _hud.SkillShopOwnedRarityOptionText == "全部稀有度"
+                && _hud.SkillShopOwnedRarity == string.Empty
+                && !_hud.SkillShopOwnedRarityEmpty;
+        }
+
+        int legendaryGrantedCount = 0;
+        IReadOnlyList<int> legendaryGranted = sim.Rules.Skills.Granted;
+        for (int i = 0; i < legendaryGranted.Count; i++)
+        {
+            int handle = legendaryGranted[i];
+            if (sim.Content.Skills.Contains(handle)
+                && sim.Content.Skills[handle].Rarity == SkillRarity.Legendary)
+            {
+                legendaryGrantedCount++;
+            }
+        }
+
+        _hud.SetSkillShopOwnedRarity("legendary");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        skillOwnedRarityOk &= _hud.SkillShopOwnedRarity == "legendary"
+            && _hud.SkillShopOwnedRarityOptionText == "传说"
+            && (legendaryGrantedCount == 0
+                || _hud.SkillShopOwnedRowCount == legendaryGrantedCount);
+        _hud.ResetSkillShopOwnedRarity();
+        skillOwnedRarityOk &= _hud.SkillShopOwnedRarity == string.Empty
+            && _hud.SkillShopOwnedRarityOptionText == "全部稀有度"
+            && _hud.SkillShopOwnedRowCount == grantedCount
+            && !_hud.SkillShopOwnedRarityEmpty;
+        _hud.SetSkillShopMode("shelf");
+        skillOwnedRarityOk &= _hud.SkillShopMode == "shelf";
+
         _hud.CloseSkillShop();
-        if (!skillsFit || !skillOwnedOk || !skillOwnedSortOk || !skillOwnedSearchOk)
+        if (!skillsFit || !skillOwnedOk || !skillOwnedSortOk || !skillOwnedSearchOk
+            || !skillOwnedRarityOk)
         {
             ok = false;
         }
@@ -1129,6 +1199,7 @@ public partial class Main
             + " skill_owned=" + skillOwnedOk
             + " skill_owned_sort=" + skillOwnedSortOk
             + " skill_owned_search=" + skillOwnedSearchOk
+            + " skill_owned_rarity=" + skillOwnedRarityOk
             + " bibles_fits=" + biblesFit
             + " bible_rect=" + bibleRect.Position.X.ToString("0.0") + "," + bibleRect.Position.Y.ToString("0.0")
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")

@@ -30,6 +30,12 @@ public partial class SkillShopPanel : PanelContainer
 
     public const string OwnedSortName = "name";
 
+    public const string OwnedRarityCommon = "common";
+
+    public const string OwnedRarityRare = "rare";
+
+    public const string OwnedRarityLegendary = "legendary";
+
     [Signal]
     public delegate void BuyRequestedEventHandler(string skillId);
 
@@ -88,6 +94,9 @@ public partial class SkillShopPanel : PanelContainer
     private string _ownedSort = OwnedSortGranted;
     private string _ownedSearch = string.Empty;
     private bool _ownedSearchEmpty;
+    private string _ownedRarity = string.Empty;
+    private bool _ownedRarityEmpty;
+    private OptionButton _ownedRarityOption = null!;
     private HBoxContainer _ownedSearchRow = null!;
     private LineEdit _ownedSearchEdit = null!;
     private Button _ownedSearchClear = null!;
@@ -134,6 +143,26 @@ public partial class SkillShopPanel : PanelContainer
     public Button OwnedSearchClearButtonNode => _ownedSearchClear;
 
     public Control OwnedSearchRowNode => _ownedSearchRow;
+
+    public string OwnedRarity => _ownedRarity;
+
+    public string OwnedRarityOptionText =>
+        _ownedRarityOption.ItemCount > 0
+        && _ownedRarityOption.Selected >= 0
+        && _ownedRarityOption.Selected < _ownedRarityOption.ItemCount
+            ? _ownedRarityOption.GetItemText(_ownedRarityOption.Selected)
+            : string.Empty;
+
+    public int OwnedRarityOptionCount => _ownedRarityOption.ItemCount;
+
+    public string OwnedRarityOptionTextAt(int index) =>
+        index >= 0 && index < _ownedRarityOption.ItemCount
+            ? _ownedRarityOption.GetItemText(index)
+            : string.Empty;
+
+    public Control OwnedRarityOptionNode => _ownedRarityOption;
+
+    public bool OwnedRarityEmpty => _ownedRarityEmpty;
 
     public int OwnedRowCount => _ownedRows.Count;
 
@@ -196,6 +225,20 @@ public partial class SkillShopPanel : PanelContainer
         _closeButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopCloseButton");
         _tabRow = GetNode<HBoxContainer>("SkillShopVBox/SkillShopTabRow");
         _ownedSearchRow = GetNode<HBoxContainer>("SkillShopVBox/SkillShopOwnedSearchRow");
+        _ownedRarityOption = _ownedSearchRow.GetNode<OptionButton>("OwnedRarityOption");
+        _ownedRarityOption.Clear();
+        _ownedRarityOption.AddItem("全部稀有度", 0);
+        _ownedRarityOption.AddItem("普通", 1);
+        _ownedRarityOption.AddItem("稀有", 2);
+        _ownedRarityOption.AddItem("传说", 3);
+        _ownedRarityOption.ItemSelected += index => SetOwnedRarity(index switch
+        {
+            1 => OwnedRarityCommon,
+            2 => OwnedRarityRare,
+            3 => OwnedRarityLegendary,
+            _ => string.Empty,
+        });
+        _ownedRarityOption.Selected = 0;
         _ownedSearchEdit = _ownedSearchRow.GetNode<LineEdit>("OwnedSearchEdit");
         _ownedSearchClear = _ownedSearchRow.GetNode<Button>("OwnedSearchClearButton");
         _ownedSearchClear.Pressed += ClearOwnedSearch;
@@ -266,6 +309,7 @@ public partial class SkillShopPanel : PanelContainer
         UiStyles.ApplyLabel(_refreshInfo, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCompactButtonStyle(_refreshButton);
+        UiStyles.ApplyCompactButtonStyle(_ownedRarityOption);
         UiStyles.ApplyCompactButtonStyle(_ownedSearchClear);
         UiStyles.ApplyCloseButton(_closeButton);
     }
@@ -343,6 +387,65 @@ public partial class SkillShopPanel : PanelContainer
     /// <summary>走 OwnedSearchClearButton.Pressed 真实信号链路清空搜索。</summary>
     public void PressOwnedSearchClear() =>
         _ownedSearchClear.EmitSignal(Button.SignalName.Pressed);
+
+    /// <summary>已习得稀有度筛选值归一：仅 common/rare/legendary，其余（含空）归一为空串（全部）。</summary>
+    private static string NormalizeOwnedRarity(string? rarity) =>
+        (rarity ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            OwnedRarityCommon => OwnedRarityCommon,
+            OwnedRarityRare => OwnedRarityRare,
+            OwnedRarityLegendary => OwnedRarityLegendary,
+            _ => string.Empty,
+        };
+
+    /// <summary>
+    /// 按稀有度筛选已习得技能：只改表现层可见集合，不发命令、不写盘、不清搜索词/排序。
+    /// 非 owned 模式只换状态与下拉选中，切回时再建行。
+    /// </summary>
+    public void SetOwnedRarity(string rarity)
+    {
+        string normalized = NormalizeOwnedRarity(rarity);
+        if (normalized == _ownedRarity)
+        {
+            SyncOwnedRarityOption();
+            return;
+        }
+
+        _ownedRarity = normalized;
+        SyncOwnedRarityOption();
+        if (_mode == ModeOwned)
+        {
+            RefreshOwned();
+        }
+    }
+
+    /// <summary>复位稀有度筛选到全部稀有度。</summary>
+    public void ResetOwnedRarity() => SetOwnedRarity(string.Empty);
+
+    /// <summary>按索引选稀有度下拉项并走真实 ItemSelected 信号；索引钳到 0..ItemCount-1。</summary>
+    public void SelectOwnedRarityOption(int index)
+    {
+        if (_ownedRarityOption.ItemCount <= 0)
+        {
+            return;
+        }
+
+        int clamped = Mathf.Clamp(index, 0, _ownedRarityOption.ItemCount - 1);
+        _ownedRarityOption.Selected = clamped;
+        _ownedRarityOption.EmitSignal(OptionButton.SignalName.ItemSelected, clamped);
+    }
+
+    /// <summary>把稀有度状态回填到下拉选中项；直接改 Selected，不触发 ItemSelected。</summary>
+    private void SyncOwnedRarityOption()
+    {
+        _ownedRarityOption.Selected = _ownedRarity switch
+        {
+            OwnedRarityCommon => 1,
+            OwnedRarityRare => 2,
+            OwnedRarityLegendary => 3,
+            _ => 0,
+        };
+    }
 
     private Button AddTab(string label, string mode)
     {
@@ -506,6 +609,7 @@ public partial class SkillShopPanel : PanelContainer
         }
 
         SyncOwnedSortButton();
+        SyncOwnedRarityOption();
     }
 
     public string GuidanceText => _guidance.Text;

@@ -54,6 +54,19 @@ public partial class Hud
 
     public Button SkillShopOwnedSearchClearButton => _skillShopPanel.OwnedSearchClearButtonNode;
 
+    public string SkillShopOwnedRarity => _skillShopPanel.OwnedRarity;
+
+    public string SkillShopOwnedRarityOptionText => _skillShopPanel.OwnedRarityOptionText;
+
+    public int SkillShopOwnedRarityOptionCount => _skillShopPanel.OwnedRarityOptionCount;
+
+    public string SkillShopOwnedRarityOptionTextAt(int index) =>
+        _skillShopPanel.OwnedRarityOptionTextAt(index);
+
+    public Control SkillShopOwnedRarityOption => _skillShopPanel.OwnedRarityOptionNode;
+
+    public bool SkillShopOwnedRarityEmpty => _skillShopPanel.OwnedRarityEmpty;
+
     public int SkillShopOwnedRowCount => _skillShopPanel.OwnedRowCount;
 
     public string SkillShopOwnedHandlesText => _skillShopPanel.OwnedHandlesText;
@@ -83,6 +96,13 @@ public partial class Hud
     public void ClearSkillShopOwnedSearch() => _skillShopPanel.ClearOwnedSearch();
 
     public void PressSkillShopOwnedSearchClear() => _skillShopPanel.PressOwnedSearchClear();
+
+    public void SetSkillShopOwnedRarity(string rarity) => _skillShopPanel.SetOwnedRarity(rarity);
+
+    public void ResetSkillShopOwnedRarity() => _skillShopPanel.ResetOwnedRarity();
+
+    public void SelectSkillShopOwnedRarityOption(int index) =>
+        _skillShopPanel.SelectOwnedRarityOption(index);
 
     public bool PressSkillShopOwnedEmptyAction() => _skillShopPanel.PressOwnedEmptyAction();
 

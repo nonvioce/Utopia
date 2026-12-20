@@ -1063,6 +1063,12 @@ visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
+[node name="OwnedRarityOption" type="OptionButton" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopOwnedSearchRow"]
+custom_minimum_size = Vector2(170, 56)
+layout_mode = 2
+text = "全部稀有度"
+script = ExtResource("k_touch_option")
+
 [node name="OwnedSearchEdit" type="LineEdit" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopOwnedSearchRow"]
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
