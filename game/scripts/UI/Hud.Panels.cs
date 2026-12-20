@@ -259,6 +259,10 @@ public partial class Hud : Control
 
     public string WarehouseSortOptionText => _warehouse.SortOptionText;
 
+    public int WarehouseSortOptionCount => _warehouse.SortOptionCount;
+
+    public string WarehouseSortOptionTextAt(int index) => _warehouse.SortOptionTextAt(index);
+
     public int WarehouseCellCount => _warehouse.CellCount;
 
     public string WarehouseCellOrderText => _warehouse.CellOrderText;
@@ -270,6 +274,8 @@ public partial class Hud : Control
     public void SetWarehouseFilter(string filter) => _warehouse.SetFilter(filter);
 
     public void SetWarehouseSort(string sort) => _warehouse.SetSort(sort);
+
+    public void SelectWarehouseSortOption(int index) => _warehouse.SelectSortOption(index);
 
     public void SelectWarehouseCrop(string cropId) => _warehouse.SelectCrop(cropId);
 

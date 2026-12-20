@@ -8,7 +8,7 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// 仓库面板：库存格子、分类筛选（全部/作物/产物）、排序（数量/单价）、选中态、估值与卖货入口。
+/// 仓库面板：库存格子、分类筛选（全部/作物/产物）、排序（数量/单价升降序）、选中态、估值与卖货入口。
 /// 只读 Rules/Content 并发出「卖哪个、卖多少」的意图，不执行命令、不自己算价格；
 /// 分类只看 CropDef.Plantable，单价只取 Rules.Price.SellValue(handle, 1)。
 /// </summary>
@@ -38,9 +38,17 @@ public partial class WarehousePanel : VBoxContainer
         });
 
         _sortOption.Clear();
-        _sortOption.AddItem("数量", 0);
-        _sortOption.AddItem("单价", 1);
-        _sortOption.ItemSelected += index => SetSort(index == 1 ? "price" : "qty");
+        _sortOption.AddItem("数量↓", 0);
+        _sortOption.AddItem("数量↑", 1);
+        _sortOption.AddItem("单价↓", 2);
+        _sortOption.AddItem("单价↑", 3);
+        _sortOption.ItemSelected += index => SetSort(index switch
+        {
+            1 => "qtyAsc",
+            2 => "price",
+            3 => "priceAsc",
+            _ => "qty",
+        });
         SyncSelectorSelection();
     }
 
@@ -58,7 +66,13 @@ public partial class WarehousePanel : VBoxContainer
 
         if (_sortOption is not null)
         {
-            _sortOption.Selected = _sort == "price" ? 1 : 0;
+            _sortOption.Selected = _sort switch
+            {
+                "qtyAsc" => 1,
+                "price" => 2,
+                "priceAsc" => 3,
+                _ => 0,
+            };
         }
     }
 
@@ -69,7 +83,16 @@ public partial class WarehousePanel : VBoxContainer
         _ => "all",
     };
 
-    private static string NormalizeSort(string? sort) => sort == "price" ? "price" : "qty";
+    private static string NormalizeSort(string? sort) => (sort ?? string.Empty)
+        .Trim()
+        .ToLowerInvariant() switch
+    {
+        "qty" => "qty",
+        "qtyasc" => "qtyAsc",
+        "price" => "price",
+        "priceasc" => "priceAsc",
+        _ => "qty",
+    };
 
     private static bool MatchesFilter(CropDef definition, string filter) => filter switch
     {
@@ -80,15 +103,19 @@ public partial class WarehousePanel : VBoxContainer
 
     private int CompareEntries(Entry a, Entry b)
     {
-        int primary = _sort == "price"
-            ? b.UnitPrice.CompareTo(a.UnitPrice)
-            : b.Units.CompareTo(a.Units);
+        int primary = _sort switch
+        {
+            "qtyAsc" => a.Units.CompareTo(b.Units),
+            "price" => b.UnitPrice.CompareTo(a.UnitPrice),
+            "priceAsc" => a.UnitPrice.CompareTo(b.UnitPrice),
+            _ => b.Units.CompareTo(a.Units),
+        };
         if (primary != 0)
         {
             return primary;
         }
 
-        int secondary = _sort == "price"
+        int secondary = _sort == "price" || _sort == "priceAsc"
             ? b.Units.CompareTo(a.Units)
             : b.UnitPrice.CompareTo(a.UnitPrice);
         if (secondary != 0)

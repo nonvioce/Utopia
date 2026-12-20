@@ -8,7 +8,7 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// 仓库面板：库存格子、分类筛选（全部/作物/产物）、排序（数量/单价）、选中态、估值与卖货入口。
+/// 仓库面板：库存格子、分类筛选（全部/作物/产物）、排序（数量/单价升降序）、选中态、估值与卖货入口。
 /// 只读 Rules/Content 并发出「卖哪个、卖多少」的意图，不执行命令、不自己算价格；
 /// 分类只看 CropDef.Plantable，单价只取 Rules.Price.SellValue(handle, 1)。
 /// </summary>
@@ -51,6 +51,27 @@ public partial class WarehousePanel : VBoxContainer
 
     /// <summary>当前排序下拉显示文案；smoke 断言控件与状态一致。</summary>
     public string SortOptionText => OptionText(_sortOption);
+
+    /// <summary>排序下拉选项数（4：数量↓/数量↑/单价↓/单价↑）；smoke 断言。</summary>
+    public int SortOptionCount => _sortOption.ItemCount;
+
+    /// <summary>排序下拉第 index 项文案；越界返回空串。</summary>
+    public string SortOptionTextAt(int index) => index >= 0 && index < _sortOption.ItemCount
+        ? _sortOption.GetItemText(index)
+        : string.Empty;
+
+    /// <summary>按索引选排序下拉项并走真实 ItemSelected 信号；索引钳到 0..ItemCount-1。</summary>
+    public void SelectSortOption(int index)
+    {
+        if (_sortOption.ItemCount <= 0)
+        {
+            return;
+        }
+
+        int clamped = Mathf.Clamp(index, 0, _sortOption.ItemCount - 1);
+        _sortOption.Selected = clamped;
+        _sortOption.EmitSignal(OptionButton.SignalName.ItemSelected, clamped);
+    }
 
     public int CellCount => _buttons.Count;
 
@@ -124,7 +145,7 @@ public partial class WarehousePanel : VBoxContainer
         }
     }
 
-    /// <summary>切换排序：qty=库存数量降序 / price=规则单价降序；同值按另一项与 id 稳定兜底。</summary>
+    /// <summary>切换排序：qty/qtyAsc=库存数量降/升序 / price/priceAsc=规则单价降/升序；同值按另一项降序与 id 稳定兜底。</summary>
     public void SetSort(string sort)
     {
         string normalized = NormalizeSort(sort);

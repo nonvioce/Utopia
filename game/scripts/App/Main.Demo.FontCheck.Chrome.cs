@@ -271,7 +271,7 @@ public partial class Main
         bool warehouseSelectorsOk = _hud.WarehouseFilter == "all"
             && _hud.WarehouseSort == "qty"
             && _hud.WarehouseFilterOptionText == "全部"
-            && _hud.WarehouseSortOptionText == "数量";
+            && _hud.WarehouseSortOptionText == "数量↓";
 
         // Tab 指示条：宽度贴当前 tab、X 对齐，且索引与底栏模式一致。
         Control warehouseTab = _hud.GetNode<Control>(

@@ -21,10 +21,11 @@ public partial class Main
     private bool RunVisualInfoSmoke(out string report)
     {
         bool warehouseOk = RunWarehouseVisualSmoke(out string warehouseDetail);
+        bool warehouseSortOk = RunWarehouseSortSmoke(out string warehouseSortReport);
         bool plotTagOk = RunPlotStatusTagSmoke(out string plotStatusDetail);
         bool tagOk = RunReadOnlyTagSmoke(out string tagDetail);
-        report = warehouseDetail + plotStatusDetail + tagDetail;
-        return warehouseOk && plotTagOk && tagOk;
+        report = warehouseDetail + warehouseSortReport + plotStatusDetail + tagDetail;
+        return warehouseOk && warehouseSortOk && plotTagOk && tagOk;
     }
 
     private bool RunWarehouseVisualSmoke(out string detail)
@@ -38,7 +39,7 @@ public partial class Main
         bool defaultOk = _hud.WarehouseFilter == "all"
             && _hud.WarehouseSort == "qty"
             && _hud.WarehouseFilterOptionText == "全部"
-            && _hud.WarehouseSortOptionText == "数量";
+            && _hud.WarehouseSortOptionText == "数量↓";
 
         string allQtyOrder = ExpectedWarehouseOrder(sim, "all", "qty");
         bool allOk = _hud.WarehouseCellOrderText == allQtyOrder
@@ -76,7 +77,7 @@ public partial class Main
         _hud.SetWarehouseSort("price");
         string productPriceOrder = ExpectedWarehouseOrder(sim, "product", "price");
         bool priceSortOk = _hud.WarehouseSort == "price"
-            && _hud.WarehouseSortOptionText == "单价"
+            && _hud.WarehouseSortOptionText == "单价↓"
             && _hud.WarehouseFilter == "product"
             && _hud.WarehouseCellOrderText == productPriceOrder
             && PricesNonIncreasing(sim, _hud.WarehouseCellOrderText)
