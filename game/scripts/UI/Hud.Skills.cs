@@ -22,6 +22,44 @@ public partial class Hud
 
     public string SkillShopRarityVariation(int slot) => _skillShopPanel.RowRarityVariation(slot);
 
+    public string SkillShopMode => _skillShopPanel.Mode;
+
+    public int SkillShopTabCount => _skillShopPanel.TabCount;
+
+    public string SkillShopShelfTabLabel => _skillShopPanel.ShelfTabLabel;
+
+    public string SkillShopOwnedTabLabel => _skillShopPanel.OwnedTabLabel;
+
+    public bool SkillShopShelfTabPressed => _skillShopPanel.ShelfTabPressed;
+
+    public bool SkillShopOwnedTabPressed => _skillShopPanel.OwnedTabPressed;
+
+    public HBoxContainer SkillShopTabRow => _skillShopPanel.TabRow;
+
+    public int SkillShopOwnedRowCount => _skillShopPanel.OwnedRowCount;
+
+    public string SkillShopOwnedHandlesText => _skillShopPanel.OwnedHandlesText;
+
+    public string SkillShopOwnedRowName(int index) => _skillShopPanel.OwnedRowName(index);
+
+    public string SkillShopOwnedRarityVariation(int index) =>
+        _skillShopPanel.OwnedRowRarityVariation(index);
+
+    public bool SkillShopOwnedRowDetailDisabled(int index) =>
+        _skillShopPanel.OwnedRowDetailDisabled(index);
+
+    public bool SkillShopOwnedEmptyVisible => _skillShopPanel.OwnedEmptyVisible;
+
+    public string SkillShopOwnedEmptyText => _skillShopPanel.OwnedEmptyText;
+
+    public string SkillShopOwnedEmptyActionText => _skillShopPanel.OwnedEmptyActionText;
+
+    public void SetSkillShopMode(string mode) => _skillShopPanel.SetMode(mode);
+
+    public bool PressSkillShopOwnedEmptyAction() => _skillShopPanel.PressOwnedEmptyAction();
+
+    public bool PressSkillShopOwnedDetail(int index) => _skillShopPanel.PressOwnedDetail(index);
+
     public bool SkillDetailOpen => _skillDetailOpen;
 
     public string SkillDetailTitle => _skillDetailPanel.TitleText;

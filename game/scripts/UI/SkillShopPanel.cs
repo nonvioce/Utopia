@@ -17,6 +17,12 @@ public partial class SkillShopPanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息/商店/委托面板一致，底部停靠。</summary>
     public const float PanelHeight = 324f;
 
+    /// <summary>tab 行高度（设计像素）：与日志筛选 tab 同一触控档。</summary>
+    public const float TabRowHeight = 64f;
+
+    private const string ModeShelf = "shelf";
+    private const string ModeOwned = "owned";
+
     [Signal]
     public delegate void BuyRequestedEventHandler(string skillId);
 
@@ -46,7 +52,19 @@ public partial class SkillShopPanel : PanelContainer
         public Button Buy = null!;
     }
 
+    private sealed class OwnedRow
+    {
+        public Control Parent = null!;
+        public string SkillId = string.Empty;
+        public Label Name = null!;
+        public Label Rarity = null!;
+        public Label Description = null!;
+        public Button Detail = null!;
+    }
+
     private readonly List<Row> _rows = new();
+    private readonly List<OwnedRow> _ownedRows = new();
+    private readonly ButtonGroup _tabGroup = new() { AllowUnpress = false };
     private Tween? _slideTween;
     private bool _shown;
     private Label _title = null!;
@@ -54,7 +72,13 @@ public partial class SkillShopPanel : PanelContainer
     private Label _refreshInfo = null!;
     private Button _refreshButton = null!;
     private Button _closeButton = null!;
+    private HBoxContainer _tabRow = null!;
+    private Button _shelfTab = null!;
+    private Button _ownedTab = null!;
+    private string _mode = ModeShelf;
     private VBoxContainer _rowBox = null!;
+    private VBoxContainer _ownedBox = null!;
+    private EmptyState _ownedEmpty = null!;
     private EmptyState _emptyState = null!;
     private Label _guidance = null!;
     private SimHost? _host;
@@ -63,6 +87,66 @@ public partial class SkillShopPanel : PanelContainer
     public bool IsOpen => _shown;
 
     public int RowCount => _rows.Count;
+
+    public string Mode => _mode;
+
+    public int TabCount => _tabRow.GetChildCount();
+
+    public string ShelfTabLabel => _shelfTab.Text;
+
+    public string OwnedTabLabel => _ownedTab.Text;
+
+    public bool ShelfTabPressed => _shelfTab.ButtonPressed;
+
+    public bool OwnedTabPressed => _ownedTab.ButtonPressed;
+
+    public HBoxContainer TabRow => _tabRow;
+
+    public int OwnedRowCount => _ownedRows.Count;
+
+    public string OwnedHandlesText
+    {
+        get
+        {
+            var ids = new List<string>(_ownedRows.Count);
+            for (int i = 0; i < _ownedRows.Count; i++)
+            {
+                ids.Add(_ownedRows[i].SkillId);
+            }
+
+            return string.Join(",", ids);
+        }
+    }
+
+    public string OwnedRowName(int index) =>
+        index >= 0 && index < _ownedRows.Count ? _ownedRows[index].Name.Text : string.Empty;
+
+    public string OwnedRowRarityVariation(int index) =>
+        index >= 0 && index < _ownedRows.Count
+            ? _ownedRows[index].Rarity.ThemeTypeVariation
+            : string.Empty;
+
+    public bool OwnedRowDetailDisabled(int index) =>
+        index < 0 || index >= _ownedRows.Count || _ownedRows[index].Detail.Disabled;
+
+    public bool OwnedEmptyVisible => _ownedEmpty.Visible && _ownedBox.Visible;
+
+    public string OwnedEmptyText => _ownedEmpty.MessageText;
+
+    public string OwnedEmptyActionText => _ownedEmpty.ActionText;
+
+    public bool PressOwnedEmptyAction() => _ownedEmpty.PressAction();
+
+    public bool PressOwnedDetail(int index)
+    {
+        if (index < 0 || index >= _ownedRows.Count)
+        {
+            return false;
+        }
+
+        _ownedRows[index].Detail.EmitSignal(Button.SignalName.Pressed);
+        return true;
+    }
 
     /// <summary>smoke 用：指定槽位稀有度文案（空槽返回空串）。</summary>
     public string RowRarityText(int slot) => FindRow(slot)?.Rarity.Text ?? string.Empty;
@@ -77,7 +161,26 @@ public partial class SkillShopPanel : PanelContainer
         _goldLabel = GetNode<Label>("SkillShopVBox/HeaderRow/SkillShopGoldLabel");
         _refreshButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopRefreshButton");
         _closeButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopCloseButton");
+        _tabRow = GetNode<HBoxContainer>("SkillShopVBox/SkillShopTabRow");
         _rowBox = GetNode<VBoxContainer>("SkillShopVBox/SkillShopScroll/SkillShopRows");
+        _shelfTab = AddTab("货架", ModeShelf);
+        _ownedTab = AddTab("已习得 0", ModeOwned);
+        _shelfTab.ButtonPressed = true;
+        _ownedBox = new VBoxContainer
+        {
+            Name = "SkillShopOwnedRows",
+            Visible = false,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _ownedBox.AddThemeConstantOverride("separation", 8);
+        GetNode<ScrollContainer>("SkillShopVBox/SkillShopScroll").AddChild(_ownedBox);
+        _ownedEmpty = PanelChrome.MakeEmptyState(
+            "star",
+            "还没有习得技能",
+            "看货架",
+            () => SetMode(ModeShelf));
+        _ownedEmpty.Visible = false;
+        _ownedBox.AddChild(_ownedEmpty);
         _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
         _emptyState = PanelChrome.MakeEmptyState(
             "star",
@@ -113,6 +216,47 @@ public partial class SkillShopPanel : PanelContainer
     {
         _gold = gold;
         _goldLabel.Text = "金币 " + gold;
+    }
+
+    /// <summary>切换货架/已习得 tab：只切展示，不发任何命令、不改金币或货架状态。</summary>
+    public void SetMode(string mode)
+    {
+        string normalized = mode == ModeOwned ? ModeOwned : ModeShelf;
+        if (_mode == normalized)
+        {
+            SyncTabs();
+            return;
+        }
+
+        _mode = normalized;
+        _rowBox.Visible = _mode == ModeShelf;
+        _ownedBox.Visible = _mode == ModeOwned;
+        SyncTabs();
+        Refresh();
+    }
+
+    private Button AddTab(string label, string mode)
+    {
+        var button = new TouchTarget
+        {
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _tabGroup,
+            CustomMinimumSize = new Vector2(120f, TabRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyDenseButtonStyle(button);
+        button.Pressed += () => SetMode(mode);
+        _tabRow.AddChild(button);
+        return button;
+    }
+
+    private void SyncTabs()
+    {
+        _shelfTab.SetPressedNoSignal(_mode == ModeShelf);
+        _ownedTab.SetPressedNoSignal(_mode == ModeOwned);
+        int grantedCount = _host is null ? 0 : _host.Simulation.Rules.Skills.Granted.Count;
+        _ownedTab.Text = "已习得 " + grantedCount;
     }
 
     /// <summary>刷新货架、售价、已售状态与按钮可用性；金币数值只显示，不参与规则判断。</summary>
@@ -199,6 +343,11 @@ public partial class SkillShopPanel : PanelContainer
 
         _emptyState.Visible = !hasOffers;
         PanelChrome.SetGuidance(_guidance, guidance);
+        SyncTabs();
+        if (_mode == ModeOwned)
+        {
+            RefreshOwned();
+        }
     }
 
     public string GuidanceText => _guidance.Text;

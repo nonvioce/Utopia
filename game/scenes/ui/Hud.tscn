@@ -1048,6 +1048,10 @@ layout_mode = 2
 text = "关闭"
 script = ExtResource("k_touch")
 
+[node name="SkillShopTabRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
 [node name="SkillShopScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox"]
 layout_mode = 2
 size_flags_vertical = 3

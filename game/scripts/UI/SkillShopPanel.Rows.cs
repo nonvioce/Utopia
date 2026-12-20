@@ -145,6 +145,121 @@ public partial class SkillShopPanel : PanelContainer
         return outer;
     }
 
+    /// <summary>已习得列表：只读 Rules.Skills.Granted 顺序与 Content.Skills，不重建货架行。</summary>
+    private void RefreshOwned()
+    {
+        foreach (Node child in _ownedBox.GetChildren())
+        {
+            if (child == _ownedEmpty)
+            {
+                continue;
+            }
+
+            _ownedBox.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _ownedRows.Clear();
+        if (_host is null)
+        {
+            return;
+        }
+
+        IContent content = _host.Simulation.Content;
+        IReadOnlyList<int> granted = _host.Simulation.Rules.Skills.Granted;
+        for (int i = 0; i < granted.Count; i++)
+        {
+            int handle = granted[i];
+            if (!content.Skills.Contains(handle))
+            {
+                continue;
+            }
+
+            SkillDef definition = content.Skills[handle];
+            OwnedRow row = MakeOwnedRow(definition);
+            _ownedRows.Add(row);
+            _ownedBox.AddChild(row.Parent);
+        }
+
+        _ownedBox.MoveChild(_ownedEmpty, _ownedBox.GetChildCount() - 1);
+        _ownedEmpty.Visible = _ownedRows.Count == 0;
+    }
+
+    private OwnedRow MakeOwnedRow(SkillDef definition)
+    {
+        var outer = new HBoxContainer
+        {
+            CustomMinimumSize = new Vector2(0, 70),
+        };
+        outer.AddThemeConstantOverride("separation", 8);
+
+        var info = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        info.AddThemeConstantOverride("separation", 0);
+
+        var titleLine = new HBoxContainer();
+        titleLine.AddThemeConstantOverride("separation", 8);
+
+        var name = new Label
+        {
+            Text = definition.Name,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipText = true,
+        };
+        UiStyles.ApplyLabel(name, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyEllipsis(name);
+        titleLine.AddChild(name);
+
+        string rarityText = RarityName(definition.Rarity);
+        var rarity = new Label
+        {
+            Text = rarityText,
+            CustomMinimumSize = new Vector2(76, 0),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = rarityText.Length > 0,
+        };
+        UiStyles.ApplyRarityTag(rarity, definition.Rarity);
+        titleLine.AddChild(rarity);
+
+        info.AddChild(titleLine);
+
+        var description = new Label
+        {
+            Text = definition.Description,
+            ClipText = true,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        UiStyles.ApplyLabel(description, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
+        UiStyles.ApplyEllipsis(description);
+        info.AddChild(description);
+        outer.AddChild(info);
+
+        var detail = new TouchTarget
+        {
+            Text = "详情",
+            CustomMinimumSize = new Vector2(96, 60),
+        };
+        UiStyles.ApplyDenseButtonStyle(detail);
+
+        var row = new OwnedRow
+        {
+            Parent = outer,
+            SkillId = definition.Id,
+            Name = name,
+            Rarity = rarity,
+            Description = description,
+            Detail = detail,
+        };
+        detail.Pressed += () => EmitSignal(SignalName.DetailRequested, definition.Id);
+        outer.AddChild(detail);
+        return row;
+    }
+
     /// <summary>详情只转发当前行技能 id；空槽位不打开浮层。</summary>
     private void OnDetailPressed(Row row)
     {
