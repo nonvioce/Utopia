@@ -271,8 +271,92 @@ public partial class Main
             && _hud.SkillShopOwnedSortLabel == "排序：获得顺序"
             && _hud.SkillShopMode == "shelf";
 
+        // 已习得搜索行：货架态隐藏；owned 态位于 tab 行下、滚动区上，LineEdit 占位「搜索名称」
+        // + TouchTarget 清除按钮；搜索空态可一键清除并恢复全量，零习得保持原空态。
+        Control ownedSearchRow = _hud.SkillShopOwnedSearchRow;
+        Control ownedSearchEdit = _hud.SkillShopOwnedSearchField;
+        Control ownedSearchClear = _hud.SkillShopOwnedSearchClearButton;
+        bool skillOwnedSearchOk = ownedSearchRow is not null
+            && ownedSearchEdit is not null
+            && ownedSearchClear is not null
+            && !ownedSearchRow.Visible
+            && !ownedSearchRow.IsVisibleInTree();
+        _hud.SetSkillShopMode("owned");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Control ownedScrollNow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopScroll");
+        Rect2 ownedScrollRect = ownedScrollNow.GetGlobalRect();
+        if (ownedSearchRow is not null && ownedSearchEdit is not null && ownedSearchClear is not null)
+        {
+            Rect2 searchRowRect = ownedSearchRow.GetGlobalRect();
+            Rect2 searchEditRect = ownedSearchEdit.GetGlobalRect();
+            Rect2 searchClearRect = ownedSearchClear.GetGlobalRect();
+            Rect2 ownedSortRect = skillSortButton is not null ? skillSortButton.GetGlobalRect() : default;
+            Rect2 ownedTabRectNow = ownedTab is not null ? ownedTab.GetGlobalRect() : default;
+            LineEdit? searchEditNode = ownedSearchEdit as LineEdit;
+            skillOwnedSearchOk &= ownedSearchRow.Visible
+                && ownedSearchRow.IsVisibleInTree()
+                && ownedSearchEdit.Visible
+                && searchEditNode is not null
+                && ownedSearchEdit.Size.X > 0f
+                && ownedSearchEdit.Size.Y > 0f
+                && searchEditNode.PlaceholderText == "搜索名称"
+                && ownedSearchClear is TouchTarget
+                && searchClearRect.Size.X >= 88f
+                && Inside(searchRowRect, skillRect)
+                && Inside(searchEditRect, skillRect)
+                && Inside(searchClearRect, skillRect)
+                && !searchRowRect.Intersects(ownedSortRect)
+                && !searchRowRect.Intersects(ownedTabRectNow)
+                && searchRowRect.End.Y <= ownedScrollRect.Position.Y + 0.5f
+                && _hud.SkillShopOwnedSearch == string.Empty
+                && !_hud.SkillShopOwnedSearchEmpty
+                && _hud.SkillShopOwnedRowCount == grantedCount;
+        }
+
+        _hud.SetSkillShopOwnedSearch("__none__");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        if (grantedCount > 0)
+        {
+            Control ownedSearchEmpty = ownedBox.GetNodeOrNull<Control>("EmptyState")!;
+            Rect2 searchEmptyRect = ownedSearchEmpty is not null
+                ? ownedSearchEmpty.GetGlobalRect()
+                : default;
+            skillOwnedSearchOk &= _hud.SkillShopOwnedRowCount == 0
+                && _hud.SkillShopOwnedSearchEmpty
+                && _hud.SkillShopOwnedEmptyVisible
+                && _hud.SkillShopOwnedEmptyText == "没有匹配的技能"
+                && _hud.SkillShopOwnedEmptyActionText == "清除搜索"
+                && ownedSearchEmpty is not null
+                && searchEmptyRect.Size.Y > 0f
+                && Inside(searchEmptyRect, skillRect);
+            skillOwnedSearchOk &= _hud.PressSkillShopOwnedEmptyAction()
+                && _hud.SkillShopOwnedSearch == string.Empty
+                && !_hud.SkillShopOwnedSearchEmpty
+                && !_hud.SkillShopOwnedEmptyVisible
+                && _hud.SkillShopOwnedRowCount == grantedCount;
+        }
+        else
+        {
+            skillOwnedSearchOk &= _hud.SkillShopOwnedRowCount == 0
+                && !_hud.SkillShopOwnedSearchEmpty
+                && _hud.SkillShopOwnedEmptyVisible
+                && _hud.SkillShopOwnedEmptyText == "还没有习得技能"
+                && _hud.SkillShopOwnedEmptyActionText == "看货架"
+                && _hud.PressSkillShopOwnedEmptyAction()
+                && _hud.SkillShopMode == "shelf";
+        }
+
+        _hud.ClearSkillShopOwnedSearch();
+        _hud.SetSkillShopMode("shelf");
+        skillOwnedSearchOk &= _hud.SkillShopOwnedSearch == string.Empty
+            && !_hud.SkillShopOwnedSearchEmpty
+            && _hud.SkillShopMode == "shelf"
+            && ownedSearchRow is not null
+            && !ownedSearchRow.Visible;
+
         _hud.CloseSkillShop();
-        if (!skillsFit || !skillOwnedOk || !skillOwnedSortOk)
+        if (!skillsFit || !skillOwnedOk || !skillOwnedSortOk || !skillOwnedSearchOk)
         {
             ok = false;
         }
@@ -949,6 +1033,7 @@ public partial class Main
             + " skill_rows=" + _hud.SkillShopRowCount + "/" + skillSlotCount
             + " skill_owned=" + skillOwnedOk
             + " skill_owned_sort=" + skillOwnedSortOk
+            + " skill_owned_search=" + skillOwnedSearchOk
             + " bibles_fits=" + biblesFit
             + " bible_rect=" + bibleRect.Position.X.ToString("0.0") + "," + bibleRect.Position.Y.ToString("0.0")
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")

@@ -606,6 +606,7 @@ skillsAuto: from=2->3 events=1 paid=False cost=0 offers=3 autoOk=True
 skillDetail: open=True close=True unknown=True effects=1 title=绿拇指 rarity=普通 price=150 金 first=生长速度 +15%
 skillOwned: tabs=True default=True label=True rows=True order=True detail=True empty=True switch=True shelfKept=True reopened=True ok=True
 skillOwnedSort: modes=True default=True rarity=True name=True kept=True shelfKept=True noCommand=True detail=True ok=True
+skillOwnedSearch: field=True narrow=True normalize=True combined=True empty=True clear=True detail=True kept=True noCommand=True restore=True ok=True
 bibles: count=7 crops=4 rows=7/7 contentOk=True newGameEmpty=True
 bibleHarvest: plant=True stage=3 progress=0 mature=True error=0 events=1 first=True count=1 harvestOk=True
 bibleRepeat: plant=True error=0 events=1 first=False count=2 repeatOk=True
