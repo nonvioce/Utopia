@@ -236,12 +236,89 @@ public partial class Main
             && !_hud.RequestSearchEmpty
             && !_hud.RequestSearchEmptyVisible;
 
+        // 委托状态筛选：三个互斥按钮追加在搜索行尾，行高不被撑高；切换只改可见行数。
+        string[] requestFilterLabels = { "全部", "待接单", "已接单" };
+        float[] requestFilterWidths = { 88f, 120f, 120f };
+        var requestFilterRects = new List<Rect2>();
+        bool requestFilterOk = requestSearchRowRect.Size.Y <= 56.5f
+            && _hud.RequestStatusFilter == string.Empty
+            && _hud.RequestStatusFilterTabs == 3
+            && _hud.RequestStatusFilterPressedAt(0)
+            && !_hud.RequestStatusFilterPressedAt(1)
+            && !_hud.RequestStatusFilterPressedAt(2);
+        for (int i = 0; i < 3; i++)
+        {
+            Button requestFilterButton = _hud.RequestStatusFilterButton(i);
+            if (requestFilterButton is null)
+            {
+                requestFilterOk = false;
+                continue;
+            }
+
+            Rect2 requestFilterRect = requestFilterButton.GetGlobalRect();
+            bool singleOk = requestFilterButton is TouchTarget
+                && requestFilterButton.Visible
+                && requestFilterButton.IsVisibleInTree()
+                && requestFilterButton.Text == requestFilterLabels[i]
+                && _hud.RequestStatusFilterTextAt(i) == requestFilterLabels[i]
+                && requestFilterButton.GetParent() == requestSearchRow
+                && requestFilterButton.Size.X >= requestFilterWidths[i] - 0.5f
+                && requestFilterButton.Size.Y >= 56f - 0.5f
+                && InsideRequestRect(requestFilterRect)
+                && !OverlapBeyondHalf(requestFilterRect, requestSearchEditRect)
+                && !OverlapBeyondHalf(requestFilterRect, requestSearchClearRect);
+            for (int r = 0; r < requestFilterRects.Count; r++)
+            {
+                singleOk &= !OverlapBeyondHalf(requestFilterRects[r], requestFilterRect);
+            }
+
+            requestFilterRects.Add(requestFilterRect);
+            requestFilterOk &= singleOk;
+        }
+
+        int requestPendingCount = 0;
+        for (int i = 0; i < sim.Content.Requests.Count; i++)
+        {
+            if (sim.Validate(new AcceptRequest(sim.Content.Requests[i].Id)).IsSuccess)
+            {
+                requestPendingCount++;
+            }
+        }
+
+        _hud.SetRequestStatusFilter("pending");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestFilterOk &= _hud.RequestStatusFilter == "pending"
+            && _hud.RequestStatusFilterPressedAt(1)
+            && !_hud.RequestStatusFilterPressedAt(0)
+            && !_hud.RequestStatusFilterPressedAt(2)
+            && _hud.RequestVisibleRowCount == requestPendingCount
+            && _hud.RequestRowCount == requestRowCountBefore
+            && _hud.RequestCropRowCount == requestCropRowCountBefore;
+        _hud.SetRequestStatusFilter("accepted");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestFilterOk &= _hud.RequestStatusFilter == "accepted"
+            && _hud.RequestStatusFilterPressedAt(2)
+            && !_hud.RequestStatusFilterPressedAt(0)
+            && !_hud.RequestStatusFilterPressedAt(1)
+            && _hud.RequestVisibleRowCount == sim.Content.Requests.Count - requestPendingCount
+            && _hud.RequestRowCount == requestRowCountBefore
+            && _hud.RequestCropRowCount == requestCropRowCountBefore;
+        _hud.SetRequestStatusFilter(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestFilterOk &= _hud.RequestStatusFilter == string.Empty
+            && _hud.RequestStatusFilterPressedAt(0)
+            && _hud.RequestVisibleRowCount == sim.Content.Requests.Count
+            && _hud.RequestRowCount == requestRowCountBefore
+            && _hud.RequestCropRowCount == requestCropRowCountBefore
+            && !_hud.RequestStatusFilterEmptyVisible;
+
         bool requestsFit = requestPanel.Visible
             && requestRect.Size.Y > 0f
             && requestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.RequestRowCount == sim.Content.Requests.Count
             && requestCropRowsOk
-            && requestSearchOk;
+            && requestSearchOk
+            && requestFilterOk;
         _hud.CloseRequests();
         if (!requestsFit)
         {
@@ -1408,6 +1485,7 @@ public partial class Main
             + " request_crop_rows_ok=" + requestCropRowsOk
             + " request_crop_detail=" + requestCropDetail
             + " request_search=" + requestSearchOk
+            + " request_filter=" + requestFilterOk
             + " skills_fits=" + skillsFit
             + " skill_rect=" + skillRect.Position.X.ToString("0.0") + "," + skillRect.Position.Y.ToString("0.0")
             + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")

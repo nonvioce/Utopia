@@ -54,23 +54,64 @@ public partial class RequestPanel : PanelContainer
     }
 
     private readonly List<Row> _rows = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Tween? _slideTween;
     private bool _shown;
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
+    private HBoxContainer _searchRow = null!;
     private Button _closeButton = null!;
     private LineEdit _searchEdit = null!;
     private Button _searchClear = null!;
     private EmptyState _searchEmpty = null!;
+    private EmptyState _filterEmpty = null!;
     private SimHost? _host;
     private long _gold;
     private string _search = string.Empty;
     private bool _searchEmptyActive;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
+    private int _searchMatchCount;
 
     public bool IsOpen => _shown;
 
     public int RowCount => _rows.Count;
+
+    /// <summary>当前接单状态筛选；空字符串表示「全部」，"pending" 待接单，"accepted" 已接单。</summary>
+    public string Filter => _filter;
+
+    /// <summary>状态筛选按钮数（全部 / 待接单 / 已接单）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public EmptyState FilterEmptyNode => _filterEmpty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>按名称命中的委托数（不含状态筛选）；smoke 断言用。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
+    /// <summary>状态筛选后无可见行（且非内容空/搜索空）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>状态筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
 
     public int VisibleRowCount
     {
@@ -195,6 +236,7 @@ public partial class RequestPanel : PanelContainer
         _goldLabel = GetNode<Label>("RequestVBox/HeaderRow/RequestGoldLabel");
         _closeButton = GetNode<Button>("RequestVBox/HeaderRow/RequestCloseButton");
         _rowBox = GetNode<VBoxContainer>("RequestVBox/RequestScroll/RequestRows");
+        _searchRow = GetNode<HBoxContainer>("RequestVBox/RequestSearchRow");
         _searchEdit = GetNode<LineEdit>("RequestVBox/RequestSearchRow/RequestSearchEdit");
         _searchClear = GetNode<Button>("RequestVBox/RequestSearchRow/RequestSearchClearButton");
         Modulate = new Color(1f, 1f, 1f, 0f);
@@ -202,6 +244,7 @@ public partial class RequestPanel : PanelContainer
         _searchEdit.TextChanged += OnSearchChanged;
         _searchEdit.TextSubmitted += OnSearchSubmitted;
         _searchClear.Pressed += ClearSearch;
+        BuildFilterButtons();
     }
 
     public void Bind(SimHost host)
@@ -209,6 +252,9 @@ public partial class RequestPanel : PanelContainer
         _host = host;
         _search = string.Empty;
         _searchEmptyActive = false;
+        _filter = string.Empty;
+        _filterEmptyActive = false;
+        SyncFilterButtons();
         if (_searchEdit is not null && _searchEdit.Text.Length > 0)
         {
             _searchEdit.Text = string.Empty;
@@ -225,9 +271,103 @@ public partial class RequestPanel : PanelContainer
             AddChild(_searchEmpty);
         }
 
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "log",
+                "这一类还没有委托",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+        }
+
         _searchEmpty.Visible = false;
+        _filterEmpty.Visible = false;
         BuildRows();
         Refresh();
+    }
+
+    /// <summary>切到指定状态筛选档（"" / "pending" / "accepted"，其余归一为 ""）。</summary>
+    public void SetFilter(string key)
+    {
+        key ??= string.Empty;
+        if (key != "pending" && key != "accepted")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>状态筛选复位回「全部」，不清搜索词。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    private void BuildFilterButtons()
+    {
+        if (_filterButtons.Count > 0)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部", 88f);
+        AddFilterButton("pending", "待接单", 120f);
+        AddFilterButton("accepted", "已接单", 120f);
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, 56f),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _searchRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
     }
 
     /// <summary>按委托名搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
@@ -269,6 +409,10 @@ public partial class RequestPanel : PanelContainer
     {
         UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
     }
 
     public void SetGold(long gold)
@@ -287,18 +431,23 @@ public partial class RequestPanel : PanelContainer
 
         _goldLabel.Text = "金币 " + _gold;
         IContent content = _host.Simulation.Content;
+        int searchMatches = 0;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
             if (!content.Requests.Contains(row.RequestHandle))
             {
-                row.Box.Visible = _search.Length == 0;
+                row.Box.Visible = _search.Length == 0 && _filter.Length == 0;
                 continue;
             }
 
             RequestDef definition = content.Requests[row.RequestHandle];
             bool matched = MatchesName(definition.Name, _search);
-            row.Box.Visible = matched;
+            if (matched)
+            {
+                searchMatches++;
+            }
+
             int progress = _host.Simulation.Rules.Economy.RequestProgressPercent(row.RequestHandle);
             int remainingMonths = _host.Simulation.Rules.Economy.RequestRemainingMonths(row.RequestHandle);
             bool completed = _host.Simulation.Rules.Economy.IsRequestCompleted(row.RequestHandle);
@@ -356,10 +505,17 @@ public partial class RequestPanel : PanelContainer
                 crop.Progress.Text = CropName(content, crop.CropId) + " " + delivered + "/" + crop.RequiredUnits;
                 crop.HandIn.Disabled = !_host.CanDeliverRequest(row.RequestId, crop.CropId, 1);
             }
+
+            bool pending = canAccept;
+            bool statusOk = _filter.Length == 0 || (_filter == "pending" ? pending : !pending);
+            row.Box.Visible = matched && statusOk;
         }
 
         int visible = VisibleRowCount;
-        _searchEmptyActive = _rows.Count > 0 && _search.Length > 0 && visible == 0;
+        _searchMatchCount = searchMatches;
+        bool searchedEmpty = _rows.Count > 0 && _search.Length > 0 && searchMatches == 0;
+        _searchEmptyActive = searchedEmpty;
+        _filterEmptyActive = _rows.Count > 0 && visible == 0 && !searchedEmpty;
         if (_searchEmpty is null)
         {
             _searchEmpty = PanelChrome.MakeEmptyState(
@@ -371,7 +527,19 @@ public partial class RequestPanel : PanelContainer
             AddChild(_searchEmpty);
         }
 
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "log",
+                "这一类还没有委托",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+        }
+
         _searchEmpty.Visible = _searchEmptyActive;
+        _filterEmpty.Visible = _filterEmptyActive;
     }
 
     /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>

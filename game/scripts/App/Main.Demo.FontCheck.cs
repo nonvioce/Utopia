@@ -155,6 +155,7 @@ public partial class Main
         sample.Append("详情关闭效果产量加成售价窗口商店权重生长速度浇水收获单位额外开垦块无附加效果");
         sample.Append("图鉴已发现未发现？？？新图鉴");
         sample.Append("只看未发现");
+        sample.Append("待接单 已接单 这一类还没有委托 看全部");
         sample.Append("日志还没有记录第天卖货收入加工完成喂了一头动买道具现有种下成熟");
         sample.Append("全部农场市场动物商店没有这类记录");
         sample.Append("道具洒水壶肥料加价牌增产喷剂堆肥自动喷灌持有单价已用完已达上限买用");

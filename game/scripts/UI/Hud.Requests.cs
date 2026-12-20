@@ -53,6 +53,37 @@ public partial class Hud
 
     public void PressRequestSearchClear() => _requestPanel.PressSearchClear();
 
+    /// <summary>当前委托状态筛选（"" / "pending" / "accepted"）。</summary>
+    public string RequestStatusFilter => _requestPanel.Filter;
+
+    public int RequestStatusFilterTabs => _requestPanel.FilterTabCount;
+
+    public Button RequestStatusFilterButton(int index) => _requestPanel.FilterButtonNodeAt(index);
+
+    public string RequestStatusFilterTextAt(int index) => _requestPanel.FilterButtonTextAt(index);
+
+    public bool RequestStatusFilterPressedAt(int index) => _requestPanel.FilterButtonPressedAt(index);
+
+    public bool RequestStatusFilterEmpty => _requestPanel.FilterEmpty;
+
+    public bool RequestStatusFilterEmptyVisible => _requestPanel.FilterEmptyVisible;
+
+    public string RequestStatusFilterEmptyText => _requestPanel.FilterEmptyText;
+
+    public string RequestStatusFilterEmptyActionText => _requestPanel.FilterEmptyActionText;
+
+    public Button RequestStatusFilterEmptyActionNode => _requestPanel.FilterEmptyActionNode;
+
+    public int RequestSearchMatchCount => _requestPanel.SearchMatchCount;
+
+    public void SetRequestStatusFilter(string key) => _requestPanel.SetFilter(key);
+
+    public void ResetRequestStatusFilter() => _requestPanel.ResetFilterToAll();
+
+    public void PressRequestStatusFilter(int index) => _requestPanel.PressFilter(index);
+
+    public void PressRequestStatusFilterEmptyAction() => _requestPanel.PressFilterEmptyAction();
+
     /// <summary>打开委托面板；与信息面板、商店、仓库面板互斥。</summary>
     public void OpenRequests()
     {
