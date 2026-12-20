@@ -1434,6 +1434,23 @@ layout_mode = 2
 text = "卖出"
 script = ExtResource("k_touch")
 
+[node name="WarehouseSearchRow" type="HBoxContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SearchEdit" type="LineEdit" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "搜索名称"
+clear_button_enabled = true
+
+[node name="SearchClearButton" type="Button" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow"]
+custom_minimum_size = Vector2(88, 56)
+layout_mode = 2
+text = "清除"
+script = ExtResource("k_touch")
+
 [node name="WarehouseScroll" type="ScrollContainer" parent="SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel"]
 layout_mode = 2
 size_flags_vertical = 3

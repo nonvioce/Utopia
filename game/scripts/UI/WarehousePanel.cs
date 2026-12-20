@@ -8,9 +8,9 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// 仓库面板：库存格子、分类筛选（全部/作物/产物）、排序（数量/单价升降序）、选中态、估值与卖货入口。
+/// 仓库面板：库存格子、名称搜索、分类筛选（全部/作物/产物）、排序（数量/单价升降序）、选中态、估值与卖货入口。
 /// 只读 Rules/Content 并发出「卖哪个、卖多少」的意图，不执行命令、不自己算价格；
-/// 分类只看 CropDef.Plantable，单价只取 Rules.Price.SellValue(handle, 1)。
+/// 分类只看 CropDef.Plantable，名称匹配只读 CropDef.Name，单价只取 Rules.Price.SellValue(handle, 1)。
 /// </summary>
 public partial class WarehousePanel : VBoxContainer
 {
@@ -33,18 +33,35 @@ public partial class WarehousePanel : VBoxContainer
     private Button _qtyAll = null!;
     private Button _sell = null!;
     private HSlider _slider = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
     private GridContainer _grid = null!;
     private EmptyState _emptyState = null!;
     private SimHost? _host;
     private string _cropId = string.Empty;
     private string _filter = "all";
     private string _sort = "qty";
+    private string _search = string.Empty;
+    private bool _searchEmpty;
 
     public string SelectedCropId => _cropId;
 
     public string ActiveFilter => _filter;
 
     public string ActiveSort => _sort;
+
+    /// <summary>归一后的搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string ActiveSearch => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit is null ? string.Empty : _searchEdit.Text;
+
+    /// <summary>当前空态是否由搜索无命中触发（内容空 > 搜索空 > 筛选空）。</summary>
+    public bool SearchEmpty => _searchEmpty;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
 
     /// <summary>当前筛选下拉显示文案；smoke 断言控件与状态一致。</summary>
     public string FilterOptionText => OptionText(_filterOption);
@@ -99,6 +116,8 @@ public partial class WarehousePanel : VBoxContainer
         _qtyAll = GetNode<Button>("WarehouseHeader/QtyAllButton");
         _slider = GetNode<HSlider>("WarehouseHeader/QuantitySlider");
         _sell = GetNode<Button>("WarehouseHeader/SellButton");
+        _searchEdit = GetNode<LineEdit>("WarehouseSearchRow/SearchEdit");
+        _searchClear = GetNode<Button>("WarehouseSearchRow/SearchClearButton");
         _grid = GetNode<GridContainer>("WarehouseScroll/WarehouseGrid");
         _emptyState = PanelChrome.MakeEmptyState(
             "bag",
@@ -113,6 +132,9 @@ public partial class WarehousePanel : VBoxContainer
         _qtyAll.Pressed += () => SetQuantity(SelectedStock());
         _slider.ValueChanged += _ => OnQuantityChanged();
         _sell.Pressed += SellChosen;
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host) => _host = host;
@@ -130,6 +152,7 @@ public partial class WarehousePanel : VBoxContainer
         UiStyles.ApplyCompactButtonStyle(_qtyTen);
         UiStyles.ApplyCompactButtonStyle(_qtyAll);
         UiStyles.ApplyDenseButtonStyle(_sell);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
     }
 
     /// <summary>切换分类：all=全部 / crop=可播种作物 / product=非播种产物；只改表现层筛选。</summary>
@@ -158,6 +181,36 @@ public partial class WarehousePanel : VBoxContainer
         }
     }
 
+    /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见集合，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        _searchEdit.Text = raw;
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走 SearchClearButton.Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
     /// <summary>重新读取库存并刷新格子；选中项尽量保留，被筛掉时回落到首个可见项。</summary>
     public void Refresh()
     {
@@ -169,6 +222,7 @@ public partial class WarehousePanel : VBoxContainer
         if (_host is null)
         {
             _title.Text = "仓库";
+            _searchEmpty = false;
             return;
         }
 
@@ -180,7 +234,7 @@ public partial class WarehousePanel : VBoxContainer
             CropDef definition = crops[i];
             int units = _host.Simulation.Rules.Inventory.CountUnits(i);
             totalUnits += units;
-            if (!MatchesFilter(definition, _filter))
+            if (!MatchesFilter(definition, _filter) || !MatchesSearch(definition, _search))
             {
                 continue;
             }
@@ -196,10 +250,12 @@ public partial class WarehousePanel : VBoxContainer
         entries.Sort(CompareEntries);
 
         bool contentEmpty = crops.Count == 0 || totalUnits == 0;
-        bool filterEmpty = !contentEmpty && entries.Count == 0;
-        bool empty = contentEmpty || filterEmpty;
+        bool searchEmpty = !contentEmpty && _search.Length > 0 && entries.Count == 0;
+        bool filterEmpty = !contentEmpty && !searchEmpty && entries.Count == 0;
+        bool empty = contentEmpty || searchEmpty || filterEmpty;
+        _searchEmpty = searchEmpty;
         _grid.Visible = !empty;
-        ConfigureEmptyState(filterEmpty);
+        ConfigureEmptyState(contentEmpty, searchEmpty, filterEmpty);
         _emptyState.Visible = empty;
 
         bool selectionVisible = false;

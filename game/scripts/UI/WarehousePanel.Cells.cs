@@ -8,9 +8,9 @@ using Godot;
 namespace Funfun.Game.UI;
 
 /// <summary>
-/// 仓库面板：库存格子、分类筛选（全部/作物/产物）、排序（数量/单价升降序）、选中态、估值与卖货入口。
+/// 仓库面板：库存格子、名称搜索、分类筛选（全部/作物/产物）、排序（数量/单价升降序）、选中态、估值与卖货入口。
 /// 只读 Rules/Content 并发出「卖哪个、卖多少」的意图，不执行命令、不自己算价格；
-/// 分类只看 CropDef.Plantable，单价只取 Rules.Price.SellValue(handle, 1)。
+/// 分类只看 CropDef.Plantable，名称匹配只读 CropDef.Name，单价只取 Rules.Price.SellValue(handle, 1)。
 /// </summary>
 public partial class WarehousePanel : VBoxContainer
 {
@@ -101,6 +101,22 @@ public partial class WarehousePanel : VBoxContainer
         _ => true,
     };
 
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>名称子串匹配：空查询全通过；只匹配 CropDef.Name（不匹配 Id/价格/数量）。</summary>
+    private static bool MatchesSearch(CropDef definition, string normalizedQuery)
+    {
+        if (normalizedQuery.Length == 0)
+        {
+            return true;
+        }
+
+        return definition.Name.ToLowerInvariant()
+            .Contains(normalizedQuery, StringComparison.Ordinal);
+    }
+
     private int CompareEntries(Entry a, Entry b)
     {
         int primary = _sort switch
@@ -126,8 +142,28 @@ public partial class WarehousePanel : VBoxContainer
         return string.CompareOrdinal(a.Definition.Id, b.Definition.Id);
     }
 
-    private void ConfigureEmptyState(bool filterEmpty)
+    private void ConfigureEmptyState(bool contentEmpty, bool searchEmpty, bool filterEmpty)
     {
+        if (contentEmpty)
+        {
+            _emptyState.Configure(
+                ResourceCatalog.Instance.KitIcon("bag"),
+                "仓库里还没有作物，先去播种吧",
+                "去选种子",
+                () => EmitSignal(SignalName.NextStepRequested, "seeds"));
+            return;
+        }
+
+        if (searchEmpty)
+        {
+            _emptyState.Configure(
+                ResourceCatalog.Instance.KitIcon("bag"),
+                "没有匹配的物品",
+                "清除搜索",
+                ClearSearch);
+            return;
+        }
+
         if (filterEmpty)
         {
             _emptyState.Configure(
@@ -138,6 +174,7 @@ public partial class WarehousePanel : VBoxContainer
             return;
         }
 
+        // 无空态时保持既有内容空默认文案（空态节点隐藏）。
         _emptyState.Configure(
             ResourceCatalog.Instance.KitIcon("bag"),
             "仓库里还没有作物，先去播种吧",

@@ -277,6 +277,18 @@ public partial class Hud : Control
 
     public void SelectWarehouseSortOption(int index) => _warehouse.SelectSortOption(index);
 
+    public string WarehouseSearch => _warehouse.ActiveSearch;
+
+    public string WarehouseSearchText => _warehouse.SearchText;
+
+    public bool WarehouseSearchEmpty => _warehouse.SearchEmpty;
+
+    public void SetWarehouseSearch(string text) => _warehouse.SetSearch(text);
+
+    public void ClearWarehouseSearch() => _warehouse.ClearSearch();
+
+    public void PressWarehouseSearchClear() => _warehouse.PressSearchClear();
+
     public void SelectWarehouseCrop(string cropId) => _warehouse.SelectCrop(cropId);
 
     public void SellSelected(int units) => _warehouse.SellSelected(units);
