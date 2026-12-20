@@ -332,6 +332,7 @@ public partial class Main
                 _hud.RefreshGathering();
             }
         };
+        _hud.GatherAllRequested += OnGatherAllRequested;
         _hud.VehiclesRequested += () => _hud.OpenVehicles();
         _hud.BuyVehicleRequested += vehicleId => _simHost.TryBuyVehicle(vehicleId);
         _hud.UpgradeVehicleRequested += vehicleValue => _simHost.TryUpgradeVehicle(vehicleValue);

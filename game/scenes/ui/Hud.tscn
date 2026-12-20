@@ -660,6 +660,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "采集 · 可采 0/0"
 
+[node name="GatherAllButton" type="Button" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow"]
+custom_minimum_size = Vector2(150, 56)
+layout_mode = 2
+text = "全部采集"
+script = ExtResource("k_touch")
+
 [node name="GatherGoldLabel" type="Label" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow"]
 layout_mode = 2
 text = "金币 0"

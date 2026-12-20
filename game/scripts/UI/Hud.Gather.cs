@@ -22,6 +22,9 @@ public partial class Hud
     [Signal]
     public delegate void GatherNodeRequestedEventHandler(string nodeId);
 
+    [Signal]
+    public delegate void GatherAllRequestedEventHandler();
+
     public bool GatherPanelOpen => _gatherPanel.Visible;
 
     public int GatherRowCount => _gatherPanel.RowCount;
@@ -29,6 +32,12 @@ public partial class Hud
     public string GatherRowText(string nodeId) => _gatherPanel.RowText(nodeId);
 
     public bool GatherEnabled(string nodeId) => _gatherPanel.GatherEnabled(nodeId);
+
+    public bool GatherAllEnabled => _gatherPanel.GatherAllEnabled;
+
+    public string GatherAllLabel => _gatherPanel.GatherAllLabel;
+
+    public int GatherReadyCount => _gatherPanel.ReadyCount;
 
     public bool GatherDetailEnabled(string nodeId) => _gatherPanel.GatherDetailEnabled(nodeId);
 
@@ -46,6 +55,8 @@ public partial class Hud
 
     public void PressGatherDetail(string nodeId) => _gatherPanel.PressGatherDetail(nodeId);
 
+    public void PressGatherAll() => _gatherPanel.PressGatherAll();
+
     public void BindGather(SimHost host) => _gatherPanel.Bind(host);
 
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
@@ -59,6 +70,7 @@ public partial class Hud
         _gatherDetailPanel.CloseRequested += CloseGatherDetail;
         _gatherDetailBackdrop.GuiInput += OnGatherDetailBackdropInput;
         _gatherPanel.GatherDetailRequested += OpenGatherDetail;
+        _gatherPanel.GatherAllRequested += () => EmitSignal(SignalName.GatherAllRequested);
     }
 
     public void OpenGathering()

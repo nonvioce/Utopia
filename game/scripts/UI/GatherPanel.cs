@@ -25,6 +25,9 @@ public partial class GatherPanel : PanelContainer
     public delegate void GatherDetailRequestedEventHandler(string nodeId);
 
     [Signal]
+    public delegate void GatherAllRequestedEventHandler();
+
+    [Signal]
     public delegate void CloseRequestedEventHandler();
 
     [Signal]
@@ -43,20 +46,33 @@ public partial class GatherPanel : PanelContainer
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
     private Button _closeButton = null!;
+    private Button _gatherAllButton = null!;
     private Tween? _slideTween;
     private bool _shown;
     private SimHost? _host;
     private long _gold;
+    private int _readyCount;
 
     public int RowCount => _rows.Count;
+
+    public int ReadyCount => _readyCount;
+
+    public Button GatherAllButtonNode => _gatherAllButton;
+
+    public string GatherAllLabel => _gatherAllButton.Text;
+
+    public bool GatherAllEnabled => _gatherAllButton.Disabled == false;
 
     public override void _Ready()
     {
         _title = GetNode<Label>("GatherVBox/HeaderRow/GatherTitle");
         _goldLabel = GetNode<Label>("GatherVBox/HeaderRow/GatherGoldLabel");
+        _gatherAllButton = GetNode<Button>("GatherVBox/HeaderRow/GatherAllButton");
         _closeButton = GetNode<Button>("GatherVBox/HeaderRow/GatherCloseButton");
         _rowBox = GetNode<VBoxContainer>("GatherVBox/GatherScroll/GatherRows");
         Modulate = new Color(1f, 1f, 1f, 0f);
+        UiStyles.ApplyDenseButtonStyle(_gatherAllButton);
+        _gatherAllButton.Pressed += () => EmitSignal(SignalName.GatherAllRequested);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
     }
 
@@ -108,7 +124,9 @@ public partial class GatherPanel : PanelContainer
             row.Gather.Disabled = !check.IsSuccess;
         }
 
+        _readyCount = ready;
         _title.Text = "采集 · 可采 " + ready + "/" + _rows.Count;
+        _gatherAllButton.Disabled = _readyCount == 0;
     }
 
     public bool GatherEnabled(string nodeId) => FindRow(nodeId)?.Gather.Disabled == false;
@@ -120,6 +138,9 @@ public partial class GatherPanel : PanelContainer
 
     public void PressGatherDetail(string nodeId) =>
         EmitSignal(SignalName.GatherDetailRequested, nodeId);
+
+    /// <summary>smoke/演示用：走与点击「全部采集」完全相同的按下信号链路。</summary>
+    public void PressGatherAll() => _gatherAllButton.EmitSignal(Button.SignalName.Pressed);
 
     public string RowText(string nodeId) => FindRow(nodeId)?.Info.Text ?? string.Empty;
 
@@ -248,6 +269,7 @@ public partial class GatherPanel : PanelContainer
         Color text = UiStyles.Ink;
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
+        UiStyles.ApplyDenseButtonStyle(_gatherAllButton);
         UiStyles.ApplyCloseButton(_closeButton);
 
         for (int i = 0; i < _rows.Count; i++)

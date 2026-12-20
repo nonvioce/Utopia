@@ -19,6 +19,11 @@ public partial class Main
     /// <summary>长按满格触发的轻震动时长（毫秒）。</summary>
     public const int HoldHapticMs = 35;
 
+    /// <summary>批量采集防死循环上限：单点 16 次、整批 64 次，超限即停。</summary>
+    public const int GatherAllNodeCap = 16;
+
+    public const int GatherAllTotalCap = 64;
+
     private string _continuationAction = string.Empty;
     private readonly List<int> _continuationQueue = new();
     private int _continuationOriginPlot;
@@ -291,6 +296,52 @@ public partial class Main
         if (_world.SelectedPlot != 0)
         {
             _hud.ShowPlot(_world.GetPlotInfo(_world.SelectedPlot));
+        }
+    }
+
+    /// <summary>
+    /// 一键采集：按 Content.GatheringNodes 声明顺序，每个点在 ValidateGather 成功期间反复 TryGather 采干，
+    /// 任一失败立即整体停止；不自己算剩余次数/金币，只调 SimHost。
+    /// </summary>
+    private void OnGatherAllRequested()
+    {
+        if (_simHost is null || !_simHost.IsBound)
+        {
+            return;
+        }
+
+        int nodeCount = _simHost.Simulation.Content.GatheringNodes.Count;
+        int gathered = 0;
+        bool stopped = false;
+        for (int i = 0; i < nodeCount && !stopped; i++)
+        {
+            string nodeId = _simHost.Simulation.Content.GatheringNodes[i].Id;
+            int perNode = 0;
+            while (_simHost.ValidateGather(nodeId).IsSuccess)
+            {
+                if (perNode >= GatherAllNodeCap || gathered >= GatherAllTotalCap)
+                {
+                    // 超限即停：防止契约异常时死循环。
+                    stopped = true;
+                    break;
+                }
+
+                if (!_simHost.TryGather(nodeId))
+                {
+                    // 失败即停：SimHost 已通过 CommandRejected 给出失败提示。
+                    stopped = true;
+                    break;
+                }
+
+                perNode++;
+                gathered++;
+            }
+        }
+
+        _hud.RefreshGathering();
+        if (gathered > 1)
+        {
+            _hud.ShowNotice("采集 " + gathered + " 次", ToastKind.Success);
         }
     }
 
