@@ -42,6 +42,18 @@ public partial class Hud
 
     public Control SkillShopOwnedSortButton => _skillShopPanel.OwnedSortButtonNode;
 
+    public string SkillShopOwnedSearch => _skillShopPanel.OwnedSearch;
+
+    public string SkillShopOwnedSearchText => _skillShopPanel.OwnedSearchText;
+
+    public bool SkillShopOwnedSearchEmpty => _skillShopPanel.OwnedSearchEmpty;
+
+    public Control SkillShopOwnedSearchRow => _skillShopPanel.OwnedSearchRowNode;
+
+    public LineEdit SkillShopOwnedSearchField => _skillShopPanel.OwnedSearchFieldNode;
+
+    public Button SkillShopOwnedSearchClearButton => _skillShopPanel.OwnedSearchClearButtonNode;
+
     public int SkillShopOwnedRowCount => _skillShopPanel.OwnedRowCount;
 
     public string SkillShopOwnedHandlesText => _skillShopPanel.OwnedHandlesText;
@@ -65,6 +77,12 @@ public partial class Hud
     public void SetSkillShopOwnedSort(string sort) => _skillShopPanel.SetOwnedSort(sort);
 
     public void CycleSkillShopOwnedSort() => _skillShopPanel.CycleOwnedSort();
+
+    public void SetSkillShopOwnedSearch(string text) => _skillShopPanel.SetOwnedSearch(text);
+
+    public void ClearSkillShopOwnedSearch() => _skillShopPanel.ClearOwnedSearch();
+
+    public void PressSkillShopOwnedSearchClear() => _skillShopPanel.PressOwnedSearchClear();
 
     public bool PressSkillShopOwnedEmptyAction() => _skillShopPanel.PressOwnedEmptyAction();
 

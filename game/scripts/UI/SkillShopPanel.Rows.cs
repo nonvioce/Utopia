@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Funfun.Game.Assets;
 using Funfun.Game.Sim;
 using Funfun.Sim;
 using Funfun.Sim.Content;
@@ -166,6 +167,7 @@ public partial class SkillShopPanel : PanelContainer
         _ownedRows.Clear();
         if (_host is null)
         {
+            _ownedSearchEmpty = false;
             return;
         }
 
@@ -183,14 +185,25 @@ public partial class SkillShopPanel : PanelContainer
             definitions.Add(content.Skills[handle]);
         }
 
+        bool hasGranted = definitions.Count > 0;
+        var filtered = new List<SkillDef>(definitions.Count);
+        for (int i = 0; i < definitions.Count; i++)
+        {
+            if (MatchesOwnedSearch(definitions[i], _ownedSearch))
+            {
+                filtered.Add(definitions[i]);
+            }
+        }
+
+        _ownedSearchEmpty = hasGranted && _ownedSearch.Length > 0 && filtered.Count == 0;
         List<SkillDef> ordered = _ownedSort switch
         {
-            OwnedSortRarity => definitions.OrderByDescending(definition => definition.Rarity).ToList(),
-            OwnedSortName => definitions
+            OwnedSortRarity => filtered.OrderByDescending(definition => definition.Rarity).ToList(),
+            OwnedSortName => filtered
                 .OrderBy(definition => definition.Name ?? string.Empty, StringComparer.Ordinal)
                 .ThenBy(definition => definition.Id ?? string.Empty, StringComparer.Ordinal)
                 .ToList(),
-            _ => definitions,
+            _ => filtered,
         };
         for (int i = 0; i < ordered.Count; i++)
         {
@@ -200,7 +213,33 @@ public partial class SkillShopPanel : PanelContainer
         }
 
         _ownedBox.MoveChild(_ownedEmpty, _ownedBox.GetChildCount() - 1);
-        _ownedEmpty.Visible = _ownedRows.Count == 0;
+        if (!hasGranted)
+        {
+            _ownedEmpty.Configure(
+                ResourceCatalog.Instance.KitIcon("star"),
+                "还没有习得技能",
+                "看货架",
+                () => SetMode(ModeShelf));
+            _ownedEmpty.Visible = true;
+        }
+        else if (_ownedSearchEmpty)
+        {
+            _ownedEmpty.Configure(
+                ResourceCatalog.Instance.KitIcon("star"),
+                "没有匹配的技能",
+                "清除搜索",
+                ClearOwnedSearch);
+            _ownedEmpty.Visible = true;
+        }
+        else
+        {
+            _ownedEmpty.Configure(
+                ResourceCatalog.Instance.KitIcon("star"),
+                "还没有习得技能",
+                "看货架",
+                () => SetMode(ModeShelf));
+            _ownedEmpty.Visible = false;
+        }
     }
 
     private OwnedRow MakeOwnedRow(SkillDef definition)

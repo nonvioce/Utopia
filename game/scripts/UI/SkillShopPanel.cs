@@ -86,6 +86,11 @@ public partial class SkillShopPanel : PanelContainer
     private Button _ownedSortButton = null!;
     private string _mode = ModeShelf;
     private string _ownedSort = OwnedSortGranted;
+    private string _ownedSearch = string.Empty;
+    private bool _ownedSearchEmpty;
+    private HBoxContainer _ownedSearchRow = null!;
+    private LineEdit _ownedSearchEdit = null!;
+    private Button _ownedSearchClear = null!;
     private VBoxContainer _rowBox = null!;
     private VBoxContainer _ownedBox = null!;
     private EmptyState _ownedEmpty = null!;
@@ -117,6 +122,18 @@ public partial class SkillShopPanel : PanelContainer
     public string OwnedSortLabel => _ownedSortButton.Text;
 
     public Control OwnedSortButtonNode => _ownedSortButton;
+
+    public string OwnedSearch => _ownedSearch;
+
+    public string OwnedSearchText => _ownedSearchEdit is null ? string.Empty : _ownedSearchEdit.Text;
+
+    public bool OwnedSearchEmpty => _ownedSearchEmpty;
+
+    public LineEdit OwnedSearchFieldNode => _ownedSearchEdit;
+
+    public Button OwnedSearchClearButtonNode => _ownedSearchClear;
+
+    public Control OwnedSearchRowNode => _ownedSearchRow;
 
     public int OwnedRowCount => _ownedRows.Count;
 
@@ -178,6 +195,13 @@ public partial class SkillShopPanel : PanelContainer
         _refreshButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopRefreshButton");
         _closeButton = GetNode<Button>("SkillShopVBox/HeaderRow/SkillShopCloseButton");
         _tabRow = GetNode<HBoxContainer>("SkillShopVBox/SkillShopTabRow");
+        _ownedSearchRow = GetNode<HBoxContainer>("SkillShopVBox/SkillShopOwnedSearchRow");
+        _ownedSearchEdit = _ownedSearchRow.GetNode<LineEdit>("OwnedSearchEdit");
+        _ownedSearchClear = _ownedSearchRow.GetNode<Button>("OwnedSearchClearButton");
+        _ownedSearchClear.Pressed += ClearOwnedSearch;
+        _ownedSearchEdit.TextChanged += OnOwnedSearchChanged;
+        _ownedSearchEdit.TextSubmitted += OnOwnedSearchSubmitted;
+        _ownedSearchRow.Visible = _mode == ModeOwned;
         _rowBox = GetNode<VBoxContainer>("SkillShopVBox/SkillShopScroll/SkillShopRows");
         _shelfTab = AddTab("货架", ModeShelf);
         _ownedTab = AddTab("已习得 0", ModeOwned);
@@ -242,6 +266,7 @@ public partial class SkillShopPanel : PanelContainer
         UiStyles.ApplyLabel(_refreshInfo, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCompactButtonStyle(_refreshButton);
+        UiStyles.ApplyCompactButtonStyle(_ownedSearchClear);
         UiStyles.ApplyCloseButton(_closeButton);
     }
 
@@ -255,6 +280,7 @@ public partial class SkillShopPanel : PanelContainer
     public void SetMode(string mode)
     {
         string normalized = mode == ModeOwned ? ModeOwned : ModeShelf;
+        _ownedSearchRow.Visible = normalized == ModeOwned;
         if (_mode == normalized)
         {
             SyncTabs();
@@ -267,6 +293,56 @@ public partial class SkillShopPanel : PanelContainer
         SyncTabs();
         Refresh();
     }
+
+    /// <summary>已习得搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeOwnedSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>已习得名称子串匹配：空查询全通过；只匹配 SkillDef.Name（不匹配 Id/稀有度/说明）。</summary>
+    private static bool MatchesOwnedSearch(SkillDef definition, string normalizedQuery)
+    {
+        if (normalizedQuery.Length == 0)
+        {
+            return true;
+        }
+
+        return (definition.Name ?? string.Empty)
+            .ToLowerInvariant()
+            .Contains(normalizedQuery, StringComparison.Ordinal);
+    }
+
+    private void OnOwnedSearchChanged(string newText) => SyncOwnedSearchFrom(newText);
+
+    private void OnOwnedSearchSubmitted(string newText) => SyncOwnedSearchFrom(newText);
+
+    private void SyncOwnedSearchFrom(string? text)
+    {
+        string normalized = NormalizeOwnedSearch(text);
+        if (normalized == _ownedSearch)
+        {
+            return;
+        }
+
+        _ownedSearch = normalized;
+        if (_mode == ModeOwned)
+        {
+            RefreshOwned();
+        }
+    }
+
+    /// <summary>按名称搜索已习得技能：只改表现层可见集合，不发命令、不写盘、不改排序。</summary>
+    public void SetOwnedSearch(string text)
+    {
+        _ownedSearchEdit.Text = text ?? string.Empty;
+        SyncOwnedSearchFrom(text);
+    }
+
+    /// <summary>清空已习得搜索词（等同输入空串），走 SetOwnedSearch 同一刷新路径。</summary>
+    public void ClearOwnedSearch() => SetOwnedSearch(string.Empty);
+
+    /// <summary>走 OwnedSearchClearButton.Pressed 真实信号链路清空搜索。</summary>
+    public void PressOwnedSearchClear() =>
+        _ownedSearchClear.EmitSignal(Button.SignalName.Pressed);
 
     private Button AddTab(string label, string mode)
     {

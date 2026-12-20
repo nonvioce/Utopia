@@ -1058,6 +1058,24 @@ script = ExtResource("k_touch")
 layout_mode = 2
 theme_override_constants/separation = 8
 
+[node name="SkillShopOwnedSearchRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OwnedSearchEdit" type="LineEdit" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopOwnedSearchRow"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "搜索名称"
+clear_button_enabled = true
+
+[node name="OwnedSearchClearButton" type="Button" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopOwnedSearchRow"]
+custom_minimum_size = Vector2(88, 56)
+layout_mode = 2
+text = "清除"
+script = ExtResource("k_touch")
+
 [node name="SkillShopScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox"]
 layout_mode = 2
 size_flags_vertical = 3
