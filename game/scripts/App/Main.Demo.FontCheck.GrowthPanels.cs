@@ -85,6 +85,143 @@ public partial class Main
             && growthDetailButtonsOk
             && _hud.LicenseRowText("strawberry_license").Contains("草莓", StringComparison.Ordinal)
             && _hud.ResearchRowText("carrot_breed").Contains("前置", StringComparison.Ordinal);
+
+        // 状态筛选行：三按钮「全部 / 可买 / 已完成」在 HeaderRow 与 GrowthScroll 之间，
+        // 面板高 444（380+64）；默认「全部」，切档后可见行数与现场解锁/Validate 一致。
+        Control growthHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/HeaderRow");
+        Control growthFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthFilterRow");
+        Control growthScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthScroll");
+        Rect2 headerRect = growthHeader.GetGlobalRect();
+        Rect2 filterRowRect = growthFilterRow.GetGlobalRect();
+        Rect2 scrollRect = growthScroll.GetGlobalRect();
+        string[] growthFilterLabels = { "全部", "可买", "已完成" };
+        float[] growthFilterWidths = { 88f, 120f, 144f };
+        var growthFilterRects = new List<Rect2>();
+        bool growthFilterOk = growthPanel.Visible
+            && growthRect.Size.Y > 0f
+            && Mathf.Abs(growthRect.Size.Y - 444f) <= 1f
+            && growthRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && growthRect.Position.X >= -0.5f
+            && growthRect.End.X <= viewport.X + 0.5f
+            && growthHeader.Visible
+            && growthFilterRow.Visible
+            && growthScroll.Visible
+            && filterRowRect.Size.X > 0f
+            && filterRowRect.Size.Y > 0f
+            && filterRowRect.Position.Y >= headerRect.End.Y - 0.5f
+            && filterRowRect.Position.Y >= growthRect.Position.Y - 0.5f
+            && filterRowRect.End.Y <= scrollRect.Position.Y + 0.5f
+            && filterRowRect.Position.X >= growthRect.Position.X - 0.5f
+            && filterRowRect.End.X <= growthRect.End.X + 0.5f
+            && _hud.GrowthFilterTabs == 3
+            && _hud.GrowthFilter == string.Empty
+            && _hud.GrowthFilterPressedAt(0)
+            && !_hud.GrowthFilterPressedAt(1)
+            && !_hud.GrowthFilterPressedAt(2)
+            && _hud.GrowthVisibleRowCount == _hud.LicenseRowCount + _hud.ResearchRowCount;
+        for (int i = 0; i < 3; i++)
+        {
+            Button filterButton = _hud.GrowthFilterButton(i);
+            Rect2 filterRect = filterButton.GetGlobalRect();
+            growthFilterOk &= filterButton is TouchTarget
+                && filterButton.Visible
+                && filterButton.IsVisibleInTree()
+                && filterButton.Text == growthFilterLabels[i]
+                && filterButton.GetParent() == growthFilterRow
+                && filterRect.Size.X >= growthFilterWidths[i] - 0.5f
+                && filterRect.Size.Y >= 56f - 0.5f
+                && filterRect.Position.X >= growthRect.Position.X - 0.5f
+                && filterRect.Position.Y >= growthRect.Position.Y - 0.5f
+                && filterRect.End.X <= growthRect.End.X + 0.5f
+                && filterRect.End.Y <= growthRect.End.Y + 0.5f;
+            for (int j = 0; j < growthFilterRects.Count; j++)
+            {
+                growthFilterOk &= !growthFilterRects[j].Intersects(filterRect);
+            }
+
+            growthFilterRects.Add(filterRect);
+        }
+
+        int growthDoneExpected = 0;
+        for (int h = 0; h < sim.Content.Licenses.Count; h++)
+        {
+            string id = sim.Content.Licenses[h].Id;
+            sim.Content.Licenses.TryGet(id, out _, out int handle);
+            if (sim.Rules.Unlocks.IsLicenseUnlocked(handle))
+            {
+                growthDoneExpected++;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Research.Count; h++)
+        {
+            string id = sim.Content.Research[h].Id;
+            sim.Content.Research.TryGet(id, out _, out int handle);
+            if (sim.Rules.Unlocks.IsResearchUnlocked(handle))
+            {
+                growthDoneExpected++;
+            }
+        }
+
+        int growthBuyExpected = 0;
+        for (int h = 0; h < sim.Content.Licenses.Count; h++)
+        {
+            string id = sim.Content.Licenses[h].Id;
+            sim.Content.Licenses.TryGet(id, out _, out int handle);
+            if (!sim.Rules.Unlocks.IsLicenseUnlocked(handle)
+                && _simHost.ValidateBuyLicense(id).IsSuccess)
+            {
+                growthBuyExpected++;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Research.Count; h++)
+        {
+            string id = sim.Content.Research[h].Id;
+            sim.Content.Research.TryGet(id, out _, out int handle);
+            if (!sim.Rules.Unlocks.IsResearchUnlocked(handle)
+                && _simHost.ValidateBuyResearch(id).IsSuccess)
+            {
+                growthBuyExpected++;
+            }
+        }
+
+        int growthTotalRows = _hud.LicenseRowCount + _hud.ResearchRowCount;
+        int growthLicenseRows = _hud.LicenseRowCount;
+        int growthResearchRows = _hud.ResearchRowCount;
+        _hud.SetGrowthFilter("done");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        bool growthDoneEmpty = growthTotalRows > 0 && growthDoneExpected == 0;
+        growthFilterOk &= _hud.GrowthFilter == "done"
+            && _hud.GrowthFilterPressedAt(2)
+            && !_hud.GrowthFilterPressedAt(0)
+            && !_hud.GrowthFilterPressedAt(1)
+            && _hud.LicenseRowCount == growthLicenseRows
+            && _hud.ResearchRowCount == growthResearchRows
+            && _hud.GrowthVisibleRowCount == growthDoneExpected
+            && (growthDoneEmpty ? _hud.GrowthFilterEmptyVisible : !_hud.GrowthFilterEmptyVisible);
+        _hud.SetGrowthFilter("buy");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        bool growthBuyEmpty = growthTotalRows > 0 && growthBuyExpected == 0;
+        growthFilterOk &= _hud.GrowthFilter == "buy"
+            && _hud.GrowthFilterPressedAt(1)
+            && !_hud.GrowthFilterPressedAt(0)
+            && !_hud.GrowthFilterPressedAt(2)
+            && _hud.LicenseRowCount == growthLicenseRows
+            && _hud.ResearchRowCount == growthResearchRows
+            && _hud.GrowthVisibleRowCount == growthBuyExpected
+            && (growthBuyEmpty ? _hud.GrowthFilterEmptyVisible : !_hud.GrowthFilterEmptyVisible);
+        _hud.SetGrowthFilter(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        growthFilterOk &= _hud.GrowthFilter == string.Empty
+            && _hud.GrowthFilterPressedAt(0)
+            && !_hud.GrowthFilterPressedAt(1)
+            && !_hud.GrowthFilterPressedAt(2)
+            && _hud.GrowthVisibleRowCount == growthTotalRows
+            && !_hud.GrowthFilterEmptyVisible;
         _hud.CloseGrowth();
 
         // 城镇面板：场所 + 投资都放在滚动区里；行数必须等于内容表，
@@ -228,7 +365,7 @@ public partial class Main
             && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal)
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
         _hud.CloseContests();
-        if (!growthPanelOk || !townPanelOk || !tourPanelOk || !contestPanelOk)
+        if (!growthPanelOk || !growthFilterOk || !townPanelOk || !tourPanelOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -241,6 +378,7 @@ public partial class Main
             + " growth_bottom=" + growthRect.End.Y.ToString("0.0")
             + " growth_buttons=" + growthButtonsSeen
             + " growth_ok=" + growthPanelOk
+            + " growth_filter=" + growthFilterOk
             + " town_fits=" + townRowsInside
             + " town_buttons=" + townButtonsSeen
             + " town_ok=" + townPanelOk

@@ -286,6 +286,10 @@ public partial class GrowthPanel : PanelContainer
 
         StyleRows(_licenseRows);
         StyleRows(_researchRows);
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
     }
 
     private static void StyleRows(List<Row> rows)

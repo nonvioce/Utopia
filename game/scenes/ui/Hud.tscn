@@ -743,7 +743,7 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -380.0
+offset_top = -444.0
 grow_horizontal = 2
 grow_vertical = 0
 clip_contents = true
@@ -771,6 +771,10 @@ custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
 script = ExtResource("k_touch")
+
+[node name="GrowthFilterRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="GrowthScroll" type="ScrollContainer" parent="SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox"]
 layout_mode = 2

@@ -32,6 +32,51 @@ public partial class Hud
 
     public bool ResearchBuyEnabled(string researchId) => _growthPanel.ResearchBuyEnabled(researchId);
 
+    public string GrowthFilter => _growthPanel.Filter;
+
+    public int GrowthFilterTabs => _growthPanel.FilterTabCount;
+
+    public Button GrowthFilterButton(int index) => _growthPanel.FilterButtonNodeAt(index);
+
+    public string GrowthFilterTextAt(int index) => _growthPanel.FilterButtonTextAt(index);
+
+    public bool GrowthFilterPressedAt(int index) => _growthPanel.FilterButtonPressedAt(index);
+
+    public HBoxContainer GrowthFilterRowNode => _growthPanel.FilterRowNode;
+
+    public bool GrowthFilterEmpty => _growthPanel.FilterEmpty;
+
+    public bool GrowthFilterEmptyVisible => _growthPanel.FilterEmptyVisible;
+
+    public string GrowthFilterEmptyText => _growthPanel.FilterEmptyText;
+
+    public string GrowthFilterEmptyActionText => _growthPanel.FilterEmptyActionText;
+
+    public Button GrowthFilterEmptyActionNode => _growthPanel.FilterEmptyActionNode;
+
+    public int VisibleLicenseRowCount => _growthPanel.VisibleLicenseRowCount;
+
+    public int VisibleResearchRowCount => _growthPanel.VisibleResearchRowCount;
+
+    public int GrowthVisibleRowCount => _growthPanel.VisibleRowCount;
+
+    public bool LicenseRowVisible(string licenseId) => _growthPanel.LicenseRowVisible(licenseId);
+
+    public bool ResearchRowVisible(string researchId) =>
+        _growthPanel.ResearchRowVisible(researchId);
+
+    public bool LicenseTitleVisible => _growthPanel.LicenseTitleVisible;
+
+    public bool ResearchTitleVisible => _growthPanel.ResearchTitleVisible;
+
+    public void SetGrowthFilter(string key) => _growthPanel.SetFilter(key);
+
+    public void ResetGrowthFilter() => _growthPanel.ResetFilterToAll();
+
+    public void PressGrowthFilter(int index) => _growthPanel.PressFilter(index);
+
+    public void PressGrowthFilterEmptyAction() => _growthPanel.PressFilterEmptyAction();
+
     public void PressLicenseBuy(string licenseId) => _growthPanel.PressLicenseBuy(licenseId);
 
     public void PressResearchBuy(string researchId) => _growthPanel.PressResearchBuy(researchId);
