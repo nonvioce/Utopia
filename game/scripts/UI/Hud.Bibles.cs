@@ -51,6 +51,24 @@ public partial class Hud
 
     public void CycleBibleSort() => _biblePanel.CycleSort();
 
+    public bool BibleOnlyUndiscovered => _biblePanel.OnlyUndiscovered;
+
+    public bool BibleUndiscoveredButtonPressed => _biblePanel.UndiscoveredButtonPressed;
+
+    public string BibleUndiscoveredButtonLabel => _biblePanel.UndiscoveredButtonLabel;
+
+    public Control BibleUndiscoveredButton => _biblePanel.UndiscoveredButtonNode;
+
+    public bool BibleFilterEmptyVisible => _biblePanel.FilterEmptyVisible;
+
+    public string BibleFilterEmptyText => _biblePanel.FilterEmptyText;
+
+    public void SetBibleOnlyUndiscovered(bool on) => _biblePanel.SetOnlyUndiscovered(on);
+
+    public void ToggleBibleOnlyUndiscovered() => _biblePanel.ToggleOnlyUndiscovered();
+
+    public void ResetBibleFilters() => _biblePanel.ResetFiltersToAll();
+
     public bool BibleDetailOpen => _bibleDetailOpen;
 
     public string BibleDetailTitle => _bibleDetailPanel.TitleText;

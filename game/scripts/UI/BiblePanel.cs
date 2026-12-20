@@ -48,6 +48,7 @@ public partial class BiblePanel : PanelContainer
         public string Name = string.Empty;
         public string Kind = string.Empty;
         public string Target = string.Empty;
+        public bool Found;
         public Control Outer = null!;
         public Label NameLabel = null!;
         public Label KindLabel = null!;
@@ -65,11 +66,14 @@ public partial class BiblePanel : PanelContainer
     private Label _title = null!;
     private Button _closeButton = null!;
     private Button _sortButton = null!;
+    private Button _undiscoveredButton = null!;
+    private EmptyState _filterEmpty = null!;
     private HBoxContainer _filterRow = null!;
     private VBoxContainer _rowBox = null!;
     private SimHost? _host;
     private string _filter = string.Empty;
     private string _sort = SortRarity;
+    private bool _onlyUndiscovered;
 
     public bool IsOpen => _shown;
 
@@ -92,6 +96,24 @@ public partial class BiblePanel : PanelContainer
 
     /// <summary>排序按钮节点（fontcheck 检查矩形用）。</summary>
     public Control SortButtonNode => _sortButton;
+
+    /// <summary>当前是否只看未发现条目（纯展示过滤）。</summary>
+    public bool OnlyUndiscovered => _onlyUndiscovered;
+
+    /// <summary>「只看未发现」开关文案。</summary>
+    public string UndiscoveredButtonLabel => _undiscoveredButton.Text;
+
+    /// <summary>「只看未发现」开关当前是否按下。</summary>
+    public bool UndiscoveredButtonPressed => _undiscoveredButton.ButtonPressed;
+
+    /// <summary>「只看未发现」开关节点（fontcheck 检查矩形用）。</summary>
+    public Control UndiscoveredButtonNode => _undiscoveredButton;
+
+    /// <summary>筛选叠加后零可见行时的列表空态是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty.Visible;
+
+    /// <summary>筛选空态说明文案。</summary>
+    public string FilterEmptyText => _filterEmpty.MessageText;
 
     /// <summary>全表 handle 按当前展示顺序逗号拼接，不筛可见性；空表为空串。</summary>
     public string HandlesText
@@ -172,6 +194,7 @@ public partial class BiblePanel : PanelContainer
         _title = GetNode<Label>("BibleVBox/HeaderRow/BibleTitle");
         _closeButton = GetNode<Button>("BibleVBox/HeaderRow/BibleCloseButton");
         _sortButton = GetNode<Button>("BibleVBox/HeaderRow/BibleSortButton");
+        _undiscoveredButton = GetNode<Button>("BibleVBox/HeaderRow/BibleUndiscoveredButton");
         _filterRow = GetNode<HBoxContainer>("BibleVBox/BibleFilterRow");
         _rowBox = GetNode<VBoxContainer>("BibleVBox/BibleScroll/BibleRows");
         Modulate = new Color(1f, 1f, 1f, 0f);
@@ -179,11 +202,25 @@ public partial class BiblePanel : PanelContainer
         UiStyles.ApplyDenseButtonStyle(_sortButton);
         _sortButton.Pressed += CycleSort;
         SyncSortButton();
+        UiStyles.ApplyDenseButtonStyle(_undiscoveredButton);
+        _undiscoveredButton.Toggled += OnUndiscoveredToggled;
+        SyncUndiscoveredButton();
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "book",
+                "这一类还没有记录",
+                "看全部",
+                ResetFiltersToAll);
+            _rowBox.AddChild(_filterEmpty);
+            _filterEmpty.Visible = false;
+        }
+
         BuildRows();
         BuildFilterTabs();
         Refresh();
@@ -205,6 +242,41 @@ public partial class BiblePanel : PanelContainer
         _filter = kind;
         SyncFilterButtons();
         Refresh();
+    }
+
+    private void OnUndiscoveredToggled(bool on) => SetOnlyUndiscovered(on);
+
+    /// <summary>
+    /// 只看未发现：独立于分类与排序的展示过滤，只切可见性，不重建行、不改发现判定与标题口径。
+    /// </summary>
+    public void SetOnlyUndiscovered(bool on)
+    {
+        if (on == _onlyUndiscovered)
+        {
+            SyncUndiscoveredButton();
+            return;
+        }
+
+        _onlyUndiscovered = on;
+        SyncUndiscoveredButton();
+        Refresh();
+    }
+
+    public void ToggleOnlyUndiscovered() => SetOnlyUndiscovered(!_onlyUndiscovered);
+
+    /// <summary>复位于「全部 + 不限发现状态」，不触碰排序。</summary>
+    public void ResetFiltersToAll()
+    {
+        _filter = string.Empty;
+        _onlyUndiscovered = false;
+        SyncFilterButtons();
+        SyncUndiscoveredButton();
+        Refresh();
+    }
+
+    private void SyncUndiscoveredButton()
+    {
+        _undiscoveredButton.SetPressedNoSignal(_onlyUndiscovered);
     }
 
     /// <summary>三态循环：稀有度 → 稀有度↓ → 名称 → 稀有度。</summary>
@@ -277,6 +349,7 @@ public partial class BiblePanel : PanelContainer
                 && _host.Simulation.World.Get<BibleEntry>(entity).Discovered;
             if (!found)
             {
+                row.Found = false;
                 row.NameLabel.Text = "？？？";
                 row.KindLabel.Text = "未发现";
                 UiStyles.ApplyTag(row.KindLabel, UiStyles.TagTone.DenseMuted);
@@ -289,6 +362,7 @@ public partial class BiblePanel : PanelContainer
 
             discovered++;
             BibleEntry entry = _host.Simulation.World.Get<BibleEntry>(entity);
+            row.Found = true;
             row.NameLabel.Text = row.Name;
             row.KindLabel.Text = KindName(row.Kind);
             UiStyles.ApplyTag(row.KindLabel, row.Kind switch
@@ -307,8 +381,12 @@ public partial class BiblePanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
-            row.Outer.Visible = _filter.Length == 0 || row.Kind == _filter;
+            bool kindOk = _filter.Length == 0 || row.Kind == _filter;
+            row.Outer.Visible = kindOk && (!_onlyUndiscovered || !row.Found);
         }
+
+        bool filterEmpty = _rows.Count > 0 && VisibleRowCount == 0;
+        _filterEmpty.Visible = filterEmpty;
     }
 
     /// <summary>0.15 秒从操作栏后方向上滑入并淡入；已打开时只刷新内容。</summary>
@@ -339,6 +417,11 @@ public partial class BiblePanel : PanelContainer
     {
         foreach (Node child in _rowBox.GetChildren())
         {
+            if (child == _filterEmpty)
+            {
+                continue;
+            }
+
             _rowBox.RemoveChild(child);
             child.QueueFree();
         }
@@ -387,6 +470,8 @@ public partial class BiblePanel : PanelContainer
                 "去种地",
                 () => EmitSignal(SignalName.NextStepRequested, "seeds")));
         }
+
+        _rowBox.MoveChild(_filterEmpty, _rowBox.GetChildCount() - 1);
     }
 
     /// <summary>

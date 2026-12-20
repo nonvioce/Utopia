@@ -1090,6 +1090,13 @@ layout_mode = 2
 text = "排序：稀有度"
 script = ExtResource("k_touch")
 
+[node name="BibleUndiscoveredButton" type="Button" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/HeaderRow"]
+custom_minimum_size = Vector2(200, 56)
+layout_mode = 2
+toggle_mode = true
+text = "只看未发现"
+script = ExtResource("k_touch")
+
 [node name="BibleCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/HeaderRow"]
 custom_minimum_size = Vector2(110, 56)
 layout_mode = 2
