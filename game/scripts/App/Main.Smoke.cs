@@ -356,6 +356,9 @@ public partial class Main
         // —— 第 22 批：技能详情浮层（逻辑在 Main.Smoke.SkillDetail.cs）——
         bool skillDetailAllOk = RunSkillDetailSmoke(out string skillDetailReport);
 
+        // —— 第 85 批：技能商店「已习得」列表 tab（逻辑在 Main.Smoke.SkillOwned.cs）——
+        bool skillOwnedAllOk = RunSkillOwnedSmoke(out string skillOwnedReport);
+
         // —— 第 17 / 18 批：道具商店与单地块使用（逻辑在 Main.Smoke.Items.cs）——
         bool itemsOk = RunItemsSmoke(out string itemsReport);
 
@@ -481,6 +484,7 @@ public partial class Main
             && requestOneAllOk
             && skillsAllOk
             && skillDetailAllOk
+            && skillOwnedAllOk
             && bibleContentOk
             && bibleNewGameEmpty
             && bibleRowCount == bibleContentCount
@@ -550,6 +554,7 @@ public partial class Main
             + requestOneReport
             + skillsReport
             + skillDetailReport
+            + skillOwnedReport
             + "bibles: count=" + bibleContentCount + " crops=" + bibleCropEntries
             + " rows=" + bibleRowCount + "/" + bibleContentCount
             + " contentOk=" + bibleContentOk + " newGameEmpty=" + bibleNewGameEmpty + "\n"

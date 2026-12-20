@@ -144,8 +144,84 @@ public partial class Main
             && skillRect.Size.Y > 0f
             && skillRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.SkillShopRowCount == skillSlotCount;
+
+        // 已习得 tab：tab 行可见、两个 tab 尺寸/位置/不重叠且在滚动区之上；
+        // 默认货架，切已习得覆盖零态空态（新 dev 档 Granted.Count == 0）或首行。
+        bool Inside(Rect2 inner, Rect2 outer) =>
+            inner.Position.X >= outer.Position.X - 0.5f
+            && inner.Position.Y >= outer.Position.Y - 0.5f
+            && inner.End.X <= outer.End.X + 0.5f
+            && inner.End.Y <= outer.End.Y + 0.5f;
+        int grantedCount = sim.Rules.Skills.Granted.Count;
+        Control tabRow = _hud.SkillShopTabRow;
+        Control skillScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopScroll");
+        Rect2 scrollRect = skillScroll.GetGlobalRect();
+        Control shelfTab = tabRow.GetChildCount() > 0 ? tabRow.GetChild<Control>(0) : null!;
+        Control ownedTab = tabRow.GetChildCount() > 1 ? tabRow.GetChild<Control>(1) : null!;
+        bool skillOwnedOk = tabRow.Visible
+            && tabRow.IsVisibleInTree()
+            && _hud.SkillShopTabCount == 2
+            && shelfTab is not null
+            && ownedTab is not null
+            && shelfTab.Visible
+            && ownedTab.Visible;
+        if (shelfTab is not null && ownedTab is not null)
+        {
+            Rect2 shelfTabRect = shelfTab.GetGlobalRect();
+            Rect2 ownedTabRect = ownedTab.GetGlobalRect();
+            // tab 视觉高 64（与日志筛选 tab 同档），TouchTarget 热区扩到至少 88×88：
+            // 宽度按视觉矩形断言，高度按命中矩形（Max(视觉, MinHitSize)）断言。
+            skillOwnedOk &= shelfTab is TouchTarget
+                && ownedTab is TouchTarget
+                && shelfTabRect.Size.X >= 88f
+                && shelfTabRect.Size.Y > 0f
+                && ownedTabRect.Size.X >= 88f
+                && ownedTabRect.Size.Y > 0f
+                && Mathf.Max(shelfTabRect.Size.Y, TouchTarget.MinHitSize.Y) >= 88f
+                && Mathf.Max(ownedTabRect.Size.Y, TouchTarget.MinHitSize.Y) >= 88f
+                && Inside(shelfTabRect, skillRect)
+                && Inside(ownedTabRect, skillRect)
+                && !shelfTabRect.Intersects(ownedTabRect)
+                && shelfTabRect.End.Y <= scrollRect.Position.Y + 0.5f
+                && ownedTabRect.End.Y <= scrollRect.Position.Y + 0.5f;
+        }
+
+        skillOwnedOk &= _hud.SkillShopMode == "shelf"
+            && _hud.SkillShopOwnedTabLabel == "已习得 " + grantedCount;
+        _hud.SetSkillShopMode("owned");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        skillOwnedOk &= _hud.SkillShopMode == "owned"
+            && _hud.SkillShopOwnedRowCount == grantedCount;
+        Control ownedBox = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/SkillShopPanel/SkillShopVBox/SkillShopScroll/SkillShopOwnedRows");
+        if (grantedCount == 0)
+        {
+            Control ownedEmpty = ownedBox.GetNodeOrNull<Control>("EmptyState")!;
+            Rect2 emptyRect = ownedEmpty is not null ? ownedEmpty.GetGlobalRect() : default;
+            skillOwnedOk &= _hud.SkillShopOwnedEmptyVisible
+                && _hud.SkillShopOwnedEmptyText == "还没有习得技能"
+                && _hud.SkillShopOwnedEmptyActionText == "看货架"
+                && ownedEmpty is not null
+                && emptyRect.Size.Y > 0f
+                && Inside(emptyRect, skillRect);
+            skillOwnedOk &= _hud.PressSkillShopOwnedEmptyAction()
+                && _hud.SkillShopMode == "shelf";
+        }
+        else
+        {
+            Control firstRow = ownedBox.GetChildCount() > 0 ? ownedBox.GetChild<Control>(0) : null!;
+            Rect2 rowRect = firstRow is not null ? firstRow.GetGlobalRect() : default;
+            skillOwnedOk &= _hud.SkillShopOwnedRowName(0).Length > 0
+                && firstRow is not null
+                && rowRect.Size.Y > 0f
+                && Inside(rowRect, skillRect);
+        }
+
+        _hud.SetSkillShopMode("shelf");
+        skillOwnedOk &= _hud.SkillShopMode == "shelf";
         _hud.CloseSkillShop();
-        if (!skillsFit)
+        if (!skillsFit || !skillOwnedOk)
         {
             ok = false;
         }
@@ -820,6 +896,7 @@ public partial class Main
             + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")
             + " skill_bottom=" + skillRect.End.Y.ToString("0.0")
             + " skill_rows=" + _hud.SkillShopRowCount + "/" + skillSlotCount
+            + " skill_owned=" + skillOwnedOk
             + " bibles_fits=" + biblesFit
             + " bible_rect=" + bibleRect.Position.X.ToString("0.0") + "," + bibleRect.Position.Y.ToString("0.0")
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
