@@ -156,6 +156,9 @@ public partial class Main
     {
         _hud.OpenGathering();
         await TwoLayoutFramesAsync();
+        bool headerOk = GatherAllHeaderOk(out string headerDetail);
+        report.AppendLine(
+            "gatherall_header[" + tier.Name + "] " + headerDetail + " ok=" + headerOk);
         DetailSampleOutcome result = await CheckDetailSampleAsync(new DetailCheckSample
         {
             Prefix = "Gather",
@@ -169,7 +172,7 @@ public partial class Main
         _hud.CloseGathering();
         await TwoLayoutFramesAsync();
         AppendDetailReport(report, "gatherdetail", tier, result);
-        return result.Ok;
+        return headerOk && result.Ok;
     }
 
     private async Task<bool> CheckTierTourDetailAsync(

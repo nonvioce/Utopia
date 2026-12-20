@@ -422,6 +422,7 @@ public partial class Main
             && gatherButtonsSeen == _hud.GatherRowCount * 2
             && gatherRowsSeen == _hud.GatherRowCount
             && _hud.GatherRowCount == sim.Content.GatheringNodes.Count;
+        bool gatherAllHeaderOk = GatherAllHeaderOk(out string gatherAllDetail);
         _hud.CloseGathering();
 
         _hud.OpenVehicles();
@@ -468,7 +469,7 @@ public partial class Main
             && _hud.VehicleRowCount == sim.Content.Vehicles.Count;
         _hud.CloseVehicles();
         if (!buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
-            || !gatherPanelOk || !vehiclePanelOk)
+            || !gatherPanelOk || !gatherAllHeaderOk || !vehiclePanelOk)
         {
             ok = false;
         }
@@ -504,7 +505,73 @@ public partial class Main
             + " worker_hire_rows=" + workerHireRowsSeen + "/" + sim.Content.Workers.Count
             + " worker_rows=" + workerRowsSeen + "/" + sim.Rules.Workers.WorkerCount()
             + " worker_buttons_inside=" + workerButtonsInside
-            + " worker_ok=" + workerPanelOk);
+            + " worker_ok=" + workerPanelOk
+            + " gather_all_header=" + gatherAllHeaderOk
+            + "[" + gatherAllDetail + "]");
         return ok;
+    }
+
+    /// <summary>
+    /// 采集面板标题行「全部采集」：可见、文案、触控热区（视觉宽 ≥88 + TouchTarget 命中高 ≥88）、
+    /// 矩形在面板内且在 GatherScroll 之上、与标题/金币/关闭两两不重叠、出现在标题行按钮列表，
+    /// 默认可采时按钮可点。
+    /// </summary>
+    private bool GatherAllHeaderOk(out string detail)
+    {
+        Control panel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/GatherPanel");
+        Control header = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow");
+        Button gatherAll = _hud.GetNode<Button>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow/GatherAllButton");
+        Control title = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow/GatherTitle");
+        Control gold = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow/GatherGoldLabel");
+        Button close = _hud.GetNode<Button>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow/GatherCloseButton");
+        Control scroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherScroll");
+
+        Rect2 panelRect = panel.GetGlobalRect();
+        Rect2 scrollRect = scroll.GetGlobalRect();
+        Rect2 allRect = gatherAll.GetGlobalRect();
+        Rect2 titleRect = title.GetGlobalRect();
+        Rect2 goldRect = gold.GetGlobalRect();
+        Rect2 closeRect = close.GetGlobalRect();
+
+        bool visible = panel.Visible
+            && gatherAll.IsVisibleInTree()
+            && allRect.Size.X > 0f
+            && allRect.Size.Y > 0f
+            && gatherAll.Text == "全部采集";
+        bool hitOk = gatherAll is TouchTarget
+            && allRect.Size.X >= 88f
+            && Mathf.Max(allRect.Size.Y, TouchTarget.MinHitSize.Y) >= 88f
+            && ((TouchTarget)gatherAll)._HasPoint(
+                new Vector2(allRect.Size.X * 0.5f, allRect.Size.Y * 0.5f - 43f));
+        bool insideOk = RectInside(allRect, panelRect, 0.5f)
+            && allRect.End.Y <= scrollRect.Position.Y + 0.5f;
+        bool apartOk = !allRect.Intersects(titleRect)
+            && !allRect.Intersects(goldRect)
+            && !allRect.Intersects(closeRect)
+            && !titleRect.Intersects(goldRect)
+            && !titleRect.Intersects(closeRect)
+            && !goldRect.Intersects(closeRect);
+        List<Control> headerButtons = VisibleButtons(header);
+        bool listOk = headerButtons.Contains(gatherAll)
+            && headerButtons.Count == 2
+            && ButtonsInsideRect(headerButtons, panelRect)
+            && ButtonsDoNotOverlap(headerButtons);
+        bool enabledOk = _hud.GatherReadyCount > 0 && _hud.GatherAllEnabled;
+        detail = "all_rect=" + allRect.Position.X.ToString("0.0") + ","
+            + allRect.Position.Y.ToString("0.0") + " "
+            + allRect.Size.X.ToString("0.0") + "x" + allRect.Size.Y.ToString("0.0")
+            + " hit=" + hitOk
+            + " inside=" + insideOk
+            + " apart=" + apartOk
+            + " list=" + listOk
+            + " ready=" + _hud.GatherReadyCount
+            + " enabled=" + _hud.GatherAllEnabled;
+        return visible && hitOk && insideOk && apartOk && listOk && enabledOk;
     }
 }

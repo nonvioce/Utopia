@@ -126,6 +126,40 @@ public partial class Main
             await SettleEmptyCheckFrames();
         }
 
+        // 空采集内容：标题 0/0、全部采集按钮禁用、按下零副作用。
+        _hud.OpenGathering();
+        await SettleEmptyCheckFrames();
+        Label gatherTitle = _hud.GetNode<Label>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/HeaderRow/GatherTitle");
+        long gatherGoldBefore = GoldOf(sim);
+        int gatherEmptyEvents = 0;
+        void OnGatherEmpty(int nodeHandle, int cropHandle, int units, long gold) =>
+            gatherEmptyEvents++;
+        _simHost.Gathered += OnGatherEmpty;
+        _hud.PressGatherAll();
+        _simHost.Gathered -= OnGatherEmpty;
+        long gatherGoldAfter = GoldOf(sim);
+        bool gatherAllEmptyOk = _hud.GatherRowCount == 0
+            && _hud.GatherReadyCount == 0
+            && !_hud.GatherAllEnabled
+            && _hud.GatherAllLabel == "全部采集"
+            && gatherTitle.Text == "采集 · 可采 0/0"
+            && gatherEmptyEvents == 0
+            && gatherGoldAfter == gatherGoldBefore;
+        report.AppendLine(
+            "gatherAllEmpty: rows=" + _hud.GatherRowCount
+            + " ready=" + _hud.GatherReadyCount
+            + " label=[" + _hud.GatherAllLabel + "]"
+            + " enabled=" + _hud.GatherAllEnabled
+            + " title=[" + gatherTitle.Text + "]"
+            + " events=" + gatherEmptyEvents
+            + " gold=" + gatherGoldBefore + "->" + gatherGoldAfter
+            + " ok=" + gatherAllEmptyOk);
+        ok &= gatherAllEmptyOk;
+        _hud.CloseGathering();
+        _hud.OpenActions();
+        await SettleEmptyCheckFrames();
+
         // 无工人 + 无作物引导：选中一块空地后信息面板必须给出明确文案。
         bool noWorkerOk = false;
         bool noCropOk = false;

@@ -380,6 +380,9 @@ public partial class Main
         ISimulation live = _simHost.Simulation;
         bool gatherVehicleAllOk = RunGatherVehicleSmoke(live, out string gatherVehicleReport);
 
+        // —— 第 86 项：采集面板「全部采集」一键批量（逻辑在 Main.Smoke.GatherAll.cs）——
+        bool gatherAllOk = RunGatherAllSmoke(live, out string gatherAllReport);
+
         // —— 执照 / 研究（第 29 批，逻辑在 Main.Smoke.GatherGrowth.cs）——
         bool growthAllOk = RunGrowthSmoke(live, out string growthReport);
 
@@ -505,6 +508,7 @@ public partial class Main
             && workersPlotsAllOk
             && craftAllOk
             && gatherVehicleAllOk
+            && gatherAllOk
             && growthAllOk
             && townAllOk
             && toursAllOk
@@ -585,6 +589,7 @@ public partial class Main
             + gatherVehicleReport
                 .Replace("@b74_season@", live.Date.SeasonIndex.ToString())
                 .Replace("@b74_world@", _world.VehicleCount.ToString())
+            + gatherAllReport
             + growthReport
             + System.Text.RegularExpressions.Regex.Replace(
                 townReport,
