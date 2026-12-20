@@ -283,6 +283,7 @@ public partial class GrowthPanel : PanelContainer
         UiStyles.ApplyLabel(_licenseTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
         UiStyles.ApplyLabel(_researchTitle, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Gold);
         UiStyles.ApplyCloseButton(_closeButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
 
         StyleRows(_licenseRows);
         StyleRows(_researchRows);

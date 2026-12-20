@@ -102,7 +102,7 @@ public partial class Main
         var growthFilterRects = new List<Rect2>();
         bool growthFilterOk = growthPanel.Visible
             && growthRect.Size.Y > 0f
-            && Mathf.Abs(growthRect.Size.Y - 444f) <= 1f
+            && Mathf.Abs(growthRect.Size.Y - 508f) <= 1f
             && growthRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && growthRect.Position.X >= -0.5f
             && growthRect.End.X <= viewport.X + 0.5f
@@ -222,6 +222,141 @@ public partial class Main
             && !_hud.GrowthFilterPressedAt(2)
             && _hud.GrowthVisibleRowCount == growthTotalRows
             && !_hud.GrowthFilterEmptyVisible;
+
+        // 名称搜索行：位于 HeaderRow 与 GrowthFilterRow 之间；默认空搜索全量，命中现场统计，
+        // 无命中出搜索空态，清除后还原全量；测完复位再关面板。
+        Control growthSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthSearchRow");
+        Control growthSearchEditNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthSearchRow/GrowthSearchEdit");
+        Control growthSearchClearNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GrowthPanel/GrowthVBox/GrowthSearchRow/GrowthSearchClearButton");
+        Rect2 searchRowRect = growthSearchRow.GetGlobalRect();
+        Rect2 searchEditRect = growthSearchEditNode.GetGlobalRect();
+        Rect2 searchClearRect = growthSearchClearNode.GetGlobalRect();
+        static bool OverlapBeyondHalf(Rect2 a, Rect2 b) =>
+            a.Position.X + 0.5f < b.End.X
+            && b.Position.X + 0.5f < a.End.X
+            && a.Position.Y + 0.5f < b.End.Y
+            && b.Position.Y + 0.5f < a.End.Y;
+        bool InsideGrowthRect(Rect2 inner) =>
+            inner.Position.X >= growthRect.Position.X - 0.5f
+            && inner.Position.Y >= growthRect.Position.Y - 0.5f
+            && inner.End.X <= growthRect.End.X + 0.5f
+            && inner.End.Y <= growthRect.End.Y + 0.5f;
+        bool growthSearchOk = growthPanel.Visible
+            && growthRect.Size.Y > 0f
+            && Mathf.Abs(growthRect.Size.Y - 508f) <= 1f
+            && growthRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && growthRect.Position.X >= -0.5f
+            && growthRect.End.X <= viewport.X + 0.5f
+            && growthSearchRow is HBoxContainer
+            && growthSearchRow.Visible
+            && growthSearchRow.IsVisibleInTree()
+            && growthSearchEditNode is LineEdit searchEdit
+            && growthSearchClearNode is Button searchClear
+            && searchClear is TouchTarget
+            && searchEdit.Visible
+            && searchEdit.IsVisibleInTree()
+            && searchClear.Visible
+            && searchClear.IsVisibleInTree()
+            && growthSearchRow.GetParent() == growthFilterRow.GetParent()
+            && searchEdit.GetParent() == growthSearchRow
+            && searchClear.GetParent() == growthSearchRow
+            && growthHeader.GetIndex() < growthSearchRow.GetIndex()
+            && growthSearchRow.GetIndex() < growthFilterRow.GetIndex()
+            && searchEdit.PlaceholderText == "搜索名称"
+            && searchEdit.ClearButtonEnabled
+            && searchClear.Text == "清除"
+            && searchRowRect.Size.X > 0f
+            && searchRowRect.Size.Y > 0f
+            && searchEditRect.Size.X > 0f
+            && searchEditRect.Size.Y >= 56f - 0.5f
+            && searchClearRect.Size.X >= 88f - 0.5f
+            && searchClearRect.Size.Y >= 56f - 0.5f
+            && InsideGrowthRect(searchRowRect)
+            && InsideGrowthRect(searchEditRect)
+            && InsideGrowthRect(searchClearRect)
+            && !OverlapBeyondHalf(searchEditRect, searchClearRect)
+            && searchRowRect.Position.Y >= headerRect.End.Y - 0.5f
+            && searchRowRect.End.Y <= filterRowRect.Position.Y + 0.5f
+            && _hud.GrowthSearch == string.Empty
+            && _hud.GrowthSearchMatchCount == _hud.LicenseRowCount + _hud.ResearchRowCount
+            && _hud.GrowthVisibleRowCount == growthTotalRows
+            && !_hud.GrowthSearchEmpty
+            && !_hud.GrowthSearchEmptyVisible;
+
+        string SearchNorm(string? text) =>
+            (text ?? string.Empty).Trim().ToLowerInvariant();
+        bool SearchNameMatches(string? name, string normalizedQuery) =>
+            normalizedQuery.Length == 0
+            || (name ?? string.Empty).ToLowerInvariant()
+                .Contains(normalizedQuery, StringComparison.Ordinal);
+        string searchQuery = string.Empty;
+        for (int h = 0; h < sim.Content.Licenses.Count && searchQuery.Length == 0; h++)
+        {
+            string name = (sim.Content.Licenses[h].Name ?? string.Empty).Trim();
+            if (name.Length > 0)
+            {
+                searchQuery = name.Length >= 2 ? name.Substring(0, 2) : name;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Research.Count && searchQuery.Length == 0; h++)
+        {
+            string name = (sim.Content.Research[h].Name ?? string.Empty).Trim();
+            if (name.Length > 0)
+            {
+                searchQuery = name.Length >= 2 ? name.Substring(0, 2) : name;
+            }
+        }
+
+        string normalizedSearchQuery = SearchNorm(searchQuery);
+        int expectedSearchHits = 0;
+        for (int h = 0; h < sim.Content.Licenses.Count; h++)
+        {
+            if (SearchNameMatches(sim.Content.Licenses[h].Name, normalizedSearchQuery))
+            {
+                expectedSearchHits++;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Research.Count; h++)
+        {
+            if (SearchNameMatches(sim.Content.Research[h].Name, normalizedSearchQuery))
+            {
+                expectedSearchHits++;
+            }
+        }
+
+        if (searchQuery.Length > 0 && expectedSearchHits > 0)
+        {
+            _hud.SetGrowthSearch(searchQuery);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            growthSearchOk &= _hud.GrowthSearch == normalizedSearchQuery
+                && _hud.GrowthVisibleRowCount == expectedSearchHits
+                && _hud.LicenseRowCount == growthLicenseRows
+                && _hud.ResearchRowCount == growthResearchRows;
+            _hud.SetGrowthSearch("__none__");
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            growthSearchOk &= _hud.GrowthSearchEmpty
+                && _hud.GrowthSearchEmptyVisible
+                && _hud.GrowthVisibleRowCount == 0;
+            _hud.ClearGrowthSearch();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            growthSearchOk &= _hud.GrowthSearch == string.Empty
+                && _hud.GrowthVisibleRowCount == growthTotalRows
+                && !_hud.GrowthSearchEmpty
+                && !_hud.GrowthSearchEmptyVisible;
+        }
+        else
+        {
+            growthSearchOk = false;
+        }
+
+        _hud.ClearGrowthSearch();
+        _hud.ResetGrowthFilter();
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
         _hud.CloseGrowth();
 
         // 城镇面板：场所 + 投资都放在滚动区里；行数必须等于内容表，
@@ -365,7 +500,8 @@ public partial class Main
             && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal)
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
         _hud.CloseContests();
-        if (!growthPanelOk || !growthFilterOk || !townPanelOk || !tourPanelOk || !contestPanelOk)
+        if (!growthPanelOk || !growthFilterOk || !growthSearchOk
+            || !townPanelOk || !tourPanelOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -379,6 +515,7 @@ public partial class Main
             + " growth_buttons=" + growthButtonsSeen
             + " growth_ok=" + growthPanelOk
             + " growth_filter=" + growthFilterOk
+            + " growth_search=" + growthSearchOk
             + " town_fits=" + townRowsInside
             + " town_buttons=" + townButtonsSeen
             + " town_ok=" + townPanelOk

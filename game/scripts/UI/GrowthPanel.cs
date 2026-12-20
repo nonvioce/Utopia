@@ -16,9 +16,10 @@ namespace Funfun.Game.UI;
 public partial class GrowthPanel : PanelContainer
 {
     /// <summary>与工人 / 车库面板同一停靠位：固定高度，靠滚动容纳执照 + 研究。</summary>
-    public const float PanelHeight = 444f;
+    public const float PanelHeight = 508f;
 
     private const float FilterRowHeight = 56f;
+    private const float SearchRowHeight = 56f;
 
     [Signal]
     public delegate void BuyLicenseRequestedEventHandler(string licenseId);
@@ -44,6 +45,7 @@ public partial class GrowthPanel : PanelContainer
         public bool Research;
         public bool Done;
         public bool CanBuy;
+        public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
         public Button Action = null!;
@@ -63,6 +65,10 @@ public partial class GrowthPanel : PanelContainer
     private VBoxContainer _researchList = null!;
     private HBoxContainer _filterRow = null!;
     private EmptyState _filterEmpty = null!;
+    private HBoxContainer _searchRow = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
+    private EmptyState _searchEmpty = null!;
     private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
@@ -71,6 +77,9 @@ public partial class GrowthPanel : PanelContainer
     private long _gold;
     private string _filter = string.Empty;
     private bool _filterEmptyActive;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
+    private int _searchMatchCount;
 
     public int LicenseRowCount => _licenseRows.Count;
 
@@ -105,6 +114,34 @@ public partial class GrowthPanel : PanelContainer
 
     public Button FilterEmptyActionNode =>
         _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string Search => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>最近一次 Refresh 只按名称命中的行数（不含状态筛选）。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
+    /// <summary>名称搜索非空且无命中行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public Button SearchEmptyActionNode =>
+        _searchEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    public HBoxContainer SearchRowNode => _searchRow;
 
     public int VisibleLicenseRowCount
     {
@@ -162,6 +199,9 @@ public partial class GrowthPanel : PanelContainer
         _goldLabel = GetNode<Label>("GrowthVBox/HeaderRow/GrowthGoldLabel");
         _closeButton = GetNode<Button>("GrowthVBox/HeaderRow/GrowthCloseButton");
         _filterRow = GetNode<HBoxContainer>("GrowthVBox/GrowthFilterRow");
+        _searchRow = GetNode<HBoxContainer>("GrowthVBox/GrowthSearchRow");
+        _searchEdit = GetNode<LineEdit>("GrowthVBox/GrowthSearchRow/GrowthSearchEdit");
+        _searchClear = GetNode<Button>("GrowthVBox/GrowthSearchRow/GrowthSearchClearButton");
         _scroll = GetNode<ScrollContainer>("GrowthVBox/GrowthScroll");
         _licenseTitle = GetNode<Label>("GrowthVBox/GrowthScroll/GrowthRows/LicenseTitle");
         _licenseList = GetNode<VBoxContainer>("GrowthVBox/GrowthScroll/GrowthRows/LicenseList");
@@ -170,6 +210,9 @@ public partial class GrowthPanel : PanelContainer
         _guidance = PanelChrome.AddGuidance((VBoxContainer)_title.GetParent().GetParent());
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host)
@@ -177,6 +220,26 @@ public partial class GrowthPanel : PanelContainer
         _host = host;
         _filter = string.Empty;
         _filterEmptyActive = false;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        _searchMatchCount = 0;
+        if (_searchEdit is not null && _searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "crown",
+                "没有匹配的条目",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            _searchEmpty.Visible = false;
+            AddChild(_searchEmpty);
+        }
+
         if (_filterEmpty is null)
         {
             _filterEmpty = PanelChrome.MakeEmptyState(
@@ -188,6 +251,7 @@ public partial class GrowthPanel : PanelContainer
             AddChild(_filterEmpty);
         }
 
+        _searchEmpty.Visible = false;
         _filterEmpty.Visible = false;
         BuildRows();
         BuildFilterButtons();
@@ -235,6 +299,50 @@ public partial class GrowthPanel : PanelContainer
     {
         FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
     }
+
+    /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        if (_searchEdit is not null)
+        {
+            _searchEdit.Text = raw;
+        }
+
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>执照 / 研究名称子串匹配：空查询全通过；内容缺失行按空名不匹配处理。</summary>
+    private static bool MatchesName(string? name, string normalizedSearch) =>
+        normalizedSearch.Length == 0
+        || (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedSearch, StringComparison.Ordinal);
 
     private void BuildFilterButtons()
     {
@@ -297,6 +405,7 @@ public partial class GrowthPanel : PanelContainer
         ISimulation simulation = _host.Simulation;
         IUnlockRules unlocks = simulation.Rules.Unlocks;
         int licensesUnlocked = 0;
+        _searchMatchCount = 0;
         string guidance = string.Empty;
         for (int i = 0; i < _licenseRows.Count; i++)
         {
@@ -311,7 +420,16 @@ public partial class GrowthPanel : PanelContainer
                 row.Action.Disabled = true;
                 row.Done = false;
                 row.CanBuy = false;
+                row.NameMatched = false;
+                ((Control)row.Info.GetParent()).Visible = false;
                 continue;
+            }
+
+            bool nameMatched = MatchesName(definition.Name, _search);
+            row.NameMatched = nameMatched;
+            if (nameMatched)
+            {
+                _searchMatchCount++;
             }
 
             bool unlocked = unlocks.IsLicenseUnlocked(handle);
@@ -351,7 +469,16 @@ public partial class GrowthPanel : PanelContainer
                 row.Action.Disabled = true;
                 row.Done = false;
                 row.CanBuy = false;
+                row.NameMatched = false;
+                ((Control)row.Info.GetParent()).Visible = false;
                 continue;
+            }
+
+            bool nameMatched = MatchesName(definition.Name, _search);
+            row.NameMatched = nameMatched;
+            if (nameMatched)
+            {
+                _searchMatchCount++;
             }
 
             bool done = unlocks.IsResearchUnlocked(handle);
@@ -384,7 +511,7 @@ public partial class GrowthPanel : PanelContainer
         for (int i = 0; i < _licenseRows.Count; i++)
         {
             Row row = _licenseRows[i];
-            bool visible = RowMatchesFilter(row);
+            bool visible = row.NameMatched && RowMatchesFilter(row);
             ((Control)row.Info.GetParent()).Visible = visible;
             if (visible)
             {
@@ -396,7 +523,7 @@ public partial class GrowthPanel : PanelContainer
         for (int i = 0; i < _researchRows.Count; i++)
         {
             Row row = _researchRows[i];
-            bool visible = RowMatchesFilter(row);
+            bool visible = row.NameMatched && RowMatchesFilter(row);
             ((Control)row.Info.GetParent()).Visible = visible;
             if (visible)
             {
@@ -404,14 +531,21 @@ public partial class GrowthPanel : PanelContainer
             }
         }
 
-        bool filtering = _filter.Length > 0;
-        _licenseTitle.Visible = !filtering || _licenseRows.Count == 0 || visibleLicenses > 0;
-        _researchTitle.Visible = !filtering || _researchRows.Count == 0 || visibleResearch > 0;
-        _filterEmptyActive = _licenseRows.Count + _researchRows.Count > 0
-            && visibleLicenses + visibleResearch == 0;
+        bool narrowing = _filter.Length > 0 || _search.Length > 0;
+        _licenseTitle.Visible = !narrowing || _licenseRows.Count == 0 || visibleLicenses > 0;
+        _researchTitle.Visible = !narrowing || _researchRows.Count == 0 || visibleResearch > 0;
+        bool hasAny = _licenseRows.Count + _researchRows.Count > 0;
+        bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
+        _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = hasAny && _searchMatchCount > 0 && VisibleRowCount == 0;
+        if (_searchEmpty is not null)
+        {
+            _searchEmpty.Visible = searchEmpty;
+        }
+
         if (_filterEmpty is not null)
         {
-            _filterEmpty.Visible = _filterEmptyActive;
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
         }
 
         _title.Text = "成长 · 执照 " + licensesUnlocked + "/" + _licenseRows.Count

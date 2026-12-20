@@ -54,6 +54,34 @@ public partial class Hud
 
     public Button GrowthFilterEmptyActionNode => _growthPanel.FilterEmptyActionNode;
 
+    public string GrowthSearch => _growthPanel.Search;
+
+    public string GrowthSearchText => _growthPanel.SearchText;
+
+    public int GrowthSearchMatchCount => _growthPanel.SearchMatchCount;
+
+    public bool GrowthSearchEmpty => _growthPanel.SearchEmpty;
+
+    public bool GrowthSearchEmptyVisible => _growthPanel.SearchEmptyVisible;
+
+    public string GrowthSearchEmptyText => _growthPanel.SearchEmptyText;
+
+    public string GrowthSearchEmptyActionText => _growthPanel.SearchEmptyActionText;
+
+    public Button GrowthSearchEmptyActionNode => _growthPanel.SearchEmptyActionNode;
+
+    public LineEdit GrowthSearchField => _growthPanel.SearchFieldNode;
+
+    public Button GrowthSearchClearButton => _growthPanel.SearchClearButtonNode;
+
+    public HBoxContainer GrowthSearchRowNode => _growthPanel.SearchRowNode;
+
+    public void SetGrowthSearch(string text) => _growthPanel.SetSearch(text);
+
+    public void ClearGrowthSearch() => _growthPanel.ClearSearch();
+
+    public void PressGrowthSearchClear() => _growthPanel.PressSearchClear();
+
     public int VisibleLicenseRowCount => _growthPanel.VisibleLicenseRowCount;
 
     public int VisibleResearchRowCount => _growthPanel.VisibleResearchRowCount;
