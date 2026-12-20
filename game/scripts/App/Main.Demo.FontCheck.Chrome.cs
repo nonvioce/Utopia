@@ -265,6 +265,39 @@ public partial class Main
                 && rect.End.Y <= actionBarBottom + 0.5f;
         }
 
+        // 第 89 批：搜索行夹在 WarehousHeader 与 WarehouseScroll 之间，不压头部、不越界。
+        Control warehouseHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseHeader");
+        Control warehouseScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseScroll");
+        Control warehouseSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow");
+        LineEdit warehouseSearchEdit = _hud.GetNode<LineEdit>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow/SearchEdit");
+        TouchTarget warehouseSearchClear = _hud.GetNode<TouchTarget>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow/SearchClearButton");
+        Rect2 warehouseHeaderRect = warehouseHeader.GetGlobalRect();
+        Rect2 warehouseScrollRect = warehouseScroll.GetGlobalRect();
+        Rect2 warehouseSearchRowRect = warehouseSearchRow.GetGlobalRect();
+        Rect2 warehouseSearchEditRect = warehouseSearchEdit.GetGlobalRect();
+        Rect2 warehouseSearchClearRect = warehouseSearchClear.GetGlobalRect();
+        bool warehouseSearchOk = warehouseSearchRow.Visible
+            && warehouseSearchRowRect.Size.X > 0f
+            && warehouseSearchRowRect.Size.Y > 0f
+            && warehouseSearchRowRect.Position.X >= warehousePanel.GlobalPosition.X - 0.5f
+            && warehouseSearchRowRect.End.X <= warehousePanel.GlobalPosition.X + warehousePanel.Size.X + 0.5f
+            && warehouseSearchRowRect.Position.Y >= warehouseHeaderRect.End.Y - 0.5f
+            && warehouseSearchRowRect.End.Y <= warehouseScrollRect.Position.Y + 0.5f
+            && warehouseSearchRowRect.End.Y <= actionBarBottom + 0.5f
+            && !warehouseSearchRowRect.Intersects(warehouseHeaderRect)
+            && warehouseSearchEditRect.Position.X >= warehousePanel.GlobalPosition.X - 0.5f
+            && warehouseSearchEditRect.End.X <= warehousePanel.GlobalPosition.X + warehousePanel.Size.X + 0.5f
+            && warehouseSearchClearRect.Position.X >= warehousePanel.GlobalPosition.X - 0.5f
+            && warehouseSearchClearRect.End.X <= warehousePanel.GlobalPosition.X + warehousePanel.Size.X + 0.5f
+            && warehouseSearchClearRect.Size.X >= 88f - 0.5f
+            && warehouseSearchEdit.PlaceholderText == "搜索名称"
+            && warehouseSearchClear.Text == "清除";
+
         _hud.SetWarehouseQuantity(2);
         bool quantityUiOk = _hud.SelectedWarehouseQuantity == 2
             && _hud.WarehouseQuantityText == "×2";
@@ -279,7 +312,7 @@ public partial class Main
         bool tabIndicatorOk = _hud.TabIndicatorIndex == 1
             && _hud.TabIndicatorWidth == Mathf.RoundToInt(warehouseTab.Size.X)
             && _hud.TabIndicatorX == Mathf.RoundToInt(warehouseTab.Position.X);
-        if (!warehouseFits || !quantityControlsInside || !quantityUiOk
+        if (!warehouseFits || !quantityControlsInside || !warehouseSearchOk || !quantityUiOk
             || !warehouseSelectorsOk || !tabIndicatorOk)
         {
             ok = false;
@@ -485,6 +518,7 @@ public partial class Main
             + " warehouse_bottom=" + warehouseBottom.ToString("0.0")
             + " panel_body_bottom=" + panelBodyBottom.ToString("0.0")
             + " quantity_controls_inside=" + quantityControlsInside
+            + " warehouse_search=" + warehouseSearchOk
             + " tab_indicator=" + tabIndicatorOk
             + "(idx=" + _hud.TabIndicatorIndex
             + " x=" + _hud.TabIndicatorX + "/" + Mathf.RoundToInt(warehouseTab.Position.X)

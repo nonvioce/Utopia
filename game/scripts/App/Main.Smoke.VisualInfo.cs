@@ -22,10 +22,11 @@ public partial class Main
     {
         bool warehouseOk = RunWarehouseVisualSmoke(out string warehouseDetail);
         bool warehouseSortOk = RunWarehouseSortSmoke(out string warehouseSortReport);
+        bool warehouseSearchOk = RunWarehouseSearchSmoke(out string warehouseSearchReport);
         bool plotTagOk = RunPlotStatusTagSmoke(out string plotStatusDetail);
         bool tagOk = RunReadOnlyTagSmoke(out string tagDetail);
-        report = warehouseDetail + warehouseSortReport + plotStatusDetail + tagDetail;
-        return warehouseOk && warehouseSortOk && plotTagOk && tagOk;
+        report = warehouseDetail + warehouseSortReport + warehouseSearchReport + plotStatusDetail + tagDetail;
+        return warehouseOk && warehouseSortOk && warehouseSearchOk && plotTagOk && tagOk;
     }
 
     private bool RunWarehouseVisualSmoke(out string detail)

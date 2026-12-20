@@ -134,14 +134,40 @@ public partial class Main
         bool cellsOk = cellsInside && cellsApart && visibleCells > 0
             && grid.GetGlobalRect().Position.X >= scrollRect.Position.X - 0.5f
             && grid.GetGlobalRect().End.X <= scrollRect.End.X + 0.5f;
+
+        Control searchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow");
+        LineEdit searchEdit = _hud.GetNode<LineEdit>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow/SearchEdit");
+        TouchTarget searchClear = _hud.GetNode<TouchTarget>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/WarehousePanel/WarehouseSearchRow/SearchClearButton");
+        Rect2 headerRect = header.GetGlobalRect();
+        Rect2 searchRowRect = searchRow.GetGlobalRect();
+        Rect2 searchEditRect = searchEdit.GetGlobalRect();
+        Rect2 searchClearRect = searchClear.GetGlobalRect();
+        bool searchRowOk = searchRow.Visible
+            && searchRowRect.Size.X > 0f
+            && searchRowRect.Size.Y > 0f
+            && searchRowRect.Position.X >= panelRect.Position.X - 0.5f
+            && searchRowRect.End.X <= panelRect.End.X + 0.5f
+            && searchRowRect.Position.Y >= headerRect.End.Y - 0.5f
+            && searchRowRect.End.Y <= scrollRect.Position.Y + 0.5f
+            && !searchRowRect.Intersects(headerRect)
+            && RectInside(searchRowRect, panelRect, 1f)
+            && RectInside(searchEditRect, panelRect, 1f)
+            && RectInside(searchClearRect, panelRect, 1f)
+            && searchEdit.PlaceholderText == "搜索名称"
+            && searchClear.Text == "清除";
+
         _hud.OpenActions();
         await TwoLayoutFramesAsync();
         string detail = "panel=" + panelRect.Position.X.ToString("0.#") + ","
             + panelRect.Position.Y.ToString("0.#") + " "
             + panelRect.Size.X.ToString("0.#") + "x" + panelRect.Size.Y.ToString("0.#")
             + " header_btns=" + headerButtons.Count
-            + " cells=" + visibleCells;
-        return (panelInside && headerOk && cellsOk, detail);
+            + " cells=" + visibleCells
+            + " search=" + searchRowOk;
+        return (panelInside && headerOk && cellsOk && searchRowOk, detail);
     }
 
     private async Task<(bool Ok, string Detail)> CheckTierRequestsAsync(Rect2 safeRect, Rect2 topRect)

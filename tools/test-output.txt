@@ -572,6 +572,7 @@ guidance: textOk=True shopGold=True buildGold=True itemGold=True buttonsDisabled
 guidanceText: 金币不足，还差 12 金，先去仓库卖货 | 已满仓（最多 5），先用掉再买 | 住房已满，先建造住宅再雇佣 | 没有空位（满仓），先腾出空间 | 无作物，先选种子播种 | 无作物，先播种再使用道具
 visualWarehouse: default=True allQty=True crop=[carrot,corn,tomato,pumpkin,strawberry] cropOk=True product=[egg,milk,flour,apple,stew,stone] selected=egg productOk=True price=[stew,flour,apple,milk,stone,egg] priceOk=True restoreSort=True restore=True ok=True
 warehouseSort: options=True default=True qtyAsc=True priceAsc=True selector=True filterKept=True selection=True normalize=True noCommand=True restore=True ok=True
+warehouseSearch: field=True narrow=True normalize=True combo=True selection=True empty=True noCommand=True restore=True ok=True
 plotStatusTag: plot=4 emptyHidden=True fallow=[撂荒/TagLabelMuted] fallowOk=True tillHidden=True growPlot=66 crop=胡萝卜 dry=[缺水/TagLabelWarning] value=[预计 5 单位 · 约 150 金 · 本阶段还差约 62668 小时] dryOk=True estimateKept=True mature=[可收获/TagLabelGold] matureOk=True ok=True
 readOnlyTags: skills=3 skillOk=True bibleCropRows=1 bibleProductRows=2 bibleHiddenRows=4 bibleOk=True ok=True
 environment: paletteOk=True springOk=True accentTotal=6 summer=True/True/True autumn=True/True decorStable=True winter=True/True reducedSnap=True transitionOk=True
