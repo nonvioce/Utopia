@@ -56,6 +56,38 @@ public partial class Hud
 
     public void PressItemSearchClear() => _itemPanel.PressSearchClear();
 
+    public string ItemFilter => _itemPanel.Filter;
+
+    public int ItemFilterTabs => _itemPanel.FilterTabCount;
+
+    public Button ItemFilterButton(int index) => _itemPanel.FilterButtonNodeAt(index);
+
+    public string ItemFilterTextAt(int index) => _itemPanel.FilterButtonTextAt(index);
+
+    public bool ItemFilterPressedAt(int index) => _itemPanel.FilterButtonPressedAt(index);
+
+    public Control ItemFilterRowNode => _itemPanel.FilterRowNode;
+
+    public bool ItemFilterEmpty => _itemPanel.FilterEmpty;
+
+    public bool ItemFilterEmptyVisible => _itemPanel.FilterEmptyVisible;
+
+    public string ItemFilterEmptyText => _itemPanel.FilterEmptyText;
+
+    public string ItemFilterEmptyActionText => _itemPanel.FilterEmptyActionText;
+
+    public Button ItemFilterEmptyActionNode => _itemPanel.FilterEmptyActionNode;
+
+    public int ItemSearchMatchCount => _itemPanel.SearchMatchCount;
+
+    public void SetItemFilter(string key) => _itemPanel.SetFilter(key);
+
+    public void ResetItemFilter() => _itemPanel.ResetFilterToAll();
+
+    public void PressItemFilter(int index) => _itemPanel.PressFilter(index);
+
+    public void PressItemFilterEmptyAction() => _itemPanel.PressFilterEmptyAction();
+
     public string ItemTargetLabel => _itemPanel.TargetLabel;
 
     /// <summary>把世界选中地块同步给道具面板；0 = 未选中。</summary>

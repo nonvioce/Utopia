@@ -44,21 +44,30 @@ public partial class ItemPanel : VBoxContainer
     }
 
     private const string NoTargetText = "未选中地块";
+    private const float FilterRowHeight = 56f;
 
     private readonly List<Row> _rows = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Label _title = null!;
     private Label _goldLabel = null!;
     private Label _targetLabel = null!;
     private VBoxContainer _rowBox = null!;
+    private HBoxContainer _filterRow = null!;
     private Label _guidance = null!;
     private LineEdit _searchEdit = null!;
     private Button _searchClear = null!;
     private EmptyState _searchEmpty = null!;
+    private EmptyState _filterEmpty = null!;
     private SimHost? _host;
     private long _gold;
     private int _targetPlot;
     private string _search = string.Empty;
     private bool _searchEmptyActive;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
+    private int _searchMatchCount;
 
     public int RowCount => _rows.Count;
 
@@ -101,12 +110,46 @@ public partial class ItemPanel : VBoxContainer
 
     public bool RowVisible(string itemId) => FindRow(itemId)?.Parent.Visible ?? false;
 
+    /// <summary>当前道具类型筛选；空字符串表示「全部」，"water" / "work" / "price" / "quantity" 对应四种 ItemKind。</summary>
+    public string Filter => _filter;
+
+    /// <summary>类型筛选按钮数（全部 + 内容表里实际出现过的类型）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>类型筛选后无可见行（且名称有命中）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>类型筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    /// <summary>最近一次 Refresh 只按名称命中的行数（不含类型筛选）。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
     public override void _Ready()
     {
         _title = GetNode<Label>("ItemHeader/ItemTitle");
         _goldLabel = GetNode<Label>("ItemHeader/ItemGold");
         _targetLabel = GetNode<Label>("ItemHeader/ItemTarget");
         _rowBox = GetNode<VBoxContainer>("ItemScroll/ItemRows");
+        _filterRow = GetNode<HBoxContainer>("ItemFilterRow");
         _searchEdit = GetNode<LineEdit>("ItemSearchRow/ItemSearchEdit");
         _searchClear = GetNode<Button>("ItemSearchRow/ItemSearchClearButton");
         _guidance = PanelChrome.AddGuidance(this);
@@ -121,6 +164,9 @@ public partial class ItemPanel : VBoxContainer
         _host = host;
         _search = string.Empty;
         _searchEmptyActive = false;
+        _filter = string.Empty;
+        _searchMatchCount = 0;
+        _filterEmptyActive = false;
         if (_searchEdit.Text.Length > 0)
         {
             _searchEdit.Text = string.Empty;
@@ -137,11 +183,162 @@ public partial class ItemPanel : VBoxContainer
             AddChild(_searchEmpty);
         }
 
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "bag",
+                "这一类的道具还没有",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+        }
+
         _searchEmpty.Visible = false;
+        _filterEmpty.Visible = false;
         BuildRows();
+        BuildFilterButtons();
         ApplyStyles();
         Refresh();
     }
+
+    /// <summary>切到指定道具类型筛选档（"" / "water" / "work" / "price" / "quantity"，其余归一为 ""）。</summary>
+    public void SetFilter(string key)
+    {
+        key ??= string.Empty;
+        if (key != "water" && key != "work" && key != "price" && key != "quantity")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>类型筛选复位回「全部」，不清搜索词。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个类型筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    private void BuildFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            Button old = _filterButtons[i];
+            _filterRow.RemoveChild(old);
+            old.QueueFree();
+        }
+
+        _filterButtons.Clear();
+        _filterKeys.Clear();
+        AddFilterButton(string.Empty, KindLabel(string.Empty), 88f);
+        ItemKind[] kinds =
+        {
+            ItemKind.Water,
+            ItemKind.Work,
+            ItemKind.Price,
+            ItemKind.Quantity,
+        };
+        IContentTable<ItemDef> items = _host?.Simulation.Content.Items!;
+        for (int k = 0; k < kinds.Length; k++)
+        {
+            bool present = false;
+            if (items is not null)
+            {
+                for (int handle = 0; handle < items.Count; handle++)
+                {
+                    if (items[handle].Kind == kinds[k])
+                    {
+                        present = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!present)
+            {
+                continue;
+            }
+
+            string key = KindKey(kinds[k]);
+            AddFilterButton(key, KindLabel(key), 112f);
+        }
+
+        if (_filterButtons.Count > 0)
+        {
+            _filterButtons[0].ButtonPressed = true;
+        }
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Name = "ItemFilterButton" + _filterButtons.Count,
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
+    }
+
+    private static string KindKey(ItemKind kind) => kind switch
+    {
+        ItemKind.Water => "water",
+        ItemKind.Work => "work",
+        ItemKind.Price => "price",
+        ItemKind.Quantity => "quantity",
+        _ => string.Empty,
+    };
+
+    private static string KindLabel(string key) => key switch
+    {
+        "water" => "浇水",
+        "work" => "工量",
+        "price" => "加价",
+        "quantity" => "增产",
+        _ => "全部",
+    };
 
     /// <summary>按道具名搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
     public void SetSearch(string text)
@@ -206,6 +403,10 @@ public partial class ItemPanel : VBoxContainer
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_targetLabel, UiStyles.LabelTier.Dense, UiStyles.LabelRole.Muted);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
 
         for (int i = 0; i < _rows.Count; i++)
         {
@@ -232,6 +433,7 @@ public partial class ItemPanel : VBoxContainer
 
         _goldLabel.Text = "金币 " + _gold;
         IContent content = _host.Simulation.Content;
+        _searchMatchCount = 0;
         string guidance = string.Empty;
         int bestPriority = int.MaxValue;
         void Consider(CommandResult check, string? text = null)
@@ -265,12 +467,25 @@ public partial class ItemPanel : VBoxContainer
                 row.Buy.Disabled = true;
                 row.Use.Disabled = true;
                 row.UseAt.Disabled = true;
-                row.Parent.Visible = MatchesName(string.Empty, _search);
+                bool missingNameMatched = MatchesName(string.Empty, _search);
+                if (missingNameMatched)
+                {
+                    _searchMatchCount++;
+                }
+
+                row.Parent.Visible = missingNameMatched && _filter.Length == 0;
                 continue;
             }
 
             int units = _host.Simulation.Rules.Inventory.CountItems(handle);
-            row.Parent.Visible = MatchesName(definition.Name ?? string.Empty, _search);
+            bool nameMatched = MatchesName(definition.Name ?? string.Empty, _search);
+            if (nameMatched)
+            {
+                _searchMatchCount++;
+            }
+
+            string kindKey = KindKey(definition.Kind);
+            row.Parent.Visible = nameMatched && (_filter.Length == 0 || kindKey == _filter);
             row.Name.Text = definition.Name;
             row.Effect.Text = EffectLabel(definition);
             row.Description.Text = definition.Description;
@@ -299,11 +514,19 @@ public partial class ItemPanel : VBoxContainer
 
         bool searchEmpty = _rows.Count > 0
             && _search.Length > 0
-            && VisibleRowCount == 0;
+            && _searchMatchCount == 0;
         _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = _rows.Count > 0
+            && _searchMatchCount > 0
+            && VisibleRowCount == 0;
         if (_searchEmpty is not null)
         {
             _searchEmpty.Visible = searchEmpty;
+        }
+
+        if (_filterEmpty is not null)
+        {
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
         }
 
         PanelChrome.SetGuidance(_guidance, guidance);

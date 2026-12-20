@@ -128,6 +128,11 @@ public partial class Hud
             // 保证网格整块落在安全区与底栏面板内。
             height = Mathf.Max(BottomContentHeight, _seedPanel.GetCombinedMinimumSize().Y);
         }
+        else if (_mode == BottomMode.Items)
+        {
+            // 道具面板：标题 + 名称搜索行 + 类型筛选行 + 滚动区，比通用 258 多一行筛选。
+            height = BottomItemHeight;
+        }
         else
         {
             height = BottomContentHeight;

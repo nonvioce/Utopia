@@ -1460,11 +1460,131 @@ public partial class Main
             && !_hud.ItemSearchEmpty
             && !_hud.ItemSearchEmptyVisible;
 
+        // 道具类型筛选行：位于 ItemSearchRow 与 ItemScroll 之间，行高不被撑高；
+        // 按钮依次「全部」+ 枚举顺序类型名、尺寸 88/112×56、互不重叠且在面板内；
+        // 切档只改可见行数，复位回「全部」还原全表。
+        Control itemFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/ActionBar/BottomVBox/PanelBody/ItemPanel/ItemFilterRow");
+        Rect2 itemFilterRowRect = itemFilterRow.GetGlobalRect();
+        ItemKind[] itemFilterKinds =
+        {
+            ItemKind.Water,
+            ItemKind.Work,
+            ItemKind.Price,
+            ItemKind.Quantity,
+        };
+        string[] itemFilterKindKeys = { "water", "work", "price", "quantity" };
+        string[] itemFilterKindLabels = { "浇水", "工量", "加价", "增产" };
+        var itemFilterLabels = new List<string> { "全部" };
+        var itemFilterWidths = new List<float> { 88f };
+        string firstItemFilterKey = string.Empty;
+        int firstItemFilterExpected = 0;
+        for (int k = 0; k < itemFilterKinds.Length; k++)
+        {
+            int kindCount = 0;
+            for (int i = 0; i < sim.Content.Items.Count; i++)
+            {
+                if (sim.Content.Items[i].Kind == itemFilterKinds[k])
+                {
+                    kindCount++;
+                }
+            }
+
+            if (kindCount == 0)
+            {
+                continue;
+            }
+
+            if (firstItemFilterKey.Length == 0)
+            {
+                firstItemFilterKey = itemFilterKindKeys[k];
+                firstItemFilterExpected = kindCount;
+            }
+
+            itemFilterLabels.Add(itemFilterKindLabels[k]);
+            itemFilterWidths.Add(112f);
+        }
+
+        int itemFilterTabCount = _hud.ItemFilterTabs;
+        int itemRowCountBeforeFilter = _hud.ItemRowCount;
+        var itemFilterRects = new List<Rect2>();
+        bool defaultItemFilterPressed = _hud.ItemFilterPressedAt(0);
+        for (int i = 1; i < itemFilterTabCount; i++)
+        {
+            defaultItemFilterPressed &= !_hud.ItemFilterPressedAt(i);
+        }
+
+        bool itemFilterOk = itemPanel.Visible
+            && itemFilterRow.Visible
+            && itemFilterRow.IsVisibleInTree()
+            && itemFilterRow is HBoxContainer
+            && itemFilterRow.GetParent() == itemPanel
+            && itemFilterRow.GetIndex() > itemSearchRow.GetIndex()
+            && itemFilterRow.GetIndex() < itemScroll.GetIndex()
+            && itemFilterRowRect.Size.X > 0f
+            && itemFilterRowRect.Size.Y > 0f
+            && itemFilterRowRect.Size.Y <= 56.5f
+            && itemFilterRowRect.Position.Y >= itemSearchRowRect.End.Y - 0.5f
+            && itemFilterRowRect.End.Y <= itemScrollRect.Position.Y + 0.5f
+            && Inside(itemFilterRowRect, itemPanel.GetGlobalRect())
+            && _hud.ItemFilter == string.Empty
+            && itemFilterTabCount == itemFilterLabels.Count
+            && defaultItemFilterPressed
+            && _hud.ItemVisibleRowCount == _hud.ItemRowCount
+            && _hud.ItemRowCount == sim.Content.Items.Count;
+        for (int i = 0; i < itemFilterLabels.Count; i++)
+        {
+            Button itemFilterButton = _hud.ItemFilterButton(i);
+            if (itemFilterButton is null)
+            {
+                itemFilterOk = false;
+                continue;
+            }
+
+            Rect2 itemFilterRect = itemFilterButton.GetGlobalRect();
+            bool singleOk = itemFilterButton is TouchTarget
+                && itemFilterButton.Visible
+                && itemFilterButton.IsVisibleInTree()
+                && itemFilterButton.Text == itemFilterLabels[i]
+                && _hud.ItemFilterTextAt(i) == itemFilterLabels[i]
+                && itemFilterButton.GetParent() == itemFilterRow
+                && itemFilterButton.Size.X >= itemFilterWidths[i] - 0.5f
+                && itemFilterButton.Size.Y >= 56f - 0.5f
+                && Inside(itemFilterRect, itemPanel.GetGlobalRect());
+            for (int r = 0; r < itemFilterRects.Count; r++)
+            {
+                singleOk &= !OverlapBeyondHalf(itemFilterRects[r], itemFilterRect);
+            }
+
+            itemFilterRects.Add(itemFilterRect);
+            itemFilterOk &= singleOk;
+        }
+
+        if (firstItemFilterKey.Length > 0)
+        {
+            _hud.SetItemFilter(firstItemFilterKey);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            itemFilterOk &= _hud.ItemFilter == firstItemFilterKey
+                && _hud.ItemFilterPressedAt(1)
+                && !_hud.ItemFilterPressedAt(0)
+                && (firstItemFilterExpected > 0
+                    ? _hud.ItemVisibleRowCount == firstItemFilterExpected
+                        && !_hud.ItemFilterEmptyVisible
+                    : _hud.ItemVisibleRowCount == 0 && _hud.ItemFilterEmptyVisible)
+                && _hud.ItemRowCount == itemRowCountBeforeFilter;
+            _hud.SetItemFilter(string.Empty);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            itemFilterOk &= _hud.ItemFilter == string.Empty
+                && _hud.ItemFilterPressedAt(0)
+                && _hud.ItemVisibleRowCount == _hud.ItemRowCount
+                && _hud.ItemRowCount == itemRowCountBeforeFilter;
+        }
+
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
             || itemDetailButtonsSeen != sim.Content.Items.Count
             || !itemDetailRowsOk || !itemDescriptionsVisible
-            || !itemSearchOk)
+            || !itemSearchOk || !itemFilterOk)
         {
             ok = false;
         }
@@ -1530,6 +1650,7 @@ public partial class Main
             + " panel_body_bottom=" + panelBodyBottomForItems.ToString("0.0")
             + " item_rows=" + _hud.ItemRowCount + "/" + sim.Content.Items.Count
             + " item_search=" + itemSearchOk
+            + " item_filter=" + itemFilterOk
             + " item_buttons_inside=" + itemButtonsInside
             + " item_buttons_separated=" + itemButtonsSeparated
             + " item_buttons_seen=" + itemButtonsSeen

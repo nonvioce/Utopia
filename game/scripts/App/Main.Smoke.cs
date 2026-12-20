@@ -308,6 +308,8 @@ public partial class Main
         bool bibleSearchAllOk = RunBibleSearchSmoke(out string bibleSearchReport);
         // —— 第 94 项：道具面板名称搜索框（逻辑在 Main.Smoke.ItemSearch.cs）——
         bool itemSearchAllOk = RunItemSearchSmoke(out string itemSearchReport);
+        // —— 第 98 项：道具面板类型筛选（全部/浇水/工量/加价/增产）（逻辑在 Main.Smoke.ItemFilter.cs）——
+        bool itemFilterAllOk = RunItemFilterSmoke(out string itemFilterReport);
 
         int noticeBefore = _hud.NoticeTotal;
         _hud.ShowNotice("通知一");
@@ -534,6 +536,7 @@ public partial class Main
             && bibleUndiscoveredAllOk
             && bibleSearchAllOk
             && itemSearchAllOk
+            && itemFilterAllOk
             && itemsOk
             && logAllOk
             && logSearchAllOk
@@ -621,6 +624,7 @@ public partial class Main
             + bibleUndiscoveredReport
             + bibleSearchReport
             + itemSearchReport
+            + itemFilterReport
             + itemsReport
                 .Replace("@b78_item_rows@", _hud.ItemRowCount.ToString())
             + logReport

@@ -31,6 +31,9 @@ public partial class Hud : Control
     /// <summary>仓库/种子/道具等内容面板的通用高度。</summary>
     private const float BottomContentHeight = 258f;
 
+    /// <summary>道具面板高度：标题 + 搜索行 + 类型筛选行 + 滚动区。</summary>
+    private const float BottomItemHeight = 322f;
+
     [Signal]
     public delegate void ActionRequestedEventHandler(string action);
 
