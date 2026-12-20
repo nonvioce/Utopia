@@ -260,6 +260,32 @@ public partial class Main
 
         bibleFilterOk &= bibleFilterButtonsSeen == _hud.BibleFilterTabs;
 
+        // 排序按钮：标题行内可见、文案含「排序」、不压标题/关闭按钮，标题宽度不被挤断。
+        Label bibleTitleLabel = _hud.GetNode<Label>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/HeaderRow/BibleTitle");
+        Control bibleCloseButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/BiblePanel/BibleVBox/HeaderRow/BibleCloseButton");
+        Control bibleSortButton = _hud.BibleSortButton;
+        Rect2 bibleSortRect = bibleSortButton.GetGlobalRect();
+        Rect2 bibleTitleRect = bibleTitleLabel.GetGlobalRect();
+        Rect2 bibleCloseRect = bibleCloseButton.GetGlobalRect();
+        bool bibleSortOk = _hud.BibleSort == "rarity"
+            && bibleSortButton.Visible
+            && bibleSortButton is Button sortButton
+            && sortButton.Text.Length > 0
+            && sortButton.Text.Contains("排序", StringComparison.Ordinal)
+            && bibleSortRect.Size.X > 0f
+            && bibleSortRect.Size.Y > 0f
+            && bibleSortRect.Position.X >= bibleRect.Position.X - 0.5f
+            && bibleSortRect.Position.Y >= bibleRect.Position.Y - 0.5f
+            && bibleSortRect.End.X <= bibleRect.End.X + 0.5f
+            && bibleSortRect.End.Y <= bibleRect.End.Y + 0.5f
+            && !bibleSortRect.Intersects(bibleTitleRect)
+            && !bibleSortRect.Intersects(bibleCloseRect)
+            && bibleTitleLabel.Visible
+            && bibleTitleLabel.Size.X > 0f
+            && bibleTitleLabel.GetMinimumSize().X <= bibleTitleLabel.Size.X + 0.5f;
+
         // 条目详情浮层：必须完整落在竖屏内；标题与正文最长文案不得截断。
         bool bibleDetailFits = false;
         bool bibleDetailTitleFits = false;
@@ -346,7 +372,8 @@ public partial class Main
             || !bibleDetailFits
             || !bibleDetailTitleFits
             || !bibleDetailBodyFits
-            || !bibleFilterOk)
+            || !bibleFilterOk
+            || !bibleSortOk)
         {
             ok = false;
         }
@@ -742,6 +769,7 @@ public partial class Main
             + " " + bibleRect.Size.X.ToString("0.0") + "x" + bibleRect.Size.Y.ToString("0.0")
             + " bible_bottom=" + bibleRect.End.Y.ToString("0.0")
             + " bible_rows=" + _hud.BibleRowCount + "/" + sim.Content.Bibles.Count
+            + " bible_sort=" + bibleSortOk
             + " bible_filter=" + bibleFilterOk
             + " bible_detail_buttons_inside=" + bibleDetailButtonsInside
             + " bible_detail_buttons=" + bibleDetailButtonsSeen + "/" + sim.Content.Bibles.Count
