@@ -44,6 +44,26 @@ public partial class Hud
 
     public int LogFilterTabs => _logPanel.FilterTabCount;
 
+    /// <summary>归一后的日志搜索词（Trim + ToLowerInvariant）；smoke/fontcheck 断言。</summary>
+    public string LogSearch => _logPanel.ActiveSearch;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string LogSearchText => _logPanel.SearchText;
+
+    /// <summary>当前空态是否由日志搜索无命中触发；smoke/fontcheck 断言。</summary>
+    public bool LogSearchEmpty => _logPanel.SearchEmpty;
+
+    public LineEdit LogSearchField => _logPanel.SearchFieldNode;
+
+    public Button LogSearchClearButton => _logPanel.SearchClearButtonNode;
+
+    /// <summary>按行显示文本搜索日志；只读过滤，不发命令、不写盘。</summary>
+    public void SetLogSearch(string text) => _logPanel.SetSearch(text);
+
+    public void ClearLogSearch() => _logPanel.ClearSearch();
+
+    public void PressLogSearchClear() => _logPanel.PressSearchClear();
+
     /// <summary>_Ready 期间从场景树取日志面板与未读红点节点，只此一处初始化。</summary>
     private void ReadyLog()
     {

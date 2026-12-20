@@ -11,7 +11,8 @@ namespace Funfun.Game.UI;
 
 /// <summary>
 /// 事件日志：只读 Content.EventLogs 模板与 World 里的 EventLogEntry，
-/// 按 Seq 降序展示最近 MaxRows 条；顶部分类 tab 按模板 Kind 过滤。
+/// 按 Seq 降序展示最近 MaxRows 条；顶部分类 tab 按模板 Kind 过滤，
+/// 搜索框按行显示文本子串过滤（与分类叠加）。
 /// 文本与数值全部来自模拟层，面板不拼业务文案、不解析内容。
 /// </summary>
 public partial class EventLogPanel : PanelContainer
@@ -58,6 +59,10 @@ public partial class EventLogPanel : PanelContainer
     private EmptyState _emptyState = null!;
     private SimHost? _host;
     private string _filter = string.Empty;
+    private string _search = string.Empty;
+    private bool _searchEmpty;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
 
     public bool IsOpen => _shown;
 
@@ -68,6 +73,19 @@ public partial class EventLogPanel : PanelContainer
 
     /// <summary>当前分类；空字符串表示「全部」。</summary>
     public string Filter => _filter;
+
+    /// <summary>归一后的搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string ActiveSearch => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit is null ? string.Empty : _searchEdit.Text;
+
+    /// <summary>当前空态是否由搜索无命中触发（世界空 > 搜索空 > 分类空）。</summary>
+    public bool SearchEmpty => _searchEmpty;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
 
     public bool EmptyVisible => _emptyState.Visible;
 
@@ -86,16 +104,28 @@ public partial class EventLogPanel : PanelContainer
         _closeButton = GetNode<Button>("LogVBox/HeaderRow/LogCloseButton");
         _filterRow = GetNode<HBoxContainer>("LogVBox/FilterRow");
         _rowBox = GetNode<VBoxContainer>("LogVBox/LogScroll/LogRows");
+        _searchEdit = GetNode<LineEdit>("LogVBox/LogSearchRow/LogSearchEdit");
+        _searchClear = GetNode<Button>("LogVBox/LogSearchRow/LogSearchClearButton");
         _emptyState = new EmptyState { Visible = false };
         _rowBox.AddChild(_emptyState);
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
         _filter = string.Empty;
+        _search = string.Empty;
+        _searchEmpty = false;
+        if (_searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
         BuildFilterTabs();
         Refresh();
     }
@@ -105,6 +135,7 @@ public partial class EventLogPanel : PanelContainer
     {
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Body, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCloseButton(_closeButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
     }
 
     /// <summary>
@@ -125,6 +156,36 @@ public partial class EventLogPanel : PanelContainer
         Refresh();
     }
 
+    /// <summary>按行显示文本搜索：归一后值变化才刷新；只改表现层可见集合，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        _searchEdit.Text = raw;
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走 SearchClearButton.Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
     /// <summary>过滤后未截断的条数（供 smoke 使用）。</summary>
     public int FilteredTotal()
     {
@@ -138,7 +199,8 @@ public partial class EventLogPanel : PanelContainer
         for (int i = 0; i < entities.Count; i++)
         {
             if (_host.Simulation.World.TryGet(entities[i], out EventLogEntry entry)
-                && (_filter.Length == 0 || ResolveKind(entry) == _filter))
+                && (_filter.Length == 0 || ResolveKind(entry) == _filter)
+                && MatchesSearch(RowText(entry), _search))
             {
                 total++;
             }
@@ -169,35 +231,58 @@ public partial class EventLogPanel : PanelContainer
         entries.Sort((a, b) => b.Seq.CompareTo(a.Seq));
         if (entries.Count == 0)
         {
+            _searchEmpty = false;
             ConfigureEmpty("还没有记录，去地里忙活一下吧", "去种地", "seeds", null);
             return;
         }
 
-        List<EventLogEntry> visible = entries;
+        List<EventLogEntry> byKind = entries;
         if (_filter.Length > 0)
         {
-            visible = new List<EventLogEntry>();
+            byKind = new List<EventLogEntry>();
             for (int i = 0; i < entries.Count; i++)
             {
                 if (ResolveKind(entries[i]) == _filter)
                 {
-                    visible.Add(entries[i]);
+                    byKind.Add(entries[i]);
                 }
-            }
-
-            // 世界有日志但这一类一条都没有：与「世界本身为空」区分。
-            if (visible.Count == 0)
-            {
-                ConfigureEmpty("这一类还没有记录", "看全部", string.Empty, () => SetFilter(string.Empty));
-                return;
             }
         }
 
+        List<EventLogEntry> visible = byKind;
+        if (_search.Length > 0)
+        {
+            visible = new List<EventLogEntry>();
+            for (int i = 0; i < byKind.Count; i++)
+            {
+                if (MatchesSearch(RowText(byKind[i]), _search))
+                {
+                    visible.Add(byKind[i]);
+                }
+            }
+        }
+
+        if (visible.Count == 0)
+        {
+            // 空态优先级：世界空 > 搜索空 > 分类空。
+            _searchEmpty = _search.Length > 0;
+            if (_searchEmpty)
+            {
+                ConfigureEmpty("没有匹配的记录", "清除搜索", string.Empty, ClearSearch);
+            }
+            else
+            {
+                ConfigureEmpty("这一类还没有记录", "看全部", string.Empty, () => SetFilter(string.Empty));
+            }
+
+            return;
+        }
+
+        _searchEmpty = false;
         int count = Math.Min(MaxRows, visible.Count);
         for (int i = 0; i < count; i++)
         {
-            EventLogEntry entry = visible[i];
-            AddRow("第 " + (entry.DayIndex + 1) + " 天 · " + ResolveText(entry), TextColor);
+            AddRow(RowText(visible[i]), TextColor);
         }
     }
 
@@ -322,6 +407,26 @@ public partial class EventLogPanel : PanelContainer
         EventLogDef definition = defs[entry.LogHandle];
         string text = string.IsNullOrEmpty(definition.Text) ? definition.Name : definition.Text;
         return (text ?? string.Empty).Replace("{0}", entry.Value.ToString());
+    }
+
+    /// <summary>日志行完整显示文本；AddRow 与搜索共用，保证「搜到的就是看到的」。</summary>
+    private string RowText(EventLogEntry entry) =>
+        "第 " + (entry.DayIndex + 1) + " 天 · " + ResolveText(entry);
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>行文本子串匹配：空查询全通过；不匹配 Kind/tab 标签。</summary>
+    private static bool MatchesSearch(string rowText, string normalizedQuery)
+    {
+        if (normalizedQuery.Length == 0)
+        {
+            return true;
+        }
+
+        return rowText.ToLowerInvariant()
+            .Contains(normalizedQuery, StringComparison.Ordinal);
     }
 
     private void ConfigureEmpty(string message, string actionText, string target, System.Action? localAction)

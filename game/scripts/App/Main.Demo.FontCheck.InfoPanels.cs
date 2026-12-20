@@ -745,6 +745,54 @@ public partial class Main
         }
 
         _hud.SetLogFilter(string.Empty);
+
+        // 日志搜索行：分类 tab 行下、滚动区上；占位「搜索记录」+ 88 触控清除按钮；
+        // 搜索无命中走空态「没有匹配的记录 / 清除搜索」，真实信号清除后还原全量。
+        Control logSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/LogSearchRow");
+        LineEdit logSearchEdit = _hud.GetNode<LineEdit>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/LogSearchRow/LogSearchEdit");
+        Button logSearchClear = _hud.GetNode<Button>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/LogSearchRow/LogSearchClearButton");
+        Control logScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/LogPanel/LogVBox/LogScroll");
+        Rect2 logSearchRowRect = logSearchRow.GetGlobalRect();
+        Rect2 logSearchEditRect = logSearchEdit.GetGlobalRect();
+        Rect2 logSearchClearRect = logSearchClear.GetGlobalRect();
+        Rect2 logFilterRowRect = logFilterRow.GetGlobalRect();
+        Rect2 logScrollRect = logScroll.GetGlobalRect();
+        bool logSearchOk = logSearchRow.Visible
+            && logSearchRow is HBoxContainer
+            && logSearchRowRect.Size.X > 0f
+            && logSearchRowRect.Size.Y > 0f
+            && Inside(logSearchRowRect, logRect)
+            && logSearchRowRect.Position.Y >= logFilterRowRect.End.Y - 0.5f
+            && logSearchRowRect.End.Y <= logScrollRect.Position.Y + 0.5f
+            && !logSearchRowRect.Intersects(logFilterRowRect)
+            && !logSearchRowRect.Intersects(logScrollRect)
+            && logSearchEdit.Visible
+            && logSearchEdit.Size.X > 0f
+            && logSearchEdit.Size.Y > 0f
+            && logSearchEdit.PlaceholderText == "搜索记录"
+            && Inside(logSearchEditRect, logRect)
+            && logSearchClear.Visible
+            && logSearchClear is TouchTarget
+            && logSearchClear.Text == "清除"
+            && logSearchClearRect.Size.X >= 88f - 0.5f
+            && Mathf.Max(logSearchClearRect.Size.Y, TouchTarget.MinHitSize.Y) >= 88f - 0.5f
+            && Inside(logSearchClearRect, logRect);
+        _hud.SetLogSearch("zzzz-no-match");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        logSearchOk &= _hud.LogSearchEmpty
+            && _hud.LogRowCount == 0
+            && _hud.LogEmptyVisible
+            && _hud.LogEmptyMessage == "没有匹配的记录"
+            && _hud.LogEmptyActionText == "清除搜索";
+        _hud.PressLogSearchClear();
+        logSearchOk &= !_hud.LogSearchEmpty
+            && _hud.LogSearch == string.Empty
+            && !_hud.LogEmptyVisible
+            && _hud.LogRowCount == expectedLogRows;
         _hud.CloseLog();
 
         Control logButton = _hud.GetNode<Control>(
@@ -775,7 +823,7 @@ public partial class Main
             && logBadgeRect.Position.Y >= logButtonRect.Position.Y - 0.5f
             && logBadgeRect.End.X <= logButtonRect.End.X + 0.5f
             && logBadgeRect.End.Y <= logButtonRect.End.Y + 0.5f;
-        if (!logFits || !logButtonInside || !logFilterRowOk || !logFarmOk || !logBadgeInside)
+        if (!logFits || !logButtonInside || !logFilterRowOk || !logFarmOk || !logBadgeInside || !logSearchOk)
         {
             ok = false;
         }
@@ -1060,6 +1108,7 @@ public partial class Main
             + logBadgeRect.Position.Y.ToString("0.0") + " "
             + logBadgeRect.Size.X.ToString("0.0") + "x"
             + logBadgeRect.Size.Y.ToString("0.0")
+            + " log_search=" + logSearchOk
             + " items_fits=" + itemsFit
             + " item_rect=" + itemRect.Position.X.ToString("0.0") + "," + itemRect.Position.Y.ToString("0.0")
             + " " + itemRect.Size.X.ToString("0.0") + "x" + itemRect.Size.Y.ToString("0.0")

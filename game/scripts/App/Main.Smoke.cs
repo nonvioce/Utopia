@@ -371,6 +371,9 @@ public partial class Main
         // —— 第 20 / 21 批：事件日志、日志筛选与未读（逻辑在 Main.Smoke.LogCenter.cs）——
         bool logAllOk = RunLogSmoke(out string logReport);
 
+        // —— 第 91 项：事件日志关键词搜索框（逻辑在 Main.Smoke.LogSearch.cs）——
+        bool logSearchAllOk = RunLogSearchSmoke(out string logSearchReport);
+
         // —— 第 23 / 24 批：建造、拆除、道路、买地与清障（逻辑在 Main.Smoke.BuildLand.cs）——
         bool buildLandAllOk = RunBuildLandSmoke(out string buildLandReport);
 
@@ -512,6 +515,7 @@ public partial class Main
             && bibleUndiscoveredAllOk
             && itemsOk
             && logAllOk
+            && logSearchAllOk
             && buildLandAllOk
             && workersPlotsAllOk
             && craftAllOk
@@ -593,6 +597,7 @@ public partial class Main
             + itemsReport
                 .Replace("@b78_item_rows@", _hud.ItemRowCount.ToString())
             + logReport
+            + logSearchReport
             + buildLandReport
             + workersPlotsReport
             + craftReport

@@ -628,6 +628,7 @@ logCap: count=50/50 capOk=True saveOk=True
 logHud: rows=20 top=第 10 天 · 卖货收入 30 金 actionOk=True newest=8#51 hudOk=True logOk=True
 logFilter: tabs=5 marketRows=4 marketTop=第 10 天 · 卖货收入 30 金 marketOk=True noneOk=True readOnlyOk=True
 logUnread: count=12 text=9+ unreadOk=True zeroOk=True textOk=True
+logSearch: field=True narrow=True normalize=True combo=True empty=True noCommand=True unread=True restore=True ok=True
 build: id=barn cell=20,19 cost=100 gold=999121->999021 buildings=8->9 world=8->9 placeOk=True
 buildMode: rows=8/8 highlights=1 invalid=839 panelOk=True modeOk=True cancelOk=True categoryOk=True dangerOk=True compactOk=True previewOk=True
 demolish: buildings=8 world=8 gold=999021 removal=0 ok=True
