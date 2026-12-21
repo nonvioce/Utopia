@@ -653,6 +653,8 @@ plotTill: events=1 cost=20 gold=998591->998571 again=PlotNotFallowed notAPlot=No
 plotPlan: crop=carrot seedCost=8 planted=1 gold=998571->998573 worker=734 planOk=True workerOk=True
 plotPlanInvalid: unknown=UnknownContent nonWorker=NotAWorker invalidOk=True saveOk=True allOk=True
 workerSearch: field=True narrow=True normalize=True empty=True clear=True noCommand=True restore=True ok=True
+workerFilter: field=True tabs=True filter=True sections=True empty=True action=True counts=True noCommand=True restore=True ok=True
+workerFilterNote: empty=none skipped
 craft: factoryRows=2/2 combineRows=1/1 panelOk=True textOk=True
 craftFactory: id=stew_pot input=14->12 output=0->1 jobs=0->1->0 events=1/1 locked=RecipeLocked startOk=True doneOk=True
 craftCombine: id=veggie_stew units=1 quality=0 gold=998573->998553 events=1 again=MissingIngredient text=[蔬菜炖锅|胡萝卜×3 + 南瓜×2 → 炖菜×1|20 金] textOk=True ok=True
