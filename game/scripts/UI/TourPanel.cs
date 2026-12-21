@@ -18,7 +18,9 @@ namespace Funfun.Game.UI;
 public partial class TourPanel : PanelContainer
 {
     /// <summary>与城镇 / 成长面板同一停靠位：固定高度，靠滚动容纳观光点。</summary>
-    public const float PanelHeight = 380f;
+    public const float PanelHeight = 444f;
+
+    private const float FilterRowHeight = 56f;
 
     [Signal]
     public delegate void DiscoverRequestedEventHandler();
@@ -38,25 +40,75 @@ public partial class TourPanel : PanelContainer
     private sealed class Row
     {
         public string Id = string.Empty;
+        public bool Valid;
+        public bool Undiscovered;
+        public bool DiscoveredReady;
+        public bool CoolingShown;
         public Label Info = null!;
         public Button Detail = null!;
         public Button Action = null!;
     }
 
     private readonly List<Row> _rows = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _list = null!;
+    private HBoxContainer _filterRow = null!;
+    private EmptyState _filterEmpty = null!;
     private Button _discoverButton = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
     private bool _shown;
     private SimHost? _host;
     private long _gold;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
+    private int _visibleRows;
 
     public int RowCount => _rows.Count;
 
     public bool DiscoverEnabled => !_discoverButton.Disabled;
+
+    /// <summary>当前状态筛选；空字符串表示「全部」，其余为 undiscovered / discovered / cooldown。</summary>
+    public string Filter => _filter;
+
+    /// <summary>状态筛选按钮数（全部 / 未发现 / 已发现 / 冷却中）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>状态筛选后无可见行（且内容表非空）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    /// <summary>当前筛选下可见的行根节点数；行数恒为内容表条数。</summary>
+    public int VisibleRowCount => _visibleRows;
+
+    public bool RowVisible(string tourId) =>
+        FindRow(tourId) is Row row
+        && row.Info.GetParent() is Control parent
+        && parent.Visible;
 
     public override void _Ready()
     {
@@ -64,6 +116,7 @@ public partial class TourPanel : PanelContainer
         _goldLabel = GetNode<Label>("TourVBox/HeaderRow/TourGoldLabel");
         _discoverButton = GetNode<Button>("TourVBox/HeaderRow/TourDiscoverButton");
         _closeButton = GetNode<Button>("TourVBox/HeaderRow/TourCloseButton");
+        _filterRow = GetNode<HBoxContainer>("TourVBox/TourFilterRow");
         _list = GetNode<VBoxContainer>("TourVBox/TourScroll/TourRows/TourList");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _discoverButton.Pressed += () => EmitSignal(SignalName.DiscoverRequested);
@@ -73,9 +126,127 @@ public partial class TourPanel : PanelContainer
     public void Bind(SimHost host)
     {
         _host = host;
+        _filter = string.Empty;
+        _filterEmptyActive = false;
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "star",
+                "这一类还没有条目",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+            _filterEmpty.Visible = false;
+        }
+
         BuildRows();
+        BuildFilterButtons();
+        SyncFilterButtons();
         ApplyStyles();
         Refresh();
+    }
+
+    /// <summary>切到指定状态筛选档（"" / "undiscovered" / "discovered" / "cooldown"，其余归一为 ""）。</summary>
+    public void SetFilter(string? key)
+    {
+        key ??= string.Empty;
+        if (key != "undiscovered" && key != "discovered" && key != "cooldown")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>状态筛选复位回「全部」。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    private void BuildFilterButtons()
+    {
+        if (_filterButtons.Count > 0)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部", 88f);
+        AddFilterButton("undiscovered", "未发现", 144f);
+        AddFilterButton("discovered", "已发现", 144f);
+        AddFilterButton("cooldown", "冷却中", 144f);
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Name = "TourFilterButton" + _filterButtons.Count,
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
+    }
+
+    /// <summary>空筛选全通过；否则内容缺失行不匹配，按未发现 / 已发现且未冷却 / 冷却中三档判定。</summary>
+    private bool RowMatchesFilter(Row row)
+    {
+        if (_filter.Length == 0)
+        {
+            return true;
+        }
+
+        if (!row.Valid)
+        {
+            return false;
+        }
+
+        return (_filter == "undiscovered" && row.Undiscovered)
+            || (_filter == "discovered" && row.DiscoveredReady)
+            || (_filter == "cooldown" && row.CoolingShown);
     }
 
     public void SetGold(long gold)
@@ -105,11 +276,19 @@ public partial class TourPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Action.Disabled = true;
+                row.Valid = false;
+                row.Undiscovered = false;
+                row.DiscoveredReady = false;
+                row.CoolingShown = false;
                 continue;
             }
 
             bool isDiscovered = tours.IsTourDiscovered(handle);
             bool cooldown = tours.IsTourOnCooldown(handle);
+            row.Valid = true;
+            row.Undiscovered = !isDiscovered;
+            row.DiscoveredReady = isDiscovered && !cooldown;
+            row.CoolingShown = isDiscovered && cooldown;
             TourState state = StateOf(simulation, handle);
             string status;
             if (!isDiscovered)
@@ -130,6 +309,29 @@ public partial class TourPanel : PanelContainer
                 + " · 执行 " + definition.ExecCost + " 金 · " + status;
             row.Action.Text = !isDiscovered ? "未发现" : cooldown ? "冷却中" : "观光";
             row.Action.Disabled = !isDiscovered || cooldown || !_host.CanExecuteTour(definition.Id);
+        }
+
+        int visible = 0;
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            Row row = _rows[i];
+            bool show = RowMatchesFilter(row);
+            if (row.Info.GetParent() is Control rowRoot && rowRoot.Visible != show)
+            {
+                rowRoot.Visible = show;
+            }
+
+            if (show)
+            {
+                visible++;
+            }
+        }
+
+        _visibleRows = visible;
+        _filterEmptyActive = _rows.Count > 0 && _filter.Length > 0 && visible == 0;
+        if (_filterEmpty is not null)
+        {
+            _filterEmpty.Visible = _filterEmptyActive;
         }
 
         _title.Text = "观光 · 已发现 " + discovered + "/" + _rows.Count
@@ -317,6 +519,11 @@ public partial class TourPanel : PanelContainer
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCloseButton(_closeButton);
         UiStyles.ApplyCompactButtonStyle(_discoverButton);
+
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
 
         for (int i = 0; i < _rows.Count; i++)
         {

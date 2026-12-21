@@ -39,6 +39,32 @@ public partial class Hud
 
     public bool TourDetailEnabled(string tourId) => _tourPanel.TourDetailEnabled(tourId);
 
+    public string TourFilter => _tourPanel.Filter;
+
+    public int TourFilterTabs => _tourPanel.FilterTabCount;
+
+    public string TourFilterTextAt(int index) => _tourPanel.FilterButtonTextAt(index);
+
+    public bool TourFilterPressedAt(int index) => _tourPanel.FilterButtonPressedAt(index);
+
+    public Button TourFilterButtonAt(int index) => _tourPanel.FilterButtonNodeAt(index);
+
+    public HBoxContainer TourFilterRowNode => _tourPanel.FilterRowNode;
+
+    public bool TourFilterEmpty => _tourPanel.FilterEmpty;
+
+    public bool TourFilterEmptyVisible => _tourPanel.FilterEmptyVisible;
+
+    public string TourFilterEmptyText => _tourPanel.FilterEmptyText;
+
+    public string TourFilterEmptyActionText => _tourPanel.FilterEmptyActionText;
+
+    public Button TourFilterEmptyActionNode => _tourPanel.FilterEmptyActionNode;
+
+    public int TourVisibleRowCount => _tourPanel.VisibleRowCount;
+
+    public bool TourRowVisible(string tourId) => _tourPanel.RowVisible(tourId);
+
     public bool TourDetailOpen => _tourDetailOpen;
 
     public string TourDetailTitle => _tourDetailPanel.TitleText;
@@ -54,6 +80,14 @@ public partial class Hud
     public void PressTourExecute(string tourId) => _tourPanel.PressTour(tourId);
 
     public void PressTourDetail(string tourId) => _tourPanel.PressTourDetail(tourId);
+
+    public void SetTourFilter(string? key) => _tourPanel.SetFilter(key);
+
+    public void ResetTourFilter() => _tourPanel.ResetFilterToAll();
+
+    public void PressTourFilter(int index) => _tourPanel.PressFilter(index);
+
+    public void PressTourFilterEmptyAction() => _tourPanel.PressFilterEmptyAction();
 
     public void BindTours(SimHost host) => _tourPanel.Bind(host);
 
