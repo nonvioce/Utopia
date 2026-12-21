@@ -18,9 +18,10 @@ namespace Funfun.Game.UI;
 public partial class TourPanel : PanelContainer
 {
     /// <summary>与城镇 / 成长面板同一停靠位：固定高度，靠滚动容纳观光点。</summary>
-    public const float PanelHeight = 444f;
+    public const float PanelHeight = 508f;
 
     private const float FilterRowHeight = 56f;
+    private const float SearchRowHeight = 56f;
 
     [Signal]
     public delegate void DiscoverRequestedEventHandler();
@@ -44,6 +45,7 @@ public partial class TourPanel : PanelContainer
         public bool Undiscovered;
         public bool DiscoveredReady;
         public bool CoolingShown;
+        public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
         public Button Action = null!;
@@ -58,6 +60,10 @@ public partial class TourPanel : PanelContainer
     private VBoxContainer _list = null!;
     private HBoxContainer _filterRow = null!;
     private EmptyState _filterEmpty = null!;
+    private HBoxContainer _searchRow = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
+    private EmptyState _searchEmpty = null!;
     private Button _discoverButton = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
@@ -66,11 +72,42 @@ public partial class TourPanel : PanelContainer
     private long _gold;
     private string _filter = string.Empty;
     private bool _filterEmptyActive;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
+    private int _searchMatchCount;
     private int _visibleRows;
 
     public int RowCount => _rows.Count;
 
     public bool DiscoverEnabled => !_discoverButton.Disabled;
+
+    /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string Search => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>最近一次 Refresh 按名称命中的有效行数（不受状态筛选影响）。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
+    /// <summary>名称搜索非空且无有效命中行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public Button SearchEmptyActionNode =>
+        _searchEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    public HBoxContainer SearchRowNode => _searchRow;
 
     /// <summary>当前状态筛选；空字符串表示「全部」，其余为 undiscovered / discovered / cooldown。</summary>
     public string Filter => _filter;
@@ -117,10 +154,16 @@ public partial class TourPanel : PanelContainer
         _discoverButton = GetNode<Button>("TourVBox/HeaderRow/TourDiscoverButton");
         _closeButton = GetNode<Button>("TourVBox/HeaderRow/TourCloseButton");
         _filterRow = GetNode<HBoxContainer>("TourVBox/TourFilterRow");
+        _searchRow = GetNode<HBoxContainer>("TourVBox/TourSearchRow");
+        _searchEdit = GetNode<LineEdit>("TourVBox/TourSearchRow/TourSearchEdit");
+        _searchClear = GetNode<Button>("TourVBox/TourSearchRow/TourSearchClearButton");
         _list = GetNode<VBoxContainer>("TourVBox/TourScroll/TourRows/TourList");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _discoverButton.Pressed += () => EmitSignal(SignalName.DiscoverRequested);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host)
@@ -128,6 +171,26 @@ public partial class TourPanel : PanelContainer
         _host = host;
         _filter = string.Empty;
         _filterEmptyActive = false;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        _searchMatchCount = 0;
+        if (_searchEdit is not null && _searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "star",
+                "没有匹配的条目",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            _searchEmpty.Visible = false;
+            AddChild(_searchEmpty);
+        }
+
         if (_filterEmpty is null)
         {
             _filterEmpty = PanelChrome.MakeEmptyState(
@@ -140,6 +203,7 @@ public partial class TourPanel : PanelContainer
             _filterEmpty.Visible = false;
         }
 
+        _searchEmpty.Visible = false;
         BuildRows();
         BuildFilterButtons();
         SyncFilterButtons();
@@ -186,6 +250,50 @@ public partial class TourPanel : PanelContainer
     {
         FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
     }
+
+    /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        if (_searchEdit is not null)
+        {
+            _searchEdit.Text = raw;
+        }
+
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>观光点名称子串匹配：空查询全通过；内容缺失行按空名不匹配处理。</summary>
+    private static bool MatchesName(string? name, string normalizedSearch) =>
+        normalizedSearch.Length == 0
+        || (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedSearch, StringComparison.Ordinal);
 
     private void BuildFilterButtons()
     {
@@ -268,6 +376,7 @@ public partial class TourPanel : PanelContainer
         ITourRules tours = simulation.Rules.Tours;
         int discovered = tours.FoundCount();
         int finished = tours.FinishedCount();
+        _searchMatchCount = 0;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -280,7 +389,15 @@ public partial class TourPanel : PanelContainer
                 row.Undiscovered = false;
                 row.DiscoveredReady = false;
                 row.CoolingShown = false;
+                row.NameMatched = _search.Length == 0;
                 continue;
+            }
+
+            bool nameMatched = MatchesName(definition.Name, _search);
+            row.NameMatched = nameMatched;
+            if (nameMatched)
+            {
+                _searchMatchCount++;
             }
 
             bool isDiscovered = tours.IsTourDiscovered(handle);
@@ -315,7 +432,7 @@ public partial class TourPanel : PanelContainer
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
-            bool show = RowMatchesFilter(row);
+            bool show = row.NameMatched && RowMatchesFilter(row);
             if (row.Info.GetParent() is Control rowRoot && rowRoot.Visible != show)
             {
                 rowRoot.Visible = show;
@@ -328,10 +445,18 @@ public partial class TourPanel : PanelContainer
         }
 
         _visibleRows = visible;
-        _filterEmptyActive = _rows.Count > 0 && _filter.Length > 0 && visible == 0;
+        bool hasAny = _rows.Count > 0;
+        bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
+        _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = hasAny && _searchMatchCount > 0 && visible == 0;
+        if (_searchEmpty is not null)
+        {
+            _searchEmpty.Visible = searchEmpty;
+        }
+
         if (_filterEmpty is not null)
         {
-            _filterEmpty.Visible = _filterEmptyActive;
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
         }
 
         _title.Text = "观光 · 已发现 " + discovered + "/" + _rows.Count
@@ -519,6 +644,7 @@ public partial class TourPanel : PanelContainer
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCloseButton(_closeButton);
         UiStyles.ApplyCompactButtonStyle(_discoverButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
 
         for (int i = 0; i < _filterButtons.Count; i++)
         {

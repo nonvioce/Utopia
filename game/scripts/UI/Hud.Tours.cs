@@ -39,6 +39,28 @@ public partial class Hud
 
     public bool TourDetailEnabled(string tourId) => _tourPanel.TourDetailEnabled(tourId);
 
+    public string TourSearch => _tourPanel.Search;
+
+    public string TourSearchText => _tourPanel.SearchText;
+
+    public int TourSearchMatchCount => _tourPanel.SearchMatchCount;
+
+    public bool TourSearchEmpty => _tourPanel.SearchEmpty;
+
+    public bool TourSearchEmptyVisible => _tourPanel.SearchEmptyVisible;
+
+    public string TourSearchEmptyText => _tourPanel.SearchEmptyText;
+
+    public string TourSearchEmptyActionText => _tourPanel.SearchEmptyActionText;
+
+    public Button TourSearchEmptyActionNode => _tourPanel.SearchEmptyActionNode;
+
+    public LineEdit TourSearchField => _tourPanel.SearchFieldNode;
+
+    public Button TourSearchClearButton => _tourPanel.SearchClearButtonNode;
+
+    public HBoxContainer TourSearchRowNode => _tourPanel.SearchRowNode;
+
     public string TourFilter => _tourPanel.Filter;
 
     public int TourFilterTabs => _tourPanel.FilterTabCount;
@@ -80,6 +102,12 @@ public partial class Hud
     public void PressTourExecute(string tourId) => _tourPanel.PressTour(tourId);
 
     public void PressTourDetail(string tourId) => _tourPanel.PressTourDetail(tourId);
+
+    public void SetTourSearch(string text) => _tourPanel.SetSearch(text);
+
+    public void ClearTourSearch() => _tourPanel.ClearSearch();
+
+    public void PressTourSearchClear() => _tourPanel.PressSearchClear();
 
     public void SetTourFilter(string? key) => _tourPanel.SetFilter(key);
 
