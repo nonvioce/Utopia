@@ -313,6 +313,38 @@ public partial class Hud : Control
 
     public bool ShopGuidanceVisible => _shopPanel.GuidanceVisible;
 
+    public string ShopSearch => _shopPanel.Search;
+
+    public string ShopSearchText => _shopPanel.SearchText;
+
+    public int ShopSearchMatchCount => _shopPanel.SearchMatchCount;
+
+    public int ShopVisibleRowCount => _shopPanel.VisibleRowCount;
+
+    public bool ShopRowVisible(string animalId) => _shopPanel.RowVisible(animalId);
+
+    public bool ShopSearchEmpty => _shopPanel.SearchEmpty;
+
+    public bool ShopSearchEmptyVisible => _shopPanel.SearchEmptyVisible;
+
+    public string ShopSearchEmptyText => _shopPanel.SearchEmptyText;
+
+    public string ShopSearchEmptyActionText => _shopPanel.SearchEmptyActionText;
+
+    public Button ShopSearchEmptyActionNode => _shopPanel.SearchEmptyActionNode;
+
+    public LineEdit ShopSearchFieldNode => _shopPanel.SearchFieldNode;
+
+    public Button ShopSearchClearButtonNode => _shopPanel.SearchClearButtonNode;
+
+    public HBoxContainer ShopSearchRowNode => _shopPanel.SearchRowNode;
+
+    public void SetShopSearch(string text) => _shopPanel.SetSearch(text);
+
+    public void ClearShopSearch() => _shopPanel.ClearSearch();
+
+    public void PressShopSearchClear() => _shopPanel.PressSearchClear();
+
     public string ItemGuidanceText => _itemPanel.GuidanceText;
 
     public bool ItemGuidanceVisible => _itemPanel.GuidanceVisible;
