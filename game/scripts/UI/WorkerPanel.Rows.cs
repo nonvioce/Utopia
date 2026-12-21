@@ -245,6 +245,19 @@ public partial class WorkerPanel : PanelContainer
         return true;
     }
 
+    private HireRow? FindHireRow(string workerId)
+    {
+        for (int i = 0; i < _hireRows.Count; i++)
+        {
+            if (_hireRows[i].WorkerId == workerId)
+            {
+                return _hireRows[i];
+            }
+        }
+
+        return null;
+    }
+
     private WorkerRow? FindWorkerRow(int workerId)
     {
         for (int i = 0; i < _workerRows.Count; i++)

@@ -17,7 +17,9 @@ namespace Funfun.Game.UI;
 public partial class WorkerPanel : PanelContainer
 {
     /// <summary>与信息面板/商店同一停靠位：固定高度，不挤压底部操作栏。</summary>
-    public const float PanelHeight = 324f;
+    public const float PanelHeight = 388f;
+
+    private const float SearchRowHeight = 56f;
 
     [Signal]
     public delegate void HireRequestedEventHandler(string workerId);
@@ -46,6 +48,7 @@ public partial class WorkerPanel : PanelContainer
     private sealed class HireRow
     {
         public string WorkerId = string.Empty;
+        public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
         public Button Hire = null!;
@@ -54,6 +57,7 @@ public partial class WorkerPanel : PanelContainer
     private sealed class WorkerRow
     {
         public int WorkerId;
+        public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
         public OptionButton Equip = null!;
@@ -68,11 +72,15 @@ public partial class WorkerPanel : PanelContainer
     private Label _goldLabel = null!;
     private Label _hireTitle = null!;
     private Label _workerTitle = null!;
+    private HBoxContainer _searchRow = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
     private VBoxContainer _hireBox = null!;
     private VBoxContainer _workerBox = null!;
     private ScrollContainer _scroll = null!;
     private EmptyState _hireEmpty = null!;
     private EmptyState _workerEmpty = null!;
+    private EmptyState _searchEmpty = null!;
     private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
@@ -80,16 +88,103 @@ public partial class WorkerPanel : PanelContainer
     private bool _refreshing;
     private SimHost? _host;
     private long _gold;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
+    private int _searchMatchCount;
 
     public int HireRowCount => _hireRows.Count;
 
     public int WorkerRowCount => _workerRows.Count;
+
+    /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string Search => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>最近一次 Refresh 按名称命中的行数（可雇模板 + 在岗工人）。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
+    /// <summary>名称搜索非空且无命中行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public Button SearchEmptyActionNode =>
+        _searchEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    public HBoxContainer SearchRowNode => _searchRow;
+
+    public int VisibleHireRowCount
+    {
+        get
+        {
+            int visible = 0;
+            for (int i = 0; i < _hireRows.Count; i++)
+            {
+                if (IsRowVisible(_hireRows[i]))
+                {
+                    visible++;
+                }
+            }
+
+            return visible;
+        }
+    }
+
+    public int VisibleWorkerRowCount
+    {
+        get
+        {
+            int visible = 0;
+            for (int i = 0; i < _workerRows.Count; i++)
+            {
+                if (IsRowVisible(_workerRows[i]))
+                {
+                    visible++;
+                }
+            }
+
+            return visible;
+        }
+    }
+
+    /// <summary>名称命中后的两段可见行合计。</summary>
+    public int VisibleRowCount => VisibleHireRowCount + VisibleWorkerRowCount;
+
+    public bool HireTitleVisible => _hireTitle.Visible;
+
+    public bool WorkerListTitleVisible => _workerTitle.Visible;
+
+    private static bool IsRowVisible(HireRow row) =>
+        row.Info.GetParent() is Control parent && parent.Visible;
+
+    private static bool IsRowVisible(WorkerRow row) =>
+        row.Info.GetParent() is Control parent && parent.Visible;
+
+    public bool HireRowVisible(string workerId) =>
+        FindHireRow(workerId) is HireRow row && IsRowVisible(row);
+
+    public bool WorkerRowVisible(int workerId) =>
+        FindWorkerRow(workerId) is WorkerRow row && IsRowVisible(row);
 
     public override void _Ready()
     {
         _title = GetNode<Label>("WorkerVBox/HeaderRow/WorkerTitle");
         _goldLabel = GetNode<Label>("WorkerVBox/HeaderRow/WorkerGoldLabel");
         _closeButton = GetNode<Button>("WorkerVBox/HeaderRow/WorkerCloseButton");
+        _searchRow = GetNode<HBoxContainer>("WorkerVBox/WorkerSearchRow");
+        _searchEdit = GetNode<LineEdit>("WorkerVBox/WorkerSearchRow/WorkerSearchEdit");
+        _searchClear = GetNode<Button>("WorkerVBox/WorkerSearchRow/WorkerSearchClearButton");
         _hireTitle = GetNode<Label>("WorkerVBox/WorkerScroll/WorkerRows/HireTitle");
         _workerTitle = GetNode<Label>("WorkerVBox/WorkerScroll/WorkerRows/WorkerListTitle");
         _hireBox = GetNode<VBoxContainer>("WorkerVBox/WorkerScroll/WorkerRows/HireList");
@@ -112,17 +207,85 @@ public partial class WorkerPanel : PanelContainer
         _workerBox.AddChild(_workerEmpty);
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        _searchMatchCount = 0;
+        if (_searchEdit is not null && _searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "home",
+                "没有匹配的条目",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            _searchEmpty.Visible = false;
+            AddChild(_searchEmpty);
+        }
+
+        _searchEmpty.Visible = false;
         BuildHireRows();
         RebuildWorkerRows();
         ApplyStyles();
         Refresh();
         ApplyStyles();
     }
+
+    /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        if (_searchEdit is not null)
+        {
+            _searchEdit.Text = raw;
+        }
+
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>工人模板名称子串匹配：空查询全通过；内容缺失行按空名不匹配处理。</summary>
+    private static bool MatchesName(string? name, string normalizedSearch) =>
+        normalizedSearch.Length == 0
+        || (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedSearch, StringComparison.Ordinal);
 
     public void SetGold(long gold)
     {
@@ -147,6 +310,7 @@ public partial class WorkerPanel : PanelContainer
 
         IContent content = _host.Simulation.Content;
         string guidance = string.Empty;
+        _searchMatchCount = 0;
         for (int i = 0; i < _hireRows.Count; i++)
         {
             HireRow row = _hireRows[i];
@@ -155,7 +319,15 @@ public partial class WorkerPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Hire.Disabled = true;
+                row.NameMatched = false;
                 continue;
+            }
+
+            bool nameMatched = MatchesName(definition.Name, _search);
+            row.NameMatched = nameMatched;
+            if (nameMatched)
+            {
+                _searchMatchCount++;
             }
 
             row.Info.Text = definition.Name
@@ -190,11 +362,61 @@ public partial class WorkerPanel : PanelContainer
 
         for (int i = 0; i < _workerRows.Count; i++)
         {
-            UpdateWorkerRow(_workerRows[i], content);
+            WorkerRow row = _workerRows[i];
+            bool nameMatched = false;
+            if (_host.Simulation.World.TryGet(new EntityId(row.WorkerId), out Worker worker)
+                && content.Workers.Contains(worker.WorkerHandle)
+                && content.Workers[worker.WorkerHandle] is WorkerDef definition)
+            {
+                nameMatched = MatchesName(definition.Name, _search);
+            }
+
+            row.NameMatched = nameMatched;
+            if (nameMatched)
+            {
+                _searchMatchCount++;
+            }
+
+            UpdateWorkerRow(row, content);
+        }
+
+        int visibleHires = 0;
+        for (int i = 0; i < _hireRows.Count; i++)
+        {
+            HireRow row = _hireRows[i];
+            bool visible = row.NameMatched;
+            ((Control)row.Info.GetParent()).Visible = visible;
+            if (visible)
+            {
+                visibleHires++;
+            }
+        }
+
+        int visibleWorkers = 0;
+        for (int i = 0; i < _workerRows.Count; i++)
+        {
+            WorkerRow row = _workerRows[i];
+            bool visible = row.NameMatched;
+            ((Control)row.Info.GetParent()).Visible = visible;
+            if (visible)
+            {
+                visibleWorkers++;
+            }
+        }
+
+        bool narrowing = _search.Length > 0;
+        _hireTitle.Visible = !narrowing || _hireRows.Count == 0 || visibleHires > 0;
+        _workerTitle.Visible = !narrowing || _workerRows.Count == 0 || visibleWorkers > 0;
+        bool hasAny = _hireRows.Count + _workerRows.Count > 0;
+        bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
+        _searchEmptyActive = searchEmpty;
+        if (_searchEmpty is not null)
+        {
+            _searchEmpty.Visible = searchEmpty;
         }
 
         _hireEmpty.Visible = _hireRows.Count == 0;
-        _workerEmpty.Visible = _workerIds.Count == 0 && _hireRows.Count > 0;
+        _workerEmpty.Visible = _workerIds.Count == 0 && _hireRows.Count > 0 && !_searchEmptyActive;
         PanelChrome.SetGuidance(_guidance, guidance);
     }
 
@@ -301,6 +523,8 @@ public partial class WorkerPanel : PanelContainer
             UiStyles.ApplyCompactButtonStyle(_workerRows[i].Detail);
             UiStyles.ApplyCompactButtonStyle(_workerRows[i].Fire);
         }
+
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
     }
 
 

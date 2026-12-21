@@ -395,6 +395,9 @@ public partial class Main
         // —— 第 25 / 26 批：工人、地块进阶操作（逻辑在 Main.Smoke.WorkersPlots.cs）——
         bool workersPlotsAllOk = RunWorkersPlotsSmoke(out string workersPlotsReport);
 
+        // —— 第 102 项：工人面板名称搜索（逻辑在 Main.Smoke.WorkerSearch.cs）——
+        bool workerSearchAllOk = RunWorkerSearchSmoke(out string workerSearchReport);
+
         // —— 第 27 批：加工配方 / 组合配方（逻辑在 Main.Smoke.CraftGather.cs）——
         bool craftAllOk = RunCraftSmoke(out string craftReport);
 
@@ -551,6 +554,7 @@ public partial class Main
             && logSearchAllOk
             && buildLandAllOk
             && workersPlotsAllOk
+            && workerSearchAllOk
             && craftAllOk
             && gatherVehicleAllOk
             && gatherAllOk
@@ -643,6 +647,7 @@ public partial class Main
             + logSearchReport
             + buildLandReport
             + workersPlotsReport
+            + workerSearchReport
             + craftReport
             + gatherVehicleReport
                 .Replace("@b74_season@", live.Date.SeasonIndex.ToString())

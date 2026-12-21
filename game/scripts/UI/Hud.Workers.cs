@@ -40,6 +40,49 @@ public partial class Hud
 
     public string WorkerRowEquipment(int workerId) => _workerPanel.RowEquipment(workerId);
 
+    public string WorkerSearch => _workerPanel.Search;
+
+    public string WorkerSearchText => _workerPanel.SearchText;
+
+    public int WorkerSearchMatchCount => _workerPanel.SearchMatchCount;
+
+    public bool WorkerSearchEmpty => _workerPanel.SearchEmpty;
+
+    public bool WorkerSearchEmptyVisible => _workerPanel.SearchEmptyVisible;
+
+    public string WorkerSearchEmptyText => _workerPanel.SearchEmptyText;
+
+    public string WorkerSearchEmptyActionText => _workerPanel.SearchEmptyActionText;
+
+    public Button WorkerSearchEmptyActionNode => _workerPanel.SearchEmptyActionNode;
+
+    public LineEdit WorkerSearchField => _workerPanel.SearchFieldNode;
+
+    public Button WorkerSearchClearButton => _workerPanel.SearchClearButtonNode;
+
+    public HBoxContainer WorkerSearchRowNode => _workerPanel.SearchRowNode;
+
+    public int VisibleWorkerHireRowCount => _workerPanel.VisibleHireRowCount;
+
+    public int VisibleWorkerRowCount => _workerPanel.VisibleWorkerRowCount;
+
+    public int WorkerVisibleRowCount => _workerPanel.VisibleRowCount;
+
+    public bool WorkerHireRowVisible(string workerId) =>
+        _workerPanel.HireRowVisible(workerId);
+
+    public bool WorkerRowVisible(int workerId) => _workerPanel.WorkerRowVisible(workerId);
+
+    public bool WorkerHireTitleVisible => _workerPanel.HireTitleVisible;
+
+    public bool WorkerListTitleVisible => _workerPanel.WorkerListTitleVisible;
+
+    public void SetWorkerSearch(string text) => _workerPanel.SetSearch(text);
+
+    public void ClearWorkerSearch() => _workerPanel.ClearSearch();
+
+    public void PressWorkerSearchClear() => _workerPanel.PressSearchClear();
+
     public void PressWorkerHire(string workerId) => _workerPanel.PressHire(workerId);
 
     public void PressWorkerFire(int workerId) => _workerPanel.PressFire(workerId);
