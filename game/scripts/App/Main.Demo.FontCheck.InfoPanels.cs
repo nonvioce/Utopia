@@ -26,6 +26,7 @@ public partial class Main
     private async Task<bool> CheckInfoPanelsAsync(ISimulation sim, StringBuilder report, Vector2 viewport)
     {
         bool ok = true;
+        bool shopSearchOk = true;
         Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
         Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
         float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
@@ -37,10 +38,225 @@ public partial class Main
         Rect2 shopRect = shopPanel.GetGlobalRect();
         bool shopFits = shopPanel.Visible
             && shopRect.Size.Y > 0f
+            && Mathf.Abs(shopRect.Size.Y - 388f) <= 1f
             && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.ShopRowCount == sim.Content.Animals.Count;
+
+        // 第 108 项：商店搜索行位于 HeaderRow 与 ShopScroll 之间，面板高 388（324+56+8）；
+        // 默认空搜索全量、现场按 AnimalDef.Name 现算命中、无命中出搜索空态并可一键清除；
+        // 三档布局下面板与搜索行/输入框/清除按钮都不出屏。
+        _hud.ClearShopSearch();
+        _hud.RefreshShop();
+        Control shopHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow");
+        Control shopScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopScroll");
+        Control shopSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopSearchRow");
+        Control shopSearchEditNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopSearchRow/ShopSearchEdit");
+        Control shopSearchClearNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopSearchRow/ShopSearchClearButton");
+        Control shopSearchEmptyNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/EmptyStateSearch");
+        Rect2 shopHeaderRect = shopHeader.GetGlobalRect();
+        Rect2 shopScrollRect = shopScroll.GetGlobalRect();
+        Rect2 shopSearchRowRect = shopSearchRow.GetGlobalRect();
+        Rect2 shopSearchEditRect = shopSearchEditNode.GetGlobalRect();
+        Rect2 shopSearchClearRect = shopSearchClearNode.GetGlobalRect();
+        bool InsideShopRect(Rect2 inner) =>
+            inner.Position.X >= shopRect.Position.X - 0.5f
+            && inner.Position.Y >= shopRect.Position.Y - 0.5f
+            && inner.End.X <= shopRect.End.X + 0.5f
+            && inner.End.Y <= shopRect.End.Y + 0.5f;
+        bool ShopOverlapBeyondHalf(Rect2 a, Rect2 b) =>
+            Mathf.Min(a.End.X, b.End.X) - Mathf.Max(a.Position.X, b.Position.X) > 0.5f
+            && Mathf.Min(a.End.Y, b.End.Y) - Mathf.Max(a.Position.Y, b.Position.Y) > 0.5f;
+        int shopAnimalTotal = sim.Content.Animals.Count;
+        shopSearchOk = shopPanel.Visible
+            && shopRect.Size.Y > 0f
+            && Mathf.Abs(shopRect.Size.Y - 388f) <= 1f
+            && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && shopRect.Position.X >= -0.5f
+            && shopRect.End.X <= viewport.X + 0.5f
+            && shopSearchRow is HBoxContainer
+            && shopSearchRow.Visible
+            && shopSearchRow.IsVisibleInTree()
+            && shopHeader.Visible
+            && shopScroll.Visible
+            && shopSearchRow.GetParent() == shopHeader.GetParent()
+            && shopHeader.GetIndex() < shopSearchRow.GetIndex()
+            && shopSearchRow.GetIndex() < shopScroll.GetIndex()
+            && shopSearchRowRect.Size.X > 0f
+            && shopSearchRowRect.Size.Y > 0f
+            && shopHeaderRect.End.Y <= shopSearchRowRect.Position.Y + 0.5f
+            && shopSearchRowRect.End.Y <= shopScrollRect.Position.Y + 0.5f
+            && InsideShopRect(shopSearchRowRect)
+            && shopSearchEditNode is LineEdit shopSearchEdit
+            && shopSearchEdit.Visible
+            && shopSearchEdit.IsVisibleInTree()
+            && shopSearchEdit.PlaceholderText == "搜索名称"
+            && shopSearchEdit.ClearButtonEnabled
+            && shopSearchEdit.GetParent() == shopSearchRow
+            && shopSearchEditRect.Size.X > 0f
+            && shopSearchEditRect.Size.Y >= 56f - 0.5f
+            && InsideShopRect(shopSearchEditRect)
+            && shopSearchClearNode is Button shopSearchClear
+            && shopSearchClear is TouchTarget
+            && shopSearchClear.Visible
+            && shopSearchClear.IsVisibleInTree()
+            && shopSearchClear.Text == "清除"
+            && shopSearchClear.GetParent() == shopSearchRow
+            && shopSearchClearRect.Size.X >= 88f - 0.5f
+            && shopSearchClearRect.Size.Y >= 56f - 0.5f
+            && InsideShopRect(shopSearchClearRect)
+            && !ShopOverlapBeyondHalf(shopSearchEditRect, shopSearchClearRect)
+            && _hud.ShopSearch == string.Empty
+            && _hud.ShopSearchText == string.Empty
+            && _hud.ShopSearchMatchCount == shopAnimalTotal
+            && _hud.ShopVisibleRowCount == shopAnimalTotal
+            && !_hud.ShopSearchEmpty
+            && !_hud.ShopSearchEmptyVisible
+            && shopSearchEmptyNode is EmptyState shopSearchEmpty
+            && shopSearchEmpty.GetParent() == shopPanel
+            && !shopSearchEmpty.Visible
+            && shopSearchEmpty.MessageText == "没有匹配的条目"
+            && shopSearchEmpty.ActionText == "清除搜索";
+
+        var shopNormNames = new string[shopAnimalTotal];
+        for (int h = 0; h < shopAnimalTotal; h++)
+        {
+            shopNormNames[h] = (sim.Content.Animals[h].Name ?? string.Empty).ToLowerInvariant();
+        }
+
+        bool ShopNameMatches(string? name, string normalizedQuery) =>
+            normalizedQuery.Length == 0
+            || (name ?? string.Empty).ToLowerInvariant()
+                .Contains(normalizedQuery, StringComparison.Ordinal);
+
+        int CountShopSearchHits(string normalizedQuery)
+        {
+            int hits = 0;
+            for (int h = 0; h < shopNormNames.Length; h++)
+            {
+                if (ShopNameMatches(sim.Content.Animals[h].Name, normalizedQuery))
+                {
+                    hits++;
+                }
+            }
+
+            return hits;
+        }
+
+        string shopSearchQuery = string.Empty;
+        int shopSearchQueryHits = 0;
+        for (int h = 0; h < shopNormNames.Length && shopSearchQuery.Length == 0; h++)
+        {
+            string norm = shopNormNames[h].Trim();
+            for (int len = 1; len <= norm.Length && shopSearchQuery.Length == 0; len++)
+            {
+                string candidate = norm.Substring(0, len);
+                int hits = CountShopSearchHits(candidate);
+                if (hits > 0 && hits < shopAnimalTotal)
+                {
+                    shopSearchQuery = candidate;
+                    shopSearchQueryHits = hits;
+                }
+            }
+        }
+
+        for (int h = 0; h < shopNormNames.Length && shopSearchQuery.Length == 0; h++)
+        {
+            string norm = shopNormNames[h].Trim();
+            if (norm.Length == 0)
+            {
+                continue;
+            }
+
+            int hits = CountShopSearchHits(norm);
+            if (hits > 0)
+            {
+                shopSearchQuery = norm;
+                shopSearchQueryHits = hits;
+            }
+        }
+
+        if (shopSearchQuery.Length > 0)
+        {
+            _hud.SetShopSearch(shopSearchQuery);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            shopSearchOk &= _hud.ShopSearch == shopSearchQuery
+                && _hud.ShopSearchMatchCount == shopSearchQueryHits
+                && _hud.ShopVisibleRowCount == shopSearchQueryHits
+                && _hud.ShopSearchEmptyVisible == (shopSearchQueryHits == 0);
+            _hud.SetShopSearch("zz-nosuchanimal-zz");
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            shopSearchOk &= _hud.ShopSearch == "zz-nosuchanimal-zz"
+                && _hud.ShopSearchEmpty
+                && _hud.ShopSearchEmptyVisible
+                && _hud.ShopVisibleRowCount == 0
+                && _hud.ShopSearchMatchCount == 0
+                && _hud.ShopSearchEmptyText == "没有匹配的条目"
+                && _hud.ShopSearchEmptyActionText == "清除搜索";
+            _hud.PressShopSearchClear();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            shopSearchOk &= _hud.ShopSearch == string.Empty
+                && _hud.ShopSearchText == string.Empty
+                && _hud.ShopVisibleRowCount == shopAnimalTotal
+                && !_hud.ShopSearchEmptyVisible;
+        }
+
+        bool shopSearchTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            shopSearchTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            _hud.CloseShop();
+            _hud.OpenShop();
+            await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+            Rect2 tierShopRect = shopPanel.GetGlobalRect();
+            Rect2 tierActionRect = actionBar.GetGlobalRect();
+            Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
+            Rect2 tierRowRect = shopSearchRow.GetGlobalRect();
+            Rect2 tierEditRect = shopSearchEditNode.GetGlobalRect();
+            Rect2 tierClearRect = shopSearchClearNode.GetGlobalRect();
+            bool InsideTierShop(Rect2 inner) =>
+                inner.Position.X >= tierShopRect.Position.X - 0.5f
+                && inner.Position.Y >= tierShopRect.Position.Y - 0.5f
+                && inner.End.X <= tierShopRect.End.X + 0.5f
+                && inner.End.Y <= tierShopRect.End.Y + 0.5f;
+            bool InsideTierViewport(Rect2 inner) =>
+                inner.Position.X >= -0.5f
+                && inner.Position.Y >= -0.5f
+                && inner.End.X <= tierViewport.X + 0.5f
+                && inner.End.Y <= tierViewport.Y + 0.5f;
+            shopSearchTiersOk &= tierShopRect.Size.Y > 0f
+                && Mathf.Abs(tierShopRect.Size.Y - 388f) <= 1f
+                && tierShopRect.End.Y <= tierActionRect.Position.Y + 0.5f
+                && tierShopRect.Position.X >= -0.5f
+                && tierShopRect.End.X <= tierViewport.X + 0.5f
+                && tierRowRect.Size.X > 0f
+                && tierRowRect.Size.Y > 0f
+                && tierEditRect.Size.X > 0f
+                && tierEditRect.Size.Y >= 56f - 0.5f
+                && tierClearRect.Size.X >= 88f - 0.5f
+                && tierClearRect.Size.Y >= 56f - 0.5f
+                && InsideTierShop(tierRowRect)
+                && InsideTierShop(tierEditRect)
+                && InsideTierShop(tierClearRect)
+                && InsideTierViewport(tierRowRect)
+                && InsideTierViewport(tierEditRect)
+                && InsideTierViewport(tierClearRect);
+            _hud.ClearShopSearch();
+            _hud.CloseShop();
+        }
+
+        shopSearchTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        shopSearchOk &= shopSearchTiersOk;
+        _hud.ClearShopSearch();
         _hud.CloseShop();
-        if (!shopFits)
+        if (!shopFits || !shopSearchOk)
         {
             ok = false;
         }
@@ -1596,6 +1812,12 @@ public partial class Main
             + " shop_bottom=" + shopRect.End.Y.ToString("0.0")
             + " action_top=" + actionBar.GlobalPosition.Y.ToString("0.0")
             + " shop_rows=" + _hud.ShopRowCount + "/" + sim.Content.Animals.Count
+            + " shop_search=" + shopSearchOk
+            + " shop_search_row=" + shopSearchRowRect.Position.X.ToString("0.0") + ","
+            + shopSearchRowRect.Position.Y.ToString("0.0") + " "
+            + shopSearchRowRect.Size.X.ToString("0.0") + "x"
+            + shopSearchRowRect.Size.Y.ToString("0.0")
+            + " shop_search_hits=" + shopSearchQueryHits
             + " requests_fits=" + requestsFit
             + " request_rect=" + requestRect.Position.X.ToString("0.0") + "," + requestRect.Position.Y.ToString("0.0")
             + " " + requestRect.Size.X.ToString("0.0") + "x" + requestRect.Size.Y.ToString("0.0")
