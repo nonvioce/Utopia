@@ -726,6 +726,181 @@ public partial class Main
             && tourButtonsSeen == _hud.TourRowCount * 2
             && _hud.TourRowText("farm_walk").Contains("建筑 3 栋", StringComparison.Ordinal)
             && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
+
+        // 状态筛选行：四按钮「全部 / 未发现 / 已发现 / 冷却中」位于 HeaderRow 与 TourScroll 之间，
+        // 面板高 444（380+64）；默认全部，切档后可见行数按现场 Rules.Tours 的发现 / 冷却状态现算。
+        Control tourHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow");
+        Control tourScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourScroll");
+        Control tourFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourFilterRow");
+        Rect2 tourHeaderRect = tourHeader.GetGlobalRect();
+        Rect2 tourScrollRect = tourScroll.GetGlobalRect();
+        Rect2 tourFilterRowRect = tourFilterRow.GetGlobalRect();
+        bool InsideTourRect(Rect2 inner) =>
+            inner.Position.X >= tourRect.Position.X - 0.5f
+            && inner.Position.Y >= tourRect.Position.Y - 0.5f
+            && inner.End.X <= tourRect.End.X + 0.5f
+            && inner.End.Y <= tourRect.End.Y + 0.5f;
+
+        int tourAllCount = 0;
+        int tourUndiscoveredExpected = 0;
+        int tourDiscoveredExpected = 0;
+        int tourCooldownExpected = 0;
+        for (int h = 0; h < sim.Content.Tours.Count; h++)
+        {
+            string tourId = sim.Content.Tours[h].Id;
+            if (!sim.Content.Tours.TryGet(tourId, out TourDef? tourDef, out int tourHandle)
+                || tourDef is null)
+            {
+                continue;
+            }
+
+            tourAllCount++;
+            bool tourDiscoveredNow = sim.Rules.Tours.IsTourDiscovered(tourHandle);
+            bool tourCooldownNow = sim.Rules.Tours.IsTourOnCooldown(tourHandle);
+            if (!tourDiscoveredNow)
+            {
+                tourUndiscoveredExpected++;
+            }
+            else if (tourCooldownNow)
+            {
+                tourCooldownExpected++;
+            }
+            else
+            {
+                tourDiscoveredExpected++;
+            }
+        }
+
+        string[] tourFilterLabels = { "全部", "未发现", "已发现", "冷却中" };
+        float[] tourFilterWidths = { 88f, 144f, 144f, 144f };
+        var tourFilterRects = new List<Rect2>();
+        bool tourFilterOk = tourPanel.Visible
+            && Mathf.Abs(tourRect.Size.Y - 444f) <= 1f
+            && tourRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && tourRect.Position.X >= -0.5f
+            && tourRect.End.X <= viewport.X + 0.5f
+            && tourFilterRow is HBoxContainer
+            && tourFilterRow.Visible
+            && tourFilterRow.IsVisibleInTree()
+            && tourFilterRow.GetParent() == tourHeader.GetParent()
+            && tourHeader.GetIndex() < tourFilterRow.GetIndex()
+            && tourFilterRow.GetIndex() < tourScroll.GetIndex()
+            && tourFilterRowRect.Size.X > 0f
+            && tourFilterRowRect.Size.Y > 0f
+            && InsideTourRect(tourFilterRowRect)
+            && tourHeaderRect.End.Y <= tourFilterRowRect.Position.Y + 0.5f
+            && tourFilterRowRect.End.Y <= tourScrollRect.Position.Y + 0.5f
+            && _hud.TourFilterTabs == 4
+            && _hud.TourFilter == string.Empty
+            && _hud.TourFilterPressedAt(0)
+            && !_hud.TourFilterPressedAt(1)
+            && !_hud.TourFilterPressedAt(2)
+            && !_hud.TourFilterPressedAt(3)
+            && _hud.TourVisibleRowCount == tourAllCount
+            && _hud.TourRowCount == sim.Content.Tours.Count
+            && !_hud.TourFilterEmptyVisible;
+        for (int i = 0; i < 4; i++)
+        {
+            Button tourFilterButton = _hud.TourFilterButtonAt(i);
+            Rect2 tourFilterButtonRect = tourFilterButton.GetGlobalRect();
+            tourFilterOk &= tourFilterButton is TouchTarget
+                && tourFilterButton.Visible
+                && tourFilterButton.IsVisibleInTree()
+                && tourFilterButton.Name == "TourFilterButton" + i
+                && tourFilterButton.Text == tourFilterLabels[i]
+                && _hud.TourFilterTextAt(i) == tourFilterLabels[i]
+                && tourFilterButton.GetParent() == tourFilterRow
+                && tourFilterButtonRect.Size.X >= tourFilterWidths[i] - 0.5f
+                && tourFilterButtonRect.Size.Y >= 56f - 0.5f
+                && InsideTourRect(tourFilterButtonRect);
+            for (int j = 0; j < tourFilterRects.Count; j++)
+            {
+                tourFilterOk &= !OverlapBeyondHalf(tourFilterRects[j], tourFilterButtonRect);
+            }
+
+            tourFilterRects.Add(tourFilterButtonRect);
+        }
+
+        bool TourFilterEmptyExpected(int count) => count == 0 && tourAllCount > 0;
+        _hud.PressTourFilter(1);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourFilterOk &= _hud.TourFilter == "undiscovered"
+            && _hud.TourFilterPressedAt(1)
+            && !_hud.TourFilterPressedAt(0)
+            && !_hud.TourFilterPressedAt(2)
+            && !_hud.TourFilterPressedAt(3)
+            && _hud.TourVisibleRowCount == tourUndiscoveredExpected
+            && _hud.TourRowCount == sim.Content.Tours.Count
+            && _hud.TourFilterEmpty == TourFilterEmptyExpected(tourUndiscoveredExpected)
+            && _hud.TourFilterEmptyVisible == TourFilterEmptyExpected(tourUndiscoveredExpected);
+        _hud.PressTourFilter(2);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourFilterOk &= _hud.TourFilter == "discovered"
+            && _hud.TourFilterPressedAt(2)
+            && !_hud.TourFilterPressedAt(0)
+            && !_hud.TourFilterPressedAt(1)
+            && !_hud.TourFilterPressedAt(3)
+            && _hud.TourVisibleRowCount == tourDiscoveredExpected
+            && _hud.TourRowCount == sim.Content.Tours.Count
+            && _hud.TourFilterEmpty == TourFilterEmptyExpected(tourDiscoveredExpected)
+            && _hud.TourFilterEmptyVisible == TourFilterEmptyExpected(tourDiscoveredExpected);
+        _hud.PressTourFilter(3);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourFilterOk &= _hud.TourFilter == "cooldown"
+            && _hud.TourFilterPressedAt(3)
+            && !_hud.TourFilterPressedAt(0)
+            && !_hud.TourFilterPressedAt(1)
+            && !_hud.TourFilterPressedAt(2)
+            && _hud.TourVisibleRowCount == tourCooldownExpected
+            && _hud.TourRowCount == sim.Content.Tours.Count
+            && _hud.TourFilterEmpty == TourFilterEmptyExpected(tourCooldownExpected)
+            && _hud.TourFilterEmptyVisible == TourFilterEmptyExpected(tourCooldownExpected);
+        _hud.PressTourFilter(0);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourFilterOk &= _hud.TourFilter == string.Empty
+            && _hud.TourFilterPressedAt(0)
+            && !_hud.TourFilterPressedAt(1)
+            && !_hud.TourFilterPressedAt(2)
+            && !_hud.TourFilterPressedAt(3)
+            && _hud.TourVisibleRowCount == tourAllCount
+            && _hud.TourRowCount == sim.Content.Tours.Count
+            && !_hud.TourFilterEmpty
+            && !_hud.TourFilterEmptyVisible;
+
+        bool tourFilterTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            tourFilterTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierTourRect = tourPanel.GetGlobalRect();
+            Rect2 tierActionRect = actionBar.GetGlobalRect();
+            Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
+            tourFilterTiersOk &= tierTourRect.Size.Y > 0f
+                && Mathf.Abs(tierTourRect.Size.Y - 444f) <= 1f
+                && tierTourRect.End.Y <= tierActionRect.Position.Y + 0.5f
+                && tierTourRect.Position.X >= -0.5f
+                && tierTourRect.End.X <= tierViewport.X + 0.5f;
+            for (int i = 0; i < 4; i++)
+            {
+                Button tierButton = _hud.TourFilterButtonAt(i);
+                Rect2 tierButtonRect = tierButton.GetGlobalRect();
+                tourFilterTiersOk &= tierButtonRect.Size.X > 0f
+                    && tierButtonRect.Size.Y > 0f
+                    && tierButtonRect.Position.X >= tierTourRect.Position.X - 0.5f
+                    && tierButtonRect.Position.Y >= tierTourRect.Position.Y - 0.5f
+                    && tierButtonRect.End.X <= tierTourRect.End.X + 0.5f
+                    && tierButtonRect.End.Y <= tierTourRect.End.Y + 0.5f;
+            }
+        }
+
+        tourFilterTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        tourFilterOk &= tourFilterTiersOk;
+
+        _hud.SetTourFilter(string.Empty);
         _hud.CloseTours();
 
         // 评鉴面板：3 行赛事、每行 3 个按钮，行/按钮都不出面板；
@@ -781,7 +956,7 @@ public partial class Main
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk
             || !townPanelOk || !townSearchOk || !townFilterOk
-            || !tourPanelOk || !contestPanelOk)
+            || !tourPanelOk || !tourFilterOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -808,6 +983,7 @@ public partial class Main
             + " tour_bottom=" + tourRect.End.Y.ToString("0.0")
             + " tour_buttons=" + tourButtonsSeen
             + " tour_ok=" + tourPanelOk
+            + " tour_filter=" + tourFilterOk
             + " contest_fits=" + contestRowsInside
             + " contest_rect=" + contestRect.Position.X.ToString("0.0") + ","
             + contestRect.Position.Y.ToString("0.0") + " "
