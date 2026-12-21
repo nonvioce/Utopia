@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Funfun.Game.Sim;
 using Funfun.Sim;
@@ -16,7 +17,9 @@ namespace Funfun.Game.UI;
 public partial class GatherPanel : PanelContainer
 {
     /// <summary>与委托/工人面板同一停靠位：固定高度，不挤压底部操作栏。</summary>
-    public const float PanelHeight = 324f;
+    public const float PanelHeight = 388f;
+
+    private const float SearchRowHeight = 56f;
 
     [Signal]
     public delegate void GatherRequestedEventHandler(string nodeId);
@@ -40,6 +43,7 @@ public partial class GatherPanel : PanelContainer
         public Label Info = null!;
         public Button Detail = null!;
         public Button Gather = null!;
+        public bool NameMatched;
     }
 
     private readonly List<Row> _rows = new();
@@ -53,6 +57,10 @@ public partial class GatherPanel : PanelContainer
     private Button _closeButton = null!;
     private Button _gatherAllButton = null!;
     private EmptyState _filterEmpty = null!;
+    private HBoxContainer _searchRow = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
+    private EmptyState _searchEmpty = null!;
     private Tween? _slideTween;
     private bool _shown;
     private SimHost? _host;
@@ -60,6 +68,9 @@ public partial class GatherPanel : PanelContainer
     private int _readyCount;
     private string _filter = string.Empty;
     private bool _filterEmptyActive;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
+    private int _searchMatchCount;
 
     public int RowCount => _rows.Count;
 
@@ -101,6 +112,34 @@ public partial class GatherPanel : PanelContainer
     public Button FilterEmptyActionNode =>
         _filterEmpty?.GetNodeOrNull<Button>("Action")!;
 
+    /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string Search => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>最近一次 Refresh 只按名称命中的行数（不含状态筛选）。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
+    /// <summary>名称搜索非空且无命中行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public Button SearchEmptyActionNode =>
+        _searchEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    public HBoxContainer SearchRowNode => _searchRow;
+
     /// <summary>状态筛选后的可见行数。</summary>
     public int VisibleRowCount
     {
@@ -130,10 +169,16 @@ public partial class GatherPanel : PanelContainer
         _closeButton = GetNode<Button>("GatherVBox/HeaderRow/GatherCloseButton");
         _rowBox = GetNode<VBoxContainer>("GatherVBox/GatherScroll/GatherRows");
         _filterRow = GetNode<HBoxContainer>("GatherVBox/GatherFilterRow");
+        _searchRow = GetNode<HBoxContainer>("GatherVBox/GatherSearchRow");
+        _searchEdit = GetNode<LineEdit>("GatherVBox/GatherSearchRow/GatherSearchEdit");
+        _searchClear = GetNode<Button>("GatherVBox/GatherSearchRow/GatherSearchClearButton");
         Modulate = new Color(1f, 1f, 1f, 0f);
         UiStyles.ApplyDenseButtonStyle(_gatherAllButton);
         _gatherAllButton.Pressed += () => EmitSignal(SignalName.GatherAllRequested);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
         BuildFilterButtons();
     }
 
@@ -142,7 +187,27 @@ public partial class GatherPanel : PanelContainer
         _host = host;
         _filter = string.Empty;
         _filterEmptyActive = false;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        _searchMatchCount = 0;
         SyncFilterButtons();
+        if (_searchEdit is not null && _searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "seed",
+                "没有匹配的条目",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            _searchEmpty.Visible = false;
+            AddChild(_searchEmpty);
+        }
+
         if (_filterEmpty is null)
         {
             _filterEmpty = PanelChrome.MakeEmptyState(
@@ -154,6 +219,7 @@ public partial class GatherPanel : PanelContainer
             AddChild(_filterEmpty);
         }
 
+        _searchEmpty.Visible = false;
         _filterEmpty.Visible = false;
         BuildRows();
         ApplyStyles();
@@ -199,6 +265,50 @@ public partial class GatherPanel : PanelContainer
     {
         FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
     }
+
+    /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        if (_searchEdit is not null)
+        {
+            _searchEdit.Text = raw;
+        }
+
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>采集点名称子串匹配：空查询全通过；内容名称为空按不命中处理。</summary>
+    private static bool MatchesName(string? name, string normalizedSearch) =>
+        normalizedSearch.Length == 0
+        || (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedSearch, StringComparison.Ordinal);
 
     private void BuildFilterButtons()
     {
@@ -260,6 +370,7 @@ public partial class GatherPanel : PanelContainer
         _goldLabel.Text = "金币 " + _gold;
         IContent content = _host.Simulation.Content;
         int ready = 0;
+        _searchMatchCount = 0;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -268,8 +379,15 @@ public partial class GatherPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Gather.Disabled = true;
-                row.Parent.Visible = _filter.Length == 0;
+                row.NameMatched = false;
+                row.Parent.Visible = false;
                 continue;
+            }
+
+            row.NameMatched = MatchesName(definition.Name, _search);
+            if (row.NameMatched)
+            {
+                _searchMatchCount++;
             }
 
             CommandResult check = _host.ValidateGather(definition.Id);
@@ -279,7 +397,8 @@ public partial class GatherPanel : PanelContainer
             }
 
             string state = RowState(check);
-            row.Parent.Visible = _filter.Length == 0 || state == _filter;
+            row.Parent.Visible = row.NameMatched
+                && (_filter.Length == 0 || state == _filter);
             row.Info.Text = definition.Name
                 + " · " + GatherDetailText.KindTextOf(definition.Kind)
                 + " · " + StateText(check, definition, handle);
@@ -289,11 +408,18 @@ public partial class GatherPanel : PanelContainer
         _readyCount = ready;
         _title.Text = "采集 · 可采 " + ready + "/" + _rows.Count;
         _gatherAllButton.Disabled = _readyCount == 0;
-        int visible = VisibleRowCount;
-        _filterEmptyActive = _rows.Count > 0 && visible == 0;
+        bool hasAny = _rows.Count > 0;
+        bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
+        _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = hasAny && _searchMatchCount > 0 && VisibleRowCount == 0;
+        if (_searchEmpty is not null)
+        {
+            _searchEmpty.Visible = searchEmpty;
+        }
+
         if (_filterEmpty is not null)
         {
-            _filterEmpty.Visible = _filterEmptyActive;
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
         }
     }
 
@@ -450,6 +576,7 @@ public partial class GatherPanel : PanelContainer
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyDenseButtonStyle(_gatherAllButton);
         UiStyles.ApplyCloseButton(_closeButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
 
         for (int i = 0; i < _rows.Count; i++)
         {

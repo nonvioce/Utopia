@@ -658,7 +658,7 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -324.0
+offset_top = -388.0
 grow_horizontal = 2
 grow_vertical = 0
 clip_contents = true
@@ -691,6 +691,23 @@ text = "金币 0"
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
 text = "关闭"
+script = ExtResource("k_touch")
+
+[node name="GatherSearchRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GatherSearchEdit" type="LineEdit" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherSearchRow"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "搜索名称"
+clear_button_enabled = true
+
+[node name="GatherSearchClearButton" type="Button" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherSearchRow"]
+custom_minimum_size = Vector2(88, 56)
+layout_mode = 2
+text = "清除"
 script = ExtResource("k_touch")
 
 [node name="GatherFilterRow" type="HBoxContainer" parent="SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox"]

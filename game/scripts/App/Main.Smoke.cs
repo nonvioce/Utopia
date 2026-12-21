@@ -413,6 +413,9 @@ public partial class Main
         // —— 第 97 项：采集面板状态筛选（全部/可采/冷却/季节关闭）（逻辑在 Main.Smoke.GatherFilter.cs）——
         bool gatherFilterAllOk = RunGatherFilterSmoke(live, out string gatherFilterReport);
 
+        // —— 第 103 项：采集面板名称搜索（逻辑在 Main.Smoke.GatherSearch.cs）——
+        bool gatherSearchAllOk = RunGatherSearchSmoke(live, out string gatherSearchReport);
+
         // —— 执照 / 研究（第 29 批，逻辑在 Main.Smoke.GatherGrowth.cs）——
         bool growthAllOk = RunGrowthSmoke(live, out string growthReport);
 
@@ -559,6 +562,7 @@ public partial class Main
             && gatherVehicleAllOk
             && gatherAllOk
             && gatherFilterAllOk
+            && gatherSearchAllOk
             && growthAllOk
             && growthFilterAllOk
             && growthSearchAllOk
@@ -654,6 +658,7 @@ public partial class Main
                 .Replace("@b74_world@", _world.VehicleCount.ToString())
             + gatherAllReport
             + gatherFilterReport
+            + gatherSearchReport
             + growthReport
             + growthFilterReport
             + growthSearchReport

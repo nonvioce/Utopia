@@ -93,6 +93,34 @@ public partial class Hud
 
     public void PressGatherFilterEmptyAction() => _gatherPanel.PressFilterEmptyAction();
 
+    public string GatherSearch => _gatherPanel.Search;
+
+    public string GatherSearchText => _gatherPanel.SearchText;
+
+    public int GatherSearchMatchCount => _gatherPanel.SearchMatchCount;
+
+    public bool GatherSearchEmpty => _gatherPanel.SearchEmpty;
+
+    public bool GatherSearchEmptyVisible => _gatherPanel.SearchEmptyVisible;
+
+    public string GatherSearchEmptyText => _gatherPanel.SearchEmptyText;
+
+    public string GatherSearchEmptyActionText => _gatherPanel.SearchEmptyActionText;
+
+    public Button GatherSearchEmptyActionNode => _gatherPanel.SearchEmptyActionNode;
+
+    public LineEdit GatherSearchField => _gatherPanel.SearchFieldNode;
+
+    public Button GatherSearchClearButton => _gatherPanel.SearchClearButtonNode;
+
+    public HBoxContainer GatherSearchRowNode => _gatherPanel.SearchRowNode;
+
+    public void SetGatherSearch(string text) => _gatherPanel.SetSearch(text);
+
+    public void ClearGatherSearch() => _gatherPanel.ClearSearch();
+
+    public void PressGatherSearchClear() => _gatherPanel.PressSearchClear();
+
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>
     private void ReadyGatherDetail()
     {

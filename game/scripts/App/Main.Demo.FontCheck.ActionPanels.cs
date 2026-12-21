@@ -545,8 +545,8 @@ public partial class Main
 
         // 采集/车库面板：与工人面板同一停靠位；行数与内容表一致，
         // 采集每行 2 个按钮（详情 + 采集）、车库每行 1 个按钮且不出面板。
-        // 第 97 项起采集面板多出状态筛选行，3 行内容高于 GatherScroll 视口（172 > 140），
-        // 纵向滚动是设计内行为：断言滚动区在面板内、每行按钮横向不出界。
+        // 第 97 项起采集面板多出状态筛选行，第 103 项再加名称搜索行；面板加高 64 后
+        // GatherScroll 视口 204，3 行内容 172 已可全显：断言滚动区在面板内、每行按钮不越界。
         _hud.OpenGathering();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
         Control gatherPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/GatherPanel");
@@ -731,6 +731,156 @@ public partial class Main
             && _hud.GatherRowCount == gatherRowCountBefore
             && !_hud.GatherFilterEmptyVisible;
 
+        // 采集名称搜索行：位于 HeaderRow 与 GatherFilterRow 之间，面板高 388（324+64）；
+        // 输入框 + 清除按钮不出面板/不重叠；默认全量，命中现场统计，无命中出搜索空态，清除还原。
+        Control gatherSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherSearchRow");
+        Control gatherSearchEditNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherSearchRow/GatherSearchEdit");
+        Control gatherSearchClearNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/GatherPanel/GatherVBox/GatherSearchRow/GatherSearchClearButton");
+        Rect2 gatherHeaderRect = gatherHeader.GetGlobalRect();
+        Rect2 gatherSearchRowRect = gatherSearchRow.GetGlobalRect();
+        Rect2 gatherSearchEditRect = gatherSearchEditNode.GetGlobalRect();
+        Rect2 gatherSearchClearRect = gatherSearchClearNode.GetGlobalRect();
+        bool gatherSearchOk = gatherPanel.Visible
+            && gatherRect.Size.Y > 0f
+            && Mathf.Abs(gatherRect.Size.Y - 388f) <= 1f
+            && gatherRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && gatherRect.Position.X >= -0.5f
+            && gatherRect.End.X <= viewport.X + 0.5f
+            && gatherSearchRow is HBoxContainer
+            && gatherSearchRow.Visible
+            && gatherSearchRow.IsVisibleInTree()
+            && gatherHeader.Visible
+            && gatherFilterRow.Visible
+            && gatherScroll.Visible
+            && gatherSearchEditNode is LineEdit gatherSearchEdit
+            && gatherSearchClearNode is Button gatherSearchClear
+            && gatherSearchClear is TouchTarget
+            && gatherSearchEdit.Visible
+            && gatherSearchEdit.IsVisibleInTree()
+            && gatherSearchClear.Visible
+            && gatherSearchClear.IsVisibleInTree()
+            && gatherSearchRow.GetParent() == gatherVBox
+            && gatherSearchEdit.GetParent() == gatherSearchRow
+            && gatherSearchClear.GetParent() == gatherSearchRow
+            && gatherHeader.GetIndex() < gatherSearchRow.GetIndex()
+            && gatherSearchRow.GetIndex() < gatherFilterRow.GetIndex()
+            && gatherFilterRow.GetIndex() < gatherScroll.GetIndex()
+            && gatherSearchEdit.PlaceholderText == "搜索名称"
+            && gatherSearchEdit.ClearButtonEnabled
+            && gatherSearchClear.Text == "清除"
+            && gatherSearchRowRect.Size.X > 0f
+            && gatherSearchRowRect.Size.Y >= 56f - 0.5f
+            && gatherSearchRowRect.Size.Y <= 56.5f
+            && gatherSearchEditRect.Size.X > 0f
+            && gatherSearchEditRect.Size.Y >= 56f - 0.5f
+            && gatherSearchClearRect.Size.X >= 88f - 0.5f
+            && gatherSearchClearRect.Size.Y >= 56f - 0.5f
+            && InsideGatherRect(gatherSearchRowRect)
+            && InsideGatherRect(gatherSearchEditRect)
+            && InsideGatherRect(gatherSearchClearRect)
+            && RectInside(gatherSearchEditRect, gatherSearchRowRect, 0.5f)
+            && RectInside(gatherSearchClearRect, gatherSearchRowRect, 0.5f)
+            && !GatherOverlapBeyondHalf(gatherSearchEditRect, gatherSearchClearRect)
+            && gatherSearchRowRect.Position.Y >= gatherHeaderRect.End.Y - 0.5f
+            && gatherSearchRowRect.End.Y <= gatherFilterRowRect.Position.Y + 0.5f
+            && _hud.GatherSearch == string.Empty
+            && _hud.GatherSearchMatchCount == _hud.GatherRowCount
+            && _hud.GatherVisibleRowCount == _hud.GatherRowCount;
+
+        bool gatherTierLayoutsOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            gatherTierLayoutsOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierGatherRect = gatherPanel.GetGlobalRect();
+            Rect2 tierActionRect = actionBar.GetGlobalRect();
+            Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
+            gatherSearchOk &= tierGatherRect.Size.Y > 0f
+                && Mathf.Abs(tierGatherRect.Size.Y - 388f) <= 1f
+                && tierGatherRect.End.Y <= tierActionRect.Position.Y + 0.5f
+                && tierGatherRect.Position.X >= -0.5f
+                && tierGatherRect.End.X <= tierViewport.X + 0.5f;
+        }
+
+        gatherTierLayoutsOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        gatherSearchOk &= gatherTierLayoutsOk;
+
+        string GatherSearchNorm(string? text) =>
+            (text ?? string.Empty).Trim().ToLowerInvariant();
+        bool GatherSearchNameMatches(string? name, string normalizedSearch) =>
+            normalizedSearch.Length == 0
+            || (name ?? string.Empty).ToLowerInvariant()
+                .Contains(normalizedSearch, StringComparison.Ordinal);
+
+        string gatherSearchQuery = string.Empty;
+        for (int h = 0; h < sim.Content.GatheringNodes.Count && gatherSearchQuery.Length == 0; h++)
+        {
+            string name = (sim.Content.GatheringNodes[h].Name ?? string.Empty).Trim();
+            if (name.Length == 0)
+            {
+                continue;
+            }
+
+            string two = name.Length >= 2 ? name.Substring(0, 2) : name;
+            if (GatherSearchNameMatches(name, GatherSearchNorm(two)))
+            {
+                gatherSearchQuery = two;
+                break;
+            }
+
+            string one = name.Substring(0, 1);
+            if (one != two && GatherSearchNameMatches(name, GatherSearchNorm(one)))
+            {
+                gatherSearchQuery = one;
+            }
+        }
+
+        string normalizedGatherSearchQuery = GatherSearchNorm(gatherSearchQuery);
+        int expectedGatherSearchHits = 0;
+        for (int h = 0; h < sim.Content.GatheringNodes.Count; h++)
+        {
+            if (GatherSearchNameMatches(
+                    sim.Content.GatheringNodes[h].Name,
+                    normalizedGatherSearchQuery))
+            {
+                expectedGatherSearchHits++;
+            }
+        }
+
+        int gatherSearchTotal = _hud.GatherRowCount;
+        if (gatherSearchQuery.Length > 0 && expectedGatherSearchHits > 0)
+        {
+            _hud.SetGatherSearch(gatherSearchQuery);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            gatherSearchOk &= _hud.GatherSearch == normalizedGatherSearchQuery
+                && _hud.GatherSearchMatchCount == expectedGatherSearchHits
+                && _hud.GatherVisibleRowCount == expectedGatherSearchHits
+                && _hud.GatherRowCount == gatherSearchTotal;
+            _hud.SetGatherSearch("__none__");
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            gatherSearchOk &= _hud.GatherSearchEmpty
+                && _hud.GatherSearchEmptyVisible
+                && _hud.GatherVisibleRowCount == 0
+                && _hud.GatherRowCount == gatherSearchTotal;
+            _hud.ClearGatherSearch();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            gatherSearchOk &= _hud.GatherSearch == string.Empty
+                && _hud.GatherVisibleRowCount == gatherSearchTotal
+                && _hud.GatherSearchMatchCount == gatherSearchTotal
+                && !_hud.GatherSearchEmpty
+                && !_hud.GatherSearchEmptyVisible;
+        }
+        else
+        {
+            gatherSearchOk = false;
+        }
+
+        _hud.ClearGatherSearch();
+        _hud.SetGatherFilter(string.Empty);
         _hud.CloseGathering();
 
         _hud.OpenVehicles();
@@ -778,7 +928,7 @@ public partial class Main
         _hud.CloseVehicles();
         if (!buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
             || !workerSearchOk
-            || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !vehiclePanelOk)
+            || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !gatherSearchOk || !vehiclePanelOk)
         {
             ok = false;
         }
@@ -818,7 +968,8 @@ public partial class Main
             + " worker_search=" + workerSearchOk
             + " gather_all_header=" + gatherAllHeaderOk
             + "[" + gatherAllDetail + "]"
-            + " gather_filter=" + gatherFilterOk);
+            + " gather_filter=" + gatherFilterOk
+            + " gather_search=" + gatherSearchOk);
         return ok;
     }
 
