@@ -687,6 +687,7 @@ tours: rows=3/3 found=2 events=2 panelOk=True initialOk=True discoverOk=True fai
 tourExec: score=146/146 goldDelta=32/32 events=1 cooldown=False executeOk=True saveOk=True allOk=True
 tourFilter: field=True tabs=True filter=True empty=True action=True counts=True noCommand=True restore=True ok=True
 tourFilterNote: empty=none skipped
+tourSearch: field=True narrow=True normalize=True empty=True clear=True noCommand=True restore=True ok=True
 delivery: customers=2 order=早餐店 crop=鸡蛋 units=2 unitPrice=12 expected=24 initialOk=True hudOk=True
 deliveryFulfill: events=1 gold=1011690->1011714 stock=82->80 phase=Fulfilled paid=24 fulfillOk=True againOk=True saveOk=True
 deliveryCycle: createOk=True expireOk=True shortOk=True noOrderOk=True allOk=True

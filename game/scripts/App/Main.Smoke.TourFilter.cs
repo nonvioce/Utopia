@@ -240,7 +240,7 @@ public partial class Main
             && header.GetIndex() < filterRow.GetIndex()
             && filterRow.GetIndex() < scroll.GetIndex()
             && panel is not null
-            && Mathf.Abs(panelRect.Size.Y - 444f) <= 1f
+            && Mathf.Abs(panelRect.Size.Y - 508f) <= 1f
             && filterGroup is not null
             && !filterGroup.AllowUnpress
             && _hud.TourFilter == string.Empty

@@ -443,6 +443,9 @@ public partial class Main
         // —— 第 106 项：观光面板状态筛选（全部/未发现/已发现/冷却中）（逻辑在 Main.Smoke.TourFilter.cs）——
         bool tourFilterAllOk = RunTourFilterSmoke(live, out string tourFilterReport);
 
+        // —— 第 107 项：观光面板名称搜索（逻辑在 Main.Smoke.TourSearch.cs）——
+        bool tourSearchAllOk = RunTourSearchSmoke(live, out string tourSearchReport);
+
         // —— 顾客订单（第 34 批，逻辑在 Main.Smoke.DeliveryContest.cs）——
         bool deliveryAllOk = RunDeliverySmoke(live, out string deliveryReport);
 
@@ -581,6 +584,7 @@ public partial class Main
             && townFilterAllOk
             && toursAllOk
             && tourFilterAllOk
+            && tourSearchAllOk
             && deliveryAllOk
             && contestsAllOk
             && storiesAllOk
@@ -687,6 +691,7 @@ public partial class Main
                     (live.Content.Tours.TryGetHandle("farm_walk", out int b75TourHandle)
                         && live.Rules.Tours.IsTourOnCooldown(b75TourHandle)).ToString())
             + tourFilterReport
+            + tourSearchReport
             + deliveryReport
             + contestsReport
                 .Replace(
