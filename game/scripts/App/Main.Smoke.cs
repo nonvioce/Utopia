@@ -343,6 +343,9 @@ public partial class Main
         ISimulation active = _simHost.Simulation;
         bool shopAllOk = RunShopSmoke(active, out string shopReport);
 
+        // —— 第 108 项：商店面板名称搜索（逻辑在 Main.Smoke.ShopSearch.cs）——
+        bool shopSearchAllOk = RunShopSearchSmoke(active, out string shopSearchReport);
+
         bool requestOneHudOk;
         string requestOneDetail;
         bool requestsAllOk = RunRequestsSmoke(
@@ -537,6 +540,7 @@ public partial class Main
             && interactionAllOk
             && saveAllOk
             && shopAllOk
+            && shopSearchAllOk
             && requestsAllOk
             && requestOneAllOk
             && requestSearchAllOk
@@ -627,6 +631,7 @@ public partial class Main
             + interactionReport
             + saveReport
             + shopReport
+            + shopSearchReport
             + requestsReport
             + requestOneReport
             + requestSearchReport
