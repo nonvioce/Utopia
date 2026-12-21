@@ -377,7 +377,7 @@ public partial class Main
             && _hud.WorkerRowCount == sim.Rules.Workers.WorkerCount()
             && workerButtonsInside;
 
-        // 工人名称搜索行：位于 HeaderRow 与 WorkerScroll 之间，面板高 388（324+64）；
+        // 工人名称搜索行：位于 HeaderRow 与 WorkerFilterRow 之间，面板高 452（324+64+64）；
         // 输入框 + 清除按钮不出面板/不重叠；默认全量，命中现场统计，无命中出搜索空态，清除还原。
         Control workerHeader = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/HeaderRow");
@@ -385,6 +385,8 @@ public partial class Main
             "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerScroll");
         Control workerSearchRow = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerSearchRow");
+        Control workerFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerFilterRow");
         Control workerSearchEditNode = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/WorkerPanel/WorkerVBox/WorkerSearchRow/WorkerSearchEdit");
         Control workerSearchClearNode = _hud.GetNode<Control>(
@@ -392,6 +394,7 @@ public partial class Main
         Rect2 workerHeaderRect = workerHeader.GetGlobalRect();
         Rect2 workerScrollRect = workerScroll.GetGlobalRect();
         Rect2 workerSearchRowRect = workerSearchRow.GetGlobalRect();
+        Rect2 workerFilterRowRect = workerFilterRow.GetGlobalRect();
         Rect2 workerSearchEditRect = workerSearchEditNode.GetGlobalRect();
         Rect2 workerSearchClearRect = workerSearchClearNode.GetGlobalRect();
         bool InsideWorkerRect(Rect2 inner) =>
@@ -408,13 +411,16 @@ public partial class Main
         int workerTotalRows = workerHireRowsTotal + workerRowsTotal;
         bool workerSearchOk = workerPanel.Visible
             && workerRect.Size.Y > 0f
-            && Mathf.Abs(workerRect.Size.Y - 388f) <= 1f
+            && Mathf.Abs(workerRect.Size.Y - 452f) <= 1f
             && workerRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && workerRect.Position.X >= -0.5f
             && workerRect.End.X <= viewport.X + 0.5f
             && workerSearchRow is HBoxContainer
             && workerSearchRow.Visible
             && workerSearchRow.IsVisibleInTree()
+            && workerFilterRow is HBoxContainer
+            && workerFilterRow.Visible
+            && workerFilterRow.IsVisibleInTree()
             && workerHeader.Visible
             && workerScroll.Visible
             && workerSearchEditNode is LineEdit workerSearchEdit
@@ -428,7 +434,8 @@ public partial class Main
             && workerSearchEdit.GetParent() == workerSearchRow
             && workerSearchClear.GetParent() == workerSearchRow
             && workerHeader.GetIndex() < workerSearchRow.GetIndex()
-            && workerSearchRow.GetIndex() < workerScroll.GetIndex()
+            && workerSearchRow.GetIndex() < workerFilterRow.GetIndex()
+            && workerFilterRow.GetIndex() < workerScroll.GetIndex()
             && workerSearchEdit.PlaceholderText == "搜索名称"
             && workerSearchEdit.ClearButtonEnabled
             && workerSearchClear.Text == "清除"
@@ -445,7 +452,8 @@ public partial class Main
             && RectInside(workerSearchClearRect, workerSearchRowRect, 0.5f)
             && !WorkerOverlapBeyondHalf(workerSearchEditRect, workerSearchClearRect)
             && workerSearchRowRect.Position.Y >= workerHeaderRect.End.Y - 0.5f
-            && workerSearchRowRect.End.Y <= workerScrollRect.Position.Y + 0.5f
+            && workerSearchRowRect.End.Y <= workerFilterRowRect.Position.Y + 0.5f
+            && workerFilterRowRect.End.Y <= workerScrollRect.Position.Y + 0.5f
             && _hud.WorkerSearch == string.Empty
             && _hud.WorkerSearchMatchCount == workerTotalRows
             && _hud.WorkerVisibleRowCount == workerTotalRows
@@ -461,7 +469,7 @@ public partial class Main
             Rect2 tierActionRect = actionBar.GetGlobalRect();
             Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
             workerSearchOk &= tierWorkerRect.Size.Y > 0f
-                && Mathf.Abs(tierWorkerRect.Size.Y - 388f) <= 1f
+                && Mathf.Abs(tierWorkerRect.Size.Y - 452f) <= 1f
                 && tierWorkerRect.End.Y <= tierActionRect.Position.Y + 0.5f
                 && tierWorkerRect.Position.X >= -0.5f
                 && tierWorkerRect.End.X <= tierViewport.X + 0.5f;
@@ -540,6 +548,163 @@ public partial class Main
             workerSearchOk = false;
         }
 
+        _hud.ClearWorkerSearch();
+
+        // 工人状态筛选行：第 105 项在名称搜索行下新增全部/可雇/在岗三个互斥按钮，
+        // 面板高 452（324+64+64）；默认全量，切档按现场 ValidateHireWorker / 在岗实体现算。
+        Rect2 filterRowRect = workerFilterRow.GetGlobalRect();
+        string[] workerFilterLabels = { "全部", "可雇", "在岗" };
+        float[] workerFilterWidths = { 88f, 120f, 120f };
+        var workerFilterButtons = new Button[3];
+        bool workerFilterOk = workerFilterRow is HBoxContainer
+            && workerFilterRow.Visible
+            && workerFilterRow.IsVisibleInTree()
+            && workerFilterRow.GetParent() == workerSearchRow.GetParent()
+            && workerSearchRowRect.End.Y <= filterRowRect.Position.Y + 0.5f
+            && filterRowRect.End.Y <= workerScrollRect.Position.Y + 0.5f
+            && Mathf.Abs(workerRect.Size.Y - 452f) <= 1f
+            && workerRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && workerRect.Position.X >= -0.5f
+            && workerRect.End.X <= viewport.X + 0.5f
+            && _hud.WorkerFilter == string.Empty
+            && _hud.WorkerFilterPressedAt(0)
+            && !_hud.WorkerFilterPressedAt(1)
+            && !_hud.WorkerFilterPressedAt(2);
+
+        int workerCanHireVisible = 0;
+        int workerOnDutyVisible = 0;
+        int workerAllVisible = 0;
+        for (int h = 0; h < sim.Content.Workers.Count; h++)
+        {
+            string workerId = sim.Content.Workers[h].Id;
+            if (sim.Content.Workers.TryGet(workerId, out WorkerDef? workerDef, out _)
+                && workerDef is not null)
+            {
+                workerAllVisible++;
+                if (_simHost.ValidateHireWorker(workerId).IsSuccess)
+                {
+                    workerCanHireVisible++;
+                }
+            }
+        }
+
+        var workerOnDutyIds = new List<int>();
+        foreach (EntityId workerEntity in sim.World.EntitiesWith<Worker>())
+        {
+            workerOnDutyIds.Add(workerEntity.Value);
+        }
+
+        workerOnDutyIds.Sort();
+        for (int h = 0; h < workerOnDutyIds.Count; h++)
+        {
+            if (sim.World.TryGet(new EntityId(workerOnDutyIds[h]), out Worker workerState)
+                && sim.Content.Workers.Contains(workerState.WorkerHandle)
+                && sim.Content.Workers[workerState.WorkerHandle] is WorkerDef)
+            {
+                workerOnDutyVisible++;
+            }
+        }
+
+        workerAllVisible += workerOnDutyVisible;
+
+        for (int i = 0; i < 3; i++)
+        {
+            Button button = _hud.WorkerFilterButtonAt(i);
+            workerFilterButtons[i] = button;
+            workerFilterOk &= button is TouchTarget
+                && button.Visible
+                && button.IsVisibleInTree()
+                && button.GetParent() == workerFilterRow
+                && button.Text == workerFilterLabels[i]
+                && _hud.WorkerFilterTextAt(i) == workerFilterLabels[i]
+                && button.Size.X >= workerFilterWidths[i] - 0.5f
+                && button.Size.Y >= 56f - 0.5f
+                && InsideWorkerRect(button.GetGlobalRect());
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = i + 1; j < 3; j++)
+            {
+                workerFilterOk &= workerFilterButtons[i] is not null
+                    && workerFilterButtons[j] is not null
+                    && !WorkerOverlapBeyondHalf(
+                        workerFilterButtons[i].GetGlobalRect(),
+                        workerFilterButtons[j].GetGlobalRect());
+            }
+        }
+
+        workerFilterOk &= _hud.WorkerVisibleRowCount == workerAllVisible
+            && !_hud.WorkerFilterEmptyVisible;
+
+        bool workerFilterTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            workerFilterTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierWorkerRect = workerPanel.GetGlobalRect();
+            Rect2 tierActionRect = actionBar.GetGlobalRect();
+            Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
+            workerFilterOk &= tierWorkerRect.Size.Y > 0f
+                && Mathf.Abs(tierWorkerRect.Size.Y - 452f) <= 1f
+                && tierWorkerRect.End.Y <= tierActionRect.Position.Y + 0.5f
+                && tierWorkerRect.Position.X >= -0.5f
+                && tierWorkerRect.End.X <= tierViewport.X + 0.5f;
+            for (int i = 0; i < 3; i++)
+            {
+                Button button = _hud.WorkerFilterButtonAt(i);
+                Rect2 buttonRect = button.GetGlobalRect();
+                workerFilterOk &= buttonRect.Size.X > 0f
+                    && buttonRect.Size.Y > 0f
+                    && buttonRect.Position.X >= tierWorkerRect.Position.X - 0.5f
+                    && buttonRect.Position.Y >= tierWorkerRect.Position.Y - 0.5f
+                    && buttonRect.End.X <= tierWorkerRect.End.X + 0.5f
+                    && buttonRect.End.Y <= tierWorkerRect.End.Y + 0.5f;
+            }
+        }
+
+        workerFilterTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        workerFilterOk &= workerFilterTiersOk;
+
+        bool WorkerFilterEmptyExpected(int count) => count == 0 && workerAllVisible > 0;
+        _hud.PressWorkerFilter(1);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerFilterOk &= _hud.WorkerFilter == "canHire"
+            && _hud.WorkerFilterPressedAt(1)
+            && !_hud.WorkerFilterPressedAt(0)
+            && !_hud.WorkerFilterPressedAt(2)
+            && _hud.WorkerVisibleRowCount == workerCanHireVisible
+            && _hud.WorkerHireRowCount == workerHireRowsTotal
+            && _hud.WorkerRowCount == workerRowsTotal
+            && _hud.WorkerFilterEmpty == WorkerFilterEmptyExpected(workerCanHireVisible)
+            && _hud.WorkerFilterEmptyVisible == WorkerFilterEmptyExpected(workerCanHireVisible);
+
+        _hud.PressWorkerFilter(2);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerFilterOk &= _hud.WorkerFilter == "onDuty"
+            && _hud.WorkerFilterPressedAt(2)
+            && !_hud.WorkerFilterPressedAt(0)
+            && !_hud.WorkerFilterPressedAt(1)
+            && _hud.WorkerVisibleRowCount == workerOnDutyVisible
+            && _hud.WorkerHireRowCount == workerHireRowsTotal
+            && _hud.WorkerRowCount == workerRowsTotal
+            && _hud.WorkerFilterEmpty == WorkerFilterEmptyExpected(workerOnDutyVisible)
+            && _hud.WorkerFilterEmptyVisible == WorkerFilterEmptyExpected(workerOnDutyVisible);
+
+        _hud.PressWorkerFilter(0);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerFilterOk &= _hud.WorkerFilter == string.Empty
+            && _hud.WorkerFilterPressedAt(0)
+            && !_hud.WorkerFilterPressedAt(1)
+            && !_hud.WorkerFilterPressedAt(2)
+            && _hud.WorkerVisibleRowCount == workerAllVisible
+            && !_hud.WorkerFilterEmpty
+            && !_hud.WorkerFilterEmptyVisible
+            && _hud.WorkerHireTitleVisible
+            && _hud.WorkerListTitleVisible;
+
+        _hud.SetWorkerFilter(string.Empty);
         _hud.ClearWorkerSearch();
         _hud.CloseWorkers();
 
@@ -928,6 +1093,7 @@ public partial class Main
         _hud.CloseVehicles();
         if (!buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
             || !workerSearchOk
+            || !workerFilterOk
             || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !gatherSearchOk || !vehiclePanelOk)
         {
             ok = false;
@@ -966,6 +1132,7 @@ public partial class Main
             + " worker_buttons_inside=" + workerButtonsInside
             + " worker_ok=" + workerPanelOk
             + " worker_search=" + workerSearchOk
+            + " worker_filter=" + workerFilterOk
             + " gather_all_header=" + gatherAllHeaderOk
             + "[" + gatherAllDetail + "]"
             + " gather_filter=" + gatherFilterOk
