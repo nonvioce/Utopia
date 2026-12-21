@@ -346,6 +346,9 @@ public partial class Main
         // —— 第 108 项：商店面板名称搜索（逻辑在 Main.Smoke.ShopSearch.cs）——
         bool shopSearchAllOk = RunShopSearchSmoke(active, out string shopSearchReport);
 
+        // —— 第 109 项：商店面板状态筛选（全部/可买/不可买）（逻辑在 Main.Smoke.ShopFilter.cs）——
+        bool shopFilterAllOk = RunShopFilterSmoke(active, out string shopFilterReport);
+
         bool requestOneHudOk;
         string requestOneDetail;
         bool requestsAllOk = RunRequestsSmoke(
@@ -541,6 +544,7 @@ public partial class Main
             && saveAllOk
             && shopAllOk
             && shopSearchAllOk
+            && shopFilterAllOk
             && requestsAllOk
             && requestOneAllOk
             && requestSearchAllOk
@@ -632,6 +636,7 @@ public partial class Main
             + saveReport
             + shopReport
             + shopSearchReport
+            + shopFilterReport
             + requestsReport
             + requestOneReport
             + requestSearchReport

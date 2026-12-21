@@ -240,7 +240,7 @@ public partial class Main
             && header.GetIndex() < searchRow.GetIndex()
             && searchRow.GetIndex() < scroll.GetIndex()
             && panel is not null
-            && Mathf.Abs(panelRect.Size.Y - 388f) <= 1f
+            && Mathf.Abs(panelRect.Size.Y - 452f) <= 1f
             && searchEmptyNode is EmptyState
             && searchEmptyNode.GetParent() == panel
             && scroll.GetNodeOrNull("EmptyStateSearch") is null
