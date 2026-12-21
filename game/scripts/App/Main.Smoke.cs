@@ -440,6 +440,9 @@ public partial class Main
         // —— 观光（第 31 批，逻辑在 Main.Smoke.PlacesTours.cs）——
         bool toursAllOk = RunToursSmoke(live, out string toursReport);
 
+        // —— 第 106 项：观光面板状态筛选（全部/未发现/已发现/冷却中）（逻辑在 Main.Smoke.TourFilter.cs）——
+        bool tourFilterAllOk = RunTourFilterSmoke(live, out string tourFilterReport);
+
         // —— 顾客订单（第 34 批，逻辑在 Main.Smoke.DeliveryContest.cs）——
         bool deliveryAllOk = RunDeliverySmoke(live, out string deliveryReport);
 
@@ -577,6 +580,7 @@ public partial class Main
             && townSearchAllOk
             && townFilterAllOk
             && toursAllOk
+            && tourFilterAllOk
             && deliveryAllOk
             && contestsAllOk
             && storiesAllOk
@@ -682,6 +686,7 @@ public partial class Main
                     "@b75_tour_cooldown@",
                     (live.Content.Tours.TryGetHandle("farm_walk", out int b75TourHandle)
                         && live.Rules.Tours.IsTourOnCooldown(b75TourHandle)).ToString())
+            + tourFilterReport
             + deliveryReport
             + contestsReport
                 .Replace(
