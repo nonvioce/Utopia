@@ -431,6 +431,9 @@ public partial class Main
         // —— 第 101 项：城镇面板名称搜索（逻辑在 Main.Smoke.TownSearch.cs）——
         bool townSearchAllOk = RunTownSearchSmoke(out string townSearchReport);
 
+        // —— 第 104 项：城镇面板状态筛选（全部/可做/已完成）（逻辑在 Main.Smoke.TownFilter.cs）——
+        bool townFilterAllOk = RunTownFilterSmoke(out string townFilterReport);
+
         // —— 观光（第 31 批，逻辑在 Main.Smoke.PlacesTours.cs）——
         bool toursAllOk = RunToursSmoke(live, out string toursReport);
 
@@ -568,6 +571,7 @@ public partial class Main
             && growthSearchAllOk
             && townAllOk
             && townSearchAllOk
+            && townFilterAllOk
             && toursAllOk
             && deliveryAllOk
             && contestsAllOk
@@ -667,6 +671,7 @@ public partial class Main
                 "@b75_town_gold_delta:(-?[0-9]+)@",
                 m => (long.Parse(m.Groups[1].Value) - GoldOf(live)).ToString())
             + townSearchReport
+            + townFilterReport
             + toursReport
                 .Replace(
                     "@b75_tour_cooldown@",

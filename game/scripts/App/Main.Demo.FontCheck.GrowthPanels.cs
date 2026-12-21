@@ -408,7 +408,7 @@ public partial class Main
                 "月分红",
                 StringComparison.Ordinal);
 
-        // 名称搜索行：位于 HeaderRow 与 TownScroll 之间，面板高 444（380+64）；
+        // 名称搜索行：位于 HeaderRow 与 TownFilterRow 之间，面板高 508（444+64）；
         // 默认空搜索全量，命中现场统计，无命中出搜索空态，清除后还原全量；测完复位再关面板。
         Control townHeader = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/HeaderRow");
@@ -416,6 +416,8 @@ public partial class Main
             "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownScroll");
         Control townSearchRow = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownSearchRow");
+        Control townFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownFilterRow");
         Control townSearchEditNode = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/TownPanel/TownVBox/TownSearchRow/TownSearchEdit");
         Control townSearchClearNode = _hud.GetNode<Control>(
@@ -423,6 +425,7 @@ public partial class Main
         Rect2 townHeaderRect = townHeader.GetGlobalRect();
         Rect2 townScrollRect = townScroll.GetGlobalRect();
         Rect2 townSearchRowRect = townSearchRow.GetGlobalRect();
+        Rect2 townFilterRowRect = townFilterRow.GetGlobalRect();
         Rect2 townSearchEditRect = townSearchEditNode.GetGlobalRect();
         Rect2 townSearchClearRect = townSearchClearNode.GetGlobalRect();
         bool InsideTownRect(Rect2 inner) =>
@@ -435,7 +438,7 @@ public partial class Main
         int townTotalRows = townPlaceRows + townInvestmentRows;
         bool townSearchOk = townPanel.Visible
             && townRect.Size.Y > 0f
-            && Mathf.Abs(townRect.Size.Y - 444f) <= 1f
+            && Mathf.Abs(townRect.Size.Y - 508f) <= 1f
             && townRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && townRect.Position.X >= -0.5f
             && townRect.End.X <= viewport.X + 0.5f
@@ -443,6 +446,7 @@ public partial class Main
             && townSearchRow.Visible
             && townSearchRow.IsVisibleInTree()
             && townHeader.Visible
+            && townFilterRow.Visible
             && townScroll.Visible
             && townSearchEditNode is LineEdit townSearchEdit
             && townSearchClearNode is Button townSearchClear
@@ -455,7 +459,8 @@ public partial class Main
             && townSearchEdit.GetParent() == townSearchRow
             && townSearchClear.GetParent() == townSearchRow
             && townHeader.GetIndex() < townSearchRow.GetIndex()
-            && townSearchRow.GetIndex() < townScroll.GetIndex()
+            && townSearchRow.GetIndex() < townFilterRow.GetIndex()
+            && townFilterRow.GetIndex() < townScroll.GetIndex()
             && townSearchEdit.PlaceholderText == "搜索名称"
             && townSearchEdit.ClearButtonEnabled
             && townSearchClear.Text == "清除"
@@ -470,7 +475,8 @@ public partial class Main
             && InsideTownRect(townSearchClearRect)
             && !OverlapBeyondHalf(townSearchEditRect, townSearchClearRect)
             && townSearchRowRect.Position.Y >= townHeaderRect.End.Y - 0.5f
-            && townSearchRowRect.End.Y <= townScrollRect.Position.Y + 0.5f
+            && townSearchRowRect.End.Y <= townFilterRowRect.Position.Y + 0.5f
+            && townFilterRowRect.End.Y <= townScrollRect.Position.Y + 0.5f
             && _hud.TownSearch == string.Empty
             && _hud.TownSearchMatchCount == townTotalRows
             && _hud.TownVisibleRowCount == townTotalRows
@@ -544,6 +550,141 @@ public partial class Main
             townSearchOk = false;
         }
 
+        // 状态筛选行：三按钮「全部 / 可做 / 已完成」位于搜索行与 TownScroll 之间，
+        // 面板高 508（444+64）；默认全部，切档后可见行数与现场 IsPlaceOpened /
+        // SharesOf / Validate 一致，空档按现场出筛选空态。
+        string[] townFilterLabels = { "全部", "可做", "已完成" };
+        float[] townFilterWidths = { 88f, 120f, 144f };
+        var townFilterRects = new List<Rect2>();
+        bool townFilterOk = townPanel.Visible
+            && townRect.Size.Y > 0f
+            && Mathf.Abs(townRect.Size.Y - 508f) <= 1f
+            && townRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && townRect.Position.X >= -0.5f
+            && townRect.End.X <= viewport.X + 0.5f
+            && townFilterRow.Visible
+            && townFilterRow.IsVisibleInTree()
+            && townFilterRowRect.Size.X > 0f
+            && townFilterRowRect.Size.Y > 0f
+            && townSearchRowRect.End.Y <= townFilterRowRect.Position.Y + 0.5f
+            && townFilterRowRect.End.Y <= townScrollRect.Position.Y + 0.5f
+            && townFilterRowRect.Position.Y >= townHeaderRect.End.Y - 0.5f
+            && townFilterRowRect.Position.X >= townRect.Position.X - 0.5f
+            && townFilterRowRect.End.X <= townRect.End.X + 0.5f
+            && _hud.TownFilterTabs == 3
+            && _hud.TownFilter == string.Empty
+            && _hud.TownFilterPressedAt(0)
+            && !_hud.TownFilterPressedAt(1)
+            && !_hud.TownFilterPressedAt(2)
+            && _hud.TownVisibleRowCount == townTotalRows
+            && !_hud.TownFilterEmptyVisible;
+        for (int i = 0; i < 3; i++)
+        {
+            Button townFilterButton = _hud.TownFilterButtonAt(i);
+            Rect2 townFilterButtonRect = townFilterButton.GetGlobalRect();
+            townFilterOk &= townFilterButton is TouchTarget
+                && townFilterButton.Visible
+                && townFilterButton.IsVisibleInTree()
+                && townFilterButton.Text == townFilterLabels[i]
+                && _hud.TownFilterTextAt(i) == townFilterLabels[i]
+                && townFilterButton.GetParent() == townFilterRow
+                && townFilterButtonRect.Size.X >= townFilterWidths[i] - 0.5f
+                && townFilterButtonRect.Size.Y >= 56f - 0.5f
+                && InsideTownRect(townFilterButtonRect);
+            for (int j = 0; j < townFilterRects.Count; j++)
+            {
+                townFilterOk &= !OverlapBeyondHalf(townFilterRects[j], townFilterButtonRect);
+            }
+
+            townFilterRects.Add(townFilterButtonRect);
+        }
+
+        int townTodoExpected = 0;
+        int townDoneExpected = 0;
+        for (int h = 0; h < sim.Content.Places.Count; h++)
+        {
+            string id = sim.Content.Places[h].Id;
+            bool valid = sim.Content.Places.TryGet(id, out PlaceDef? placeDef, out int handle)
+                && handle >= 0
+                && placeDef is not null;
+            bool placeDone = valid && sim.Rules.Unlocks.IsPlaceOpened(handle);
+            bool placeCanDo = valid
+                && !placeDone
+                && _simHost.ValidateOpenPlace(id).IsSuccess;
+            if (placeDone)
+            {
+                townDoneExpected++;
+            }
+
+            if (placeCanDo)
+            {
+                townTodoExpected++;
+            }
+        }
+
+        for (int h = 0; h < sim.Content.Investments.Count; h++)
+        {
+            string id = sim.Content.Investments[h].Id;
+            bool valid = sim.Content.Investments.TryGet(
+                    id,
+                    out InvestmentDef? investmentDef,
+                    out int handle)
+                && handle >= 0
+                && investmentDef is not null;
+            int shares = valid ? TownPanel.SharesOf(sim, handle) : 0;
+            bool investmentDone = valid && shares > 0 && investmentDef!.CostUpPercent <= 0;
+            bool investmentCanDo = valid
+                && !investmentDone
+                && _simHost.ValidatePurchaseInvestment(id).IsSuccess;
+            if (investmentDone)
+            {
+                townDoneExpected++;
+            }
+
+            if (investmentCanDo)
+            {
+                townTodoExpected++;
+            }
+        }
+
+        _hud.PressTownFilter(1);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        bool townTodoEmpty = townTotalRows > 0 && townTodoExpected == 0;
+        townFilterOk &= _hud.TownFilter == "todo"
+            && _hud.TownFilterPressedAt(1)
+            && !_hud.TownFilterPressedAt(0)
+            && !_hud.TownFilterPressedAt(2)
+            && _hud.TownVisibleRowCount == townTodoExpected
+            && _hud.PlaceRowCount == sim.Content.Places.Count
+            && _hud.InvestmentRowCount == sim.Content.Investments.Count
+            && (townTodoEmpty
+                ? _hud.TownFilterEmpty && _hud.TownFilterEmptyVisible
+                : !_hud.TownFilterEmptyVisible);
+        _hud.PressTownFilter(2);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        bool townDoneEmpty = townTotalRows > 0 && townDoneExpected == 0;
+        townFilterOk &= _hud.TownFilter == "done"
+            && _hud.TownFilterPressedAt(2)
+            && !_hud.TownFilterPressedAt(0)
+            && !_hud.TownFilterPressedAt(1)
+            && _hud.TownVisibleRowCount == townDoneExpected
+            && _hud.PlaceRowCount == sim.Content.Places.Count
+            && _hud.InvestmentRowCount == sim.Content.Investments.Count
+            && (townDoneEmpty
+                ? _hud.TownFilterEmpty && _hud.TownFilterEmptyVisible
+                : !_hud.TownFilterEmptyVisible);
+        _hud.PressTownFilter(0);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        townFilterOk &= _hud.TownFilter == string.Empty
+            && _hud.TownFilterPressedAt(0)
+            && !_hud.TownFilterPressedAt(1)
+            && !_hud.TownFilterPressedAt(2)
+            && _hud.TownVisibleRowCount == townTotalRows
+            && !_hud.TownFilterEmptyVisible
+            && _hud.PlaceTitleVisible
+            && _hud.InvestmentTitleVisible;
+
+        _hud.SetTownFilter(string.Empty);
         _hud.ClearTownSearch();
         _hud.CloseTown();
 
@@ -639,7 +780,8 @@ public partial class Main
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk
-            || !townPanelOk || !townSearchOk || !tourPanelOk || !contestPanelOk)
+            || !townPanelOk || !townSearchOk || !townFilterOk
+            || !tourPanelOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -658,6 +800,7 @@ public partial class Main
             + " town_buttons=" + townButtonsSeen
             + " town_ok=" + townPanelOk
             + " town_search=" + townSearchOk
+            + " town_filter=" + townFilterOk
             + " tour_fits=" + tourRowsInside
             + " tour_rect=" + tourRect.Position.X.ToString("0.0") + ","
             + tourRect.Position.Y.ToString("0.0") + " "

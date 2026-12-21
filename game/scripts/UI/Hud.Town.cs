@@ -67,6 +67,28 @@ public partial class Hud
 
     public HBoxContainer TownSearchRowNode => _townPanel.SearchRowNode;
 
+    public string TownFilter => _townPanel.Filter;
+
+    public int TownFilterTabs => _townPanel.FilterTabCount;
+
+    public string TownFilterTextAt(int index) => _townPanel.FilterButtonTextAt(index);
+
+    public bool TownFilterPressedAt(int index) => _townPanel.FilterButtonPressedAt(index);
+
+    public Button TownFilterButtonAt(int index) => _townPanel.FilterButtonNodeAt(index);
+
+    public HBoxContainer TownFilterRowNode => _townPanel.FilterRowNode;
+
+    public bool TownFilterEmpty => _townPanel.FilterEmpty;
+
+    public bool TownFilterEmptyVisible => _townPanel.FilterEmptyVisible;
+
+    public string TownFilterEmptyText => _townPanel.FilterEmptyText;
+
+    public string TownFilterEmptyActionText => _townPanel.FilterEmptyActionText;
+
+    public Button TownFilterEmptyActionNode => _townPanel.FilterEmptyActionNode;
+
     public int VisiblePlaceRowCount => _townPanel.VisiblePlaceRowCount;
 
     public int VisibleInvestmentRowCount => _townPanel.VisibleInvestmentRowCount;
@@ -87,6 +109,14 @@ public partial class Hud
     public void ClearTownSearch() => _townPanel.ClearSearch();
 
     public void PressTownSearchClear() => _townPanel.PressSearchClear();
+
+    public void SetTownFilter(string? key) => _townPanel.SetFilter(key);
+
+    public void ResetTownFilter() => _townPanel.ResetFilterToAll();
+
+    public void PressTownFilter(int index) => _townPanel.PressFilter(index);
+
+    public void PressTownFilterEmptyAction() => _townPanel.PressFilterEmptyAction();
 
     public bool TownDetailOpen => _townDetailOpen;
 

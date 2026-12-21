@@ -18,8 +18,9 @@ namespace Funfun.Game.UI;
 public partial class TownPanel : PanelContainer
 {
     /// <summary>与成长 / 工人 / 车库面板同一停靠位：固定高度，靠滚动容纳场所 + 投资。</summary>
-    public const float PanelHeight = 444f;
+    public const float PanelHeight = 508f;
 
+    private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
 
     [Signal]
@@ -43,6 +44,8 @@ public partial class TownPanel : PanelContainer
     private sealed class Row
     {
         public string Id = string.Empty;
+        public bool Done;
+        public bool CanDo;
         public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
@@ -51,6 +54,9 @@ public partial class TownPanel : PanelContainer
 
     private readonly List<Row> _placeRows = new();
     private readonly List<Row> _investmentRows = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Label _title = null!;
     private Label _goldLabel = null!;
     private Label _placeTitle = null!;
@@ -58,6 +64,8 @@ public partial class TownPanel : PanelContainer
     private ScrollContainer _scroll = null!;
     private VBoxContainer _placeList = null!;
     private VBoxContainer _investmentList = null!;
+    private HBoxContainer _filterRow = null!;
+    private EmptyState _filterEmpty = null!;
     private HBoxContainer _searchRow = null!;
     private LineEdit _searchEdit = null!;
     private Button _searchClear = null!;
@@ -68,6 +76,8 @@ public partial class TownPanel : PanelContainer
     private bool _shown;
     private SimHost? _host;
     private long _gold;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
     private string _search = string.Empty;
     private bool _searchEmptyActive;
     private int _searchMatchCount;
@@ -103,6 +113,36 @@ public partial class TownPanel : PanelContainer
     public Button SearchClearButtonNode => _searchClear;
 
     public HBoxContainer SearchRowNode => _searchRow;
+
+    /// <summary>当前状态筛选；空字符串表示「全部」，"todo" 可做，"done" 已完成。</summary>
+    public string Filter => _filter;
+
+    /// <summary>状态筛选按钮数（全部 / 可做 / 已完成）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>状态筛选后无可见行（且内容表非空）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
 
     public int VisiblePlaceRowCount
     {
@@ -159,6 +199,7 @@ public partial class TownPanel : PanelContainer
         _title = GetNode<Label>("TownVBox/HeaderRow/TownTitle");
         _goldLabel = GetNode<Label>("TownVBox/HeaderRow/TownGoldLabel");
         _closeButton = GetNode<Button>("TownVBox/HeaderRow/TownCloseButton");
+        _filterRow = GetNode<HBoxContainer>("TownVBox/TownFilterRow");
         _searchRow = GetNode<HBoxContainer>("TownVBox/TownSearchRow");
         _searchEdit = GetNode<LineEdit>("TownVBox/TownSearchRow/TownSearchEdit");
         _searchClear = GetNode<Button>("TownVBox/TownSearchRow/TownSearchClearButton");
@@ -178,6 +219,8 @@ public partial class TownPanel : PanelContainer
     public void Bind(SimHost host)
     {
         _host = host;
+        _filter = string.Empty;
+        _filterEmptyActive = false;
         _search = string.Empty;
         _searchEmptyActive = false;
         _searchMatchCount = 0;
@@ -198,10 +241,65 @@ public partial class TownPanel : PanelContainer
             AddChild(_searchEmpty);
         }
 
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "home",
+                "这一类还没有条目",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+            _filterEmpty.Visible = false;
+        }
+
         _searchEmpty.Visible = false;
+        _filterEmpty.Visible = false;
         BuildRows();
+        BuildFilterButtons();
+        SyncFilterButtons();
         ApplyStyles();
         Refresh();
+    }
+
+    /// <summary>切到指定状态筛选档（"" / "todo" / "done"，其余归一为 ""）。</summary>
+    public void SetFilter(string? key)
+    {
+        key ??= string.Empty;
+        if (key != "todo" && key != "done")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>状态筛选复位回「全部」。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
     }
 
     /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
@@ -248,6 +346,54 @@ public partial class TownPanel : PanelContainer
         || (name ?? string.Empty).ToLowerInvariant()
             .Contains(normalizedSearch, StringComparison.Ordinal);
 
+    private void BuildFilterButtons()
+    {
+        if (_filterButtons.Count > 0)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部", 88f);
+        AddFilterButton("todo", "可做", 120f);
+        AddFilterButton("done", "已完成", 144f);
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Name = "TownFilterButton" + _filterButtons.Count,
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
+    }
+
+    private bool RowMatchesFilter(Row row) =>
+        _filter.Length == 0
+        || (_filter == "done" && row.Done)
+        || (_filter == "todo" && row.CanDo);
+
     public void SetGold(long gold)
     {
         _gold = gold;
@@ -278,6 +424,8 @@ public partial class TownPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Action.Disabled = true;
+                row.Done = false;
+                row.CanDo = false;
                 row.NameMatched = false;
                 continue;
             }
@@ -305,6 +453,8 @@ public partial class TownPanel : PanelContainer
                 + " · " + (isOpened ? "已开放" : definition.Cost + " 金");
             row.Action.Text = isOpened ? "已开放" : "开放";
             CommandResult placeCheck = _host.ValidateOpenPlace(definition.Id);
+            row.Done = isOpened;
+            row.CanDo = !isOpened && placeCheck.IsSuccess;
             row.Action.Disabled = isOpened || !placeCheck.IsSuccess;
             if (!isOpened
                 && !placeCheck.IsSuccess
@@ -327,6 +477,8 @@ public partial class TownPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Action.Disabled = true;
+                row.Done = false;
+                row.CanDo = false;
                 row.NameMatched = false;
                 continue;
             }
@@ -339,6 +491,7 @@ public partial class TownPanel : PanelContainer
             }
 
             int shares = SharesOf(simulation, handle);
+            row.Done = shares > 0 && definition.CostUpPercent <= 0;
             long cost = economy.InvestmentCost(handle);
             long dividend = economy.InvestmentDividend(handle, monthIndex);
             if (shares > 0)
@@ -362,6 +515,7 @@ public partial class TownPanel : PanelContainer
             }
 
             CommandResult investmentCheck = _host.ValidatePurchaseInvestment(definition.Id);
+            row.CanDo = !row.Done && investmentCheck.IsSuccess;
             row.Action.Disabled = !investmentCheck.IsSuccess;
             if (!investmentCheck.IsSuccess
                 && guidance.Length == 0
@@ -375,7 +529,7 @@ public partial class TownPanel : PanelContainer
         for (int i = 0; i < _placeRows.Count; i++)
         {
             Row row = _placeRows[i];
-            bool visible = row.NameMatched;
+            bool visible = row.NameMatched && RowMatchesFilter(row);
             ((Control)row.Info.GetParent()).Visible = visible;
             if (visible)
             {
@@ -387,7 +541,7 @@ public partial class TownPanel : PanelContainer
         for (int i = 0; i < _investmentRows.Count; i++)
         {
             Row row = _investmentRows[i];
-            bool visible = row.NameMatched;
+            bool visible = row.NameMatched && RowMatchesFilter(row);
             ((Control)row.Info.GetParent()).Visible = visible;
             if (visible)
             {
@@ -395,7 +549,7 @@ public partial class TownPanel : PanelContainer
             }
         }
 
-        bool narrowing = _search.Length > 0;
+        bool narrowing = _filter.Length > 0 || _search.Length > 0;
         _placeTitle.Visible = !narrowing || _placeRows.Count == 0 || visiblePlaces > 0;
         _investmentTitle.Visible = !narrowing
             || _investmentRows.Count == 0
@@ -403,9 +557,15 @@ public partial class TownPanel : PanelContainer
         bool hasAny = _placeRows.Count + _investmentRows.Count > 0;
         bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
         _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = hasAny && _searchMatchCount > 0 && VisibleRowCount == 0;
         if (_searchEmpty is not null)
         {
             _searchEmpty.Visible = searchEmpty;
+        }
+
+        if (_filterEmpty is not null)
+        {
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
         }
 
         _title.Text = "城镇 · 场所 " + opened + "/" + _placeRows.Count
