@@ -345,6 +345,40 @@ public partial class Hud : Control
 
     public void PressShopSearchClear() => _shopPanel.PressSearchClear();
 
+    public string ShopFilter => _shopPanel.Filter;
+
+    public int ShopFilterTabs => _shopPanel.FilterTabCount;
+
+    public string ShopFilterTextAt(int index) => _shopPanel.FilterButtonTextAt(index);
+
+    public bool ShopFilterPressedAt(int index) => _shopPanel.FilterButtonPressedAt(index);
+
+    public Button ShopFilterButtonAt(int index) => _shopPanel.FilterButtonNodeAt(index);
+
+    public HBoxContainer ShopFilterRowNode => _shopPanel.FilterRowNode;
+
+    public bool ShopFilterEmpty => _shopPanel.FilterEmpty;
+
+    public bool ShopFilterEmptyVisible => _shopPanel.FilterEmptyVisible;
+
+    public string ShopFilterEmptyText => _shopPanel.FilterEmptyText;
+
+    public string ShopFilterEmptyActionText => _shopPanel.FilterEmptyActionText;
+
+    public Button ShopFilterEmptyActionNode => _shopPanel.FilterEmptyActionNode;
+
+    public bool ShopBuyEnabled(string animalId) => _shopPanel.BuyEnabled(animalId);
+
+    public string ShopRowInfoText(string animalId) => _shopPanel.RowInfoText(animalId);
+
+    public void SetShopFilter(string? key) => _shopPanel.SetFilter(key);
+
+    public void ResetShopFilter() => _shopPanel.ResetFilterToAll();
+
+    public void PressShopFilter(int index) => _shopPanel.PressFilter(index);
+
+    public void PressShopFilterEmptyAction() => _shopPanel.PressFilterEmptyAction();
+
     public string ItemGuidanceText => _itemPanel.GuidanceText;
 
     public bool ItemGuidanceVisible => _itemPanel.GuidanceVisible;

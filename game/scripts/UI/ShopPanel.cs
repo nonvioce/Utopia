@@ -14,8 +14,9 @@ namespace Funfun.Game.UI;
 public partial class ShopPanel : PanelContainer
 {
     /// <summary>固定面板高度（设计像素）：与信息面板一致，底部停靠、不挤压操作栏。</summary>
-    public const float PanelHeight = 388f;
+    public const float PanelHeight = 452f;
 
+    private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
 
     [Signal]
@@ -37,25 +38,35 @@ public partial class ShopPanel : PanelContainer
         public HBoxContainer Root = null!;
         public string Name = string.Empty;
         public bool NameMatched;
+        public bool CanBuy;
+        public Label Info = null!;
         public Button Buy = null!;
         public Button Detail = null!;
         public Label Count = null!;
     }
 
     private readonly List<Row> _rows = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Tween? _slideTween;
     private bool _shown;
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _rowBox = null!;
     private EmptyState _emptyState = null!;
+    private HBoxContainer _filterRow = null!;
     private HBoxContainer _searchRow = null!;
     private LineEdit _searchEdit = null!;
     private Button _searchClear = null!;
     private EmptyState _searchEmpty = null!;
+    private EmptyState _filterEmpty = null!;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
     private string _search = string.Empty;
     private bool _searchEmptyActive;
     private int _searchMatchCount;
+    private int _visibleRows;
     private Label _guidance = null!;
     private Button _closeButton = null!;
     private SimHost? _host;
@@ -74,26 +85,47 @@ public partial class ShopPanel : PanelContainer
     /// <summary>最近一次 Refresh 按名称命中的行数（只看 AnimalDef.Name）。</summary>
     public int SearchMatchCount => _searchMatchCount;
 
-    /// <summary>最近一次 Refresh 后按名称命中的可见行数（行根节点 NameMatched 为真）。</summary>
-    public int VisibleRowCount
-    {
-        get
-        {
-            int count = 0;
-            for (int i = 0; i < _rows.Count; i++)
-            {
-                if (_rows[i].NameMatched)
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
-    }
+    /// <summary>最近一次 Refresh 后名称命中且筛选通过的可见行数（Σ row.Root.Visible）。</summary>
+    public int VisibleRowCount => _visibleRows;
 
     public bool RowVisible(string animalId) =>
         FindAnimalRow(animalId)?.Root.Visible ?? false;
+
+    /// <summary>当前状态筛选；空字符串表示「全部」，"canBuy" 可买，"blocked" 不可买。</summary>
+    public string Filter => _filter;
+
+    /// <summary>状态筛选按钮数（全部 / 可买 / 不可买）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>状态筛选后无可见行（且内容表非空）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>状态筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public bool BuyEnabled(string animalId) =>
+        FindAnimalRow(animalId) is Row r && !r.Buy.Disabled;
+
+    public string RowInfoText(string animalId) =>
+        FindAnimalRow(animalId)?.Info.Text ?? string.Empty;
 
     /// <summary>名称搜索非空且无命中行时的搜索空态标记。</summary>
     public bool SearchEmpty => _searchEmptyActive;
@@ -119,6 +151,7 @@ public partial class ShopPanel : PanelContainer
         _title = GetNode<Label>("ShopVBox/HeaderRow/ShopTitle");
         _goldLabel = GetNode<Label>("ShopVBox/HeaderRow/ShopGoldLabel");
         _closeButton = GetNode<Button>("ShopVBox/HeaderRow/ShopCloseButton");
+        _filterRow = GetNode<HBoxContainer>("ShopVBox/ShopFilterRow");
         _searchRow = GetNode<HBoxContainer>("ShopVBox/ShopSearchRow");
         _searchEdit = GetNode<LineEdit>("ShopVBox/ShopSearchRow/ShopSearchEdit");
         _searchClear = GetNode<Button>("ShopVBox/ShopSearchRow/ShopSearchClearButton");
@@ -149,6 +182,9 @@ public partial class ShopPanel : PanelContainer
     public void Bind(SimHost host)
     {
         _host = host;
+        _filter = string.Empty;
+        _filterEmptyActive = false;
+        _visibleRows = 0;
         _search = string.Empty;
         _searchEmptyActive = false;
         _searchMatchCount = 0;
@@ -157,7 +193,21 @@ public partial class ShopPanel : PanelContainer
             _searchEdit.Text = string.Empty;
         }
 
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "gift",
+                "这一类还没有条目",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+        }
+
+        _filterEmpty.Visible = false;
         BuildRows();
+        BuildFilterButtons();
+        SyncFilterButtons();
         Refresh();
     }
 
@@ -166,7 +216,99 @@ public partial class ShopPanel : PanelContainer
     {
         UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
     }
+
+    /// <summary>切到指定状态筛选档（"" / "canBuy" / "blocked"，其余归一为 ""）。</summary>
+    public void SetFilter(string? key)
+    {
+        key ??= string.Empty;
+        if (key != "canBuy" && key != "blocked")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>状态筛选复位回「全部」。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
+    }
+
+    private void BuildFilterButtons()
+    {
+        if (_filterButtons.Count > 0)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部", 88f);
+        AddFilterButton("canBuy", "可买", 120f);
+        AddFilterButton("blocked", "不可买", 144f);
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Name = "ShopFilterButton" + _filterButtons.Count,
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
+    }
+
+    private bool RowMatchesFilter(Row row) =>
+        _filter.Length == 0
+        || (_filter == "canBuy" && row.CanBuy)
+        || (_filter == "blocked" && !row.CanBuy);
 
     /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
     public void SetSearch(string text)
@@ -236,6 +378,7 @@ public partial class ShopPanel : PanelContainer
             row.Count.Text = "已养 " + count;
             CommandResult check = _host.ValidateBuyAnimal(row.AnimalId);
             row.Buy.Disabled = !check.IsSuccess;
+            row.CanBuy = check.IsSuccess;
             if (!check.IsSuccess
                 && guidance.Length == 0
                 && CommandErrorText.NeedsGuidance(check.Error))
@@ -252,17 +395,35 @@ public partial class ShopPanel : PanelContainer
                 _searchMatchCount++;
             }
 
-            row.Root.Visible = nameMatched;
+            row.Root.Visible = nameMatched && RowMatchesFilter(row);
         }
 
+        int visible = 0;
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Root.Visible)
+            {
+                visible++;
+            }
+        }
+
+        _visibleRows = visible;
         _emptyState.Visible = _rows.Count == 0;
         bool searchEmpty = _rows.Count > 0
             && _search.Length > 0
             && _searchMatchCount == 0;
         _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = _rows.Count > 0
+            && _searchMatchCount > 0
+            && _visibleRows == 0;
         if (_searchEmpty is not null)
         {
             _searchEmpty.Visible = searchEmpty;
+        }
+
+        if (_filterEmpty is not null)
+        {
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
         }
 
         PanelChrome.SetGuidance(_guidance, guidance);
@@ -379,6 +540,7 @@ public partial class ShopPanel : PanelContainer
             AnimalHandle = handle,
             Root = row,
             Name = definition.Name ?? string.Empty,
+            Info = info,
             Buy = buy,
             Detail = detail,
             Count = count,
