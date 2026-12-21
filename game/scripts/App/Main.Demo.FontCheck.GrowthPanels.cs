@@ -728,7 +728,7 @@ public partial class Main
             && _hud.TourRowText("starlight").Contains("仓库有 草莓", StringComparison.Ordinal);
 
         // 状态筛选行：四按钮「全部 / 未发现 / 已发现 / 冷却中」位于 HeaderRow 与 TourScroll 之间，
-        // 面板高 444（380+64）；默认全部，切档后可见行数按现场 Rules.Tours 的发现 / 冷却状态现算。
+        // 面板高 508（444+64）；默认全部，切档后可见行数按现场 Rules.Tours 的发现 / 冷却状态现算。
         Control tourHeader = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/HeaderRow");
         Control tourScroll = _hud.GetNode<Control>(
@@ -778,7 +778,7 @@ public partial class Main
         float[] tourFilterWidths = { 88f, 144f, 144f, 144f };
         var tourFilterRects = new List<Rect2>();
         bool tourFilterOk = tourPanel.Visible
-            && Mathf.Abs(tourRect.Size.Y - 444f) <= 1f
+            && Mathf.Abs(tourRect.Size.Y - 508f) <= 1f
             && tourRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && tourRect.Position.X >= -0.5f
             && tourRect.End.X <= viewport.X + 0.5f
@@ -879,7 +879,7 @@ public partial class Main
             Rect2 tierActionRect = actionBar.GetGlobalRect();
             Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
             tourFilterTiersOk &= tierTourRect.Size.Y > 0f
-                && Mathf.Abs(tierTourRect.Size.Y - 444f) <= 1f
+                && Mathf.Abs(tierTourRect.Size.Y - 508f) <= 1f
                 && tierTourRect.End.Y <= tierActionRect.Position.Y + 0.5f
                 && tierTourRect.Position.X >= -0.5f
                 && tierTourRect.End.X <= tierViewport.X + 0.5f;
@@ -900,6 +900,229 @@ public partial class Main
         await TwoLayoutFramesAsync();
         tourFilterOk &= tourFilterTiersOk;
 
+        // 名称搜索行：位于 HeaderRow 与 TourFilterRow 之间，面板高 508（444+64）；
+        // 默认空搜索全量，命中数按现场 TourDef.Name 现算，无命中出搜索空态并可一键清除；
+        // 搜索与状态筛选叠加时可见行数按两者交集现算，测完复位再关面板。
+        _hud.SetTourFilter(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Control tourSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourSearchRow");
+        Control tourSearchEditNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourSearchRow/TourSearchEdit");
+        Control tourSearchClearNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/TourPanel/TourVBox/TourSearchRow/TourSearchClearButton");
+        Rect2 tourSearchRowRect = tourSearchRow.GetGlobalRect();
+        Rect2 tourSearchEditRect = tourSearchEditNode.GetGlobalRect();
+        Rect2 tourSearchClearRect = tourSearchClearNode.GetGlobalRect();
+        bool tourSearchOk = tourPanel.Visible
+            && tourRect.Size.Y > 0f
+            && Mathf.Abs(tourRect.Size.Y - 508f) <= 1f
+            && tourRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && tourRect.Position.X >= -0.5f
+            && tourRect.End.X <= viewport.X + 0.5f
+            && tourSearchRow is HBoxContainer
+            && tourSearchRow.Visible
+            && tourSearchRow.IsVisibleInTree()
+            && tourHeader.Visible
+            && tourFilterRow.Visible
+            && tourScroll.Visible
+            && tourSearchEditNode is LineEdit tourSearchEdit
+            && tourSearchClearNode is Button tourSearchClear
+            && tourSearchClear is TouchTarget
+            && tourSearchEdit.Visible
+            && tourSearchEdit.IsVisibleInTree()
+            && tourSearchClear.Visible
+            && tourSearchClear.IsVisibleInTree()
+            && tourSearchRow.GetParent() == tourHeader.GetParent()
+            && tourSearchEdit.GetParent() == tourSearchRow
+            && tourSearchClear.GetParent() == tourSearchRow
+            && tourHeader.GetIndex() < tourSearchRow.GetIndex()
+            && tourSearchRow.GetIndex() < tourFilterRow.GetIndex()
+            && tourFilterRow.GetIndex() < tourScroll.GetIndex()
+            && tourSearchEdit.PlaceholderText == "搜索名称"
+            && tourSearchEdit.ClearButtonEnabled
+            && tourSearchClear.Text == "清除"
+            && tourSearchRowRect.Size.X > 0f
+            && tourSearchRowRect.Size.Y > 0f
+            && tourSearchEditRect.Size.X > 0f
+            && tourSearchEditRect.Size.Y >= 56f - 0.5f
+            && tourSearchClearRect.Size.X >= 88f - 0.5f
+            && tourSearchClearRect.Size.Y >= 56f - 0.5f
+            && InsideTourRect(tourSearchRowRect)
+            && InsideTourRect(tourSearchEditRect)
+            && InsideTourRect(tourSearchClearRect)
+            && !OverlapBeyondHalf(tourSearchEditRect, tourSearchClearRect)
+            && tourHeaderRect.End.Y <= tourSearchRowRect.Position.Y + 0.5f
+            && tourSearchRowRect.End.Y <= tourFilterRowRect.Position.Y + 0.5f
+            && _hud.TourSearch == string.Empty
+            && _hud.TourSearchMatchCount == tourAllCount
+            && _hud.TourVisibleRowCount == tourAllCount
+            && !_hud.TourSearchEmptyVisible;
+
+        string[] tourNormNames = new string[sim.Content.Tours.Count];
+        var tourRowValid = new bool[sim.Content.Tours.Count];
+        for (int h = 0; h < sim.Content.Tours.Count; h++)
+        {
+            string tourId = sim.Content.Tours[h].Id;
+            tourNormNames[h] = string.Empty;
+            if (sim.Content.Tours.TryGet(tourId, out TourDef? normDef, out _)
+                && normDef is not null)
+            {
+                tourRowValid[h] = true;
+                tourNormNames[h] = (normDef.Name ?? string.Empty).ToLowerInvariant();
+            }
+        }
+
+        int CountTourSearchHits(string normalizedQuery)
+        {
+            int hits = 0;
+            for (int h = 0; h < tourNormNames.Length; h++)
+            {
+                if (tourRowValid[h] && SearchNameMatches(tourNormNames[h], normalizedQuery))
+                {
+                    hits++;
+                }
+            }
+
+            return hits;
+        }
+
+        string tourSearchQuery = string.Empty;
+        int tourSearchQueryHits = 0;
+        for (int h = 0; h < tourNormNames.Length && tourSearchQuery.Length == 0; h++)
+        {
+            if (!tourRowValid[h] || tourNormNames[h].Length == 0)
+            {
+                continue;
+            }
+
+            for (int len = 1; len <= tourNormNames[h].Length && tourSearchQuery.Length == 0; len++)
+            {
+                string candidate = tourNormNames[h].Substring(0, len);
+                int hits = CountTourSearchHits(candidate);
+                if (hits > 0 && hits < tourAllCount)
+                {
+                    tourSearchQuery = candidate;
+                    tourSearchQueryHits = hits;
+                }
+            }
+        }
+
+        for (int h = 0; h < tourNormNames.Length && tourSearchQuery.Length == 0; h++)
+        {
+            if (!tourRowValid[h] || tourNormNames[h].Length == 0)
+            {
+                continue;
+            }
+
+            int hits = CountTourSearchHits(tourNormNames[h]);
+            if (hits > 0)
+            {
+                tourSearchQuery = tourNormNames[h];
+                tourSearchQueryHits = hits;
+            }
+        }
+
+        if (tourSearchQuery.Length > 0 && tourSearchQueryHits > 0)
+        {
+            _hud.SetTourSearch(tourSearchQuery);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            tourSearchOk &= _hud.TourSearch == tourSearchQuery
+                && _hud.TourSearchMatchCount == tourSearchQueryHits
+                && _hud.TourVisibleRowCount == tourSearchQueryHits
+                && _hud.TourSearchEmptyVisible == (tourSearchQueryHits == 0);
+            _hud.SetTourSearch("zz-nosuchtour-zz");
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            tourSearchOk &= _hud.TourSearch == "zz-nosuchtour-zz"
+                && _hud.TourSearchEmpty
+                && _hud.TourSearchEmptyVisible
+                && _hud.TourVisibleRowCount == 0
+                && _hud.TourSearchMatchCount == 0
+                && _hud.TourSearchEmptyText == "没有匹配的条目"
+                && _hud.TourSearchEmptyActionText == "清除搜索";
+            _hud.PressTourSearchClear();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            tourSearchOk &= _hud.TourSearch == string.Empty
+                && _hud.TourVisibleRowCount == tourAllCount
+                && !_hud.TourSearchEmptyVisible;
+
+            int tourSearchUndiscoveredExpected = 0;
+            for (int h = 0; h < sim.Content.Tours.Count; h++)
+            {
+                if (!tourRowValid[h])
+                {
+                    continue;
+                }
+
+                string tourId = sim.Content.Tours[h].Id;
+                if (sim.Content.Tours.TryGet(tourId, out _, out int tourHandle)
+                    && SearchNameMatches(tourNormNames[h], tourSearchQuery)
+                    && !sim.Rules.Tours.IsTourDiscovered(tourHandle))
+                {
+                    tourSearchUndiscoveredExpected++;
+                }
+            }
+
+            _hud.SetTourSearch(tourSearchQuery);
+            _hud.PressTourFilter(1);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            tourSearchOk &= _hud.TourFilter == "undiscovered"
+                && _hud.TourFilterPressedAt(1)
+                && _hud.TourVisibleRowCount == tourSearchUndiscoveredExpected
+                && _hud.TourSearchMatchCount == tourSearchQueryHits;
+            _hud.PressTourFilter(0);
+            _hud.ClearTourSearch();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            tourSearchOk &= _hud.TourFilter == string.Empty
+                && _hud.TourSearch == string.Empty
+                && _hud.TourVisibleRowCount == tourAllCount;
+        }
+
+        bool tourSearchTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            tourSearchTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierTourRect = tourPanel.GetGlobalRect();
+            Rect2 tierActionRect = actionBar.GetGlobalRect();
+            Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
+            Rect2 tierSearchRowRect = tourSearchRow.GetGlobalRect();
+            Rect2 tierEditRect = tourSearchEditNode.GetGlobalRect();
+            Rect2 tierClearRect = tourSearchClearNode.GetGlobalRect();
+            bool TierInside(Rect2 inner) =>
+                inner.Position.X >= tierTourRect.Position.X - 0.5f
+                && inner.Position.Y >= tierTourRect.Position.Y - 0.5f
+                && inner.End.X <= tierTourRect.End.X + 0.5f
+                && inner.End.Y <= tierTourRect.End.Y + 0.5f;
+            tourSearchTiersOk &= tierTourRect.Size.Y > 0f
+                && Mathf.Abs(tierTourRect.Size.Y - 508f) <= 1f
+                && tierTourRect.End.Y <= tierActionRect.Position.Y + 0.5f
+                && tierTourRect.Position.X >= -0.5f
+                && tierTourRect.End.X <= tierViewport.X + 0.5f
+                && tierSearchRowRect.Size.X > 0f
+                && tierSearchRowRect.Size.Y > 0f
+                && tierEditRect.Size.X > 0f
+                && tierEditRect.Size.Y >= 56f - 0.5f
+                && tierClearRect.Size.X >= 88f - 0.5f
+                && tierClearRect.Size.Y >= 56f - 0.5f
+                && TierInside(tierSearchRowRect)
+                && TierInside(tierEditRect)
+                && TierInside(tierClearRect);
+            for (int i = 0; i < 4; i++)
+            {
+                Button tierButton = _hud.TourFilterButtonAt(i);
+                Rect2 tierButtonRect = tierButton.GetGlobalRect();
+                tourSearchTiersOk &= tierButtonRect.Size.X > 0f
+                    && tierButtonRect.Size.Y > 0f
+                    && TierInside(tierButtonRect);
+            }
+        }
+
+        tourSearchTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        tourSearchOk &= tourSearchTiersOk;
+
+        _hud.ClearTourSearch();
         _hud.SetTourFilter(string.Empty);
         _hud.CloseTours();
 
@@ -956,7 +1179,7 @@ public partial class Main
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk
             || !townPanelOk || !townSearchOk || !townFilterOk
-            || !tourPanelOk || !tourFilterOk || !contestPanelOk)
+            || !tourPanelOk || !tourFilterOk || !tourSearchOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -984,6 +1207,12 @@ public partial class Main
             + " tour_buttons=" + tourButtonsSeen
             + " tour_ok=" + tourPanelOk
             + " tour_filter=" + tourFilterOk
+            + " tour_search=" + tourSearchOk
+            + " tour_search_row=" + tourSearchRowRect.Position.X.ToString("0.0") + ","
+            + tourSearchRowRect.Position.Y.ToString("0.0") + " "
+            + tourSearchRowRect.Size.X.ToString("0.0") + "x"
+            + tourSearchRowRect.Size.Y.ToString("0.0")
+            + " tour_search_hits=" + tourSearchQueryHits
             + " contest_fits=" + contestRowsInside
             + " contest_rect=" + contestRect.Position.X.ToString("0.0") + ","
             + contestRect.Position.Y.ToString("0.0") + " "
