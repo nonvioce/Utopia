@@ -27,6 +27,9 @@ public partial class Main
     {
         bool ok = true;
         bool shopSearchOk = true;
+        bool shopFilterOk = true;
+        Rect2 shopFilterRowRect = default;
+        int shopFilterCanBuyCount = 0;
         Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
         Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
         float topBarBottom = topBar.GlobalPosition.Y + topBar.Size.Y;
@@ -38,13 +41,13 @@ public partial class Main
         Rect2 shopRect = shopPanel.GetGlobalRect();
         bool shopFits = shopPanel.Visible
             && shopRect.Size.Y > 0f
-            && Mathf.Abs(shopRect.Size.Y - 388f) <= 1f
+            && Mathf.Abs(shopRect.Size.Y - 452f) <= 1f
             && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.ShopRowCount == sim.Content.Animals.Count;
 
-        // 第 108 项：商店搜索行位于 HeaderRow 与 ShopScroll 之间，面板高 388（324+56+8）；
-        // 默认空搜索全量、现场按 AnimalDef.Name 现算命中、无命中出搜索空态并可一键清除；
-        // 三档布局下面板与搜索行/输入框/清除按钮都不出屏。
+        // 第 108/109 项：商店搜索行与状态筛选行位于 HeaderRow 与 ShopScroll 之间，
+        // 面板高 452（324+56+8+56+8）；默认空搜索全量、现场按 AnimalDef.Name 现算命中、
+        // 无命中出搜索空态并可一键清除；三档布局下面板与搜索行 / 筛选行都不出屏。
         _hud.ClearShopSearch();
         _hud.RefreshShop();
         Control shopHeader = _hud.GetNode<Control>(
@@ -75,7 +78,7 @@ public partial class Main
         int shopAnimalTotal = sim.Content.Animals.Count;
         shopSearchOk = shopPanel.Visible
             && shopRect.Size.Y > 0f
-            && Mathf.Abs(shopRect.Size.Y - 388f) <= 1f
+            && Mathf.Abs(shopRect.Size.Y - 452f) <= 1f
             && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && shopRect.Position.X >= -0.5f
             && shopRect.End.X <= viewport.X + 0.5f
@@ -206,7 +209,176 @@ public partial class Main
                 && !_hud.ShopSearchEmptyVisible;
         }
 
+        // 第 109 项：商店状态筛选行（全部/可买/不可买）位于搜索行与滚动区之间，面板高 452；
+        // 状态只读 _simHost.ValidateBuyAnimal(id).IsSuccess 现算，与行内「购买」按钮同一判定；
+        // 三档切换只改行根节点可见性，隐藏行照算，空态优先级 内容空 > 搜索空 > 筛选空。
+        _hud.SetShopFilter(string.Empty);
+        _hud.ClearShopSearch();
+        _hud.RefreshShop();
+        Control shopFilterRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopFilterRow");
+        Control shopFilterButton0 = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopFilterRow/ShopFilterButton0");
+        Control shopFilterButton1 = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopFilterRow/ShopFilterButton1");
+        Control shopFilterButton2 = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopFilterRow/ShopFilterButton2");
+        Control shopFilterEmptyNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/EmptyStateFilter");
+        shopFilterRowRect = shopFilterRow.GetGlobalRect();
+        Control[] shopFilterButtonNodes =
+        {
+            shopFilterButton0, shopFilterButton1, shopFilterButton2,
+        };
+        string[] shopFilterButtonLabels = { "全部", "可买", "不可买" };
+        float[] shopFilterButtonWidths = { 88f, 120f, 144f };
+        var shopFilterButtonRects = new Rect2[3];
+        for (int f = 0; f < 3; f++)
+        {
+            shopFilterButtonRects[f] = shopFilterButtonNodes[f].GetGlobalRect();
+        }
+
+        ButtonGroup? shopFilterGroup = (shopFilterButton0 as Button)?.ButtonGroup;
+        bool shopFilterButtonsOk = shopFilterGroup is not null;
+        for (int f = 0; f < 3; f++)
+        {
+            if (shopFilterButtonNodes[f] is not TouchTarget shopFilterButton)
+            {
+                shopFilterButtonsOk = false;
+                continue;
+            }
+
+            shopFilterButtonsOk &= shopFilterButton.ToggleMode
+                && shopFilterButton.ButtonGroup == shopFilterGroup
+                && shopFilterButton.Visible
+                && shopFilterButton.IsVisibleInTree()
+                && shopFilterButton.Text == shopFilterButtonLabels[f]
+                && shopFilterButton.GetParent() == shopFilterRow
+                && shopFilterButton.Size.X >= shopFilterButtonWidths[f] - 0.5f
+                && shopFilterButton.Size.Y >= 56f - 0.5f
+                && InsideShopRect(shopFilterButtonRects[f]);
+        }
+
+        shopFilterButtonsOk &=
+            !ShopOverlapBeyondHalf(shopFilterButtonRects[0], shopFilterButtonRects[1])
+            && !ShopOverlapBeyondHalf(shopFilterButtonRects[0], shopFilterButtonRects[2])
+            && !ShopOverlapBeyondHalf(shopFilterButtonRects[1], shopFilterButtonRects[2]);
+        bool shopFilterEmptyDefaultOk = shopFilterEmptyNode is EmptyState shopFilterEmptyState
+            && shopFilterEmptyState.GetParent() == shopPanel
+            && !shopFilterEmptyState.Visible
+            && shopFilterEmptyState.MessageText == "这一类还没有条目"
+            && shopFilterEmptyState.ActionText == "看全部";
+
+        var shopFilterValid = new bool[shopAnimalTotal];
+        var shopFilterCanBuy = new bool[shopAnimalTotal];
+        int shopFilterBlockedCount = 0;
+        shopFilterCanBuyCount = 0;
+        for (int h = 0; h < shopAnimalTotal; h++)
+        {
+            string animalId = sim.Content.Animals[h].Id;
+            shopFilterValid[h] = sim.Content.Animals.TryGet(
+                    animalId,
+                    out AnimalDef? shopAnimalDef,
+                    out _)
+                && shopAnimalDef is not null;
+            shopFilterCanBuy[h] = shopFilterValid[h]
+                && _simHost.ValidateBuyAnimal(animalId).IsSuccess;
+            if (shopFilterCanBuy[h])
+            {
+                shopFilterCanBuyCount++;
+            }
+            else if (shopFilterValid[h])
+            {
+                shopFilterBlockedCount++;
+            }
+        }
+
+        shopFilterOk = shopPanel.Visible
+            && shopRect.Size.Y > 0f
+            && Mathf.Abs(shopRect.Size.Y - 452f) <= 1f
+            && shopRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && shopRect.Position.X >= -0.5f
+            && shopRect.End.X <= viewport.X + 0.5f
+            && shopFilterRow is HBoxContainer
+            && shopFilterRow.Visible
+            && shopFilterRow.IsVisibleInTree()
+            && shopFilterRow.GetParent() == shopHeader.GetParent()
+            && shopFilterRow.GetChildCount() == 3
+            && shopFilterRowRect.Size.X > 0f
+            && shopFilterRowRect.Size.Y > 0f
+            && InsideShopRect(shopFilterRowRect)
+            && shopSearchRowRect.End.Y <= shopFilterRowRect.Position.Y + 0.5f
+            && shopFilterRowRect.End.Y <= shopScrollRect.Position.Y + 0.5f
+            && shopHeader.GetIndex() < shopSearchRow.GetIndex()
+            && shopSearchRow.GetIndex() < shopFilterRow.GetIndex()
+            && shopFilterRow.GetIndex() < shopScroll.GetIndex()
+            && shopFilterButtonsOk
+            && _hud.ShopFilter == string.Empty
+            && _hud.ShopFilterPressedAt(0)
+            && !_hud.ShopFilterPressedAt(1)
+            && !_hud.ShopFilterPressedAt(2)
+            && _hud.ShopVisibleRowCount == shopAnimalTotal
+            && !_hud.ShopFilterEmptyVisible
+            && shopFilterEmptyDefaultOk;
+
+        _hud.PressShopFilter(1);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        shopFilterOk &= _hud.ShopFilter == "canBuy"
+            && _hud.ShopFilterPressedAt(1)
+            && !_hud.ShopFilterPressedAt(0)
+            && !_hud.ShopFilterPressedAt(2)
+            && _hud.ShopVisibleRowCount == shopFilterCanBuyCount
+            && _hud.ShopFilterEmptyVisible == (shopFilterCanBuyCount == 0);
+        _hud.PressShopFilter(2);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        shopFilterOk &= _hud.ShopFilter == "blocked"
+            && _hud.ShopFilterPressedAt(2)
+            && !_hud.ShopFilterPressedAt(0)
+            && !_hud.ShopFilterPressedAt(1)
+            && _hud.ShopVisibleRowCount == shopFilterBlockedCount
+            && _hud.ShopFilterEmptyVisible == (shopFilterBlockedCount == 0);
+        _hud.PressShopFilter(0);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        shopFilterOk &= _hud.ShopFilter == string.Empty
+            && _hud.ShopFilterPressedAt(0)
+            && _hud.ShopVisibleRowCount == shopAnimalTotal
+            && !_hud.ShopFilterEmptyVisible;
+
+        int shopFilterZeroIndex = -1;
+        string shopFilterZeroKey = string.Empty;
+        if (shopAnimalTotal > 0 && shopFilterCanBuyCount == 0)
+        {
+            shopFilterZeroIndex = 1;
+            shopFilterZeroKey = "canBuy";
+        }
+        else if (shopAnimalTotal > 0 && shopFilterBlockedCount == 0)
+        {
+            shopFilterZeroIndex = 2;
+            shopFilterZeroKey = "blocked";
+        }
+
+        if (shopFilterZeroIndex >= 0)
+        {
+            _hud.PressShopFilter(shopFilterZeroIndex);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            shopFilterOk &= _hud.ShopFilter == shopFilterZeroKey
+                && _hud.ShopFilterEmpty
+                && _hud.ShopFilterEmptyVisible
+                && _hud.ShopFilterEmptyText == "这一类还没有条目"
+                && _hud.ShopFilterEmptyActionText == "看全部"
+                && _hud.ShopVisibleRowCount == 0;
+            _hud.PressShopFilterEmptyAction();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            shopFilterOk &= _hud.ShopFilter == string.Empty
+                && _hud.ShopFilterPressedAt(0)
+                && _hud.ShopVisibleRowCount == shopAnimalTotal
+                && !_hud.ShopFilterEmptyVisible;
+        }
+
+        _hud.SetShopFilter(string.Empty);
+
         bool shopSearchTiersOk = true;
+        bool shopFilterTiersOk = true;
         foreach (LayoutTier tier in LayoutTiers)
         {
             shopSearchTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
@@ -220,6 +392,10 @@ public partial class Main
             Rect2 tierRowRect = shopSearchRow.GetGlobalRect();
             Rect2 tierEditRect = shopSearchEditNode.GetGlobalRect();
             Rect2 tierClearRect = shopSearchClearNode.GetGlobalRect();
+            Rect2 tierFilterRowRect = shopFilterRow.GetGlobalRect();
+            Rect2 tierFilter0Rect = shopFilterButton0.GetGlobalRect();
+            Rect2 tierFilter1Rect = shopFilterButton1.GetGlobalRect();
+            Rect2 tierFilter2Rect = shopFilterButton2.GetGlobalRect();
             bool InsideTierShop(Rect2 inner) =>
                 inner.Position.X >= tierShopRect.Position.X - 0.5f
                 && inner.Position.Y >= tierShopRect.Position.Y - 0.5f
@@ -231,7 +407,7 @@ public partial class Main
                 && inner.End.X <= tierViewport.X + 0.5f
                 && inner.End.Y <= tierViewport.Y + 0.5f;
             shopSearchTiersOk &= tierShopRect.Size.Y > 0f
-                && Mathf.Abs(tierShopRect.Size.Y - 388f) <= 1f
+                && Mathf.Abs(tierShopRect.Size.Y - 452f) <= 1f
                 && tierShopRect.End.Y <= tierActionRect.Position.Y + 0.5f
                 && tierShopRect.Position.X >= -0.5f
                 && tierShopRect.End.X <= tierViewport.X + 0.5f
@@ -247,6 +423,23 @@ public partial class Main
                 && InsideTierViewport(tierRowRect)
                 && InsideTierViewport(tierEditRect)
                 && InsideTierViewport(tierClearRect);
+            shopFilterTiersOk &= tierFilterRowRect.Size.X > 0f
+                && tierFilterRowRect.Size.Y >= 56f - 0.5f
+                && tierFilter0Rect.Size.X >= 88f - 0.5f
+                && tierFilter0Rect.Size.Y >= 56f - 0.5f
+                && tierFilter1Rect.Size.X >= 120f - 0.5f
+                && tierFilter1Rect.Size.Y >= 56f - 0.5f
+                && tierFilter2Rect.Size.X >= 144f - 0.5f
+                && tierFilter2Rect.Size.Y >= 56f - 0.5f
+                && InsideTierShop(tierFilterRowRect)
+                && InsideTierShop(tierFilter0Rect)
+                && InsideTierShop(tierFilter1Rect)
+                && InsideTierShop(tierFilter2Rect)
+                && InsideTierViewport(tierFilterRowRect)
+                && InsideTierViewport(tierFilter0Rect)
+                && InsideTierViewport(tierFilter1Rect)
+                && InsideTierViewport(tierFilter2Rect);
+            _hud.SetShopFilter(string.Empty);
             _hud.ClearShopSearch();
             _hud.CloseShop();
         }
@@ -254,9 +447,11 @@ public partial class Main
         shopSearchTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
         await TwoLayoutFramesAsync();
         shopSearchOk &= shopSearchTiersOk;
+        shopFilterOk &= shopFilterTiersOk;
+        _hud.SetShopFilter(string.Empty);
         _hud.ClearShopSearch();
         _hud.CloseShop();
-        if (!shopFits || !shopSearchOk)
+        if (!shopFits || !shopSearchOk || !shopFilterOk)
         {
             ok = false;
         }
@@ -1813,6 +2008,12 @@ public partial class Main
             + " action_top=" + actionBar.GlobalPosition.Y.ToString("0.0")
             + " shop_rows=" + _hud.ShopRowCount + "/" + sim.Content.Animals.Count
             + " shop_search=" + shopSearchOk
+            + " shop_filter=" + shopFilterOk
+            + " shop_filter_canbuy=" + shopFilterCanBuyCount
+            + " shop_filter_row=" + shopFilterRowRect.Position.X.ToString("0.0") + ","
+            + shopFilterRowRect.Position.Y.ToString("0.0") + " "
+            + shopFilterRowRect.Size.X.ToString("0.0") + "x"
+            + shopFilterRowRect.Size.Y.ToString("0.0")
             + " shop_search_row=" + shopSearchRowRect.Position.X.ToString("0.0") + ","
             + shopSearchRowRect.Position.Y.ToString("0.0") + " "
             + shopSearchRowRect.Size.X.ToString("0.0") + "x"
