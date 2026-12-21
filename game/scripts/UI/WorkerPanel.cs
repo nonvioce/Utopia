@@ -17,8 +17,9 @@ namespace Funfun.Game.UI;
 public partial class WorkerPanel : PanelContainer
 {
     /// <summary>与信息面板/商店同一停靠位：固定高度，不挤压底部操作栏。</summary>
-    public const float PanelHeight = 388f;
+    public const float PanelHeight = 452f;
 
+    private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
 
     [Signal]
@@ -48,6 +49,7 @@ public partial class WorkerPanel : PanelContainer
     private sealed class HireRow
     {
         public string WorkerId = string.Empty;
+        public bool CanHire;
         public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
@@ -57,6 +59,7 @@ public partial class WorkerPanel : PanelContainer
     private sealed class WorkerRow
     {
         public int WorkerId;
+        public bool OnDuty;
         public bool NameMatched;
         public Label Info = null!;
         public Button Detail = null!;
@@ -68,10 +71,14 @@ public partial class WorkerPanel : PanelContainer
     private readonly List<HireRow> _hireRows = new();
     private readonly List<WorkerRow> _workerRows = new();
     private readonly List<int> _workerIds = new();
+    private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
+    private readonly List<Button> _filterButtons = new();
+    private readonly List<string> _filterKeys = new();
     private Label _title = null!;
     private Label _goldLabel = null!;
     private Label _hireTitle = null!;
     private Label _workerTitle = null!;
+    private HBoxContainer _filterRow = null!;
     private HBoxContainer _searchRow = null!;
     private LineEdit _searchEdit = null!;
     private Button _searchClear = null!;
@@ -81,6 +88,7 @@ public partial class WorkerPanel : PanelContainer
     private EmptyState _hireEmpty = null!;
     private EmptyState _workerEmpty = null!;
     private EmptyState _searchEmpty = null!;
+    private EmptyState _filterEmpty = null!;
     private Label _guidance = null!;
     private Button _closeButton = null!;
     private Tween? _slideTween;
@@ -88,6 +96,8 @@ public partial class WorkerPanel : PanelContainer
     private bool _refreshing;
     private SimHost? _host;
     private long _gold;
+    private string _filter = string.Empty;
+    private bool _filterEmptyActive;
     private string _search = string.Empty;
     private bool _searchEmptyActive;
     private int _searchMatchCount;
@@ -95,6 +105,36 @@ public partial class WorkerPanel : PanelContainer
     public int HireRowCount => _hireRows.Count;
 
     public int WorkerRowCount => _workerRows.Count;
+
+    /// <summary>当前状态筛选；空字符串表示「全部」，"canHire" 可雇，"onDuty" 在岗。</summary>
+    public string Filter => _filter;
+
+    /// <summary>状态筛选按钮数（全部 / 可雇 / 在岗）。</summary>
+    public int FilterTabCount => _filterButtons.Count;
+
+    public HBoxContainer FilterRowNode => _filterRow;
+
+    public string FilterButtonTextAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
+
+    public bool FilterButtonPressedAt(int index) =>
+        index >= 0 && index < _filterButtons.Count && _filterButtons[index].ButtonPressed;
+
+    public Button FilterButtonNodeAt(int index) =>
+        index >= 0 && index < _filterButtons.Count ? _filterButtons[index] : null!;
+
+    /// <summary>状态筛选后无可见行（且内容表非空）时的筛选空态标记。</summary>
+    public bool FilterEmpty => _filterEmptyActive;
+
+    /// <summary>状态筛选空态节点当前是否显示。</summary>
+    public bool FilterEmptyVisible => _filterEmpty is not null && _filterEmpty.Visible;
+
+    public string FilterEmptyText => _filterEmpty?.MessageText ?? string.Empty;
+
+    public string FilterEmptyActionText => _filterEmpty?.ActionText ?? string.Empty;
+
+    public Button FilterEmptyActionNode =>
+        _filterEmpty?.GetNodeOrNull<Button>("Action")!;
 
     /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
     public string Search => _search;
@@ -182,6 +222,7 @@ public partial class WorkerPanel : PanelContainer
         _title = GetNode<Label>("WorkerVBox/HeaderRow/WorkerTitle");
         _goldLabel = GetNode<Label>("WorkerVBox/HeaderRow/WorkerGoldLabel");
         _closeButton = GetNode<Button>("WorkerVBox/HeaderRow/WorkerCloseButton");
+        _filterRow = GetNode<HBoxContainer>("WorkerVBox/WorkerFilterRow");
         _searchRow = GetNode<HBoxContainer>("WorkerVBox/WorkerSearchRow");
         _searchEdit = GetNode<LineEdit>("WorkerVBox/WorkerSearchRow/WorkerSearchEdit");
         _searchClear = GetNode<Button>("WorkerVBox/WorkerSearchRow/WorkerSearchClearButton");
@@ -215,6 +256,8 @@ public partial class WorkerPanel : PanelContainer
     public void Bind(SimHost host)
     {
         _host = host;
+        _filter = string.Empty;
+        _filterEmptyActive = false;
         _search = string.Empty;
         _searchEmptyActive = false;
         _searchMatchCount = 0;
@@ -235,12 +278,66 @@ public partial class WorkerPanel : PanelContainer
             AddChild(_searchEmpty);
         }
 
+        if (_filterEmpty is null)
+        {
+            _filterEmpty = PanelChrome.MakeEmptyState(
+                "home",
+                "这一类还没有条目",
+                "看全部",
+                ResetFilterToAll);
+            _filterEmpty.Name = "EmptyStateFilter";
+            AddChild(_filterEmpty);
+        }
+
         _searchEmpty.Visible = false;
+        _filterEmpty.Visible = false;
         BuildHireRows();
         RebuildWorkerRows();
+        BuildFilterButtons();
+        SyncFilterButtons();
         ApplyStyles();
         Refresh();
         ApplyStyles();
+    }
+
+    /// <summary>切到指定状态筛选档（"" / "canHire" / "onDuty"，其余归一为 ""）。</summary>
+    public void SetFilter(string? key)
+    {
+        key ??= string.Empty;
+        if (key != "canHire" && key != "onDuty")
+        {
+            key = string.Empty;
+        }
+
+        if (key == _filter)
+        {
+            SyncFilterButtons();
+            return;
+        }
+
+        _filter = key;
+        SyncFilterButtons();
+        Refresh();
+    }
+
+    /// <summary>状态筛选复位回「全部」。</summary>
+    public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilter(int index)
+    {
+        if (index < 0 || index >= _filterButtons.Count)
+        {
+            return;
+        }
+
+        _filterButtons[index].EmitSignal(Button.SignalName.Pressed);
+    }
+
+    /// <summary>走筛选空态「看全部」按钮的 Pressed 真实信号链路。</summary>
+    public void PressFilterEmptyAction()
+    {
+        FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
     }
 
     /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
@@ -287,6 +384,55 @@ public partial class WorkerPanel : PanelContainer
         || (name ?? string.Empty).ToLowerInvariant()
             .Contains(normalizedSearch, StringComparison.Ordinal);
 
+    private void BuildFilterButtons()
+    {
+        if (_filterButtons.Count > 0)
+        {
+            return;
+        }
+
+        AddFilterButton(string.Empty, "全部", 88f);
+        AddFilterButton("canHire", "可雇", 120f);
+        AddFilterButton("onDuty", "在岗", 120f);
+        _filterButtons[0].ButtonPressed = true;
+    }
+
+    private void AddFilterButton(string key, string label, float width)
+    {
+        var button = new TouchTarget
+        {
+            Name = "WorkerFilterButton" + _filterButtons.Count,
+            Text = label,
+            ToggleMode = true,
+            ButtonGroup = _filterGroup,
+            CustomMinimumSize = new Vector2(width, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(button);
+        button.Pressed += () => SetFilter(key);
+        _filterRow.AddChild(button);
+        _filterButtons.Add(button);
+        _filterKeys.Add(key);
+    }
+
+    private void SyncFilterButtons()
+    {
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            bool pressed = _filterKeys[i] == _filter;
+            if (_filterButtons[i].ButtonPressed != pressed)
+            {
+                _filterButtons[i].ButtonPressed = pressed;
+            }
+        }
+    }
+
+    private bool RowMatchesFilter(HireRow row) =>
+        _filter.Length == 0 || (_filter == "canHire" && row.CanHire);
+
+    private bool RowMatchesFilter(WorkerRow row) =>
+        _filter.Length == 0 || (_filter == "onDuty" && row.OnDuty);
+
     public void SetGold(long gold)
     {
         _gold = gold;
@@ -319,6 +465,7 @@ public partial class WorkerPanel : PanelContainer
             {
                 row.Info.Text = "—";
                 row.Hire.Disabled = true;
+                row.CanHire = false;
                 row.NameMatched = false;
                 continue;
             }
@@ -336,6 +483,7 @@ public partial class WorkerPanel : PanelContainer
                 + " · " + definition.HireCost + " 金";
             CommandResult check = _host.ValidateHireWorker(definition.Id);
             row.Hire.Disabled = !check.IsSuccess;
+            row.CanHire = check.IsSuccess;
             if (!check.IsSuccess
                 && guidance.Length == 0
                 && CommandErrorText.NeedsGuidance(check.Error))
@@ -363,12 +511,14 @@ public partial class WorkerPanel : PanelContainer
         for (int i = 0; i < _workerRows.Count; i++)
         {
             WorkerRow row = _workerRows[i];
+            bool onDuty = false;
             bool nameMatched = false;
             if (_host.Simulation.World.TryGet(new EntityId(row.WorkerId), out Worker worker)
                 && content.Workers.Contains(worker.WorkerHandle)
                 && content.Workers[worker.WorkerHandle] is WorkerDef definition)
             {
                 nameMatched = MatchesName(definition.Name, _search);
+                onDuty = true;
             }
 
             row.NameMatched = nameMatched;
@@ -378,13 +528,14 @@ public partial class WorkerPanel : PanelContainer
             }
 
             UpdateWorkerRow(row, content);
+            row.OnDuty = onDuty;
         }
 
         int visibleHires = 0;
         for (int i = 0; i < _hireRows.Count; i++)
         {
             HireRow row = _hireRows[i];
-            bool visible = row.NameMatched;
+            bool visible = row.NameMatched && RowMatchesFilter(row);
             ((Control)row.Info.GetParent()).Visible = visible;
             if (visible)
             {
@@ -396,7 +547,7 @@ public partial class WorkerPanel : PanelContainer
         for (int i = 0; i < _workerRows.Count; i++)
         {
             WorkerRow row = _workerRows[i];
-            bool visible = row.NameMatched;
+            bool visible = row.NameMatched && RowMatchesFilter(row);
             ((Control)row.Info.GetParent()).Visible = visible;
             if (visible)
             {
@@ -404,19 +555,28 @@ public partial class WorkerPanel : PanelContainer
             }
         }
 
-        bool narrowing = _search.Length > 0;
+        bool narrowing = _filter.Length > 0 || _search.Length > 0;
         _hireTitle.Visible = !narrowing || _hireRows.Count == 0 || visibleHires > 0;
         _workerTitle.Visible = !narrowing || _workerRows.Count == 0 || visibleWorkers > 0;
         bool hasAny = _hireRows.Count + _workerRows.Count > 0;
         bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
         _searchEmptyActive = searchEmpty;
+        _filterEmptyActive = hasAny && _searchMatchCount > 0 && VisibleRowCount == 0;
         if (_searchEmpty is not null)
         {
             _searchEmpty.Visible = searchEmpty;
         }
 
+        if (_filterEmpty is not null)
+        {
+            _filterEmpty.Visible = !searchEmpty && _filterEmptyActive;
+        }
+
         _hireEmpty.Visible = _hireRows.Count == 0;
-        _workerEmpty.Visible = _workerIds.Count == 0 && _hireRows.Count > 0 && !_searchEmptyActive;
+        _workerEmpty.Visible = _workerIds.Count == 0
+            && _hireRows.Count > 0
+            && !_searchEmptyActive
+            && !_filterEmptyActive;
         PanelChrome.SetGuidance(_guidance, guidance);
     }
 
@@ -525,6 +685,11 @@ public partial class WorkerPanel : PanelContainer
         }
 
         UiStyles.ApplyCompactButtonStyle(_searchClear);
+
+        for (int i = 0; i < _filterButtons.Count; i++)
+        {
+            UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
     }
 
 

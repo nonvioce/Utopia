@@ -62,6 +62,28 @@ public partial class Hud
 
     public HBoxContainer WorkerSearchRowNode => _workerPanel.SearchRowNode;
 
+    public string WorkerFilter => _workerPanel.Filter;
+
+    public int WorkerFilterTabs => _workerPanel.FilterTabCount;
+
+    public string WorkerFilterTextAt(int index) => _workerPanel.FilterButtonTextAt(index);
+
+    public bool WorkerFilterPressedAt(int index) => _workerPanel.FilterButtonPressedAt(index);
+
+    public Button WorkerFilterButtonAt(int index) => _workerPanel.FilterButtonNodeAt(index);
+
+    public HBoxContainer WorkerFilterRowNode => _workerPanel.FilterRowNode;
+
+    public bool WorkerFilterEmpty => _workerPanel.FilterEmpty;
+
+    public bool WorkerFilterEmptyVisible => _workerPanel.FilterEmptyVisible;
+
+    public string WorkerFilterEmptyText => _workerPanel.FilterEmptyText;
+
+    public string WorkerFilterEmptyActionText => _workerPanel.FilterEmptyActionText;
+
+    public Button WorkerFilterEmptyActionNode => _workerPanel.FilterEmptyActionNode;
+
     public int VisibleWorkerHireRowCount => _workerPanel.VisibleHireRowCount;
 
     public int VisibleWorkerRowCount => _workerPanel.VisibleWorkerRowCount;
@@ -82,6 +104,14 @@ public partial class Hud
     public void ClearWorkerSearch() => _workerPanel.ClearSearch();
 
     public void PressWorkerSearchClear() => _workerPanel.PressSearchClear();
+
+    public void SetWorkerFilter(string? key) => _workerPanel.SetFilter(key);
+
+    public void ResetWorkerFilter() => _workerPanel.ResetFilterToAll();
+
+    public void PressWorkerFilter(int index) => _workerPanel.PressFilter(index);
+
+    public void PressWorkerFilterEmptyAction() => _workerPanel.PressFilterEmptyAction();
 
     public void PressWorkerHire(string workerId) => _workerPanel.PressHire(workerId);
 
