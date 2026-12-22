@@ -2297,11 +2297,207 @@ public partial class Main
                 && _hud.ItemRowCount == itemRowCountBeforeFilter;
         }
 
+        // 第 113 项：排序循环按钮挂在 ItemFilterRow 行尾（类型 tab 之后），170×56 TouchTarget、
+        // 默认文案「排序：默认」、非 ToggleMode / 无 ButtonGroup；真实 Pressed 信号四档循环 +
+        // 现场按 Id / Name / Price 现算首 Id；三档布局下不越面板与视口、与全部 tab 不重叠。
+        _hud.SetItemSearch(string.Empty);
+        _hud.SetItemFilter(string.Empty);
+        _hud.SetItemSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Button itemSortButton = _hud.ItemSortButtonNode;
+        Rect2 itemSortRect = itemSortButton.GetGlobalRect();
+        var itemSortTabs = new List<Rect2>();
+
+        int itemSortTotal = sim.Content.Items.Count;
+        var itemSortIds = new string[itemSortTotal];
+        var itemSortNames = new string[itemSortTotal];
+        var itemSortCosts = new long[itemSortTotal];
+        for (int h = 0; h < itemSortTotal; h++)
+        {
+            ItemDef itemSortDef = sim.Content.Items[h];
+            itemSortIds[h] = itemSortDef.Id;
+            itemSortNames[h] = itemSortDef.Name ?? string.Empty;
+            itemSortCosts[h] = itemSortDef.Price;
+        }
+
+        int[] ItemSortOrder(Comparison<int> compare)
+        {
+            var order = new List<int>(itemSortTotal);
+            for (int h = 0; h < itemSortTotal; h++)
+            {
+                order.Add(h);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] itemSortNameOrder = ItemSortOrder((a, b) =>
+        {
+            int primary = string.CompareOrdinal(
+                itemSortNames[a].ToLowerInvariant(),
+                itemSortNames[b].ToLowerInvariant());
+            if (primary != 0)
+            {
+                return primary;
+            }
+
+            int exact = string.CompareOrdinal(itemSortNames[a], itemSortNames[b]);
+            return exact != 0 ? exact : a.CompareTo(b);
+        });
+        int[] itemSortPriceAscOrder = ItemSortOrder((a, b) =>
+        {
+            int primary = itemSortCosts[a].CompareTo(itemSortCosts[b]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        int[] itemSortPriceDescOrder = ItemSortOrder((a, b) =>
+        {
+            int primary = itemSortCosts[b].CompareTo(itemSortCosts[a]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        string ItemSortFirstId(int[] order) =>
+            itemSortTotal > 0 ? itemSortIds[order[0]] : string.Empty;
+
+        Vector2 itemSortViewport = GetViewport().GetVisibleRect().Size;
+        bool itemSortOk = itemPanel.Visible
+            && itemSortButton is TouchTarget itemSortTarget
+            && itemSortButton.Visible
+            && itemSortButton.IsVisibleInTree()
+            && itemSortButton.Name == "ItemSortButton"
+            && itemSortButton.Text == "排序：默认"
+            && itemSortButton.GetParent() == itemFilterRow
+            && !itemSortTarget.ToggleMode
+            && itemSortButton.ButtonGroup is null
+            && itemSortButton.Size.X >= 170f - 0.5f
+            && itemSortButton.Size.Y >= 56f - 0.5f
+            && itemSortRect.Size.X >= 170f - 0.5f
+            && itemSortRect.Size.Y >= 56f - 0.5f
+            && Inside(itemSortRect, itemPanel.GetGlobalRect())
+            && itemSortRect.Position.X >= -0.5f
+            && itemSortRect.Position.Y >= -0.5f
+            && itemSortRect.End.X <= itemSortViewport.X + 0.5f
+            && itemSortRect.End.Y <= itemSortViewport.Y + 0.5f
+            && itemFilterRow.GetChildCount() == itemFilterTabCount + 1
+            && itemFilterRow.GetChild(itemFilterTabCount) == itemSortButton
+            && _hud.ItemFilterTabs == itemFilterTabCount
+            && _hud.ItemFilter == string.Empty
+            && _hud.ItemSort == string.Empty
+            && _hud.ItemSortLabel == "排序：默认";
+        for (int i = 0; i < itemFilterTabCount; i++)
+        {
+            Button itemSortTab = _hud.ItemFilterButton(i);
+            Rect2 itemSortTabRect = itemSortTab is not null ? itemSortTab.GetGlobalRect() : default;
+            itemSortTabs.Add(itemSortTabRect);
+            itemSortOk &= itemSortTab is not null
+                && itemFilterRow.GetChild(i) == itemSortTab
+                && !OverlapBeyondHalf(itemSortTabRect, itemSortRect)
+                && Inside(itemSortTabRect, itemPanel.GetGlobalRect());
+        }
+
+        _hud.ItemSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSortOk &= _hud.ItemSort == "name"
+            && _hud.ItemSortLabel == "排序：名称"
+            && _hud.ItemSortButtonNode.Text == _hud.ItemSortLabel;
+        if (itemSortTotal > 0)
+        {
+            itemSortOk &= _hud.ItemRowIdAt(0) == ItemSortFirstId(itemSortNameOrder);
+        }
+
+        _hud.ItemSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSortOk &= _hud.ItemSort == "priceAsc"
+            && _hud.ItemSortLabel == "排序：单价↑"
+            && _hud.ItemSortButtonNode.Text == _hud.ItemSortLabel;
+        if (itemSortTotal > 0)
+        {
+            itemSortOk &= _hud.ItemRowIdAt(0) == ItemSortFirstId(itemSortPriceAscOrder);
+        }
+
+        _hud.ItemSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSortOk &= _hud.ItemSort == "priceDesc"
+            && _hud.ItemSortLabel == "排序：单价↓"
+            && _hud.ItemSortButtonNode.Text == _hud.ItemSortLabel;
+        if (itemSortTotal > 0)
+        {
+            itemSortOk &= _hud.ItemRowIdAt(0) == ItemSortFirstId(itemSortPriceDescOrder);
+        }
+
+        _hud.ItemSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSortOk &= _hud.ItemSort == string.Empty
+            && _hud.ItemSortLabel == "排序：默认"
+            && _hud.ItemSortButtonNode.Text == _hud.ItemSortLabel;
+        if (itemSortTotal > 0)
+        {
+            itemSortOk &= _hud.ItemRowIdAt(0) == itemSortIds[0];
+        }
+
+        _hud.SetItemSort("priceAsc");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        itemSortOk &= _hud.ItemSortLabel == "排序：单价↑";
+        if (itemSortTotal > 0)
+        {
+            itemSortOk &= _hud.ItemRowIdAt(0) == ItemSortFirstId(itemSortPriceAscOrder);
+        }
+
+        _hud.SetItemSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+
+        bool tierItemSortTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            _hud.SetItemSort(string.Empty);
+            _hud.RefreshItems();
+            tierItemSortTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierItemRect = itemPanel.GetGlobalRect();
+            Rect2 tierSortRect = _hud.ItemSortButtonNode.GetGlobalRect();
+            Vector2 tierViewport = GetViewport().GetVisibleRect().Size;
+            float tierPanelBodyBottom = panelBodyForItems.GlobalPosition.Y
+                + panelBodyForItems.Size.Y;
+            bool TierItemSortInsidePanel(Rect2 inner) =>
+                inner.Position.X >= tierItemRect.Position.X - 0.5f
+                && inner.Position.Y >= tierItemRect.Position.Y - 0.5f
+                && inner.End.X <= tierItemRect.End.X + 0.5f
+                && inner.End.Y <= tierItemRect.End.Y + 0.5f;
+            tierItemSortTiersOk &= tierItemRect.Size.Y > 0f
+                && tierItemRect.End.Y <= tierPanelBodyBottom + 0.5f
+                && tierItemRect.Position.X >= -0.5f
+                && tierItemRect.Position.Y >= -0.5f
+                && tierItemRect.End.X <= tierViewport.X + 0.5f
+                && tierItemRect.End.Y <= tierViewport.Y + 0.5f
+                && tierSortRect.Size.X >= 170f - 0.5f
+                && tierSortRect.Size.Y >= 56f - 0.5f
+                && TierItemSortInsidePanel(tierSortRect)
+                && tierSortRect.Position.X >= -0.5f
+                && tierSortRect.Position.Y >= -0.5f
+                && tierSortRect.End.X <= tierViewport.X + 0.5f
+                && tierSortRect.End.Y <= tierViewport.Y + 0.5f
+                && itemFilterRow.GetChildCount() == itemFilterTabCount + 1
+                && itemFilterRow.GetChild(itemFilterTabCount) == _hud.ItemSortButtonNode;
+            for (int i = 0; i < itemFilterTabCount; i++)
+            {
+                Button tierTab = _hud.ItemFilterButton(i);
+                Rect2 tierTabRect = tierTab.GetGlobalRect();
+                tierItemSortTiersOk &= itemFilterRow.GetChild(i) == tierTab
+                    && !OverlapBeyondHalf(tierTabRect, tierSortRect);
+            }
+        }
+
+        tierItemSortTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        itemSortOk &= tierItemSortTiersOk;
+
+        _hud.SetItemSort(string.Empty);
+        _hud.RefreshItems();
+
         if (!itemsFit || !itemButtonsInside || !itemButtonsSeparated
             || !itemTargetInside || !itemTargetSeparated || !tabsInside
             || itemDetailButtonsSeen != sim.Content.Items.Count
             || !itemDetailRowsOk || !itemDescriptionsVisible
-            || !itemSearchOk || !itemFilterOk)
+            || !itemSearchOk || !itemFilterOk || !itemSortOk)
         {
             ok = false;
         }
@@ -2390,6 +2586,11 @@ public partial class Main
             + " item_rows=" + _hud.ItemRowCount + "/" + sim.Content.Items.Count
             + " item_search=" + itemSearchOk
             + " item_filter=" + itemFilterOk
+            + " item_sort=" + itemSortOk
+            + " item_sort_rect=" + itemSortRect.Position.X.ToString("0.0") + ","
+            + itemSortRect.Position.Y.ToString("0.0") + " "
+            + itemSortRect.Size.X.ToString("0.0") + "x"
+            + itemSortRect.Size.Y.ToString("0.0")
             + " item_buttons_inside=" + itemButtonsInside
             + " item_buttons_separated=" + itemButtonsSeparated
             + " item_buttons_seen=" + itemButtonsSeen

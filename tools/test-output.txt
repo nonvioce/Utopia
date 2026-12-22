@@ -627,6 +627,7 @@ bibleUndiscovered: toggle=True filtered=True combined=True empty=True reset=True
 bibleSearch: field=True narrow=True normalize=True combo=True undiscovered=True sortKept=True empty=True clear=True noCommand=True restore=True ok=True
 itemSearch: field=True narrow=True normalize=True empty=True clear=True detail=True noCommand=True restore=True ok=True
 itemFilter: field=True tabs=True filter=True combined=True empty=True searchEmpty=True action=True noCommand=True restore=True ok=True
+itemSort: field=True label=True cycle=True order=True compose=True noCommand=True restore=True ok=True
 items: count=6 kinds=15 contentOk=True defsOk=True kindsOk=True initialOk=True
 itemsBuy: before=1 goldDelta=-60 amount=2 events=1 units=2 buyOk=True unknownOk=True
 itemsCap: capOk=True required=5 poorOk=True

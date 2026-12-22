@@ -32,6 +32,8 @@ public partial class ItemPanel : VBoxContainer
     {
         public HBoxContainer Parent = null!;
         public string ItemId = string.Empty;
+        public string NameText = string.Empty;
+        public long Cost;
         public Label Name = null!;
         public Label Effect = null!;
         public Label Description = null!;
@@ -45,6 +47,15 @@ public partial class ItemPanel : VBoxContainer
 
     private const string NoTargetText = "未选中地块";
     private const float FilterRowHeight = 56f;
+
+    /// <summary>排序档：默认（内容表原序）、名称、单价升序、单价降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortPriceAsc = "priceAsc";
+
+    public const string SortPriceDesc = "priceDesc";
 
     private readonly List<Row> _rows = new();
     private readonly ButtonGroup _filterGroup = new() { AllowUnpress = false };
@@ -68,6 +79,8 @@ public partial class ItemPanel : VBoxContainer
     private string _filter = string.Empty;
     private bool _filterEmptyActive;
     private int _searchMatchCount;
+    private Button _sortButton = null!;
+    private string _sort = string.Empty;
 
     public int RowCount => _rows.Count;
 
@@ -143,6 +156,35 @@ public partial class ItemPanel : VBoxContainer
     /// <summary>最近一次 Refresh 只按名称命中的行数（不含类型筛选）。</summary>
     public int SearchMatchCount => _searchMatchCount;
 
+    /// <summary>当前排序档（"" / "name" / "priceAsc" / "priceDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton?.Text ?? string.Empty;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位（从 0 起）的道具 Id；越界或该位不是行节点返回空串。</summary>
+    public string ItemRowIdAt(int index)
+    {
+        if (_rowBox is null || index < 0 || index >= _rowBox.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _rowBox.GetChild(index);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Parent == child)
+            {
+                return _rows[i].ItemId;
+            }
+        }
+
+        return string.Empty;
+    }
+
     public override void _Ready()
     {
         _title = GetNode<Label>("ItemHeader/ItemTitle");
@@ -167,6 +209,7 @@ public partial class ItemPanel : VBoxContainer
         _filter = string.Empty;
         _searchMatchCount = 0;
         _filterEmptyActive = false;
+        _sort = string.Empty;
         if (_searchEdit.Text.Length > 0)
         {
             _searchEdit.Text = string.Empty;
@@ -198,6 +241,7 @@ public partial class ItemPanel : VBoxContainer
         _filterEmpty.Visible = false;
         BuildRows();
         BuildFilterButtons();
+        SyncSortButton();
         ApplyStyles();
         Refresh();
     }
@@ -242,8 +286,135 @@ public partial class ItemPanel : VBoxContainer
         FilterEmptyActionNode?.EmitSignal(Button.SignalName.Pressed);
     }
 
+    /// <summary>四档循环：默认 → 名称 → 单价↑ → 单价↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortPriceAsc,
+            SortPriceAsc => SortPriceDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _rowBox 子节点顺序，保留搜索 / 筛选 / 行文案与可用性；
+    /// 空值或未知模式归一为默认（内容表原序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / priceasc / pricedesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "priceasc" => SortPriceAsc,
+            "pricedesc" => SortPriceDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        if (_sortButton is null)
+        {
+            return;
+        }
+
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortPriceAsc => "单价↑",
+            SortPriceDesc => "单价↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / Price，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(int ia, int ib)
+    {
+        Row left = _rows[ia];
+        Row right = _rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.NameText.ToLowerInvariant(),
+                right.NameText.ToLowerInvariant()),
+            SortPriceAsc => left.Cost.CompareTo(right.Cost),
+            SortPriceDesc => right.Cost.CompareTo(left.Cost),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.NameText, right.NameText);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>按 _sort 重排 _rowBox 子节点顺序；_rows 保持内容表原序，不重建行、不动可见性。</summary>
+    private void ApplySortOrder()
+    {
+        if (_rowBox is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(CompareRows);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            _rowBox.MoveChild(_rows[order[pos]].Parent, pos);
+        }
+    }
+
     private void BuildFilterButtons()
     {
+        if (_sortButton is not null)
+        {
+            _filterRow.RemoveChild(_sortButton);
+            _sortButton.QueueFree();
+            _sortButton = null!;
+        }
+
         for (int i = 0; i < _filterButtons.Count; i++)
         {
             Button old = _filterButtons[i];
@@ -290,6 +461,18 @@ public partial class ItemPanel : VBoxContainer
         {
             _filterButtons[0].ButtonPressed = true;
         }
+
+        _sortButton = new TouchTarget
+        {
+            Name = "ItemSortButton",
+            Text = "排序：默认",
+            CustomMinimumSize = new Vector2(170f, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(_sortButton);
+        _sortButton.Pressed += CycleSort;
+        _filterRow.AddChild(_sortButton);
+        SyncSortButton();
     }
 
     private void AddFilterButton(string key, string label, float width)
@@ -408,6 +591,11 @@ public partial class ItemPanel : VBoxContainer
             UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
         }
 
+        if (_sortButton is not null)
+        {
+            UiStyles.ApplyCompactButtonStyle(_sortButton);
+        }
+
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -512,6 +700,7 @@ public partial class ItemPanel : VBoxContainer
             }
         }
 
+        ApplySortOrder();
         bool searchEmpty = _rows.Count > 0
             && _search.Length > 0
             && _searchMatchCount == 0;
@@ -585,7 +774,7 @@ public partial class ItemPanel : VBoxContainer
         IContentTable<ItemDef> items = _host.Simulation.Content.Items;
         for (int handle = 0; handle < items.Count; handle++)
         {
-            Row row = MakeRow(items[handle].Id);
+            Row row = MakeRow(items[handle]);
             _rows.Add(row);
             _rowBox.AddChild(row.Parent);
         }
@@ -600,8 +789,9 @@ public partial class ItemPanel : VBoxContainer
         }
     }
 
-    private Row MakeRow(string itemId)
+    private Row MakeRow(ItemDef definition)
     {
+        string itemId = definition.Id;
         var parent = new HBoxContainer
         {
             CustomMinimumSize = new Vector2(0, 32),
@@ -611,6 +801,8 @@ public partial class ItemPanel : VBoxContainer
         var row = new Row
         {
             ItemId = itemId,
+            NameText = definition.Name ?? string.Empty,
+            Cost = definition.Price,
             Name = MakeLabel(120, 20),
             Effect = MakeLabel(110, 16),
             Description = MakeLabel(0, 16),

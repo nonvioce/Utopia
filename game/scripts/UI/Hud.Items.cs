@@ -88,6 +88,18 @@ public partial class Hud
 
     public void PressItemFilterEmptyAction() => _itemPanel.PressFilterEmptyAction();
 
+    public string ItemSort => _itemPanel.Sort;
+
+    public string ItemSortLabel => _itemPanel.SortLabel;
+
+    public Button ItemSortButtonNode => _itemPanel.SortButtonNode;
+
+    public string ItemRowIdAt(int index) => _itemPanel.ItemRowIdAt(index);
+
+    public void SetItemSort(string? sort) => _itemPanel.SetSort(sort);
+
+    public void CycleItemSort() => _itemPanel.CycleSort();
+
     public string ItemTargetLabel => _itemPanel.TargetLabel;
 
     /// <summary>把世界选中地块同步给道具面板；0 = 未选中。</summary>
