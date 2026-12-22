@@ -20,6 +20,15 @@ public partial class ContestPanel : PanelContainer
     /// <summary>与观光 / 城镇 / 成长面板同一停靠位：固定高度，靠滚动容纳赛事。</summary>
     public const float PanelHeight = 380f;
 
+    /// <summary>排序档：默认（内容表句柄序）、名称、奖励升序、奖励降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortRewardAsc = "rewardAsc";
+
+    public const string SortRewardDesc = "rewardDesc";
+
     [Signal]
     public delegate void EnterRequestedEventHandler(string contestId);
 
@@ -37,7 +46,10 @@ public partial class ContestPanel : PanelContainer
 
     private sealed class Row
     {
+        public Control Box = null!;
         public string Id = string.Empty;
+        public string NameText = string.Empty;
+        public long Reward;
         public Label Title = null!;
         public Label DetailLabel = null!;
         public Button Detail = null!;
@@ -50,26 +62,62 @@ public partial class ContestPanel : PanelContainer
     private Label _goldLabel = null!;
     private VBoxContainer _list = null!;
     private Button _closeButton = null!;
+    private Button _sortButton = null!;
     private Tween? _slideTween;
     private bool _shown;
     private SimHost? _host;
     private long _gold;
+    private string _sort = string.Empty;
 
     public int RowCount => _rows.Count;
+
+    /// <summary>当前排序档（"" / "name" / "rewardAsc" / "rewardDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton.Text;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位的赛事 Id；越界或该位是空态节点返回空串。</summary>
+    public string ContestIdAt(int index)
+    {
+        if (_list is null || index < 0 || index >= _list.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _list.GetChild(index);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Box == child)
+            {
+                return _rows[i].Id;
+            }
+        }
+
+        return string.Empty;
+    }
 
     public override void _Ready()
     {
         _title = GetNode<Label>("ContestVBox/HeaderRow/ContestTitle");
         _goldLabel = GetNode<Label>("ContestVBox/HeaderRow/ContestGoldLabel");
         _closeButton = GetNode<Button>("ContestVBox/HeaderRow/ContestCloseButton");
+        _sortButton = GetNode<Button>("ContestVBox/HeaderRow/ContestSortButton");
         _list = GetNode<VBoxContainer>("ContestVBox/ContestScroll/ContestRows/ContestList");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _sortButton.Pressed += CycleSort;
+        SyncSortButton();
     }
 
     public void Bind(SimHost host)
     {
         _host = host;
+        _sort = string.Empty;
+        SyncSortButton();
         BuildRows();
         ApplyStyles();
         Refresh();
@@ -107,9 +155,13 @@ public partial class ContestPanel : PanelContainer
                 row.DetailLabel.Text = string.Empty;
                 row.Enter.Disabled = true;
                 row.Submit.Disabled = true;
+                row.NameText = string.Empty;
+                row.Reward = 0;
                 continue;
             }
 
+            row.NameText = definition.Name ?? string.Empty;
+            row.Reward = definition.PrizeGold;
             ContestState state = StateOf(simulation, handle);
             bool open = contests.IsOpen(handle);
             bool entered = contests.IsEntered(handle);
@@ -160,6 +212,7 @@ public partial class ContestPanel : PanelContainer
             row.Submit.Text = judged ? "已评" : "提交";
         }
 
+        ApplySortOrder();
         _title.Text = "评鉴 · 开放 " + openCount + " · 已评 " + judgedCount
             + " / 共 " + _rows.Count + " 场";
     }
@@ -201,6 +254,121 @@ public partial class ContestPanel : PanelContainer
         if (row is not null && !row.Submit.Disabled)
         {
             EmitSignal(SignalName.SubmitRequested, contestId);
+        }
+    }
+
+    /// <summary>四档循环：默认 → 名称 → 奖励↑ → 奖励↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortRewardAsc,
+            SortRewardAsc => SortRewardDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _list 子节点顺序，保留行文案与可用性；
+    /// 空值或未知模式归一为默认（内容表句柄序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / rewardasc / rewarddesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "rewardasc" => SortRewardAsc,
+            "rewarddesc" => SortRewardDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortRewardAsc => "奖励↑",
+            SortRewardDesc => "奖励↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / PrizeGold，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(int ia, int ib)
+    {
+        Row left = _rows[ia];
+        Row right = _rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.NameText.ToLowerInvariant(),
+                right.NameText.ToLowerInvariant()),
+            SortRewardAsc => left.Reward.CompareTo(right.Reward),
+            SortRewardDesc => right.Reward.CompareTo(left.Reward),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.NameText, right.NameText);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>按 _sort 重排 _list 子节点顺序；_rows 保持内容表原序，不重建行、不动可见性。</summary>
+    private void ApplySortOrder()
+    {
+        if (_list is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(CompareRows);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            _list.MoveChild(_rows[order[pos]].Box, pos);
         }
     }
 
@@ -300,7 +468,10 @@ public partial class ContestPanel : PanelContainer
         parent.AddChild(actions);
         _rows.Add(new Row
         {
+            Box = parent,
             Id = id,
+            NameText = string.Empty,
+            Reward = 0,
             Title = title,
             DetailLabel = detail,
             Detail = detailButton,
@@ -344,6 +515,7 @@ public partial class ContestPanel : PanelContainer
         UiStyles.ApplyLabel(_title, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCloseButton(_closeButton);
+        UiStyles.ApplyDenseButtonStyle(_sortButton);
 
         for (int i = 0; i < _rows.Count; i++)
         {

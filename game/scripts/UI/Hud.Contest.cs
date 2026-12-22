@@ -30,6 +30,18 @@ public partial class Hud
     public bool ContestSubmitEnabled(string contestId) =>
         _contestPanel.ContestSubmitEnabled(contestId);
 
+    public string ContestSort => _contestPanel.Sort;
+
+    public string ContestSortLabel => _contestPanel.SortLabel;
+
+    public Button ContestSortButtonNode => _contestPanel.SortButtonNode;
+
+    public string ContestRowIdAt(int index) => _contestPanel.ContestIdAt(index);
+
+    public void SetContestSort(string? sort) => _contestPanel.SetSort(sort);
+
+    public void CycleContestSort() => _contestPanel.CycleSort();
+
     public void PressContestEnter(string contestId) => _contestPanel.PressContestEnter(contestId);
 
     public void PressContestSubmit(string contestId) => _contestPanel.PressContestSubmit(contestId);

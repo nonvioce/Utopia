@@ -1074,6 +1074,12 @@ text = "评鉴 · 开放 0 · 已评 0 / 共 0 场"
 layout_mode = 2
 text = "金币 0"
 
+[node name="ContestSortButton" type="Button" parent="SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/HeaderRow"]
+custom_minimum_size = Vector2(170, 56)
+layout_mode = 2
+text = "排序：默认"
+script = ExtResource("k_touch")
+
 [node name="ContestCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/HeaderRow"]
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2

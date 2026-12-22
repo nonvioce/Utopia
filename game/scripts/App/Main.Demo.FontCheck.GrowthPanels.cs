@@ -1898,10 +1898,241 @@ public partial class Main
             && _hud.ContestRowText("egg_show").Contains("头名 220 金", StringComparison.Ordinal)
             && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal)
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
+
+        // 评鉴排序循环按钮：HeaderRow 第 3 位（标题 / 金币 / 排序 / 关闭），170×56 TouchTarget；
+        // 真实 Pressed 信号四档循环 + 现场 sim.Content.Contests 现算首 Id；三档分辨率不重叠不出界。
+        _hud.SetContestSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Button contestSortButton = _hud.ContestSortButtonNode;
+        Control contestSortHeader = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/HeaderRow");
+        Control contestSortTitle = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/HeaderRow/ContestTitle");
+        Control contestSortGold = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/HeaderRow/ContestGoldLabel");
+        Control contestSortClose = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/HeaderRow/ContestCloseButton");
+        Rect2 contestSortRect = contestSortButton.GetGlobalRect();
+        Rect2 contestSortHeaderRect = contestSortHeader.GetGlobalRect();
+        Rect2 contestSortTitleRect = contestSortTitle.GetGlobalRect();
+        Rect2 contestSortGoldRect = contestSortGold.GetGlobalRect();
+        Rect2 contestSortCloseRect = contestSortClose.GetGlobalRect();
+        bool InsideContestSortPanel(Rect2 inner) =>
+            inner.Position.X >= contestRect.Position.X - 0.5f
+            && inner.Position.Y >= contestRect.Position.Y - 0.5f
+            && inner.End.X <= contestRect.End.X + 0.5f
+            && inner.End.Y <= contestRect.End.Y + 0.5f;
+        bool InsideContestSortHeader(Rect2 inner) =>
+            inner.Position.X >= contestSortHeaderRect.Position.X - 0.5f
+            && inner.Position.Y >= contestSortHeaderRect.Position.Y - 0.5f
+            && inner.End.X <= contestSortHeaderRect.End.X + 0.5f
+            && inner.End.Y <= contestSortHeaderRect.End.Y + 0.5f;
+
+        int contestSortTotal = sim.Content.Contests.Count;
+        var contestSortIds = new string[contestSortTotal];
+        var contestSortNames = new string[contestSortTotal];
+        var contestSortRewards = new long[contestSortTotal];
+        for (int h = 0; h < contestSortTotal; h++)
+        {
+            contestSortIds[h] = sim.Content.Contests[h].Id;
+            contestSortNames[h] = string.Empty;
+            contestSortRewards[h] = 0;
+            if (sim.Content.Contests.TryGet(contestSortIds[h], out ContestDef? sortDef, out _)
+                && sortDef is not null)
+            {
+                contestSortNames[h] = sortDef.Name ?? string.Empty;
+                contestSortRewards[h] = sortDef.PrizeGold;
+            }
+        }
+
+        int[] ContestSortOrder(Comparison<int> compare)
+        {
+            var order = new List<int>(contestSortTotal);
+            for (int h = 0; h < contestSortTotal; h++)
+            {
+                order.Add(h);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] contestSortDefaultOrder = ContestSortOrder((a, b) => a.CompareTo(b));
+        int[] contestSortNameOrder = ContestSortOrder((a, b) =>
+        {
+            int primary = string.CompareOrdinal(
+                contestSortNames[a].ToLowerInvariant(),
+                contestSortNames[b].ToLowerInvariant());
+            if (primary != 0)
+            {
+                return primary;
+            }
+
+            int exact = string.CompareOrdinal(contestSortNames[a], contestSortNames[b]);
+            return exact != 0 ? exact : a.CompareTo(b);
+        });
+        int[] contestSortRewardAscOrder = ContestSortOrder((a, b) =>
+        {
+            int primary = contestSortRewards[a].CompareTo(contestSortRewards[b]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        int[] contestSortRewardDescOrder = ContestSortOrder((a, b) =>
+        {
+            int primary = contestSortRewards[b].CompareTo(contestSortRewards[a]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        string ContestSortFirstId(int[] order) =>
+            contestSortTotal > 0 ? contestSortIds[order[0]] : string.Empty;
+
+        bool contestSortOk = contestPanel.Visible
+            && Mathf.Abs(contestRect.Size.Y - 380f) <= 1f
+            && contestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && contestRect.Position.X >= -0.5f
+            && contestRect.End.X <= viewport.X + 0.5f
+            && contestSortButton is TouchTarget contestSortTarget
+            && contestSortButton == _hud.ContestSortButtonNode
+            && contestSortButton.Visible
+            && contestSortButton.IsVisibleInTree()
+            && contestSortButton.Name == "ContestSortButton"
+            && contestSortButton.Text == "排序：默认"
+            && contestSortButton.GetParent() == contestSortHeader
+            && !contestSortTarget.ToggleMode
+            && contestSortButton.ButtonGroup is null
+            && contestSortButton.Size.X >= 170f - 0.5f
+            && contestSortButton.Size.Y >= 56f - 0.5f
+            && contestSortRect.Size.X >= 170f - 0.5f
+            && contestSortRect.Size.Y >= 56f - 0.5f
+            && InsideContestSortPanel(contestSortRect)
+            && InsideContestSortHeader(contestSortRect)
+            && contestSortRect.Position.X >= -0.5f
+            && contestSortRect.End.X <= viewport.X + 0.5f
+            && contestSortHeader.GetChildCount() == 4
+            && contestSortHeader.GetChild(0).Name == "ContestTitle"
+            && contestSortHeader.GetChild(1).Name == "ContestGoldLabel"
+            && contestSortHeader.GetChild(2).Name == "ContestSortButton"
+            && contestSortHeader.GetChild(3).Name == "ContestCloseButton"
+            && contestSortHeader.GetChild(2) == contestSortButton
+            && contestSortTitle.Visible
+            && contestSortTitleRect.Size.X > 0f
+            && !OverlapBeyondHalf(contestSortTitleRect, contestSortRect)
+            && !OverlapBeyondHalf(contestSortTitleRect, contestSortGoldRect)
+            && !OverlapBeyondHalf(contestSortTitleRect, contestSortCloseRect)
+            && !OverlapBeyondHalf(contestSortRect, contestSortGoldRect)
+            && !OverlapBeyondHalf(contestSortRect, contestSortCloseRect)
+            && _hud.ContestSort == string.Empty
+            && _hud.ContestSortLabel == "排序：默认";
+
+        _hud.ContestSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSortOk &= _hud.ContestSort == "name"
+            && _hud.ContestSortLabel == "排序：名称"
+            && _hud.ContestSortButtonNode.Text == _hud.ContestSortLabel;
+        if (contestSortTotal > 0)
+        {
+            contestSortOk &= _hud.ContestRowIdAt(0) == ContestSortFirstId(contestSortNameOrder);
+        }
+
+        _hud.ContestSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSortOk &= _hud.ContestSort == "rewardAsc"
+            && _hud.ContestSortLabel == "排序：奖励↑"
+            && _hud.ContestSortButtonNode.Text == _hud.ContestSortLabel;
+        if (contestSortTotal > 0)
+        {
+            contestSortOk &= _hud.ContestRowIdAt(0) == ContestSortFirstId(contestSortRewardAscOrder);
+        }
+
+        _hud.ContestSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSortOk &= _hud.ContestSort == "rewardDesc"
+            && _hud.ContestSortLabel == "排序：奖励↓"
+            && _hud.ContestSortButtonNode.Text == _hud.ContestSortLabel;
+        if (contestSortTotal > 0)
+        {
+            contestSortOk &= _hud.ContestRowIdAt(0) == ContestSortFirstId(contestSortRewardDescOrder);
+        }
+
+        _hud.ContestSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSortOk &= _hud.ContestSort == string.Empty
+            && _hud.ContestSortLabel == "排序：默认"
+            && _hud.ContestSortButtonNode.Text == _hud.ContestSortLabel;
+        if (contestSortTotal > 0)
+        {
+            contestSortOk &= _hud.ContestRowIdAt(0) == contestSortIds[0];
+        }
+
+        _hud.SetContestSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSortOk &= _hud.ContestSort == string.Empty
+            && _hud.ContestSortLabel == "排序：默认";
+        if (contestSortTotal > 0)
+        {
+            contestSortOk &= _hud.ContestRowIdAt(0) == contestSortIds[0];
+        }
+
+        bool tierContestSortTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            tierContestSortTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            _hud.SetContestSort(string.Empty);
+            _hud.RefreshContests();
+            Rect2 tierContestSortPanelRect = contestPanel.GetGlobalRect();
+            Rect2 tierContestSortActionRect = actionBar.GetGlobalRect();
+            Vector2 tierContestSortViewport = GetViewport().GetVisibleRect().Size;
+            Rect2 tierContestSortRect = contestSortButton.GetGlobalRect();
+            Rect2 tierContestSortHeaderRect = contestSortHeader.GetGlobalRect();
+            Rect2 tierContestSortTitleRect = contestSortTitle.GetGlobalRect();
+            Rect2 tierContestSortGoldRect = contestSortGold.GetGlobalRect();
+            Rect2 tierContestSortCloseRect = contestSortClose.GetGlobalRect();
+            bool TierContestSortInsidePanel(Rect2 inner) =>
+                inner.Position.X >= tierContestSortPanelRect.Position.X - 0.5f
+                && inner.Position.Y >= tierContestSortPanelRect.Position.Y - 0.5f
+                && inner.End.X <= tierContestSortPanelRect.End.X + 0.5f
+                && inner.End.Y <= tierContestSortPanelRect.End.Y + 0.5f;
+            bool TierContestSortInsideHeader(Rect2 inner) =>
+                inner.Position.X >= tierContestSortHeaderRect.Position.X - 0.5f
+                && inner.Position.Y >= tierContestSortHeaderRect.Position.Y - 0.5f
+                && inner.End.X <= tierContestSortHeaderRect.End.X + 0.5f
+                && inner.End.Y <= tierContestSortHeaderRect.End.Y + 0.5f;
+            tierContestSortTiersOk &= tierContestSortPanelRect.Size.Y > 0f
+                && Mathf.Abs(tierContestSortPanelRect.Size.Y - 380f) <= 1f
+                && tierContestSortPanelRect.End.Y <= tierContestSortActionRect.Position.Y + 0.5f
+                && tierContestSortPanelRect.Position.X >= -0.5f
+                && tierContestSortPanelRect.End.X <= tierContestSortViewport.X + 0.5f
+                && tierContestSortRect.Size.X >= 170f - 0.5f
+                && tierContestSortRect.Size.Y >= 56f - 0.5f
+                && TierContestSortInsidePanel(tierContestSortRect)
+                && TierContestSortInsideHeader(tierContestSortRect)
+                && tierContestSortRect.Position.X >= -0.5f
+                && tierContestSortRect.End.X <= tierContestSortViewport.X + 0.5f
+                && contestSortHeader.GetChildCount() == 4
+                && contestSortHeader.GetChild(0).Name == "ContestTitle"
+                && contestSortHeader.GetChild(1).Name == "ContestGoldLabel"
+                && contestSortHeader.GetChild(2).Name == "ContestSortButton"
+                && contestSortHeader.GetChild(3).Name == "ContestCloseButton"
+                && contestSortHeader.GetChild(2) == contestSortButton
+                && contestSortTitle.Visible
+                && tierContestSortTitleRect.Size.X > 0f
+                && !OverlapBeyondHalf(tierContestSortTitleRect, tierContestSortRect)
+                && !OverlapBeyondHalf(tierContestSortTitleRect, tierContestSortGoldRect)
+                && !OverlapBeyondHalf(tierContestSortTitleRect, tierContestSortCloseRect)
+                && !OverlapBeyondHalf(tierContestSortRect, tierContestSortGoldRect)
+                && !OverlapBeyondHalf(tierContestSortRect, tierContestSortCloseRect);
+        }
+
+        tierContestSortTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        _hud.SetContestSort(string.Empty);
+        _hud.RefreshContests();
+        contestSortOk &= tierContestSortTiersOk;
+
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk || !growthSortOk
             || !townPanelOk || !townSearchOk || !townFilterOk || !townSortOk
-            || !tourPanelOk || !tourFilterOk || !tourSearchOk || !tourSortOk || !contestPanelOk)
+            || !tourPanelOk || !tourFilterOk || !tourSearchOk || !tourSortOk || !contestPanelOk
+            || !contestSortOk)
         {
             ok = false;
         }
@@ -1948,7 +2179,8 @@ public partial class Main
             + " contest_bottom=" + contestRect.End.Y.ToString("0.0")
             + " contest_rows=" + _hud.ContestRowCount
             + " contest_buttons=" + contestButtonsSeen
-            + " contest_ok=" + contestPanelOk);
+            + " contest_ok=" + contestPanelOk
+            + " contest_sort=" + contestSortOk);
         return ok;
     }
 }
