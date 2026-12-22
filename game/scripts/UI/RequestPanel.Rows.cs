@@ -139,6 +139,8 @@ public partial class RequestPanel : PanelContainer
             Box = box,
             RequestId = definition.Id,
             RequestHandle = handle,
+            Name = definition.Name ?? string.Empty,
+            Reward = definition.RewardGold,
             Info = info,
             Status = status,
             Action = action,

@@ -84,6 +84,18 @@ public partial class Hud
 
     public void PressRequestStatusFilterEmptyAction() => _requestPanel.PressFilterEmptyAction();
 
+    public string RequestSort => _requestPanel.Sort;
+
+    public string RequestSortLabel => _requestPanel.SortLabel;
+
+    public Button RequestSortButtonNode => _requestPanel.SortButtonNode;
+
+    public string RequestRowRequestIdAt(int index) => _requestPanel.RowRequestIdAt(index);
+
+    public void SetRequestSort(string? sort) => _requestPanel.SetSort(sort);
+
+    public void CycleRequestSort() => _requestPanel.CycleSort();
+
     /// <summary>打开委托面板；与信息面板、商店、仓库面板互斥。</summary>
     public void OpenRequests()
     {

@@ -372,6 +372,9 @@ public partial class Main
         // —— 第 96 项：委托面板状态筛选（逻辑在 Main.Smoke.RequestFilter.cs）——
         bool requestFilterAllOk = RunRequestFilterSmoke(out string requestFilterReport);
 
+        // —— 第 111 项：委托面板排序切换（默认/名称/奖励↑/奖励↓）（逻辑在 Main.Smoke.RequestSort.cs）——
+        bool requestSortAllOk = RunRequestSortSmoke(out string requestSortReport);
+
         bool skillsAllOk = RunSkillsSmoke(active, out string skillsReport);
 
         // —— 第 22 批：技能详情浮层（逻辑在 Main.Smoke.SkillDetail.cs）——
@@ -553,6 +556,7 @@ public partial class Main
             && requestOneAllOk
             && requestSearchAllOk
             && requestFilterAllOk
+            && requestSortAllOk
             && skillsAllOk
             && skillDetailAllOk
             && skillOwnedAllOk
@@ -646,6 +650,7 @@ public partial class Main
             + requestOneReport
             + requestSearchReport
             + requestFilterReport
+            + requestSortReport
             + skillsReport
             + skillDetailReport
             + skillOwnedReport

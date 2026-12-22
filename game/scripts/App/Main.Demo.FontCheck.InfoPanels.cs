@@ -31,6 +31,8 @@ public partial class Main
         bool shopSortOk = true;
         Rect2 shopFilterRowRect = default;
         Rect2 shopSortRect = default;
+        bool requestSortOk = true;
+        Rect2 requestSortRect = default;
         int shopFilterCanBuyCount = 0;
         Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
         Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
@@ -857,13 +859,183 @@ public partial class Main
             && _hud.RequestCropRowCount == requestCropRowCountBefore
             && !_hud.RequestStatusFilterEmptyVisible;
 
+        // 第 111 项：HeaderRow 排序按钮（GoldLabel 与 CloseButton 之间）单按钮循环四档，
+        // 只改 _rowBox 子节点顺序；期望首 Id 由现场 RequestDef.Name / RewardGold 现算。
+        _hud.OpenRequests();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        _hud.SetRequestSort(string.Empty);
+        _hud.SetRequestSearch(string.Empty);
+        _hud.SetRequestStatusFilter(string.Empty);
+        _hud.RefreshRequests();
+        Control requestGoldLabel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/HeaderRow/RequestGoldLabel");
+        Button requestSortButton = _hud.GetNode<Button>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/HeaderRow/RequestSortButton");
+        Control requestCloseButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/RequestPanel/RequestVBox/HeaderRow/RequestCloseButton");
+        requestSortRect = requestSortButton.GetGlobalRect();
+        Rect2 requestSortHeaderRect = requestHeader.GetGlobalRect();
+        Rect2 requestSortGoldRect = requestGoldLabel.GetGlobalRect();
+        Rect2 requestSortCloseRect = requestCloseButton.GetGlobalRect();
+        bool InsideSortRequestHeader(Rect2 inner) =>
+            inner.Position.X >= requestSortHeaderRect.Position.X - 0.5f
+            && inner.Position.Y >= requestSortHeaderRect.Position.Y - 0.5f
+            && inner.End.X <= requestSortHeaderRect.End.X + 0.5f
+            && inner.End.Y <= requestSortHeaderRect.End.Y + 0.5f;
+
+        int requestSortTotal = sim.Content.Requests.Count;
+        var requestSortIds = new string[requestSortTotal];
+        var requestSortNames = new string[requestSortTotal];
+        var requestSortRewards = new long[requestSortTotal];
+        for (int h = 0; h < requestSortTotal; h++)
+        {
+            requestSortIds[h] = sim.Content.Requests[h].Id;
+            requestSortNames[h] = sim.Content.Requests[h].Name ?? string.Empty;
+            requestSortRewards[h] = sim.Content.Requests[h].RewardGold;
+        }
+
+        int[] RequestSortOrder(Comparison<int> compare)
+        {
+            var list = new List<int>(requestSortTotal);
+            for (int k = 0; k < requestSortTotal; k++)
+            {
+                list.Add(k);
+            }
+
+            list.Sort(compare);
+            return list.ToArray();
+        }
+
+        int[] requestSortDefaultOrder = RequestSortOrder((a, b) => a.CompareTo(b));
+        int[] requestSortNameOrder = RequestSortOrder((a, b) =>
+        {
+            int primary = string.CompareOrdinal(
+                requestSortNames[a].ToLowerInvariant(),
+                requestSortNames[b].ToLowerInvariant());
+            if (primary != 0)
+            {
+                return primary;
+            }
+
+            int exact = string.CompareOrdinal(requestSortNames[a], requestSortNames[b]);
+            return exact != 0 ? exact : a.CompareTo(b);
+        });
+        int[] requestSortRewardAscOrder = RequestSortOrder((a, b) =>
+        {
+            int primary = requestSortRewards[a].CompareTo(requestSortRewards[b]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        int[] requestSortRewardDescOrder = RequestSortOrder((a, b) =>
+        {
+            int primary = requestSortRewards[b].CompareTo(requestSortRewards[a]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        string RequestSortFirstId(int[] order) =>
+            requestSortTotal > 0 ? requestSortIds[order[0]] : string.Empty;
+
+        bool sortRequestButtonOk = requestSortButton is TouchTarget
+            && requestSortButton == _hud.RequestSortButtonNode
+            && requestSortButton.Visible
+            && requestSortButton.IsVisibleInTree()
+            && requestSortButton.Text == "排序：默认"
+            && requestSortButton.GetParent() == requestHeader
+            && requestSortButton.Size.X >= 170f - 0.5f
+            && requestSortButton.Size.Y >= 56f - 0.5f
+            && requestHeader.GetChildCount() == 4
+            && requestHeader.GetChild(0).Name == "RequestTitle"
+            && requestHeader.GetChild(1).Name == "RequestGoldLabel"
+            && requestHeader.GetChild(2).Name == "RequestSortButton"
+            && requestHeader.GetChild(3).Name == "RequestCloseButton"
+            && requestSortRect.Size.X > 0f
+            && requestSortRect.Size.Y > 0f
+            && InsideRequestRect(requestSortRect)
+            && InsideSortRequestHeader(requestSortRect)
+            && !OverlapBeyondHalf(requestSortRect, requestSortGoldRect)
+            && !OverlapBeyondHalf(requestSortRect, requestSortCloseRect)
+            && _hud.RequestSort == string.Empty
+            && _hud.RequestSortLabel == "排序：默认";
+        requestSortOk &= sortRequestButtonOk
+            && _hud.RequestRowRequestIdAt(0) == RequestSortFirstId(requestSortDefaultOrder);
+
+        string[] requestSortLabels = { "排序：名称", "排序：奖励↑", "排序：奖励↓", "排序：默认" };
+        string[] requestSortKeys = { "name", "rewardAsc", "rewardDesc", string.Empty };
+        string[] requestSortFirsts =
+        {
+            RequestSortFirstId(requestSortNameOrder),
+            RequestSortFirstId(requestSortRewardAscOrder),
+            RequestSortFirstId(requestSortRewardDescOrder),
+            RequestSortFirstId(requestSortDefaultOrder),
+        };
+        for (int s = 0; s < requestSortKeys.Length; s++)
+        {
+            _hud.RequestSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            requestSortOk &= _hud.RequestSort == requestSortKeys[s]
+                && _hud.RequestSortLabel == requestSortLabels[s]
+                && _hud.RequestSortButtonNode.Text == _hud.RequestSortLabel
+                && _hud.RequestRowRequestIdAt(0) == requestSortFirsts[s];
+        }
+
+        _hud.SetRequestSort("rewardAsc");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        requestSortOk &= _hud.RequestRowRequestIdAt(0) == RequestSortFirstId(requestSortRewardAscOrder)
+            && _hud.RequestSortLabel == "排序：奖励↑";
+        _hud.SetRequestSort(string.Empty);
+
+        bool tierRequestSortTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            tierRequestSortTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            _hud.SetRequestSort(string.Empty);
+            _hud.RefreshRequests();
+            Rect2 tierRequestRect = requestPanel.GetGlobalRect();
+            Rect2 tierRequestSortRect = requestSortButton.GetGlobalRect();
+            Rect2 tierRequestSortGoldRect = requestGoldLabel.GetGlobalRect();
+            Rect2 tierRequestSortCloseRect = requestCloseButton.GetGlobalRect();
+            Vector2 tierRequestSortViewport = GetViewport().GetVisibleRect().Size;
+            bool InsideTierRequestSort(Rect2 inner) =>
+                inner.Position.X >= tierRequestRect.Position.X - 0.5f
+                && inner.Position.Y >= tierRequestRect.Position.Y - 0.5f
+                && inner.End.X <= tierRequestRect.End.X + 0.5f
+                && inner.End.Y <= tierRequestRect.End.Y + 0.5f;
+            bool InsideTierRequestSortViewport(Rect2 inner) =>
+                inner.Position.X >= -0.5f
+                && inner.Position.Y >= -0.5f
+                && inner.End.X <= tierRequestSortViewport.X + 0.5f
+                && inner.End.Y <= tierRequestSortViewport.Y + 0.5f;
+            tierRequestSortTiersOk &= tierRequestRect.Size.Y > 0f
+                && Mathf.Abs(tierRequestRect.Size.Y - 324f) <= 1f
+                && tierRequestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+                && tierRequestRect.Position.X >= -0.5f
+                && tierRequestRect.End.X <= tierRequestSortViewport.X + 0.5f
+                && tierRequestSortRect.Size.X >= 170f - 0.5f
+                && tierRequestSortRect.Size.Y >= 56f - 0.5f
+                && InsideTierRequestSort(tierRequestSortRect)
+                && InsideTierRequestSortViewport(tierRequestSortRect)
+                && requestHeader.GetChildCount() == 4
+                && requestHeader.GetChild(0).Name == "RequestTitle"
+                && requestHeader.GetChild(1).Name == "RequestGoldLabel"
+                && requestHeader.GetChild(2).Name == "RequestSortButton"
+                && requestHeader.GetChild(3).Name == "RequestCloseButton"
+                && !OverlapBeyondHalf(tierRequestSortRect, tierRequestSortGoldRect)
+                && !OverlapBeyondHalf(tierRequestSortRect, tierRequestSortCloseRect);
+        }
+
+        await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        requestSortOk &= tierRequestSortTiersOk;
+        _hud.SetRequestSort(string.Empty);
+        _hud.RefreshRequests();
+
         bool requestsFit = requestPanel.Visible
             && requestRect.Size.Y > 0f
             && requestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && _hud.RequestRowCount == sim.Content.Requests.Count
             && requestCropRowsOk
             && requestSearchOk
-            && requestFilterOk;
+            && requestFilterOk
+            && requestSortOk;
         _hud.CloseRequests();
         if (!requestsFit)
         {
@@ -2168,6 +2340,11 @@ public partial class Main
             + " request_crop_detail=" + requestCropDetail
             + " request_search=" + requestSearchOk
             + " request_filter=" + requestFilterOk
+            + " request_sort=" + requestSortOk
+            + " request_sort_rect=" + requestSortRect.Position.X.ToString("0.0") + ","
+            + requestSortRect.Position.Y.ToString("0.0") + " "
+            + requestSortRect.Size.X.ToString("0.0") + "x"
+            + requestSortRect.Size.Y.ToString("0.0")
             + " skills_fits=" + skillsFit
             + " skill_rect=" + skillRect.Position.X.ToString("0.0") + "," + skillRect.Position.Y.ToString("0.0")
             + " " + skillRect.Size.X.ToString("0.0") + "x" + skillRect.Size.Y.ToString("0.0")

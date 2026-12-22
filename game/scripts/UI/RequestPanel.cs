@@ -15,6 +15,15 @@ public partial class RequestPanel : PanelContainer
     /// <summary>固定面板高度（设计像素）：与信息面板/商店一致，底部停靠、不挤压操作栏。</summary>
     public const float PanelHeight = 324f;
 
+    /// <summary>排序档：默认（内容表原序）、名称、奖励升序、奖励降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortRewardAsc = "rewardAsc";
+
+    public const string SortRewardDesc = "rewardDesc";
+
     [Signal]
     public delegate void AcceptRequestedEventHandler(string requestId);
 
@@ -46,6 +55,8 @@ public partial class RequestPanel : PanelContainer
         public VBoxContainer Box = null!;
         public string RequestId = string.Empty;
         public int RequestHandle;
+        public string Name = string.Empty;
+        public long Reward;
         public Label Info = null!;
         public Label Status = null!;
         public Button Action = null!;
@@ -64,6 +75,7 @@ public partial class RequestPanel : PanelContainer
     private VBoxContainer _rowBox = null!;
     private HBoxContainer _searchRow = null!;
     private Button _closeButton = null!;
+    private Button _sortButton = null!;
     private LineEdit _searchEdit = null!;
     private Button _searchClear = null!;
     private EmptyState _searchEmpty = null!;
@@ -74,6 +86,7 @@ public partial class RequestPanel : PanelContainer
     private bool _searchEmptyActive;
     private string _filter = string.Empty;
     private bool _filterEmptyActive;
+    private string _sort = string.Empty;
     private int _searchMatchCount;
 
     public bool IsOpen => _shown;
@@ -149,6 +162,35 @@ public partial class RequestPanel : PanelContainer
     public LineEdit SearchFieldNode => _searchEdit;
 
     public Button SearchClearButtonNode => _searchClear;
+
+    /// <summary>当前排序档（"" / "name" / "rewardAsc" / "rewardDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton.Text;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位（从 0 起）的委托 Id；越界或该位是空态节点返回空串。</summary>
+    public string RowRequestIdAt(int index)
+    {
+        if (_rowBox is null || index < 0 || index >= _rowBox.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _rowBox.GetChild(index);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Box == child)
+            {
+                return _rows[i].RequestId;
+            }
+        }
+
+        return string.Empty;
+    }
 
     /// <summary>断言入口：某委托行（外层 box）当前是否可见。</summary>
     public bool RowVisible(string requestId) => FindRow(requestId)?.Box.Visible ?? false;
@@ -235,16 +277,19 @@ public partial class RequestPanel : PanelContainer
         _title = GetNode<Label>("RequestVBox/HeaderRow/RequestTitle");
         _goldLabel = GetNode<Label>("RequestVBox/HeaderRow/RequestGoldLabel");
         _closeButton = GetNode<Button>("RequestVBox/HeaderRow/RequestCloseButton");
+        _sortButton = GetNode<Button>("RequestVBox/HeaderRow/RequestSortButton");
         _rowBox = GetNode<VBoxContainer>("RequestVBox/RequestScroll/RequestRows");
         _searchRow = GetNode<HBoxContainer>("RequestVBox/RequestSearchRow");
         _searchEdit = GetNode<LineEdit>("RequestVBox/RequestSearchRow/RequestSearchEdit");
         _searchClear = GetNode<Button>("RequestVBox/RequestSearchRow/RequestSearchClearButton");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
+        _sortButton.Pressed += CycleSort;
         _searchEdit.TextChanged += OnSearchChanged;
         _searchEdit.TextSubmitted += OnSearchSubmitted;
         _searchClear.Pressed += ClearSearch;
         BuildFilterButtons();
+        SyncSortButton();
     }
 
     public void Bind(SimHost host)
@@ -254,7 +299,9 @@ public partial class RequestPanel : PanelContainer
         _searchEmptyActive = false;
         _filter = string.Empty;
         _filterEmptyActive = false;
+        _sort = string.Empty;
         SyncFilterButtons();
+        SyncSortButton();
         if (_searchEdit is not null && _searchEdit.Text.Length > 0)
         {
             _searchEdit.Text = string.Empty;
@@ -310,6 +357,121 @@ public partial class RequestPanel : PanelContainer
 
     /// <summary>状态筛选复位回「全部」，不清搜索词。</summary>
     public void ResetFilterToAll() => SetFilter(string.Empty);
+
+    /// <summary>四档循环：默认 → 名称 → 奖励↑ → 奖励↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortRewardAsc,
+            SortRewardAsc => SortRewardDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _rowBox 子节点顺序，保留搜索 / 状态筛选 / 行文案与可用性；
+    /// 空值或未知模式归一为默认（内容表原序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / rewardasc / rewarddesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "rewardasc" => SortRewardAsc,
+            "rewarddesc" => SortRewardDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortRewardAsc => "奖励↑",
+            SortRewardDesc => "奖励↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / RewardGold，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(int ia, int ib)
+    {
+        Row left = _rows[ia];
+        Row right = _rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.Name.ToLowerInvariant(),
+                right.Name.ToLowerInvariant()),
+            SortRewardAsc => left.Reward.CompareTo(right.Reward),
+            SortRewardDesc => right.Reward.CompareTo(left.Reward),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.Name, right.Name);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>按 _sort 重排 _rowBox 子节点顺序；_rows 保持内容表原序，不重建行、不动可见性。</summary>
+    private void ApplySortOrder()
+    {
+        if (_rowBox is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(CompareRows);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            _rowBox.MoveChild(_rows[order[pos]].Box, pos);
+        }
+    }
 
     /// <summary>走某个筛选按钮的 Pressed 真实信号链路。</summary>
     public void PressFilter(int index)
@@ -408,6 +570,7 @@ public partial class RequestPanel : PanelContainer
     public void ApplyStyles()
     {
         UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
+        UiStyles.ApplyDenseButtonStyle(_sortButton);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
         for (int i = 0; i < _filterButtons.Count; i++)
         {
@@ -511,6 +674,7 @@ public partial class RequestPanel : PanelContainer
             row.Box.Visible = matched && statusOk;
         }
 
+        ApplySortOrder();
         int visible = VisibleRowCount;
         _searchMatchCount = searchMatches;
         bool searchedEmpty = _rows.Count > 0 && _search.Length > 0 && searchMatches == 0;
