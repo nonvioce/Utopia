@@ -448,6 +448,9 @@ public partial class Main
         // —— 第 100 项：成长面板名称搜索（逻辑在 Main.Smoke.GrowthSearch.cs）——
         bool growthSearchAllOk = RunGrowthSearchSmoke(out string growthSearchReport);
 
+        // —— 第 117 项：成长面板排序切换（默认/名称/费用↑/费用↓）（逻辑在 Main.Smoke.GrowthSort.cs）——
+        bool growthSortAllOk = RunGrowthSortSmoke(out string growthSortReport);
+
         // —— 场所 / 投资（第 30 批，逻辑在 Main.Smoke.PlacesTours.cs）——
         bool townAllOk = RunTownSmoke(live, out string townReport);
 
@@ -612,6 +615,7 @@ public partial class Main
             && growthAllOk
             && growthFilterAllOk
             && growthSearchAllOk
+            && growthSortAllOk
             && townAllOk
             && townSearchAllOk
             && townFilterAllOk
@@ -721,6 +725,7 @@ public partial class Main
             + growthReport
             + growthFilterReport
             + growthSearchReport
+            + growthSortReport
             + System.Text.RegularExpressions.Regex.Replace(
                 townReport,
                 "@b75_town_gold_delta:(-?[0-9]+)@",

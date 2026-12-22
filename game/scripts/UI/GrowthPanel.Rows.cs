@@ -291,6 +291,11 @@ public partial class GrowthPanel : PanelContainer
         {
             UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
         }
+
+        if (_sortButton is not null)
+        {
+            UiStyles.ApplyCompactButtonStyle(_sortButton);
+        }
     }
 
     private static void StyleRows(List<Row> rows)

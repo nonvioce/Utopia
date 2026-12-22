@@ -105,6 +105,20 @@ public partial class Hud
 
     public void PressGrowthFilterEmptyAction() => _growthPanel.PressFilterEmptyAction();
 
+    public string GrowthSort => _growthPanel.Sort;
+
+    public string GrowthSortLabel => _growthPanel.SortLabel;
+
+    public Button GrowthSortButtonNode => _growthPanel.SortButtonNode;
+
+    public string GrowthLicenseIdAt(int index) => _growthPanel.LicenseIdAt(index);
+
+    public string GrowthResearchIdAt(int index) => _growthPanel.ResearchIdAt(index);
+
+    public void SetGrowthSort(string? sort) => _growthPanel.SetSort(sort);
+
+    public void CycleGrowthSort() => _growthPanel.CycleSort();
+
     public void PressLicenseBuy(string licenseId) => _growthPanel.PressLicenseBuy(licenseId);
 
     public void PressResearchBuy(string researchId) => _growthPanel.PressResearchBuy(researchId);

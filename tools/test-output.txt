@@ -684,6 +684,7 @@ growthSave: saveOk=True allOk=True
 growthFilter: field=True tabs=True filter=True sections=True empty=True action=True counts=True noCommand=True restore=True ok=True
 growthFilterNote: emptyTab=none skipped empty/action
 growthSearch: field=True narrow=True normalize=True empty=True clear=True combine=True filterEmpty=True noCommand=True restore=True ok=True
+growthSort: field=True label=True cycle=True order=True compose=True noCommand=True restore=True ok=True
 town: placeRows=3/3 investmentRows=3/3 panelOk=True textOk=True conditionsOk=True
 place: id=farmers_market cost=300 events=1 gold=1007843->1007543 opened=True openOk=True alreadyOk=True blocked=ConditionsNotMet
 invest: id=bakery_bond events=2 shares=2 cost=325 expectedSecond=325 costOk=True goldDelta=-4738 next=390 buyOk=True addOk=True onceOk=True saveOk=True allOk=True

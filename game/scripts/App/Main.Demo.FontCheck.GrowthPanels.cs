@@ -354,6 +354,286 @@ public partial class Main
             growthSearchOk = false;
         }
 
+        // 排序循环按钮：挂在 GrowthFilterRow 行尾（3 个状态 tab 之后），170×56 TouchTarget、
+        // 非 ToggleMode / 无 ButtonGroup；真实 Pressed 信号四档循环 + 现场现算首 Id。
+        _hud.ClearGrowthSearch();
+        _hud.SetGrowthFilter(string.Empty);
+        _hud.SetGrowthSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Button growthSortButton = _hud.GrowthSortButtonNode;
+        Rect2 growthSortRect = growthSortButton.GetGlobalRect();
+
+        int growthSortLicenseTotal = sim.Content.Licenses.Count;
+        var growthSortLicenseIds = new string[growthSortLicenseTotal];
+        var growthSortLicenseNames = new string[growthSortLicenseTotal];
+        var growthSortLicenseCosts = new long[growthSortLicenseTotal];
+        for (int h = 0; h < growthSortLicenseTotal; h++)
+        {
+            growthSortLicenseIds[h] = sim.Content.Licenses[h].Id;
+            growthSortLicenseNames[h] = string.Empty;
+            growthSortLicenseCosts[h] = 0;
+            if (sim.Content.Licenses.TryGet(
+                    growthSortLicenseIds[h],
+                    out LicenseDef? licenseSortDef,
+                    out _)
+                && licenseSortDef is not null)
+            {
+                growthSortLicenseNames[h] = licenseSortDef.Name ?? string.Empty;
+                growthSortLicenseCosts[h] = licenseSortDef.Cost;
+            }
+        }
+
+        int growthSortResearchDepth(int handle, int guard)
+        {
+            if (guard > sim.Content.Research.Count)
+            {
+                return 0;
+            }
+
+            string requires = sim.Content.Research[handle].Requires;
+            if (string.IsNullOrEmpty(requires)
+                || !sim.Content.Research.TryGet(requires, out _, out int parent))
+            {
+                return 0;
+            }
+
+            return growthSortResearchDepth(parent, guard + 1) + 1;
+        }
+
+        int growthSortResearchTotal = sim.Content.Research.Count;
+        var growthSortResearchDepths = new Dictionary<int, int>();
+        var growthSortResearchOrder = new List<int>(growthSortResearchTotal);
+        for (int h = 0; h < growthSortResearchTotal; h++)
+        {
+            growthSortResearchDepths[h] = growthSortResearchDepth(h, 0);
+            growthSortResearchOrder.Add(h);
+        }
+
+        growthSortResearchOrder.Sort((a, b) =>
+        {
+            int depth = growthSortResearchDepths[a].CompareTo(growthSortResearchDepths[b]);
+            return depth != 0 ? depth : a.CompareTo(b);
+        });
+        var growthSortResearchIds = new string[growthSortResearchTotal];
+        var growthSortResearchNames = new string[growthSortResearchTotal];
+        var growthSortResearchCosts = new long[growthSortResearchTotal];
+        for (int i = 0; i < growthSortResearchTotal; i++)
+        {
+            string id = sim.Content.Research[growthSortResearchOrder[i]].Id;
+            growthSortResearchIds[i] = id;
+            growthSortResearchNames[i] = string.Empty;
+            growthSortResearchCosts[i] = 0;
+            if (sim.Content.Research.TryGet(
+                    id,
+                    out ResearchDef? researchSortDef,
+                    out _)
+                && researchSortDef is not null)
+            {
+                growthSortResearchNames[i] = researchSortDef.Name ?? string.Empty;
+                growthSortResearchCosts[i] = researchSortDef.Cost;
+            }
+        }
+
+        int[] GrowthSortOrder(int count, Comparison<int> compare)
+        {
+            var order = new List<int>(count);
+            for (int h = 0; h < count; h++)
+            {
+                order.Add(h);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] GrowthSortOrderFor(string[] names, long[] costs, string sort)
+        {
+            int count = names.Length;
+            if (sort == "name")
+            {
+                return GrowthSortOrder(count, (a, b) =>
+                {
+                    int primary = string.CompareOrdinal(
+                        names[a].ToLowerInvariant(),
+                        names[b].ToLowerInvariant());
+                    if (primary != 0)
+                    {
+                        return primary;
+                    }
+
+                    int exact = string.CompareOrdinal(names[a], names[b]);
+                    return exact != 0 ? exact : a.CompareTo(b);
+                });
+            }
+
+            if (sort == "costAsc")
+            {
+                return GrowthSortOrder(count, (a, b) =>
+                {
+                    int primary = costs[a].CompareTo(costs[b]);
+                    return primary != 0 ? primary : a.CompareTo(b);
+                });
+            }
+
+            if (sort == "costDesc")
+            {
+                return GrowthSortOrder(count, (a, b) =>
+                {
+                    int primary = costs[b].CompareTo(costs[a]);
+                    return primary != 0 ? primary : a.CompareTo(b);
+                });
+            }
+
+            return GrowthSortOrder(count, (a, b) => a.CompareTo(b));
+        }
+
+        int[] growthSortLicenseDefaultOrder =
+            GrowthSortOrderFor(growthSortLicenseNames, growthSortLicenseCosts, string.Empty);
+        int[] growthSortLicenseNameOrder =
+            GrowthSortOrderFor(growthSortLicenseNames, growthSortLicenseCosts, "name");
+        int[] growthSortLicenseCostAscOrder =
+            GrowthSortOrderFor(growthSortLicenseNames, growthSortLicenseCosts, "costAsc");
+        int[] growthSortLicenseCostDescOrder =
+            GrowthSortOrderFor(growthSortLicenseNames, growthSortLicenseCosts, "costDesc");
+        int[] growthSortResearchDefaultOrder =
+            GrowthSortOrderFor(growthSortResearchNames, growthSortResearchCosts, string.Empty);
+        int[] growthSortResearchNameOrder =
+            GrowthSortOrderFor(growthSortResearchNames, growthSortResearchCosts, "name");
+        int[] growthSortResearchCostAscOrder =
+            GrowthSortOrderFor(growthSortResearchNames, growthSortResearchCosts, "costAsc");
+        int[] growthSortResearchCostDescOrder =
+            GrowthSortOrderFor(growthSortResearchNames, growthSortResearchCosts, "costDesc");
+        string GrowthSortLicenseFirstId(int[] order) =>
+            growthSortLicenseTotal > 0 ? growthSortLicenseIds[order[0]] : string.Empty;
+        string GrowthSortResearchFirstId(int[] order) =>
+            growthSortResearchTotal > 0 ? growthSortResearchIds[order[0]] : string.Empty;
+
+        bool growthSortOk = growthPanel.Visible
+            && Mathf.Abs(growthRect.Size.Y - 508f) <= 1f
+            && growthRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && growthRect.Position.X >= -0.5f
+            && growthRect.End.X <= viewport.X + 0.5f
+            && growthSortButton is TouchTarget growthSortTarget
+            && growthSortButton.Visible
+            && growthSortButton.IsVisibleInTree()
+            && growthSortButton.Name == "GrowthSortButton"
+            && growthSortButton.Text == "排序：默认"
+            && growthSortButton.GetParent() == growthFilterRow
+            && !growthSortTarget.ToggleMode
+            && growthSortButton.ButtonGroup is null
+            && growthSortButton.Size.X >= 170f - 0.5f
+            && growthSortButton.Size.Y >= 56f - 0.5f
+            && growthSortRect.Size.X >= 170f - 0.5f
+            && growthSortRect.Size.Y >= 56f - 0.5f
+            && InsideGrowthRect(growthSortRect)
+            && growthSortRect.Position.X >= -0.5f
+            && growthSortRect.End.X <= viewport.X + 0.5f
+            && growthFilterRow.GetChildCount() == 3 + 1
+            && growthFilterRow.GetChild(3) == growthSortButton
+            && growthFilterRow.GetChild(0) == _hud.GrowthFilterButton(0)
+            && growthFilterRow.GetChild(1) == _hud.GrowthFilterButton(1)
+            && growthFilterRow.GetChild(2) == _hud.GrowthFilterButton(2)
+            && _hud.GrowthFilterTabs == 3
+            && _hud.GrowthFilter == string.Empty
+            && _hud.GrowthFilterPressedAt(0)
+            && _hud.GrowthSort == string.Empty
+            && _hud.GrowthSortLabel == "排序：默认";
+        for (int i = 0; i < growthFilterRects.Count; i++)
+        {
+            growthSortOk &= !OverlapBeyondHalf(growthFilterRects[i], growthSortRect);
+        }
+
+        _hud.GrowthSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        growthSortOk &= _hud.GrowthSort == "name"
+            && _hud.GrowthSortLabel == "排序：名称"
+            && _hud.GrowthSortButtonNode.Text == _hud.GrowthSortLabel;
+        if (growthSortLicenseTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthLicenseIdAt(0)
+                == GrowthSortLicenseFirstId(growthSortLicenseNameOrder);
+        }
+
+        if (growthSortResearchTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthResearchIdAt(0)
+                == GrowthSortResearchFirstId(growthSortResearchNameOrder);
+        }
+
+        _hud.GrowthSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        growthSortOk &= _hud.GrowthSort == "costAsc"
+            && _hud.GrowthSortLabel == "排序：费用↑"
+            && _hud.GrowthSortButtonNode.Text == _hud.GrowthSortLabel;
+        if (growthSortLicenseTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthLicenseIdAt(0)
+                == GrowthSortLicenseFirstId(growthSortLicenseCostAscOrder);
+        }
+
+        if (growthSortResearchTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthResearchIdAt(0)
+                == GrowthSortResearchFirstId(growthSortResearchCostAscOrder);
+        }
+
+        _hud.GrowthSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        growthSortOk &= _hud.GrowthSort == "costDesc"
+            && _hud.GrowthSortLabel == "排序：费用↓"
+            && _hud.GrowthSortButtonNode.Text == _hud.GrowthSortLabel;
+        if (growthSortLicenseTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthLicenseIdAt(0)
+                == GrowthSortLicenseFirstId(growthSortLicenseCostDescOrder);
+        }
+
+        if (growthSortResearchTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthResearchIdAt(0)
+                == GrowthSortResearchFirstId(growthSortResearchCostDescOrder);
+        }
+
+        _hud.GrowthSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        growthSortOk &= _hud.GrowthSort == string.Empty
+            && _hud.GrowthSortLabel == "排序：默认"
+            && _hud.GrowthSortButtonNode.Text == _hud.GrowthSortLabel;
+        if (growthSortLicenseTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthLicenseIdAt(0)
+                == GrowthSortLicenseFirstId(growthSortLicenseDefaultOrder);
+        }
+
+        if (growthSortResearchTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthResearchIdAt(0)
+                == GrowthSortResearchFirstId(growthSortResearchDefaultOrder);
+        }
+
+        _hud.SetGrowthSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        growthSortOk &= _hud.GrowthSort == string.Empty
+            && _hud.GrowthSortLabel == "排序：默认"
+            && _hud.GrowthSortButtonNode.Text == "排序：默认"
+            && _hud.GrowthVisibleRowCount == growthTotalRows
+            && !_hud.GrowthSearchEmptyVisible
+            && !_hud.GrowthFilterEmptyVisible;
+        if (growthSortLicenseTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthLicenseIdAt(0)
+                == GrowthSortLicenseFirstId(growthSortLicenseDefaultOrder)
+                && _hud.GrowthLicenseIdAt(0) == growthSortLicenseIds[0];
+        }
+
+        if (growthSortResearchTotal > 0)
+        {
+            growthSortOk &= _hud.GrowthResearchIdAt(0)
+                == GrowthSortResearchFirstId(growthSortResearchDefaultOrder)
+                && _hud.GrowthResearchIdAt(0) == growthSortResearchIds[0];
+        }
+
+        _hud.SetGrowthSort(string.Empty);
         _hud.ClearGrowthSearch();
         _hud.ResetGrowthFilter();
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
@@ -1619,7 +1899,7 @@ public partial class Main
             && _hud.ContestRowText("berry_show").Contains("草莓×2", StringComparison.Ordinal)
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
         _hud.CloseContests();
-        if (!growthPanelOk || !growthFilterOk || !growthSearchOk
+        if (!growthPanelOk || !growthFilterOk || !growthSearchOk || !growthSortOk
             || !townPanelOk || !townSearchOk || !townFilterOk || !townSortOk
             || !tourPanelOk || !tourFilterOk || !tourSearchOk || !tourSortOk || !contestPanelOk)
         {
@@ -1636,6 +1916,7 @@ public partial class Main
             + " growth_ok=" + growthPanelOk
             + " growth_filter=" + growthFilterOk
             + " growth_search=" + growthSearchOk
+            + " growth_sort=" + growthSortOk
             + " town_fits=" + townRowsInside
             + " town_buttons=" + townButtonsSeen
             + " town_ok=" + townPanelOk
