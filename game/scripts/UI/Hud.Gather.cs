@@ -93,6 +93,18 @@ public partial class Hud
 
     public void PressGatherFilterEmptyAction() => _gatherPanel.PressFilterEmptyAction();
 
+    public string GatherSort => _gatherPanel.Sort;
+
+    public string GatherSortLabel => _gatherPanel.SortLabel;
+
+    public Button GatherSortButtonNode => _gatherPanel.SortButtonNode;
+
+    public string GatherRowIdAt(int index) => _gatherPanel.GatherRowIdAt(index);
+
+    public void SetGatherSort(string? sort) => _gatherPanel.SetSort(sort);
+
+    public void CycleGatherSort() => _gatherPanel.CycleSort();
+
     public string GatherSearch => _gatherPanel.Search;
 
     public string GatherSearchText => _gatherPanel.SearchText;

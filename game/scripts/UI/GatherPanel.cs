@@ -21,6 +21,15 @@ public partial class GatherPanel : PanelContainer
 
     private const float SearchRowHeight = 56f;
 
+    /// <summary>排序档：默认（内容表原序）、名称、每次金币升序、每次金币降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortGoldAsc = "goldAsc";
+
+    public const string SortGoldDesc = "goldDesc";
+
     [Signal]
     public delegate void GatherRequestedEventHandler(string nodeId);
 
@@ -39,6 +48,8 @@ public partial class GatherPanel : PanelContainer
     private sealed class Row
     {
         public string NodeId = string.Empty;
+        public string NameText = string.Empty;
+        public long Gold;
         public Control Parent = null!;
         public Label Info = null!;
         public Button Detail = null!;
@@ -71,6 +82,8 @@ public partial class GatherPanel : PanelContainer
     private string _search = string.Empty;
     private bool _searchEmptyActive;
     private int _searchMatchCount;
+    private Button _sortButton = null!;
+    private string _sort = string.Empty;
 
     public int RowCount => _rows.Count;
 
@@ -140,6 +153,35 @@ public partial class GatherPanel : PanelContainer
 
     public HBoxContainer SearchRowNode => _searchRow;
 
+    /// <summary>当前排序档（"" / "name" / "goldAsc" / "goldDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton?.Text ?? string.Empty;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位（从 0 起）的采集点 Id；越界或该位是空态节点返回空串。</summary>
+    public string GatherRowIdAt(int index)
+    {
+        if (_rowBox is null || index < 0 || index >= _rowBox.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _rowBox.GetChild(index);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Parent == child)
+            {
+                return _rows[i].NodeId;
+            }
+        }
+
+        return string.Empty;
+    }
+
     /// <summary>状态筛选后的可见行数。</summary>
     public int VisibleRowCount
     {
@@ -188,9 +230,11 @@ public partial class GatherPanel : PanelContainer
         _filter = string.Empty;
         _filterEmptyActive = false;
         _search = string.Empty;
+        _sort = string.Empty;
         _searchEmptyActive = false;
         _searchMatchCount = 0;
         SyncFilterButtons();
+        SyncSortButton();
         if (_searchEdit is not null && _searchEdit.Text.Length > 0)
         {
             _searchEdit.Text = string.Empty;
@@ -322,6 +366,18 @@ public partial class GatherPanel : PanelContainer
         AddFilterButton("cooldown", "冷却", 120f);
         AddFilterButton("closed", "季节关闭", 144f);
         _filterButtons[0].ButtonPressed = true;
+
+        _sortButton = new TouchTarget
+        {
+            Name = "GatherSortButton",
+            Text = "排序：默认",
+            CustomMinimumSize = new Vector2(170f, 56f),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(_sortButton);
+        _sortButton.Pressed += CycleSort;
+        _filterRow.AddChild(_sortButton);
+        SyncSortButton();
     }
 
     private void AddFilterButton(string key, string label, float width)
@@ -350,6 +406,126 @@ public partial class GatherPanel : PanelContainer
             {
                 _filterButtons[i].ButtonPressed = pressed;
             }
+        }
+    }
+
+    /// <summary>四档循环：默认 → 名称 → 金币↑ → 金币↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortGoldAsc,
+            SortGoldAsc => SortGoldDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _rowBox 子节点顺序，保留搜索 / 筛选 / 行文案与可用性；
+    /// 空值或未知模式归一为默认（内容表原序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / goldasc / golddesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "goldasc" => SortGoldAsc,
+            "golddesc" => SortGoldDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        if (_sortButton is null)
+        {
+            return;
+        }
+
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortGoldAsc => "金币↑",
+            SortGoldDesc => "金币↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / GatherGold，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(int ia, int ib)
+    {
+        Row left = _rows[ia];
+        Row right = _rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.NameText.ToLowerInvariant(),
+                right.NameText.ToLowerInvariant()),
+            SortGoldAsc => left.Gold.CompareTo(right.Gold),
+            SortGoldDesc => right.Gold.CompareTo(left.Gold),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.NameText, right.NameText);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>按 _sort 重排 _rowBox 子节点顺序；_rows 保持内容表原序，不重建行、不动可见性。</summary>
+    private void ApplySortOrder()
+    {
+        if (_rowBox is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(CompareRows);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            _rowBox.MoveChild(_rows[order[pos]].Parent, pos);
         }
     }
 
@@ -405,6 +581,7 @@ public partial class GatherPanel : PanelContainer
             row.Gather.Disabled = !check.IsSuccess;
         }
 
+        ApplySortOrder();
         _readyCount = ready;
         _title.Text = "采集 · 可采 " + ready + "/" + _rows.Count;
         _gatherAllButton.Disabled = _readyCount == 0;
@@ -548,6 +725,8 @@ public partial class GatherPanel : PanelContainer
         _rows.Add(new Row
         {
             NodeId = nodeId,
+            NameText = definition.Name ?? string.Empty,
+            Gold = definition.GatherGold,
             Parent = parent,
             Info = info,
             Detail = detail,
@@ -577,6 +756,10 @@ public partial class GatherPanel : PanelContainer
         UiStyles.ApplyDenseButtonStyle(_gatherAllButton);
         UiStyles.ApplyCloseButton(_closeButton);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
+        if (_sortButton is not null)
+        {
+            UiStyles.ApplyCompactButtonStyle(_sortButton);
+        }
 
         for (int i = 0; i < _rows.Count; i++)
         {

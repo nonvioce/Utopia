@@ -433,6 +433,9 @@ public partial class Main
         // —— 第 103 项：采集面板名称搜索（逻辑在 Main.Smoke.GatherSearch.cs）——
         bool gatherSearchAllOk = RunGatherSearchSmoke(live, out string gatherSearchReport);
 
+        // —— 第 114 项：采集面板排序切换（默认/名称/金币↑/金币↓）（逻辑在 Main.Smoke.GatherSort.cs）——
+        bool gatherSortAllOk = RunGatherSortSmoke(live, out string gatherSortReport);
+
         // —— 执照 / 研究（第 29 批，逻辑在 Main.Smoke.GatherGrowth.cs）——
         bool growthAllOk = RunGrowthSmoke(live, out string growthReport);
 
@@ -598,6 +601,7 @@ public partial class Main
             && gatherAllOk
             && gatherFilterAllOk
             && gatherSearchAllOk
+            && gatherSortAllOk
             && growthAllOk
             && growthFilterAllOk
             && growthSearchAllOk
@@ -704,6 +708,7 @@ public partial class Main
             + gatherAllReport
             + gatherFilterReport
             + gatherSearchReport
+            + gatherSortReport
             + growthReport
             + growthFilterReport
             + growthSearchReport

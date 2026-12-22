@@ -1044,6 +1044,205 @@ public partial class Main
             gatherSearchOk = false;
         }
 
+        // 第 114 项：采集面板排序按钮挂在 GatherFilterRow 行尾（4 个状态 tab 之后），
+        // 170×56 TouchTarget、默认「排序：默认」、非 ToggleMode / 无 ButtonGroup；真实 Pressed 四档循环
+        // + 现场现算首 Id + 三档布局循环（面板高 388 不变、不越操作栏 / 视口、与 4 个 tab 不重叠）。
+        _hud.ClearGatherSearch();
+        _hud.SetGatherFilter(string.Empty);
+        _hud.SetGatherSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+
+        Button gatherSortButton = _hud.GatherSortButtonNode;
+        Rect2 gatherSortRect = gatherSortButton.GetGlobalRect();
+        var gatherSortTabs = new List<Rect2>();
+        bool gatherSortOk = true;
+
+        gatherSortOk &= gatherPanel.Visible
+            && gatherSortButton is TouchTarget gatherSortTarget
+            && gatherSortButton.Visible
+            && gatherSortButton.IsVisibleInTree()
+            && gatherSortButton.Name == "GatherSortButton"
+            && gatherSortButton.Text == "排序：默认"
+            && gatherSortButton.GetParent() == gatherFilterRow
+            && !gatherSortTarget.ToggleMode
+            && gatherSortButton.ButtonGroup is null
+            && gatherSortButton.Size.X >= 170f - 0.5f
+            && gatherSortButton.Size.Y >= 56f - 0.5f
+            && gatherSortRect.Size.X >= 170f - 0.5f
+            && gatherSortRect.Size.Y >= 56f - 0.5f
+            && InsideGatherRect(gatherSortRect)
+            && gatherSortRect.Position.X >= -0.5f
+            && gatherSortRect.Position.Y >= -0.5f
+            && gatherSortRect.End.X <= viewport.X + 0.5f
+            && gatherSortRect.End.Y <= viewport.Y + 0.5f
+            && gatherFilterRow.GetChildCount() == 4 + 1
+            && gatherFilterRow.GetChild(4) == gatherSortButton
+            && _hud.GatherFilterTabs == 4
+            && _hud.GatherFilter == string.Empty
+            && _hud.GatherSort == string.Empty
+            && _hud.GatherSortLabel == "排序：默认";
+        for (int i = 0; i < 4; i++)
+        {
+            Button gatherSortTab = _hud.GatherFilterButton(i);
+            bool gatherSortTabOk = gatherSortTab is not null
+                && gatherFilterRow.GetChild(i) == gatherSortTab;
+            if (gatherSortTab is not null)
+            {
+                Rect2 gatherSortTabRect = gatherSortTab.GetGlobalRect();
+                gatherSortTabs.Add(gatherSortTabRect);
+                gatherSortTabOk &= InsideGatherRect(gatherSortTabRect)
+                    && !GatherOverlapBeyondHalf(gatherSortTabRect, gatherSortRect);
+                for (int j = 0; j < gatherSortTabs.Count - 1; j++)
+                {
+                    gatherSortTabOk &= !GatherOverlapBeyondHalf(
+                        gatherSortTabs[j],
+                        gatherSortTabRect);
+                }
+            }
+
+            gatherSortOk &= gatherSortTabOk;
+        }
+
+        int gatherSortTotal = sim.Content.GatheringNodes.Count;
+        var gatherSortIds = new string[gatherSortTotal];
+        var gatherSortNames = new string[gatherSortTotal];
+        var gatherSortGolds = new long[gatherSortTotal];
+        for (int h = 0; h < gatherSortTotal; h++)
+        {
+            GatheringNodeDef gatherSortDef = sim.Content.GatheringNodes[h];
+            gatherSortIds[h] = gatherSortDef.Id;
+            gatherSortNames[h] = gatherSortDef.Name ?? string.Empty;
+            gatherSortGolds[h] = gatherSortDef.GatherGold;
+        }
+
+        int[] GatherSortOrder(Comparison<int> compare)
+        {
+            var order = new List<int>(gatherSortTotal);
+            for (int i = 0; i < gatherSortTotal; i++)
+            {
+                order.Add(i);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] gatherSortNameOrder = GatherSortOrder((a, b) =>
+        {
+            int primary = string.CompareOrdinal(
+                gatherSortNames[a].ToLowerInvariant(),
+                gatherSortNames[b].ToLowerInvariant());
+            if (primary != 0)
+            {
+                return primary;
+            }
+
+            int exact = string.CompareOrdinal(gatherSortNames[a], gatherSortNames[b]);
+            return exact != 0 ? exact : a.CompareTo(b);
+        });
+        int[] gatherSortGoldAscOrder = GatherSortOrder((a, b) =>
+        {
+            int primary = gatherSortGolds[a].CompareTo(gatherSortGolds[b]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        int[] gatherSortGoldDescOrder = GatherSortOrder((a, b) =>
+        {
+            int primary = gatherSortGolds[b].CompareTo(gatherSortGolds[a]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+
+        string[] gatherSortCycleKeys = { "name", "goldAsc", "goldDesc", string.Empty };
+        string[] gatherSortCycleLabels = { "排序：名称", "排序：金币↑", "排序：金币↓", "排序：默认" };
+        int[] gatherSortCycleFirsts =
+        {
+            gatherSortTotal > 0 ? gatherSortNameOrder[0] : -1,
+            gatherSortTotal > 0 ? gatherSortGoldAscOrder[0] : -1,
+            gatherSortTotal > 0 ? gatherSortGoldDescOrder[0] : -1,
+            0,
+        };
+        for (int step = 0; step < gatherSortCycleKeys.Length; step++)
+        {
+            _hud.GatherSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            gatherSortOk &= _hud.GatherSort == gatherSortCycleKeys[step]
+                && _hud.GatherSortLabel == gatherSortCycleLabels[step]
+                && _hud.GatherSortButtonNode.Text == _hud.GatherSortLabel;
+            if (gatherSortTotal > 0)
+            {
+                gatherSortOk &= _hud.GatherRowIdAt(0)
+                    == gatherSortIds[gatherSortCycleFirsts[step]];
+            }
+        }
+
+        _hud.SetGatherSort("goldAsc");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        gatherSortOk &= _hud.GatherSortLabel == "排序：金币↑";
+        if (gatherSortTotal > 0)
+        {
+            gatherSortOk &= _hud.GatherRowIdAt(0)
+                == gatherSortIds[gatherSortGoldAscOrder[0]];
+        }
+
+        _hud.SetGatherSort(string.Empty);
+
+        bool tierGatherSortTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            _hud.SetGatherSort(string.Empty);
+            _hud.RefreshGathering();
+            tierGatherSortTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierGatherSortPanelRect = gatherPanel.GetGlobalRect();
+            Rect2 tierGatherSortActionRect = actionBar.GetGlobalRect();
+            Vector2 tierGatherSortViewport = GetViewport().GetVisibleRect().Size;
+            Rect2 tierGatherSortRect = _hud.GatherSortButtonNode.GetGlobalRect();
+            tierGatherSortTiersOk &= Mathf.Abs(tierGatherSortPanelRect.Size.Y - 388f) <= 1f
+                && tierGatherSortPanelRect.End.Y <= tierGatherSortActionRect.Position.Y + 0.5f
+                && tierGatherSortPanelRect.Position.X >= -0.5f
+                && tierGatherSortPanelRect.End.X <= tierGatherSortViewport.X + 0.5f
+                && tierGatherSortRect.Size.X >= 170f - 0.5f
+                && tierGatherSortRect.Size.Y >= 56f - 0.5f
+                && tierGatherSortRect.Position.X >= tierGatherSortPanelRect.Position.X - 0.5f
+                && tierGatherSortRect.Position.Y >= tierGatherSortPanelRect.Position.Y - 0.5f
+                && tierGatherSortRect.End.X <= tierGatherSortPanelRect.End.X + 0.5f
+                && tierGatherSortRect.End.Y <= tierGatherSortPanelRect.End.Y + 0.5f
+                && tierGatherSortRect.Position.X >= -0.5f
+                && tierGatherSortRect.Position.Y >= -0.5f
+                && tierGatherSortRect.End.X <= tierGatherSortViewport.X + 0.5f
+                && tierGatherSortRect.End.Y <= tierGatherSortViewport.Y + 0.5f
+                && gatherFilterRow.GetChildCount() == 4 + 1
+                && gatherFilterRow.GetChild(4) == _hud.GatherSortButtonNode;
+            for (int i = 0; i < 4; i++)
+            {
+                Button tierGatherSortTab = _hud.GatherFilterButton(i);
+                tierGatherSortTiersOk &= gatherFilterRow.GetChild(i) == tierGatherSortTab;
+                if (tierGatherSortTab is null)
+                {
+                    continue;
+                }
+
+                Rect2 tierGatherSortTabRect = tierGatherSortTab.GetGlobalRect();
+                tierGatherSortTiersOk &= !GatherOverlapBeyondHalf(
+                    tierGatherSortTabRect,
+                    tierGatherSortRect);
+                for (int j = 0; j < i; j++)
+                {
+                    Button tierGatherSortPrevTab = _hud.GatherFilterButton(j);
+                    tierGatherSortTiersOk &= tierGatherSortPrevTab is not null
+                        && !GatherOverlapBeyondHalf(
+                            tierGatherSortPrevTab.GetGlobalRect(),
+                            tierGatherSortTabRect);
+                }
+            }
+        }
+
+        tierGatherSortTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        gatherSortOk &= tierGatherSortTiersOk;
+
+        _hud.SetGatherSort(string.Empty);
+        _hud.RefreshGathering();
+
         _hud.ClearGatherSearch();
         _hud.SetGatherFilter(string.Empty);
         _hud.CloseGathering();
@@ -1094,7 +1293,7 @@ public partial class Main
         if (!buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
             || !workerSearchOk
             || !workerFilterOk
-            || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !gatherSearchOk || !vehiclePanelOk)
+            || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !gatherSearchOk || !gatherSortOk || !vehiclePanelOk)
         {
             ok = false;
         }
@@ -1136,7 +1335,8 @@ public partial class Main
             + " gather_all_header=" + gatherAllHeaderOk
             + "[" + gatherAllDetail + "]"
             + " gather_filter=" + gatherFilterOk
-            + " gather_search=" + gatherSearchOk);
+            + " gather_search=" + gatherSearchOk
+            + " gather_sort=" + gatherSortOk);
         return ok;
     }
 
