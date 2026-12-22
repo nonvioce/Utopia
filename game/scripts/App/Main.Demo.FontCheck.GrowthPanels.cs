@@ -684,6 +684,253 @@ public partial class Main
             && _hud.PlaceTitleVisible
             && _hud.InvestmentTitleVisible;
 
+        // 排序循环按钮：挂在 TownFilterRow 行尾（3 个状态 tab 之后），170×56 TouchTarget、
+        // 非 ToggleMode / 无 ButtonGroup；真实 Pressed 信号四档循环 + 现场现算首 Id。
+        _hud.ClearTownSearch();
+        _hud.SetTownFilter(string.Empty);
+        _hud.SetTownSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Button townSortButton = _hud.TownSortButtonNode;
+        Rect2 townSortRect = townSortButton.GetGlobalRect();
+
+        int townSortPlaceTotal = sim.Content.Places.Count;
+        var townSortPlaceIds = new string[townSortPlaceTotal];
+        var townSortPlaceNames = new string[townSortPlaceTotal];
+        var townSortPlaceCosts = new long[townSortPlaceTotal];
+        for (int h = 0; h < townSortPlaceTotal; h++)
+        {
+            townSortPlaceIds[h] = sim.Content.Places[h].Id;
+            townSortPlaceNames[h] = string.Empty;
+            townSortPlaceCosts[h] = 0;
+            if (sim.Content.Places.TryGet(
+                    townSortPlaceIds[h],
+                    out PlaceDef? placeSortDef,
+                    out _)
+                && placeSortDef is not null)
+            {
+                townSortPlaceNames[h] = placeSortDef.Name ?? string.Empty;
+                townSortPlaceCosts[h] = placeSortDef.Cost;
+            }
+        }
+
+        int townSortInvestmentTotal = sim.Content.Investments.Count;
+        var townSortInvestmentIds = new string[townSortInvestmentTotal];
+        var townSortInvestmentNames = new string[townSortInvestmentTotal];
+        var townSortInvestmentCosts = new long[townSortInvestmentTotal];
+        for (int h = 0; h < townSortInvestmentTotal; h++)
+        {
+            townSortInvestmentIds[h] = sim.Content.Investments[h].Id;
+            townSortInvestmentNames[h] = string.Empty;
+            townSortInvestmentCosts[h] = 0;
+            if (sim.Content.Investments.TryGet(
+                    townSortInvestmentIds[h],
+                    out InvestmentDef? investmentSortDef,
+                    out _)
+                && investmentSortDef is not null)
+            {
+                townSortInvestmentNames[h] = investmentSortDef.Name ?? string.Empty;
+                townSortInvestmentCosts[h] = investmentSortDef.Cost;
+            }
+        }
+
+        int[] TownSortOrder(int count, Comparison<int> compare)
+        {
+            var order = new List<int>(count);
+            for (int h = 0; h < count; h++)
+            {
+                order.Add(h);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] TownSortOrderFor(string[] names, long[] costs, string sort)
+        {
+            int count = names.Length;
+            if (sort == "name")
+            {
+                return TownSortOrder(count, (a, b) =>
+                {
+                    int primary = string.CompareOrdinal(
+                        names[a].ToLowerInvariant(),
+                        names[b].ToLowerInvariant());
+                    if (primary != 0)
+                    {
+                        return primary;
+                    }
+
+                    int exact = string.CompareOrdinal(names[a], names[b]);
+                    return exact != 0 ? exact : a.CompareTo(b);
+                });
+            }
+
+            if (sort == "costAsc")
+            {
+                return TownSortOrder(count, (a, b) =>
+                {
+                    int primary = costs[a].CompareTo(costs[b]);
+                    return primary != 0 ? primary : a.CompareTo(b);
+                });
+            }
+
+            if (sort == "costDesc")
+            {
+                return TownSortOrder(count, (a, b) =>
+                {
+                    int primary = costs[b].CompareTo(costs[a]);
+                    return primary != 0 ? primary : a.CompareTo(b);
+                });
+            }
+
+            return TownSortOrder(count, (a, b) => a.CompareTo(b));
+        }
+
+        int[] townSortPlaceDefaultOrder =
+            TownSortOrderFor(townSortPlaceNames, townSortPlaceCosts, string.Empty);
+        int[] townSortPlaceNameOrder =
+            TownSortOrderFor(townSortPlaceNames, townSortPlaceCosts, "name");
+        int[] townSortPlaceCostAscOrder =
+            TownSortOrderFor(townSortPlaceNames, townSortPlaceCosts, "costAsc");
+        int[] townSortPlaceCostDescOrder =
+            TownSortOrderFor(townSortPlaceNames, townSortPlaceCosts, "costDesc");
+        int[] townSortInvestmentDefaultOrder =
+            TownSortOrderFor(townSortInvestmentNames, townSortInvestmentCosts, string.Empty);
+        int[] townSortInvestmentNameOrder =
+            TownSortOrderFor(townSortInvestmentNames, townSortInvestmentCosts, "name");
+        int[] townSortInvestmentCostAscOrder =
+            TownSortOrderFor(townSortInvestmentNames, townSortInvestmentCosts, "costAsc");
+        int[] townSortInvestmentCostDescOrder =
+            TownSortOrderFor(townSortInvestmentNames, townSortInvestmentCosts, "costDesc");
+        string TownSortPlaceFirstId(int[] order) =>
+            townSortPlaceTotal > 0 ? townSortPlaceIds[order[0]] : string.Empty;
+        string TownSortInvestmentFirstId(int[] order) =>
+            townSortInvestmentTotal > 0 ? townSortInvestmentIds[order[0]] : string.Empty;
+
+        bool townSortOk = townPanel.Visible
+            && Mathf.Abs(townRect.Size.Y - 508f) <= 1f
+            && townRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && townRect.Position.X >= -0.5f
+            && townRect.End.X <= viewport.X + 0.5f
+            && townSortButton is TouchTarget townSortTarget
+            && townSortButton.Visible
+            && townSortButton.IsVisibleInTree()
+            && townSortButton.Name == "TownSortButton"
+            && townSortButton.Text == "排序：默认"
+            && townSortButton.GetParent() == townFilterRow
+            && !townSortTarget.ToggleMode
+            && townSortButton.ButtonGroup is null
+            && townSortButton.Size.X >= 170f - 0.5f
+            && townSortButton.Size.Y >= 56f - 0.5f
+            && townSortRect.Size.X >= 170f - 0.5f
+            && townSortRect.Size.Y >= 56f - 0.5f
+            && InsideTownRect(townSortRect)
+            && townSortRect.Position.X >= -0.5f
+            && townSortRect.End.X <= viewport.X + 0.5f
+            && townFilterRow.GetChildCount() == 3 + 1
+            && townFilterRow.GetChild(3) == townSortButton
+            && townFilterRow.GetChild(0) == _hud.TownFilterButtonAt(0)
+            && townFilterRow.GetChild(1) == _hud.TownFilterButtonAt(1)
+            && townFilterRow.GetChild(2) == _hud.TownFilterButtonAt(2)
+            && _hud.TownFilterTabs == 3
+            && _hud.TownFilter == string.Empty
+            && _hud.TownFilterPressedAt(0)
+            && _hud.TownSort == string.Empty
+            && _hud.TownSortLabel == "排序：默认";
+        for (int i = 0; i < townFilterRects.Count; i++)
+        {
+            townSortOk &= !OverlapBeyondHalf(townFilterRects[i], townSortRect);
+        }
+
+        _hud.TownSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        townSortOk &= _hud.TownSort == "name"
+            && _hud.TownSortLabel == "排序：名称"
+            && _hud.TownSortButtonNode.Text == _hud.TownSortLabel;
+        if (townSortPlaceTotal > 0)
+        {
+            townSortOk &= _hud.TownPlaceIdAt(0) == TownSortPlaceFirstId(townSortPlaceNameOrder);
+        }
+
+        if (townSortInvestmentTotal > 0)
+        {
+            townSortOk &= _hud.TownInvestmentIdAt(0)
+                == TownSortInvestmentFirstId(townSortInvestmentNameOrder);
+        }
+
+        _hud.TownSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        townSortOk &= _hud.TownSort == "costAsc"
+            && _hud.TownSortLabel == "排序：费用↑"
+            && _hud.TownSortButtonNode.Text == _hud.TownSortLabel;
+        if (townSortPlaceTotal > 0)
+        {
+            townSortOk &= _hud.TownPlaceIdAt(0)
+                == TownSortPlaceFirstId(townSortPlaceCostAscOrder);
+        }
+
+        if (townSortInvestmentTotal > 0)
+        {
+            townSortOk &= _hud.TownInvestmentIdAt(0)
+                == TownSortInvestmentFirstId(townSortInvestmentCostAscOrder);
+        }
+
+        _hud.TownSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        townSortOk &= _hud.TownSort == "costDesc"
+            && _hud.TownSortLabel == "排序：费用↓"
+            && _hud.TownSortButtonNode.Text == _hud.TownSortLabel;
+        if (townSortPlaceTotal > 0)
+        {
+            townSortOk &= _hud.TownPlaceIdAt(0)
+                == TownSortPlaceFirstId(townSortPlaceCostDescOrder);
+        }
+
+        if (townSortInvestmentTotal > 0)
+        {
+            townSortOk &= _hud.TownInvestmentIdAt(0)
+                == TownSortInvestmentFirstId(townSortInvestmentCostDescOrder);
+        }
+
+        _hud.TownSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        townSortOk &= _hud.TownSort == string.Empty
+            && _hud.TownSortLabel == "排序：默认"
+            && _hud.TownSortButtonNode.Text == _hud.TownSortLabel;
+        if (townSortPlaceTotal > 0)
+        {
+            townSortOk &= _hud.TownPlaceIdAt(0)
+                == TownSortPlaceFirstId(townSortPlaceDefaultOrder);
+        }
+
+        if (townSortInvestmentTotal > 0)
+        {
+            townSortOk &= _hud.TownInvestmentIdAt(0)
+                == TownSortInvestmentFirstId(townSortInvestmentDefaultOrder);
+        }
+
+        _hud.SetTownSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        townSortOk &= _hud.TownSort == string.Empty
+            && _hud.TownSortLabel == "排序：默认"
+            && _hud.TownSortButtonNode.Text == "排序：默认"
+            && _hud.TownVisibleRowCount == townTotalRows
+            && !_hud.TownSearchEmptyVisible
+            && !_hud.TownFilterEmptyVisible;
+        if (townSortPlaceTotal > 0)
+        {
+            townSortOk &= _hud.TownPlaceIdAt(0)
+                == TownSortPlaceFirstId(townSortPlaceDefaultOrder)
+                && _hud.TownPlaceIdAt(0) == townSortPlaceIds[0];
+        }
+
+        if (townSortInvestmentTotal > 0)
+        {
+            townSortOk &= _hud.TownInvestmentIdAt(0)
+                == TownSortInvestmentFirstId(townSortInvestmentDefaultOrder)
+                && _hud.TownInvestmentIdAt(0) == townSortInvestmentIds[0];
+        }
+
         _hud.SetTownFilter(string.Empty);
         _hud.ClearTownSearch();
         _hud.CloseTown();
@@ -1373,7 +1620,7 @@ public partial class Main
             && _hud.ContestRowText("egg_show").Contains("开放", StringComparison.Ordinal);
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk
-            || !townPanelOk || !townSearchOk || !townFilterOk
+            || !townPanelOk || !townSearchOk || !townFilterOk || !townSortOk
             || !tourPanelOk || !tourFilterOk || !tourSearchOk || !tourSortOk || !contestPanelOk)
         {
             ok = false;
@@ -1394,6 +1641,7 @@ public partial class Main
             + " town_ok=" + townPanelOk
             + " town_search=" + townSearchOk
             + " town_filter=" + townFilterOk
+            + " town_sort=" + townSortOk
             + " tour_fits=" + tourRowsInside
             + " tour_rect=" + tourRect.Position.X.ToString("0.0") + ","
             + tourRect.Position.Y.ToString("0.0") + " "

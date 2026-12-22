@@ -111,13 +111,59 @@ public partial class TownPanel : PanelContainer
         parent.AddChild(info);
         parent.AddChild(detail);
         parent.AddChild(action);
+
+        // 排序键只读内容表既有静态字段（名称 / 开放费 / 首次入股金额），不读 Rules。
+        string nameText = string.Empty;
+        long cost = 0;
+        ISimulation? simulation = _host?.Simulation;
+        if (simulation is not null)
+        {
+            if (investment)
+            {
+                if (simulation.Content.Investments.TryGet(
+                        id,
+                        out InvestmentDef? definition,
+                        out _)
+                    && definition is not null)
+                {
+                    nameText = definition.Name ?? string.Empty;
+                    cost = definition.Cost;
+                }
+            }
+            else if (simulation.Content.Places.TryGet(
+                    id,
+                    out PlaceDef? placeDefinition,
+                    out _)
+                && placeDefinition is not null)
+            {
+                nameText = placeDefinition.Name ?? string.Empty;
+                cost = placeDefinition.Cost;
+            }
+        }
+
         if (investment)
         {
-            _investmentRows.Add(new Row { Id = id, Info = info, Detail = detail, Action = action });
+            _investmentRows.Add(new Row
+            {
+                Id = id,
+                NameText = nameText,
+                Cost = cost,
+                Info = info,
+                Detail = detail,
+                Action = action,
+            });
         }
         else
         {
-            _placeRows.Add(new Row { Id = id, Info = info, Detail = detail, Action = action });
+            _placeRows.Add(new Row
+            {
+                Id = id,
+                NameText = nameText,
+                Cost = cost,
+                Info = info,
+                Detail = detail,
+                Action = action,
+            });
         }
 
         return parent;
@@ -196,6 +242,11 @@ public partial class TownPanel : PanelContainer
         for (int i = 0; i < _filterButtons.Count; i++)
         {
             UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
+
+        if (_sortButton is not null)
+        {
+            UiStyles.ApplyCompactButtonStyle(_sortButton);
         }
 
         StyleRows(_placeRows);

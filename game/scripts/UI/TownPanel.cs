@@ -23,6 +23,15 @@ public partial class TownPanel : PanelContainer
     private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
 
+    /// <summary>排序档：默认（内容表原序）、名称、费用升序、费用降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortCostAsc = "costAsc";
+
+    public const string SortCostDesc = "costDesc";
+
     [Signal]
     public delegate void OpenPlaceRequestedEventHandler(string placeId);
 
@@ -44,6 +53,8 @@ public partial class TownPanel : PanelContainer
     private sealed class Row
     {
         public string Id = string.Empty;
+        public string NameText = string.Empty;
+        public long Cost;
         public bool Done;
         public bool CanDo;
         public bool NameMatched;
@@ -81,6 +92,8 @@ public partial class TownPanel : PanelContainer
     private string _search = string.Empty;
     private bool _searchEmptyActive;
     private int _searchMatchCount;
+    private Button _sortButton = null!;
+    private string _sort = string.Empty;
 
     public int PlaceRowCount => _placeRows.Count;
 
@@ -121,6 +134,55 @@ public partial class TownPanel : PanelContainer
     public int FilterTabCount => _filterButtons.Count;
 
     public HBoxContainer FilterRowNode => _filterRow;
+
+    /// <summary>当前排序档（"" / "name" / "costAsc" / "costDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton?.Text ?? string.Empty;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位（从 0 起）的场所 Id；越界 / 非行节点（内容空态）返回空串。</summary>
+    public string PlaceIdAt(int index)
+    {
+        if (index < 0 || index >= _placeList.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _placeList.GetChild(index);
+        for (int i = 0; i < _placeRows.Count; i++)
+        {
+            if ((Control)_placeRows[i].Info.GetParent() == child)
+            {
+                return _placeRows[i].Id;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>视觉第 index 位（从 0 起）的投资 Id；越界 / 非行节点（内容空态）返回空串。</summary>
+    public string InvestmentIdAt(int index)
+    {
+        if (index < 0 || index >= _investmentList.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _investmentList.GetChild(index);
+        for (int i = 0; i < _investmentRows.Count; i++)
+        {
+            if ((Control)_investmentRows[i].Info.GetParent() == child)
+            {
+                return _investmentRows[i].Id;
+            }
+        }
+
+        return string.Empty;
+    }
 
     public string FilterButtonTextAt(int index) =>
         index >= 0 && index < _filterButtons.Count ? _filterButtons[index].Text : string.Empty;
@@ -220,6 +282,7 @@ public partial class TownPanel : PanelContainer
     {
         _host = host;
         _filter = string.Empty;
+        _sort = string.Empty;
         _filterEmptyActive = false;
         _search = string.Empty;
         _searchEmptyActive = false;
@@ -258,6 +321,7 @@ public partial class TownPanel : PanelContainer
         BuildRows();
         BuildFilterButtons();
         SyncFilterButtons();
+        SyncSortButton();
         ApplyStyles();
         Refresh();
     }
@@ -357,6 +421,18 @@ public partial class TownPanel : PanelContainer
         AddFilterButton("todo", "可做", 120f);
         AddFilterButton("done", "已完成", 144f);
         _filterButtons[0].ButtonPressed = true;
+
+        _sortButton = new TouchTarget
+        {
+            Name = "TownSortButton",
+            Text = "排序：默认",
+            CustomMinimumSize = new Vector2(170f, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(_sortButton);
+        _sortButton.Pressed += CycleSort;
+        _filterRow.AddChild(_sortButton);
+        SyncSortButton();
     }
 
     private void AddFilterButton(string key, string label, float width)
@@ -393,6 +469,145 @@ public partial class TownPanel : PanelContainer
         _filter.Length == 0
         || (_filter == "done" && row.Done)
         || (_filter == "todo" && row.CanDo);
+
+    /// <summary>四档循环：默认 → 名称 → 费用↑ → 费用↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortCostAsc,
+            SortCostAsc => SortCostDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _placeList / _investmentList 子节点顺序，保留搜索 / 筛选 /
+    /// 行文案与可用性；空值或未知模式归一为默认（内容表原序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / costasc / costdesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "costasc" => SortCostAsc,
+            "costdesc" => SortCostDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        if (_sortButton is null)
+        {
+            return;
+        }
+
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortCostAsc => "费用↑",
+            SortCostDesc => "费用↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / Cost，不重算任何规则数值。
+    /// </summary>
+    private int ComparePlaceRows(int ia, int ib) => CompareRows(_placeRows, ia, ib);
+
+    private int CompareInvestmentRows(int ia, int ib) => CompareRows(_investmentRows, ia, ib);
+
+    private int CompareRows(List<Row> rows, int ia, int ib)
+    {
+        Row left = rows[ia];
+        Row right = rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.NameText.ToLowerInvariant(),
+                right.NameText.ToLowerInvariant()),
+            SortCostAsc => left.Cost.CompareTo(right.Cost),
+            SortCostDesc => right.Cost.CompareTo(left.Cost),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.NameText, right.NameText);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>
+    /// 按 _sort 分别重排 _placeList / _investmentList 子节点顺序；_placeRows /
+    /// _investmentRows 保持内容表原序，不重建行、不动可见性。
+    /// </summary>
+    private void ApplySortOrder()
+    {
+        ApplySortOrderToList(_placeList, _placeRows, ComparePlaceRows);
+        ApplySortOrderToList(_investmentList, _investmentRows, CompareInvestmentRows);
+    }
+
+    private static void ApplySortOrderToList(
+        VBoxContainer list,
+        List<Row> rows,
+        Comparison<int> comparison)
+    {
+        if (list is null || rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(rows.Count);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(comparison);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            if (rows[order[pos]].Info.GetParent() is Control rowRoot)
+            {
+                list.MoveChild(rowRoot, pos);
+            }
+        }
+    }
 
     public void SetGold(long gold)
     {
@@ -549,6 +764,7 @@ public partial class TownPanel : PanelContainer
             }
         }
 
+        ApplySortOrder();
         bool narrowing = _filter.Length > 0 || _search.Length > 0;
         _placeTitle.Visible = !narrowing || _placeRows.Count == 0 || visiblePlaces > 0;
         _investmentTitle.Visible = !narrowing

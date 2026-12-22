@@ -454,6 +454,9 @@ public partial class Main
         // —— 第 104 项：城镇面板状态筛选（全部/可做/已完成）（逻辑在 Main.Smoke.TownFilter.cs）——
         bool townFilterAllOk = RunTownFilterSmoke(out string townFilterReport);
 
+        // —— 第 115 项：城镇面板排序切换（默认/名称/费用↑/费用↓）（逻辑在 Main.Smoke.TownSort.cs）——
+        bool townSortAllOk = RunTownSortSmoke(out string townSortReport);
+
         // —— 观光（第 31 批，逻辑在 Main.Smoke.PlacesTours.cs）——
         bool toursAllOk = RunToursSmoke(live, out string toursReport);
 
@@ -608,6 +611,7 @@ public partial class Main
             && townAllOk
             && townSearchAllOk
             && townFilterAllOk
+            && townSortAllOk
             && toursAllOk
             && tourFilterAllOk
             && tourSearchAllOk
@@ -718,6 +722,7 @@ public partial class Main
                 m => (long.Parse(m.Groups[1].Value) - GoldOf(live)).ToString())
             + townSearchReport
             + townFilterReport
+            + townSortReport
             + toursReport
                 .Replace(
                     "@b75_tour_cooldown@",

@@ -89,6 +89,16 @@ public partial class Hud
 
     public Button TownFilterEmptyActionNode => _townPanel.FilterEmptyActionNode;
 
+    public string TownSort => _townPanel.Sort;
+
+    public string TownSortLabel => _townPanel.SortLabel;
+
+    public Button TownSortButtonNode => _townPanel.SortButtonNode;
+
+    public string TownPlaceIdAt(int index) => _townPanel.PlaceIdAt(index);
+
+    public string TownInvestmentIdAt(int index) => _townPanel.InvestmentIdAt(index);
+
     public int VisiblePlaceRowCount => _townPanel.VisiblePlaceRowCount;
 
     public int VisibleInvestmentRowCount => _townPanel.VisibleInvestmentRowCount;
@@ -117,6 +127,10 @@ public partial class Hud
     public void PressTownFilter(int index) => _townPanel.PressFilter(index);
 
     public void PressTownFilterEmptyAction() => _townPanel.PressFilterEmptyAction();
+
+    public void SetTownSort(string? sort) => _townPanel.SetSort(sort);
+
+    public void CycleTownSort() => _townPanel.CycleSort();
 
     public bool TownDetailOpen => _townDetailOpen;
 
