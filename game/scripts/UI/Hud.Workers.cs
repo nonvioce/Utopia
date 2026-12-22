@@ -74,6 +74,20 @@ public partial class Hud
 
     public HBoxContainer WorkerFilterRowNode => _workerPanel.FilterRowNode;
 
+    public string WorkerSort => _workerPanel.Sort;
+
+    public string WorkerSortLabel => _workerPanel.SortLabel;
+
+    public Button WorkerSortButtonNode => _workerPanel.SortButtonNode;
+
+    public string WorkerHireIdAt(int index) => _workerPanel.HireIdAt(index);
+
+    public int WorkerIdAt(int index) => _workerPanel.WorkerIdAt(index);
+
+    public void SetWorkerSort(string? sort) => _workerPanel.SetSort(sort);
+
+    public void CycleWorkerSort() => _workerPanel.CycleSort();
+
     public bool WorkerFilterEmpty => _workerPanel.FilterEmpty;
 
     public bool WorkerFilterEmptyVisible => _workerPanel.FilterEmptyVisible;

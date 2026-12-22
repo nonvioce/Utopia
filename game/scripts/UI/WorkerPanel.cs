@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Funfun.Game.Assets;
 using Funfun.Game.Sim;
@@ -18,6 +19,18 @@ public partial class WorkerPanel : PanelContainer
 {
     /// <summary>与信息面板/商店同一停靠位：固定高度，不挤压底部操作栏。</summary>
     public const float PanelHeight = 452f;
+
+    /// <summary>排序档：默认（可雇 = 内容表序 / 在岗 = 实体 id 升序）。</summary>
+    public const string SortDefault = "";
+
+    /// <summary>排序档：名称（小写序数 → 原串序数 → 原索引）。</summary>
+    public const string SortName = "name";
+
+    /// <summary>排序档：力量升序（可雇取模板初始力量，在岗取实体当前力量）。</summary>
+    public const string SortPowerAsc = "powerAsc";
+
+    /// <summary>排序档：力量降序。</summary>
+    public const string SortPowerDesc = "powerDesc";
 
     private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
@@ -54,6 +67,8 @@ public partial class WorkerPanel : PanelContainer
         public Label Info = null!;
         public Button Detail = null!;
         public Button Hire = null!;
+        public string NameText = string.Empty;
+        public int Power;
     }
 
     private sealed class WorkerRow
@@ -66,6 +81,8 @@ public partial class WorkerPanel : PanelContainer
         public OptionButton Equip = null!;
         public Button Fire = null!;
         public readonly List<string> EquipmentIds = new();
+        public string NameText = string.Empty;
+        public int Power;
     }
 
     private readonly List<HireRow> _hireRows = new();
@@ -101,6 +118,8 @@ public partial class WorkerPanel : PanelContainer
     private string _search = string.Empty;
     private bool _searchEmptyActive;
     private int _searchMatchCount;
+    private Button _sortButton = null!;
+    private string _sort = string.Empty;
 
     public int HireRowCount => _hireRows.Count;
 
@@ -135,6 +154,55 @@ public partial class WorkerPanel : PanelContainer
 
     public Button FilterEmptyActionNode =>
         _filterEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    /// <summary>当前排序档（"" / "name" / "powerAsc" / "powerDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton?.Text ?? string.Empty;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>可雇列表视觉第 index 位（从 0 起）的模板 Id；越界 / 非行节点（内容空态）返回空串。</summary>
+    public string HireIdAt(int index)
+    {
+        if (index < 0 || index >= _hireBox.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _hireBox.GetChild(index);
+        for (int i = 0; i < _hireRows.Count; i++)
+        {
+            if ((Control)_hireRows[i].Info.GetParent() == child)
+            {
+                return _hireRows[i].WorkerId;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>在岗列表视觉第 index 位（从 0 起）的实体 id；越界 / 非行节点（内容空态）返回 0。</summary>
+    public int WorkerIdAt(int index)
+    {
+        if (index < 0 || index >= _workerBox.GetChildCount())
+        {
+            return 0;
+        }
+
+        Node child = _workerBox.GetChild(index);
+        for (int i = 0; i < _workerRows.Count; i++)
+        {
+            if ((Control)_workerRows[i].Info.GetParent() == child)
+            {
+                return _workerRows[i].WorkerId;
+            }
+        }
+
+        return 0;
+    }
 
     /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
     public string Search => _search;
@@ -257,6 +325,7 @@ public partial class WorkerPanel : PanelContainer
     {
         _host = host;
         _filter = string.Empty;
+        _sort = string.Empty;
         _filterEmptyActive = false;
         _search = string.Empty;
         _searchEmptyActive = false;
@@ -295,6 +364,7 @@ public partial class WorkerPanel : PanelContainer
         RebuildWorkerRows();
         BuildFilterButtons();
         SyncFilterButtons();
+        SyncSortButton();
         ApplyStyles();
         Refresh();
         ApplyStyles();
@@ -395,6 +465,18 @@ public partial class WorkerPanel : PanelContainer
         AddFilterButton("canHire", "可雇", 120f);
         AddFilterButton("onDuty", "在岗", 120f);
         _filterButtons[0].ButtonPressed = true;
+
+        _sortButton = new TouchTarget
+        {
+            Name = "WorkerSortButton",
+            Text = "排序：默认",
+            CustomMinimumSize = new Vector2(170f, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(_sortButton);
+        _sortButton.Pressed += CycleSort;
+        _filterRow.AddChild(_sortButton);
+        SyncSortButton();
     }
 
     private void AddFilterButton(string key, string label, float width)
@@ -433,6 +515,166 @@ public partial class WorkerPanel : PanelContainer
     private bool RowMatchesFilter(WorkerRow row) =>
         _filter.Length == 0 || (_filter == "onDuty" && row.OnDuty);
 
+    /// <summary>四档循环：默认 → 名称 → 力量↑ → 力量↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortPowerAsc,
+            SortPowerAsc => SortPowerDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _hireBox / _workerBox 子节点顺序，保留搜索 / 筛选 /
+    /// 行文案与可用性；空值或未知模式归一为默认（可雇内容表序 / 在岗 id 升序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / powerasc / powerdesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "powerasc" => SortPowerAsc,
+            "powerdesc" => SortPowerDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        if (_sortButton is null)
+        {
+            return;
+        }
+
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortPowerAsc => "力量↑",
+            SortPowerDesc => "力量↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读行内已显示的 NameText / Power，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(
+        string leftName,
+        int leftPower,
+        string rightName,
+        int rightPower,
+        int ia,
+        int ib)
+    {
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                leftName.ToLowerInvariant(),
+                rightName.ToLowerInvariant()),
+            SortPowerAsc => leftPower.CompareTo(rightPower),
+            SortPowerDesc => rightPower.CompareTo(leftPower),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(leftName, rightName);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>
+    /// 按 _sort 分别重排 _hireBox / _workerBox 子节点顺序；_hireRows / _workerRows
+    /// 保持原序（可雇内容表序 / 在岗 id 升序），不重建行、不动可见性，空态节点留在末尾。
+    /// </summary>
+    private void ApplySortOrder()
+    {
+        ApplySortOrderToList(
+            _hireBox,
+            _hireRows.Count,
+            (ia, ib) => CompareRows(
+                _hireRows[ia].NameText,
+                _hireRows[ia].Power,
+                _hireRows[ib].NameText,
+                _hireRows[ib].Power,
+                ia,
+                ib),
+            i => _hireRows[i].Info);
+        ApplySortOrderToList(
+            _workerBox,
+            _workerRows.Count,
+            (ia, ib) => CompareRows(
+                _workerRows[ia].NameText,
+                _workerRows[ia].Power,
+                _workerRows[ib].NameText,
+                _workerRows[ib].Power,
+                ia,
+                ib),
+            i => _workerRows[i].Info);
+    }
+
+    private static void ApplySortOrderToList(
+        VBoxContainer list,
+        int count,
+        Comparison<int> comparison,
+        Func<int, Label> infoAt)
+    {
+        if (list is null || count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(count);
+        for (int i = 0; i < count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(comparison);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            if (infoAt(order[pos]).GetParent() is Control rowRoot)
+            {
+                list.MoveChild(rowRoot, pos);
+            }
+        }
+    }
+
     public void SetGold(long gold)
     {
         _gold = gold;
@@ -467,6 +709,8 @@ public partial class WorkerPanel : PanelContainer
                 row.Hire.Disabled = true;
                 row.CanHire = false;
                 row.NameMatched = false;
+                row.NameText = string.Empty;
+                row.Power = 0;
                 continue;
             }
 
@@ -555,6 +799,7 @@ public partial class WorkerPanel : PanelContainer
             }
         }
 
+        ApplySortOrder();
         bool narrowing = _filter.Length > 0 || _search.Length > 0;
         _hireTitle.Visible = !narrowing || _hireRows.Count == 0 || visibleHires > 0;
         _workerTitle.Visible = !narrowing || _workerRows.Count == 0 || visibleWorkers > 0;
@@ -689,6 +934,11 @@ public partial class WorkerPanel : PanelContainer
         for (int i = 0; i < _filterButtons.Count; i++)
         {
             UiStyles.ApplyCompactButtonStyle(_filterButtons[i]);
+        }
+
+        if (_sortButton is not null)
+        {
+            UiStyles.ApplyCompactButtonStyle(_sortButton);
         }
     }
 

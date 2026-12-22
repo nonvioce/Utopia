@@ -704,6 +704,269 @@ public partial class Main
             && _hud.WorkerHireTitleVisible
             && _hud.WorkerListTitleVisible;
 
+        // 工人排序按钮：运行期挂在 WorkerFilterRow 行尾（3 个状态 tab 之后），170×56
+        // TouchTarget、默认文案「排序：默认」；真实 Pressed 四档循环，顺序按现场
+        // Content.Workers（Name / Power）与在岗 Worker 实体（模板名 + worker.Power）现算。
+        _hud.ClearWorkerSearch();
+        _hud.SetWorkerFilter(string.Empty);
+        _hud.SetWorkerSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Button workerSortButton = _hud.WorkerSortButtonNode;
+        Rect2 workerSortRect = workerSortButton.GetGlobalRect();
+        bool workerSortOk = workerPanel.Visible
+            && Mathf.Abs(workerRect.Size.Y - 452f) <= 1f
+            && workerRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && workerRect.Position.X >= -0.5f
+            && workerRect.End.X <= viewport.X + 0.5f
+            && workerSortButton is TouchTarget workerSortTarget
+            && workerSortButton.Visible
+            && workerSortButton.IsVisibleInTree()
+            && workerSortButton.Name == "WorkerSortButton"
+            && workerSortButton.Text == "排序：默认"
+            && workerSortButton.GetParent() == workerFilterRow
+            && !workerSortTarget.ToggleMode
+            && workerSortButton.ButtonGroup is null
+            && workerSortButton.Size.X >= 170f - 0.5f
+            && workerSortButton.Size.Y >= 56f - 0.5f
+            && workerSortRect.Size.X >= 170f - 0.5f
+            && workerSortRect.Size.Y >= 56f - 0.5f
+            && InsideWorkerRect(workerSortRect)
+            && workerSortRect.Position.X >= -0.5f
+            && workerSortRect.End.X <= viewport.X + 0.5f
+            && workerFilterRow.GetChildCount() == 3 + 1
+            && workerFilterRow.GetChild(3) == workerSortButton
+            && workerFilterRow.GetChild(0) == _hud.WorkerFilterButtonAt(0)
+            && workerFilterRow.GetChild(1) == _hud.WorkerFilterButtonAt(1)
+            && workerFilterRow.GetChild(2) == _hud.WorkerFilterButtonAt(2)
+            && _hud.WorkerFilterTabs == 3
+            && _hud.WorkerFilter == string.Empty
+            && _hud.WorkerFilterPressedAt(0)
+            && _hud.WorkerSort == string.Empty
+            && _hud.WorkerSortLabel == "排序：默认";
+        for (int i = 0; i < 3; i++)
+        {
+            workerSortOk &= !WorkerOverlapBeyondHalf(
+                workerFilterButtons[i].GetGlobalRect(),
+                workerSortRect);
+        }
+
+        int workerSortHireTotal = sim.Content.Workers.Count;
+        var workerSortHireIds = new string[workerSortHireTotal];
+        var workerSortHireNames = new string[workerSortHireTotal];
+        var workerSortHirePowers = new int[workerSortHireTotal];
+        for (int h = 0; h < workerSortHireTotal; h++)
+        {
+            workerSortHireIds[h] = sim.Content.Workers[h].Id;
+            workerSortHireNames[h] = sim.Content.Workers[h].Name ?? string.Empty;
+            workerSortHirePowers[h] = sim.Content.Workers[h].Power;
+        }
+
+        var workerSortOnDutyIds = new List<int>();
+        foreach (EntityId workerEntity in sim.World.EntitiesWith<Worker>())
+        {
+            workerSortOnDutyIds.Add(workerEntity.Value);
+        }
+
+        workerSortOnDutyIds.Sort();
+        int workerSortOnDutyTotal = workerSortOnDutyIds.Count;
+        var workerSortOnDutyNames = new string[workerSortOnDutyTotal];
+        var workerSortOnDutyPowers = new int[workerSortOnDutyTotal];
+        for (int h = 0; h < workerSortOnDutyTotal; h++)
+        {
+            workerSortOnDutyNames[h] = string.Empty;
+            workerSortOnDutyPowers[h] = 0;
+            if (sim.World.TryGet(new EntityId(workerSortOnDutyIds[h]), out Worker onDutyWorker)
+                && sim.Content.Workers.Contains(onDutyWorker.WorkerHandle)
+                && sim.Content.Workers[onDutyWorker.WorkerHandle] is WorkerDef onDutyDef)
+            {
+                workerSortOnDutyNames[h] = onDutyDef.Name ?? string.Empty;
+                workerSortOnDutyPowers[h] = onDutyWorker.Power;
+            }
+        }
+
+        int[] WorkerSortOrder(int count, Comparison<int> compare)
+        {
+            var order = new List<int>(count);
+            for (int h = 0; h < count; h++)
+            {
+                order.Add(h);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] WorkerSortOrderFor(string[] names, int[] powers, string sort)
+        {
+            int count = names.Length;
+            if (sort == "name")
+            {
+                return WorkerSortOrder(count, (a, b) =>
+                {
+                    int primary = string.CompareOrdinal(
+                        names[a].ToLowerInvariant(),
+                        names[b].ToLowerInvariant());
+                    if (primary != 0)
+                    {
+                        return primary;
+                    }
+
+                    int exact = string.CompareOrdinal(names[a], names[b]);
+                    return exact != 0 ? exact : a.CompareTo(b);
+                });
+            }
+
+            if (sort == "powerAsc")
+            {
+                return WorkerSortOrder(count, (a, b) =>
+                {
+                    int primary = powers[a].CompareTo(powers[b]);
+                    return primary != 0 ? primary : a.CompareTo(b);
+                });
+            }
+
+            if (sort == "powerDesc")
+            {
+                return WorkerSortOrder(count, (a, b) =>
+                {
+                    int primary = powers[b].CompareTo(powers[a]);
+                    return primary != 0 ? primary : a.CompareTo(b);
+                });
+            }
+
+            return WorkerSortOrder(count, (a, b) => a.CompareTo(b));
+        }
+
+        int[] workerSortHireDefaultOrder =
+            WorkerSortOrderFor(workerSortHireNames, workerSortHirePowers, string.Empty);
+        int[] workerSortHireNameOrder =
+            WorkerSortOrderFor(workerSortHireNames, workerSortHirePowers, "name");
+        int[] workerSortHirePowerAscOrder =
+            WorkerSortOrderFor(workerSortHireNames, workerSortHirePowers, "powerAsc");
+        int[] workerSortHirePowerDescOrder =
+            WorkerSortOrderFor(workerSortHireNames, workerSortHirePowers, "powerDesc");
+        int[] workerSortOnDutyDefaultOrder =
+            WorkerSortOrderFor(workerSortOnDutyNames, workerSortOnDutyPowers, string.Empty);
+        int[] workerSortOnDutyNameOrder =
+            WorkerSortOrderFor(workerSortOnDutyNames, workerSortOnDutyPowers, "name");
+        int[] workerSortOnDutyPowerAscOrder =
+            WorkerSortOrderFor(workerSortOnDutyNames, workerSortOnDutyPowers, "powerAsc");
+        int[] workerSortOnDutyPowerDescOrder =
+            WorkerSortOrderFor(workerSortOnDutyNames, workerSortOnDutyPowers, "powerDesc");
+        string WorkerSortHireFirstId(int[] order) =>
+            workerSortHireTotal > 0 ? workerSortHireIds[order[0]] : string.Empty;
+        int WorkerSortOnDutyFirstId(int[] order) =>
+            workerSortOnDutyTotal > 0 ? workerSortOnDutyIds[order[0]] : 0;
+
+        _hud.WorkerSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerSortOk &= _hud.WorkerSort == "name"
+            && _hud.WorkerSortLabel == "排序：名称"
+            && _hud.WorkerSortButtonNode.Text == _hud.WorkerSortLabel;
+        if (workerSortHireTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerHireIdAt(0)
+                == WorkerSortHireFirstId(workerSortHireNameOrder);
+        }
+
+        if (workerSortOnDutyTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerIdAt(0)
+                == WorkerSortOnDutyFirstId(workerSortOnDutyNameOrder);
+        }
+
+        _hud.WorkerSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerSortOk &= _hud.WorkerSort == "powerAsc"
+            && _hud.WorkerSortLabel == "排序：力量↑"
+            && _hud.WorkerSortButtonNode.Text == _hud.WorkerSortLabel;
+        if (workerSortHireTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerHireIdAt(0)
+                == WorkerSortHireFirstId(workerSortHirePowerAscOrder);
+        }
+
+        if (workerSortOnDutyTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerIdAt(0)
+                == WorkerSortOnDutyFirstId(workerSortOnDutyPowerAscOrder);
+        }
+
+        _hud.WorkerSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerSortOk &= _hud.WorkerSort == "powerDesc"
+            && _hud.WorkerSortLabel == "排序：力量↓"
+            && _hud.WorkerSortButtonNode.Text == _hud.WorkerSortLabel;
+        if (workerSortHireTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerHireIdAt(0)
+                == WorkerSortHireFirstId(workerSortHirePowerDescOrder);
+        }
+
+        if (workerSortOnDutyTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerIdAt(0)
+                == WorkerSortOnDutyFirstId(workerSortOnDutyPowerDescOrder);
+        }
+
+        _hud.WorkerSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerSortOk &= _hud.WorkerSort == string.Empty
+            && _hud.WorkerSortLabel == "排序：默认"
+            && _hud.WorkerSortButtonNode.Text == _hud.WorkerSortLabel;
+        if (workerSortHireTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerHireIdAt(0)
+                == WorkerSortHireFirstId(workerSortHireDefaultOrder);
+        }
+
+        if (workerSortOnDutyTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerIdAt(0)
+                == WorkerSortOnDutyFirstId(workerSortOnDutyDefaultOrder);
+        }
+
+        _hud.SetWorkerSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        workerSortOk &= _hud.WorkerSort == string.Empty
+            && _hud.WorkerSortLabel == "排序：默认"
+            && _hud.WorkerSortButtonNode.Text == "排序：默认"
+            && _hud.WorkerVisibleRowCount == workerAllVisible
+            && !_hud.WorkerSearchEmptyVisible
+            && !_hud.WorkerFilterEmptyVisible;
+        if (workerSortHireTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerHireIdAt(0)
+                == WorkerSortHireFirstId(workerSortHireDefaultOrder)
+                && _hud.WorkerHireIdAt(0) == workerSortHireIds[0];
+        }
+
+        if (workerSortOnDutyTotal > 0)
+        {
+            workerSortOk &= _hud.WorkerIdAt(0)
+                == WorkerSortOnDutyFirstId(workerSortOnDutyDefaultOrder)
+                && _hud.WorkerIdAt(0) == workerSortOnDutyIds[0];
+        }
+
+        bool workerSortTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            workerSortTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierWorkerRect = workerPanel.GetGlobalRect();
+            Rect2 tierWorkerSortRect = workerSortButton.GetGlobalRect();
+            workerSortTiersOk &= tierWorkerSortRect.Size.X > 0f
+                && tierWorkerSortRect.Size.Y > 0f
+                && tierWorkerSortRect.Position.X >= tierWorkerRect.Position.X - 0.5f
+                && tierWorkerSortRect.Position.Y >= tierWorkerRect.Position.Y - 0.5f
+                && tierWorkerSortRect.End.X <= tierWorkerRect.End.X + 0.5f
+                && tierWorkerSortRect.End.Y <= tierWorkerRect.End.Y + 0.5f;
+        }
+
+        workerSortTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        workerSortOk &= workerSortTiersOk;
+
         _hud.SetWorkerFilter(string.Empty);
         _hud.ClearWorkerSearch();
         _hud.CloseWorkers();
@@ -1293,6 +1556,7 @@ public partial class Main
         if (!buildPanelOk || !landPanelOk || !craftPanelOk || !workerPanelOk
             || !workerSearchOk
             || !workerFilterOk
+            || !workerSortOk
             || !gatherPanelOk || !gatherAllHeaderOk || !gatherFilterOk || !gatherSearchOk || !gatherSortOk || !vehiclePanelOk)
         {
             ok = false;
@@ -1332,6 +1596,7 @@ public partial class Main
             + " worker_ok=" + workerPanelOk
             + " worker_search=" + workerSearchOk
             + " worker_filter=" + workerFilterOk
+            + " worker_sort=" + workerSortOk
             + " gather_all_header=" + gatherAllHeaderOk
             + "[" + gatherAllDetail + "]"
             + " gather_filter=" + gatherFilterOk

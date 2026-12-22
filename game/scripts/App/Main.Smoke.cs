@@ -415,6 +415,9 @@ public partial class Main
         // —— 第 105 项：工人面板状态筛选（全部/可雇/在岗）（逻辑在 Main.Smoke.WorkerFilter.cs）——
         bool workerFilterAllOk = RunWorkerFilterSmoke(out string workerFilterReport);
 
+        // —— 第 116 项：工人面板排序切换（默认/名称/力量↑/力量↓）（逻辑在 Main.Smoke.WorkerSort.cs）——
+        bool workerSortAllOk = RunWorkerSortSmoke(out string workerSortReport);
+
         // —— 第 27 批：加工配方 / 组合配方（逻辑在 Main.Smoke.CraftGather.cs）——
         bool craftAllOk = RunCraftSmoke(out string craftReport);
 
@@ -599,6 +602,7 @@ public partial class Main
             && workersPlotsAllOk
             && workerSearchAllOk
             && workerFilterAllOk
+            && workerSortAllOk
             && craftAllOk
             && gatherVehicleAllOk
             && gatherAllOk
@@ -705,6 +709,7 @@ public partial class Main
             + workersPlotsReport
             + workerSearchReport
             + workerFilterReport
+            + workerSortReport
             + craftReport
             + gatherVehicleReport
                 .Replace("@b74_season@", live.Date.SeasonIndex.ToString())

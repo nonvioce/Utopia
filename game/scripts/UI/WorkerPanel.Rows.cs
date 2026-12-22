@@ -69,6 +69,8 @@ public partial class WorkerPanel : PanelContainer
             Info = info,
             Detail = detail,
             Hire = hire,
+            NameText = definition.Name ?? string.Empty,
+            Power = definition.Power,
         });
         return parent;
     }
@@ -193,6 +195,8 @@ public partial class WorkerPanel : PanelContainer
     {
         if (_host is null || !_host.Simulation.World.TryGet(new EntityId(row.WorkerId), out Worker worker))
         {
+            row.NameText = string.Empty;
+            row.Power = 0;
             return;
         }
 
@@ -211,6 +215,8 @@ public partial class WorkerPanel : PanelContainer
             + " · " + ActivityText(worker.Activity)
             + " · 力量 " + worker.Power
             + " · " + equipment;
+        row.NameText = name;
+        row.Power = worker.Power;
         row.Fire.Disabled = !_host.CanFireWorker(row.WorkerId);
 
         int selectedIndex = worker.EquipmentHandle >= 0
