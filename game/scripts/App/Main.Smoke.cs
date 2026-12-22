@@ -458,6 +458,9 @@ public partial class Main
         // —— 第 107 项：观光面板名称搜索（逻辑在 Main.Smoke.TourSearch.cs）——
         bool tourSearchAllOk = RunTourSearchSmoke(live, out string tourSearchReport);
 
+        // —— 第 112 项：观光面板排序切换（默认/名称/费用↑/费用↓）（逻辑在 Main.Smoke.TourSort.cs）——
+        bool tourSortAllOk = RunTourSortSmoke(live, out string tourSortReport);
+
         // —— 顾客订单（第 34 批，逻辑在 Main.Smoke.DeliveryContest.cs）——
         bool deliveryAllOk = RunDeliverySmoke(live, out string deliveryReport);
 
@@ -601,6 +604,7 @@ public partial class Main
             && toursAllOk
             && tourFilterAllOk
             && tourSearchAllOk
+            && tourSortAllOk
             && deliveryAllOk
             && contestsAllOk
             && storiesAllOk
@@ -712,6 +716,7 @@ public partial class Main
                         && live.Rules.Tours.IsTourOnCooldown(b75TourHandle)).ToString())
             + tourFilterReport
             + tourSearchReport
+            + tourSortReport
             + deliveryReport
             + contestsReport
                 .Replace(

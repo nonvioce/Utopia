@@ -1122,6 +1122,201 @@ public partial class Main
         await TwoLayoutFramesAsync();
         tourSearchOk &= tourSearchTiersOk;
 
+        // 排序循环按钮：挂在 TourFilterRow 行尾（4 个状态 tab 之后），170×56 TouchTarget、
+        // 非 ToggleMode / 无 ButtonGroup；真实 Pressed 信号四档循环 + 现场现算首 Id。
+        _hud.SetTourSearch(string.Empty);
+        _hud.SetTourFilter(string.Empty);
+        _hud.SetTourSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        Button tourSortButton = _hud.TourSortButtonNode;
+        Rect2 tourSortRect = tourSortButton.GetGlobalRect();
+
+        int tourSortTotal = sim.Content.Tours.Count;
+        var tourSortIds = new string[tourSortTotal];
+        var tourSortNames = new string[tourSortTotal];
+        var tourSortCosts = new long[tourSortTotal];
+        for (int h = 0; h < tourSortTotal; h++)
+        {
+            tourSortIds[h] = sim.Content.Tours[h].Id;
+            tourSortNames[h] = string.Empty;
+            tourSortCosts[h] = 0;
+            if (sim.Content.Tours.TryGet(tourSortIds[h], out TourDef? sortDef, out _)
+                && sortDef is not null)
+            {
+                tourSortNames[h] = sortDef.Name ?? string.Empty;
+                tourSortCosts[h] = sortDef.ExecCost;
+            }
+        }
+
+        int[] TourSortOrder(Comparison<int> compare)
+        {
+            var order = new List<int>(tourSortTotal);
+            for (int h = 0; h < tourSortTotal; h++)
+            {
+                order.Add(h);
+            }
+
+            order.Sort(compare);
+            return order.ToArray();
+        }
+
+        int[] tourSortNameOrder = TourSortOrder((a, b) =>
+        {
+            int primary = string.CompareOrdinal(
+                tourSortNames[a].ToLowerInvariant(),
+                tourSortNames[b].ToLowerInvariant());
+            if (primary != 0)
+            {
+                return primary;
+            }
+
+            int exact = string.CompareOrdinal(tourSortNames[a], tourSortNames[b]);
+            return exact != 0 ? exact : a.CompareTo(b);
+        });
+        int[] tourSortCostAscOrder = TourSortOrder((a, b) =>
+        {
+            int primary = tourSortCosts[a].CompareTo(tourSortCosts[b]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        int[] tourSortCostDescOrder = TourSortOrder((a, b) =>
+        {
+            int primary = tourSortCosts[b].CompareTo(tourSortCosts[a]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        string TourSortFirstId(int[] order) =>
+            tourSortTotal > 0 ? tourSortIds[order[0]] : string.Empty;
+
+        bool tourSortOk = tourPanel.Visible
+            && Mathf.Abs(tourRect.Size.Y - 508f) <= 1f
+            && tourRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && tourRect.Position.X >= -0.5f
+            && tourRect.End.X <= viewport.X + 0.5f
+            && tourSortButton is TouchTarget tourSortTarget
+            && tourSortButton.Visible
+            && tourSortButton.IsVisibleInTree()
+            && tourSortButton.Name == "TourSortButton"
+            && tourSortButton.Text == "排序：默认"
+            && tourSortButton.GetParent() == tourFilterRow
+            && !tourSortTarget.ToggleMode
+            && tourSortButton.ButtonGroup is null
+            && tourSortButton.Size.X >= 170f - 0.5f
+            && tourSortButton.Size.Y >= 56f - 0.5f
+            && tourSortRect.Size.X > 0f
+            && tourSortRect.Size.Y > 0f
+            && InsideTourRect(tourSortRect)
+            && tourSortRect.Position.X >= -0.5f
+            && tourSortRect.End.X <= viewport.X + 0.5f
+            && tourFilterRow.GetChildCount() == 5
+            && tourFilterRow.GetChild(4) == tourSortButton
+            && tourFilterRow.GetChild(0).Name == "TourFilterButton0"
+            && tourFilterRow.GetChild(1).Name == "TourFilterButton1"
+            && tourFilterRow.GetChild(2).Name == "TourFilterButton2"
+            && tourFilterRow.GetChild(3).Name == "TourFilterButton3"
+            && _hud.TourFilterTabs == 4
+            && _hud.TourFilter == string.Empty
+            && _hud.TourSort == string.Empty
+            && _hud.TourSortLabel == "排序：默认";
+        for (int i = 0; i < tourFilterRects.Count; i++)
+        {
+            tourSortOk &= !OverlapBeyondHalf(tourFilterRects[i], tourSortRect);
+        }
+
+        _hud.TourSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourSortOk &= _hud.TourSort == "name"
+            && _hud.TourSortLabel == "排序：名称"
+            && _hud.TourSortButtonNode.Text == _hud.TourSortLabel;
+        if (tourSortTotal > 0)
+        {
+            tourSortOk &= _hud.TourRowIdAt(0) == TourSortFirstId(tourSortNameOrder);
+        }
+
+        _hud.TourSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourSortOk &= _hud.TourSort == "costAsc"
+            && _hud.TourSortLabel == "排序：费用↑"
+            && _hud.TourSortButtonNode.Text == _hud.TourSortLabel;
+        if (tourSortTotal > 0)
+        {
+            tourSortOk &= _hud.TourRowIdAt(0) == TourSortFirstId(tourSortCostAscOrder);
+        }
+
+        _hud.TourSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourSortOk &= _hud.TourSort == "costDesc"
+            && _hud.TourSortLabel == "排序：费用↓"
+            && _hud.TourSortButtonNode.Text == _hud.TourSortLabel;
+        if (tourSortTotal > 0)
+        {
+            tourSortOk &= _hud.TourRowIdAt(0) == TourSortFirstId(tourSortCostDescOrder);
+        }
+
+        _hud.TourSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourSortOk &= _hud.TourSort == string.Empty
+            && _hud.TourSortLabel == "排序：默认"
+            && _hud.TourSortButtonNode.Text == _hud.TourSortLabel;
+        if (tourSortTotal > 0)
+        {
+            tourSortOk &= _hud.TourRowIdAt(0) == tourSortIds[0];
+        }
+
+        _hud.SetTourSort("costAsc");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        tourSortOk &= _hud.TourSortLabel == "排序：费用↑";
+        if (tourSortTotal > 0)
+        {
+            tourSortOk &= _hud.TourRowIdAt(0) == TourSortFirstId(tourSortCostAscOrder);
+        }
+
+        _hud.SetTourSort(string.Empty);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+
+        bool tierTourSortTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            _hud.SetTourSort(string.Empty);
+            tierTourSortTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            Rect2 tierTourSortPanelRect = tourPanel.GetGlobalRect();
+            Rect2 tierTourSortActionRect = actionBar.GetGlobalRect();
+            Vector2 tierTourSortViewport = GetViewport().GetVisibleRect().Size;
+            Rect2 tierTourSortRect = _hud.TourSortButtonNode.GetGlobalRect();
+            bool TierSortInsidePanel(Rect2 inner) =>
+                inner.Position.X >= tierTourSortPanelRect.Position.X - 0.5f
+                && inner.Position.Y >= tierTourSortPanelRect.Position.Y - 0.5f
+                && inner.End.X <= tierTourSortPanelRect.End.X + 0.5f
+                && inner.End.Y <= tierTourSortPanelRect.End.Y + 0.5f;
+            tierTourSortTiersOk &= tierTourSortPanelRect.Size.Y > 0f
+                && Mathf.Abs(tierTourSortPanelRect.Size.Y - 508f) <= 1f
+                && tierTourSortPanelRect.End.Y <= tierTourSortActionRect.Position.Y + 0.5f
+                && tierTourSortPanelRect.Position.X >= -0.5f
+                && tierTourSortPanelRect.End.X <= tierTourSortViewport.X + 0.5f
+                && tierTourSortRect.Size.X >= 170f - 0.5f
+                && tierTourSortRect.Size.Y >= 56f - 0.5f
+                && TierSortInsidePanel(tierTourSortRect)
+                && tierTourSortRect.Position.X >= -0.5f
+                && tierTourSortRect.End.X <= tierTourSortViewport.X + 0.5f
+                && tourFilterRow.GetChildCount() == 5
+                && tourFilterRow.GetChild(4) == _hud.TourSortButtonNode
+                && tourFilterRow.GetChild(0).Name == "TourFilterButton0"
+                && tourFilterRow.GetChild(1).Name == "TourFilterButton1"
+                && tourFilterRow.GetChild(2).Name == "TourFilterButton2"
+                && tourFilterRow.GetChild(3).Name == "TourFilterButton3";
+            for (int i = 0; i < 4; i++)
+            {
+                Rect2 tierTabRect = _hud.TourFilterButtonAt(i).GetGlobalRect();
+                tierTourSortTiersOk &= !OverlapBeyondHalf(tierTabRect, tierTourSortRect);
+            }
+        }
+
+        tierTourSortTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        tourSortOk &= tierTourSortTiersOk;
+
+        _hud.SetTourSort(string.Empty);
+        _hud.RefreshTours();
+
         _hud.ClearTourSearch();
         _hud.SetTourFilter(string.Empty);
         _hud.CloseTours();
@@ -1179,7 +1374,7 @@ public partial class Main
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk
             || !townPanelOk || !townSearchOk || !townFilterOk
-            || !tourPanelOk || !tourFilterOk || !tourSearchOk || !contestPanelOk)
+            || !tourPanelOk || !tourFilterOk || !tourSearchOk || !tourSortOk || !contestPanelOk)
         {
             ok = false;
         }
@@ -1213,6 +1408,10 @@ public partial class Main
             + tourSearchRowRect.Size.X.ToString("0.0") + "x"
             + tourSearchRowRect.Size.Y.ToString("0.0")
             + " tour_search_hits=" + tourSearchQueryHits
+            + " tour_sort=" + tourSortOk
+            + " tour_sort_rect=" + tourSortRect.Position.X.ToString("0.0") + ","
+            + tourSortRect.Position.Y.ToString("0.0") + " "
+            + tourSortRect.Size.X.ToString("0.0") + "x" + tourSortRect.Size.Y.ToString("0.0")
             + " contest_fits=" + contestRowsInside
             + " contest_rect=" + contestRect.Position.X.ToString("0.0") + ","
             + contestRect.Position.Y.ToString("0.0") + " "

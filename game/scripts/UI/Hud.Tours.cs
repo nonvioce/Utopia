@@ -117,6 +117,18 @@ public partial class Hud
 
     public void PressTourFilterEmptyAction() => _tourPanel.PressFilterEmptyAction();
 
+    public string TourSort => _tourPanel.Sort;
+
+    public string TourSortLabel => _tourPanel.SortLabel;
+
+    public Button TourSortButtonNode => _tourPanel.SortButtonNode;
+
+    public string TourRowIdAt(int index) => _tourPanel.TourRowIdAt(index);
+
+    public void SetTourSort(string? sort) => _tourPanel.SetSort(sort);
+
+    public void CycleTourSort() => _tourPanel.CycleSort();
+
     public void BindTours(SimHost host) => _tourPanel.Bind(host);
 
     /// <summary>_Ready 期间取详情浮层节点并接线；只此一处初始化。</summary>

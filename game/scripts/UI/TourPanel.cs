@@ -23,6 +23,15 @@ public partial class TourPanel : PanelContainer
     private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
 
+    /// <summary>排序档：默认（内容表原序）、名称、执行费升序、执行费降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortCostAsc = "costAsc";
+
+    public const string SortCostDesc = "costDesc";
+
     [Signal]
     public delegate void DiscoverRequestedEventHandler();
 
@@ -41,6 +50,8 @@ public partial class TourPanel : PanelContainer
     private sealed class Row
     {
         public string Id = string.Empty;
+        public string Name = string.Empty;
+        public long Cost;
         public bool Valid;
         public bool Undiscovered;
         public bool DiscoveredReady;
@@ -76,6 +87,8 @@ public partial class TourPanel : PanelContainer
     private bool _searchEmptyActive;
     private int _searchMatchCount;
     private int _visibleRows;
+    private Button _sortButton = null!;
+    private string _sort = string.Empty;
 
     public int RowCount => _rows.Count;
 
@@ -147,6 +160,35 @@ public partial class TourPanel : PanelContainer
         && row.Info.GetParent() is Control parent
         && parent.Visible;
 
+    /// <summary>当前排序档（"" / "name" / "costAsc" / "costDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton?.Text ?? string.Empty;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位（从 0 起）的观光点 Id；越界或该位是空态节点返回空串。</summary>
+    public string TourRowIdAt(int index)
+    {
+        if (_list is null || index < 0 || index >= _list.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _list.GetChild(index);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Info.GetParent() == child)
+            {
+                return _rows[i].Id;
+            }
+        }
+
+        return string.Empty;
+    }
+
     public override void _Ready()
     {
         _title = GetNode<Label>("TourVBox/HeaderRow/TourTitle");
@@ -172,6 +214,7 @@ public partial class TourPanel : PanelContainer
         _filter = string.Empty;
         _filterEmptyActive = false;
         _search = string.Empty;
+        _sort = string.Empty;
         _searchEmptyActive = false;
         _searchMatchCount = 0;
         if (_searchEdit is not null && _searchEdit.Text.Length > 0)
@@ -207,6 +250,7 @@ public partial class TourPanel : PanelContainer
         BuildRows();
         BuildFilterButtons();
         SyncFilterButtons();
+        SyncSortButton();
         ApplyStyles();
         Refresh();
     }
@@ -307,6 +351,18 @@ public partial class TourPanel : PanelContainer
         AddFilterButton("discovered", "已发现", 144f);
         AddFilterButton("cooldown", "冷却中", 144f);
         _filterButtons[0].ButtonPressed = true;
+
+        _sortButton = new TouchTarget
+        {
+            Name = "TourSortButton",
+            Text = "排序：默认",
+            CustomMinimumSize = new Vector2(170f, FilterRowHeight),
+            ClipText = true,
+        };
+        UiStyles.ApplyCompactButtonStyle(_sortButton);
+        _sortButton.Pressed += CycleSort;
+        _filterRow.AddChild(_sortButton);
+        SyncSortButton();
     }
 
     private void AddFilterButton(string key, string label, float width)
@@ -355,6 +411,129 @@ public partial class TourPanel : PanelContainer
         return (_filter == "undiscovered" && row.Undiscovered)
             || (_filter == "discovered" && row.DiscoveredReady)
             || (_filter == "cooldown" && row.CoolingShown);
+    }
+
+    /// <summary>四档循环：默认 → 名称 → 费用↑ → 费用↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortCostAsc,
+            SortCostAsc => SortCostDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _list 子节点顺序，保留搜索 / 筛选 / 行文案与可用性；
+    /// 空值或未知模式归一为默认（内容表原序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / costasc / costdesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "costasc" => SortCostAsc,
+            "costdesc" => SortCostDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        if (_sortButton is null)
+        {
+            return;
+        }
+
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortCostAsc => "费用↑",
+            SortCostDesc => "费用↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / ExecCost，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(int ia, int ib)
+    {
+        Row left = _rows[ia];
+        Row right = _rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.Name.ToLowerInvariant(),
+                right.Name.ToLowerInvariant()),
+            SortCostAsc => left.Cost.CompareTo(right.Cost),
+            SortCostDesc => right.Cost.CompareTo(left.Cost),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.Name, right.Name);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>按 _sort 重排 _list 子节点顺序；_rows 保持内容表原序，不重建行、不动可见性。</summary>
+    private void ApplySortOrder()
+    {
+        if (_list is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(CompareRows);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            if (_rows[order[pos]].Info.GetParent() is Control rowRoot)
+            {
+                _list.MoveChild(rowRoot, pos);
+            }
+        }
     }
 
     public void SetGold(long gold)
@@ -444,6 +623,7 @@ public partial class TourPanel : PanelContainer
             }
         }
 
+        ApplySortOrder();
         _visibleRows = visible;
         bool hasAny = _rows.Count > 0;
         bool searchEmpty = hasAny && _search.Length > 0 && _searchMatchCount == 0;
@@ -538,7 +718,7 @@ public partial class TourPanel : PanelContainer
         for (int handle = 0; handle < content.Tours.Count; handle++)
         {
             TourDef definition = content.Tours[handle];
-            _list.AddChild(MakeRow(definition.Id));
+            _list.AddChild(MakeRow(definition));
         }
 
         if (content.Tours.Count == 0)
@@ -551,8 +731,9 @@ public partial class TourPanel : PanelContainer
         }
     }
 
-    private HBoxContainer MakeRow(string id)
+    private HBoxContainer MakeRow(TourDef definition)
     {
+        string id = definition.Id;
         var parent = new HBoxContainer { CustomMinimumSize = new Vector2(0, 54) };
         parent.AddThemeConstantOverride("separation", 8);
 
@@ -572,7 +753,15 @@ public partial class TourPanel : PanelContainer
         parent.AddChild(info);
         parent.AddChild(detail);
         parent.AddChild(action);
-        _rows.Add(new Row { Id = id, Info = info, Detail = detail, Action = action });
+        _rows.Add(new Row
+        {
+            Id = id,
+            Name = definition.Name ?? string.Empty,
+            Cost = definition.ExecCost,
+            Info = info,
+            Detail = detail,
+            Action = action,
+        });
         return parent;
     }
 
@@ -645,6 +834,10 @@ public partial class TourPanel : PanelContainer
         UiStyles.ApplyCloseButton(_closeButton);
         UiStyles.ApplyCompactButtonStyle(_discoverButton);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
+        if (_sortButton is not null)
+        {
+            UiStyles.ApplyCompactButtonStyle(_sortButton);
+        }
 
         for (int i = 0; i < _filterButtons.Count; i++)
         {
