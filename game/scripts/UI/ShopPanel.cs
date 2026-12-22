@@ -19,6 +19,15 @@ public partial class ShopPanel : PanelContainer
     private const float FilterRowHeight = 56f;
     private const float SearchRowHeight = 56f;
 
+    /// <summary>排序档：默认（内容表原序）、名称、买价升序、买价降序。</summary>
+    public const string SortDefault = "";
+
+    public const string SortName = "name";
+
+    public const string SortCostAsc = "costAsc";
+
+    public const string SortCostDesc = "costDesc";
+
     [Signal]
     public delegate void BuyRequestedEventHandler(string animalId);
 
@@ -37,6 +46,7 @@ public partial class ShopPanel : PanelContainer
         public int AnimalHandle;
         public HBoxContainer Root = null!;
         public string Name = string.Empty;
+        public long Cost;
         public bool NameMatched;
         public bool CanBuy;
         public Label Info = null!;
@@ -69,6 +79,8 @@ public partial class ShopPanel : PanelContainer
     private int _visibleRows;
     private Label _guidance = null!;
     private Button _closeButton = null!;
+    private Button _sortButton = null!;
+    private string _sort = string.Empty;
     private SimHost? _host;
     private long _gold;
 
@@ -146,11 +158,41 @@ public partial class ShopPanel : PanelContainer
 
     public HBoxContainer SearchRowNode => _searchRow;
 
+    /// <summary>当前排序档（"" / "name" / "costAsc" / "costDesc"）；smoke 断言。</summary>
+    public string Sort => _sort;
+
+    /// <summary>排序按钮当前文案；smoke/fontcheck 断言。</summary>
+    public string SortLabel => _sortButton.Text;
+
+    /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
+    public Button SortButtonNode => _sortButton;
+
+    /// <summary>视觉第 index 位（从 0 起）的动物 Id；越界或该位是空态节点返回空串。</summary>
+    public string RowAnimalIdAt(int index)
+    {
+        if (_rowBox is null || index < 0 || index >= _rowBox.GetChildCount())
+        {
+            return string.Empty;
+        }
+
+        Node child = _rowBox.GetChild(index);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Root == child)
+            {
+                return _rows[i].AnimalId;
+            }
+        }
+
+        return string.Empty;
+    }
+
     public override void _Ready()
     {
         _title = GetNode<Label>("ShopVBox/HeaderRow/ShopTitle");
         _goldLabel = GetNode<Label>("ShopVBox/HeaderRow/ShopGoldLabel");
         _closeButton = GetNode<Button>("ShopVBox/HeaderRow/ShopCloseButton");
+        _sortButton = GetNode<Button>("ShopVBox/HeaderRow/ShopSortButton");
         _filterRow = GetNode<HBoxContainer>("ShopVBox/ShopFilterRow");
         _searchRow = GetNode<HBoxContainer>("ShopVBox/ShopSearchRow");
         _searchEdit = GetNode<LineEdit>("ShopVBox/ShopSearchRow/ShopSearchEdit");
@@ -177,6 +219,8 @@ public partial class ShopPanel : PanelContainer
         _searchEdit.TextChanged += OnSearchChanged;
         _searchEdit.TextSubmitted += OnSearchSubmitted;
         _searchClear.Pressed += ClearSearch;
+        _sortButton.Pressed += CycleSort;
+        SyncSortButton();
     }
 
     public void Bind(SimHost host)
@@ -186,6 +230,7 @@ public partial class ShopPanel : PanelContainer
         _filterEmptyActive = false;
         _visibleRows = 0;
         _search = string.Empty;
+        _sort = string.Empty;
         _searchEmptyActive = false;
         _searchMatchCount = 0;
         if (_searchEdit is not null && _searchEdit.Text.Length > 0)
@@ -208,6 +253,7 @@ public partial class ShopPanel : PanelContainer
         BuildRows();
         BuildFilterButtons();
         SyncFilterButtons();
+        SyncSortButton();
         Refresh();
     }
 
@@ -215,6 +261,7 @@ public partial class ShopPanel : PanelContainer
     public void ApplyStyles()
     {
         UiStyles.ApplyPanelChrome(_title, _goldLabel, _closeButton);
+        UiStyles.ApplyDenseButtonStyle(_sortButton);
         UiStyles.ApplyCompactButtonStyle(_searchClear);
         for (int i = 0; i < _filterButtons.Count; i++)
         {
@@ -309,6 +356,121 @@ public partial class ShopPanel : PanelContainer
         _filter.Length == 0
         || (_filter == "canBuy" && row.CanBuy)
         || (_filter == "blocked" && !row.CanBuy);
+
+    /// <summary>四档循环：默认 → 名称 → 买价↑ → 买价↓ → 默认。</summary>
+    public void CycleSort()
+    {
+        string next = _sort switch
+        {
+            SortDefault => SortName,
+            SortName => SortCostAsc,
+            SortCostAsc => SortCostDesc,
+            _ => SortDefault,
+        };
+        SetSort(next);
+    }
+
+    /// <summary>
+    /// 切换排序档：只改 _rowBox 子节点顺序，保留搜索 / 筛选 / 行文案与可用性；
+    /// 空值或未知模式归一为默认（内容表原序）。
+    /// </summary>
+    public void SetSort(string? sort)
+    {
+        string normalized = NormalizeSort(sort);
+        if (normalized == _sort)
+        {
+            SyncSortButton();
+            return;
+        }
+
+        _sort = normalized;
+        SyncSortButton();
+        Refresh();
+    }
+
+    /// <summary>排序键归一：Trim + 小写；仅 name / costasc / costdesc 有效，其余一律默认。</summary>
+    private static string NormalizeSort(string? sort)
+    {
+        string key = (sort ?? string.Empty).Trim().ToLowerInvariant();
+        return key switch
+        {
+            "name" => SortName,
+            "costasc" => SortCostAsc,
+            "costdesc" => SortCostDesc,
+            _ => SortDefault,
+        };
+    }
+
+    private void SyncSortButton()
+    {
+        string label = _sort switch
+        {
+            SortName => "名称",
+            SortCostAsc => "买价↑",
+            SortCostDesc => "买价↓",
+            _ => "默认",
+        };
+        string text = "排序：" + label;
+        if (_sortButton.Text != text)
+        {
+            _sortButton.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 行全序比较：最终用原内容索引 ia.CompareTo(ib) 兜底，保证等值行顺序确定；
+    /// 只读内容表既有 Name / BuyCost，不重算任何规则数值。
+    /// </summary>
+    private int CompareRows(int ia, int ib)
+    {
+        Row left = _rows[ia];
+        Row right = _rows[ib];
+        int primary = _sort switch
+        {
+            SortName => string.CompareOrdinal(
+                left.Name.ToLowerInvariant(),
+                right.Name.ToLowerInvariant()),
+            SortCostAsc => left.Cost.CompareTo(right.Cost),
+            SortCostDesc => right.Cost.CompareTo(left.Cost),
+            _ => 0,
+        };
+        if (primary != 0)
+        {
+            return primary;
+        }
+
+        if (_sort == SortName)
+        {
+            int nameTie = string.CompareOrdinal(left.Name, right.Name);
+            if (nameTie != 0)
+            {
+                return nameTie;
+            }
+        }
+
+        return ia.CompareTo(ib);
+    }
+
+    /// <summary>按 _sort 重排 _rowBox 子节点顺序；_rows 保持内容表原序，不重建行、不动可见性。</summary>
+    private void ApplySortOrder()
+    {
+        if (_rowBox is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        var order = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            order.Add(i);
+        }
+
+        order.Sort(CompareRows);
+        for (int pos = 0; pos < order.Count; pos++)
+        {
+            _rowBox.MoveChild(_rows[order[pos]].Root, pos);
+        }
+    }
 
     /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
     public void SetSearch(string text)
@@ -408,6 +570,7 @@ public partial class ShopPanel : PanelContainer
         }
 
         _visibleRows = visible;
+        ApplySortOrder();
         _emptyState.Visible = _rows.Count == 0;
         bool searchEmpty = _rows.Count > 0
             && _search.Length > 0
@@ -540,6 +703,7 @@ public partial class ShopPanel : PanelContainer
             AnimalHandle = handle,
             Root = row,
             Name = definition.Name ?? string.Empty,
+            Cost = definition.BuyCost,
             Info = info,
             Buy = buy,
             Detail = detail,

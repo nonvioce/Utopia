@@ -379,6 +379,18 @@ public partial class Hud : Control
 
     public void PressShopFilterEmptyAction() => _shopPanel.PressFilterEmptyAction();
 
+    public string ShopSort => _shopPanel.Sort;
+
+    public string ShopSortLabel => _shopPanel.SortLabel;
+
+    public Button ShopSortButtonNode => _shopPanel.SortButtonNode;
+
+    public string ShopRowAnimalIdAt(int index) => _shopPanel.RowAnimalIdAt(index);
+
+    public void SetShopSort(string? sort) => _shopPanel.SetSort(sort);
+
+    public void CycleShopSort() => _shopPanel.CycleSort();
+
     public string ItemGuidanceText => _itemPanel.GuidanceText;
 
     public bool ItemGuidanceVisible => _itemPanel.GuidanceVisible;

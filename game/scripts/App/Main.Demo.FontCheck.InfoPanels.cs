@@ -28,7 +28,9 @@ public partial class Main
         bool ok = true;
         bool shopSearchOk = true;
         bool shopFilterOk = true;
+        bool shopSortOk = true;
         Rect2 shopFilterRowRect = default;
+        Rect2 shopSortRect = default;
         int shopFilterCanBuyCount = 0;
         Control actionBar = _hud.GetNode<Control>("SafeMargin/VBox/ActionBar");
         Control topBar = _hud.GetNode<Control>("SafeMargin/VBox/TopBar");
@@ -52,6 +54,12 @@ public partial class Main
         _hud.RefreshShop();
         Control shopHeader = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow");
+        Control shopGoldLabel = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow/ShopGoldLabel");
+        Control shopSortButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow/ShopSortButton");
+        Control shopCloseButton = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow/ShopCloseButton");
         Control shopScroll = _hud.GetNode<Control>(
             "SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/ShopScroll");
         Control shopSearchRow = _hud.GetNode<Control>(
@@ -379,6 +387,7 @@ public partial class Main
 
         bool shopSearchTiersOk = true;
         bool shopFilterTiersOk = true;
+        bool shopSortTiersOk = true;
         foreach (LayoutTier tier in LayoutTiers)
         {
             shopSearchTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
@@ -396,6 +405,9 @@ public partial class Main
             Rect2 tierFilter0Rect = shopFilterButton0.GetGlobalRect();
             Rect2 tierFilter1Rect = shopFilterButton1.GetGlobalRect();
             Rect2 tierFilter2Rect = shopFilterButton2.GetGlobalRect();
+            Rect2 tierSortRect = shopSortButton.GetGlobalRect();
+            Rect2 tierGoldLabelRect = shopGoldLabel.GetGlobalRect();
+            Rect2 tierCloseButtonRect = shopCloseButton.GetGlobalRect();
             bool InsideTierShop(Rect2 inner) =>
                 inner.Position.X >= tierShopRect.Position.X - 0.5f
                 && inner.Position.Y >= tierShopRect.Position.Y - 0.5f
@@ -439,6 +451,12 @@ public partial class Main
                 && InsideTierViewport(tierFilter0Rect)
                 && InsideTierViewport(tierFilter1Rect)
                 && InsideTierViewport(tierFilter2Rect);
+            shopSortTiersOk &= tierSortRect.Size.X >= 170f - 0.5f
+                && tierSortRect.Size.Y >= 56f - 0.5f
+                && InsideTierShop(tierSortRect)
+                && InsideTierViewport(tierSortRect)
+                && !ShopOverlapBeyondHalf(tierSortRect, tierGoldLabelRect)
+                && !ShopOverlapBeyondHalf(tierSortRect, tierCloseButtonRect);
             _hud.SetShopFilter(string.Empty);
             _hud.ClearShopSearch();
             _hud.CloseShop();
@@ -448,10 +466,126 @@ public partial class Main
         await TwoLayoutFramesAsync();
         shopSearchOk &= shopSearchTiersOk;
         shopFilterOk &= shopFilterTiersOk;
+        shopSortOk &= shopSortTiersOk;
         _hud.SetShopFilter(string.Empty);
         _hud.ClearShopSearch();
         _hud.CloseShop();
-        if (!shopFits || !shopSearchOk || !shopFilterOk)
+
+        // 第 110 项：HeaderRow 排序按钮（GoldLabel 与 CloseButton 之间）单按钮循环四档，
+        // 只改 _rowBox 子节点顺序；期望首 Id 由现场 AnimalDef.Name / BuyCost 现算。
+        _hud.OpenShop();
+        await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
+        _hud.SetShopSort(string.Empty);
+        _hud.RefreshShop();
+        shopSortRect = shopSortButton.GetGlobalRect();
+        Rect2 shopSortHeaderRect = shopHeader.GetGlobalRect();
+        Rect2 shopSortGoldRect = shopGoldLabel.GetGlobalRect();
+        Rect2 shopSortCloseRect = shopCloseButton.GetGlobalRect();
+        bool InsideSortHeader(Rect2 inner) =>
+            inner.Position.X >= shopSortHeaderRect.Position.X - 0.5f
+            && inner.Position.Y >= shopSortHeaderRect.Position.Y - 0.5f
+            && inner.End.X <= shopSortHeaderRect.End.X + 0.5f
+            && inner.End.Y <= shopSortHeaderRect.End.Y + 0.5f;
+
+        int sortAnimalTotal = sim.Content.Animals.Count;
+        var sortIds = new string[sortAnimalTotal];
+        var sortNames = new string[sortAnimalTotal];
+        var sortCosts = new long[sortAnimalTotal];
+        for (int h = 0; h < sortAnimalTotal; h++)
+        {
+            sortIds[h] = sim.Content.Animals[h].Id;
+            sortNames[h] = sim.Content.Animals[h].Name ?? string.Empty;
+            sortCosts[h] = sim.Content.Animals[h].BuyCost;
+        }
+
+        int[] ShopSortOrder(Comparison<int> compare)
+        {
+            var list = new List<int>(sortAnimalTotal);
+            for (int k = 0; k < sortAnimalTotal; k++)
+            {
+                list.Add(k);
+            }
+
+            list.Sort(compare);
+            return list.ToArray();
+        }
+
+        int[] sortDefaultOrder = ShopSortOrder((a, b) => a.CompareTo(b));
+        int[] sortNameOrder = ShopSortOrder((a, b) =>
+        {
+            int primary = string.CompareOrdinal(
+                sortNames[a].ToLowerInvariant(),
+                sortNames[b].ToLowerInvariant());
+            if (primary != 0)
+            {
+                return primary;
+            }
+
+            int exact = string.CompareOrdinal(sortNames[a], sortNames[b]);
+            return exact != 0 ? exact : a.CompareTo(b);
+        });
+        int[] sortCostAscOrder = ShopSortOrder((a, b) =>
+        {
+            int primary = sortCosts[a].CompareTo(sortCosts[b]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        int[] sortCostDescOrder = ShopSortOrder((a, b) =>
+        {
+            int primary = sortCosts[b].CompareTo(sortCosts[a]);
+            return primary != 0 ? primary : a.CompareTo(b);
+        });
+        string SortFirstId(int[] order) =>
+            sortAnimalTotal > 0 ? sortIds[order[0]] : string.Empty;
+
+        bool sortButtonOk = shopSortButton is TouchTarget
+            && shopSortButton.Visible
+            && shopSortButton.IsVisibleInTree()
+            && ((Button)shopSortButton).Text == "排序：默认"
+            && shopSortButton.GetParent() == shopHeader
+            && shopSortButton.Size.X >= 170f - 0.5f
+            && shopSortButton.Size.Y >= 56f - 0.5f
+            && shopHeader.GetChildCount() == 4
+            && shopHeader.GetChild(0).Name == "ShopTitle"
+            && shopHeader.GetChild(1).Name == "ShopGoldLabel"
+            && shopHeader.GetChild(2).Name == "ShopSortButton"
+            && shopHeader.GetChild(3).Name == "ShopCloseButton"
+            && shopSortRect.Size.X > 0f
+            && shopSortRect.Size.Y > 0f
+            && InsideShopRect(shopSortRect)
+            && InsideSortHeader(shopSortRect)
+            && !ShopOverlapBeyondHalf(shopSortRect, shopSortGoldRect)
+            && !ShopOverlapBeyondHalf(shopSortRect, shopSortCloseRect)
+            && _hud.ShopSort == string.Empty
+            && _hud.ShopSortLabel == "排序：默认";
+        shopSortOk &= sortButtonOk
+            && _hud.ShopRowAnimalIdAt(0) == SortFirstId(sortDefaultOrder);
+
+        string[] sortLabels = { "排序：名称", "排序：买价↑", "排序：买价↓", "排序：默认" };
+        string[] sortKeys = { "name", "costAsc", "costDesc", string.Empty };
+        string[] sortFirsts =
+        {
+            SortFirstId(sortNameOrder),
+            SortFirstId(sortCostAscOrder),
+            SortFirstId(sortCostDescOrder),
+            SortFirstId(sortDefaultOrder),
+        };
+        for (int s = 0; s < sortKeys.Length; s++)
+        {
+            _hud.ShopSortButtonNode.EmitSignal(Button.SignalName.Pressed);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            shopSortOk &= _hud.ShopSort == sortKeys[s]
+                && _hud.ShopSortLabel == sortLabels[s]
+                && _hud.ShopSortButtonNode.Text == _hud.ShopSortLabel
+                && _hud.ShopRowAnimalIdAt(0) == sortFirsts[s];
+        }
+
+        _hud.SetShopSort("costAsc");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        shopSortOk &= _hud.ShopRowAnimalIdAt(0) == SortFirstId(sortCostAscOrder)
+            && _hud.ShopSortLabel == "排序：买价↑";
+        _hud.SetShopSort(string.Empty);
+        _hud.CloseShop();
+        if (!shopFits || !shopSearchOk || !shopFilterOk || !shopSortOk)
         {
             ok = false;
         }
@@ -2014,6 +2148,11 @@ public partial class Main
             + shopFilterRowRect.Position.Y.ToString("0.0") + " "
             + shopFilterRowRect.Size.X.ToString("0.0") + "x"
             + shopFilterRowRect.Size.Y.ToString("0.0")
+            + " shop_sort=" + shopSortOk
+            + " shop_sort_rect=" + shopSortRect.Position.X.ToString("0.0") + ","
+            + shopSortRect.Position.Y.ToString("0.0") + " "
+            + shopSortRect.Size.X.ToString("0.0") + "x"
+            + shopSortRect.Size.Y.ToString("0.0")
             + " shop_search_row=" + shopSearchRowRect.Position.X.ToString("0.0") + ","
             + shopSearchRowRect.Position.Y.ToString("0.0") + " "
             + shopSearchRowRect.Size.X.ToString("0.0") + "x"

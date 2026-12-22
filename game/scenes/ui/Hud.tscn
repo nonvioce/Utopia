@@ -556,6 +556,12 @@ text = "商店 · 动物"
 layout_mode = 2
 text = "金币 0"
 
+[node name="ShopSortButton" type="Button" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow"]
+custom_minimum_size = Vector2(170, 56)
+layout_mode = 2
+text = "排序：默认"
+script = ExtResource("k_touch")
+
 [node name="ShopCloseButton" type="Button" parent="SafeMargin/VBox/InfoSlot/ShopPanel/ShopVBox/HeaderRow"]
 custom_minimum_size = Vector2(120, 64)
 layout_mode = 2
