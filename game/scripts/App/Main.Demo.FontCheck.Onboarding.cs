@@ -125,10 +125,12 @@ public partial class Main
             if (step > 0)
             {
                 _hud.PressOnboardingNext();
-                await TwoLayoutFramesAsync();
+                // 入场位移 Tween 仅 0.30s：切步后立即采样起始态（与 slideStartOk 同口径），
+                // 避免低帧率/首档冷启动时两帧布局等待超过 Tween 时长而误判未滑动。
                 bool slideStepOk = _hud.OnboardingCardSliding
                     && _hud.OnboardingCardSlideOffsetY > 0f;
                 slideAllOk &= slideStepOk;
+                await TwoLayoutFramesAsync();
             }
 
             // 第 79 项：入场位移走独立 Tween，中途采样的卡片矩形会带 Y 偏移，
