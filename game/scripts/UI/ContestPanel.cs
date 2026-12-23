@@ -18,7 +18,9 @@ namespace Funfun.Game.UI;
 public partial class ContestPanel : PanelContainer
 {
     /// <summary>与观光 / 城镇 / 成长面板同一停靠位：固定高度，靠滚动容纳赛事。</summary>
-    public const float PanelHeight = 380f;
+    public const float PanelHeight = 444f;
+
+    private const float SearchRowHeight = 56f;
 
     /// <summary>排序档：默认（内容表句柄序）、名称、奖励升序、奖励降序。</summary>
     public const string SortDefault = "";
@@ -50,6 +52,7 @@ public partial class ContestPanel : PanelContainer
         public string Id = string.Empty;
         public string NameText = string.Empty;
         public long Reward;
+        public bool NameMatched;
         public Label Title = null!;
         public Label DetailLabel = null!;
         public Button Detail = null!;
@@ -61,6 +64,10 @@ public partial class ContestPanel : PanelContainer
     private Label _title = null!;
     private Label _goldLabel = null!;
     private VBoxContainer _list = null!;
+    private HBoxContainer _searchRow = null!;
+    private LineEdit _searchEdit = null!;
+    private Button _searchClear = null!;
+    private EmptyState _searchEmpty = null!;
     private Button _closeButton = null!;
     private Button _sortButton = null!;
     private Tween? _slideTween;
@@ -68,6 +75,9 @@ public partial class ContestPanel : PanelContainer
     private SimHost? _host;
     private long _gold;
     private string _sort = string.Empty;
+    private string _search = string.Empty;
+    private bool _searchEmptyActive;
+    private int _searchMatchCount;
 
     public int RowCount => _rows.Count;
 
@@ -79,6 +89,40 @@ public partial class ContestPanel : PanelContainer
 
     /// <summary>排序按钮节点（smoke/fontcheck 检查矩形与信号用）。</summary>
     public Button SortButtonNode => _sortButton;
+
+    /// <summary>归一后的名称搜索词（Trim + ToLowerInvariant）；smoke 断言。</summary>
+    public string Search => _search;
+
+    /// <summary>搜索框原始文本（LineEdit.Text）；smoke 断言。</summary>
+    public string SearchText => _searchEdit?.Text ?? string.Empty;
+
+    /// <summary>最近一次 Refresh 按名称命中的有效行数。</summary>
+    public int SearchMatchCount => _searchMatchCount;
+
+    /// <summary>当前名称搜索下可见行数（本面板无筛选，命中数即可见数）。</summary>
+    public int VisibleRowCount => _searchMatchCount;
+
+    /// <summary>指定赛事行根节点当前是否可见；行不存在返回 false。</summary>
+    public bool RowVisible(string contestId) => FindRow(contestId) is Row row && row.Box.Visible;
+
+    /// <summary>名称搜索非空且无有效命中行时的搜索空态标记。</summary>
+    public bool SearchEmpty => _searchEmptyActive;
+
+    /// <summary>搜索空态节点当前是否显示。</summary>
+    public bool SearchEmptyVisible => _searchEmpty is not null && _searchEmpty.Visible;
+
+    public string SearchEmptyText => _searchEmpty?.MessageText ?? string.Empty;
+
+    public string SearchEmptyActionText => _searchEmpty?.ActionText ?? string.Empty;
+
+    public Button SearchEmptyActionNode =>
+        _searchEmpty?.GetNodeOrNull<Button>("Action")!;
+
+    public LineEdit SearchFieldNode => _searchEdit;
+
+    public Button SearchClearButtonNode => _searchClear;
+
+    public HBoxContainer SearchRowNode => _searchRow;
 
     /// <summary>视觉第 index 位的赛事 Id；越界或该位是空态节点返回空串。</summary>
     public string ContestIdAt(int index)
@@ -106,10 +150,16 @@ public partial class ContestPanel : PanelContainer
         _goldLabel = GetNode<Label>("ContestVBox/HeaderRow/ContestGoldLabel");
         _closeButton = GetNode<Button>("ContestVBox/HeaderRow/ContestCloseButton");
         _sortButton = GetNode<Button>("ContestVBox/HeaderRow/ContestSortButton");
+        _searchRow = GetNode<HBoxContainer>("ContestVBox/ContestSearchRow");
+        _searchEdit = GetNode<LineEdit>("ContestVBox/ContestSearchRow/ContestSearchEdit");
+        _searchClear = GetNode<Button>("ContestVBox/ContestSearchRow/ContestSearchClearButton");
         _list = GetNode<VBoxContainer>("ContestVBox/ContestScroll/ContestRows/ContestList");
         Modulate = new Color(1f, 1f, 1f, 0f);
         _closeButton.Pressed += () => EmitSignal(SignalName.CloseRequested);
         _sortButton.Pressed += CycleSort;
+        _searchEdit.TextChanged += OnSearchChanged;
+        _searchEdit.TextSubmitted += OnSearchSubmitted;
+        _searchClear.Pressed += ClearSearch;
         SyncSortButton();
     }
 
@@ -117,6 +167,27 @@ public partial class ContestPanel : PanelContainer
     {
         _host = host;
         _sort = string.Empty;
+        _search = string.Empty;
+        _searchEmptyActive = false;
+        _searchMatchCount = 0;
+        if (_searchEdit is not null && _searchEdit.Text.Length > 0)
+        {
+            _searchEdit.Text = string.Empty;
+        }
+
+        if (_searchEmpty is null)
+        {
+            _searchEmpty = PanelChrome.MakeEmptyState(
+                "trophy",
+                "没有匹配的条目",
+                "清除搜索",
+                ClearSearch);
+            _searchEmpty.Name = "EmptyStateSearch";
+            _searchEmpty.Visible = false;
+            AddChild(_searchEmpty);
+        }
+
+        _searchEmpty.Visible = false;
         SyncSortButton();
         BuildRows();
         ApplyStyles();
@@ -142,6 +213,7 @@ public partial class ContestPanel : PanelContainer
         IContestRules contests = simulation.Rules.Contests;
         int openCount = 0;
         int judgedCount = 0;
+        _searchMatchCount = 0;
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
@@ -157,11 +229,21 @@ public partial class ContestPanel : PanelContainer
                 row.Submit.Disabled = true;
                 row.NameText = string.Empty;
                 row.Reward = 0;
+                row.NameMatched = _search.Length == 0;
+                row.Box.Visible = row.NameMatched;
                 continue;
             }
 
             row.NameText = definition.Name ?? string.Empty;
             row.Reward = definition.PrizeGold;
+            bool nameMatched = MatchesName(row.NameText, _search);
+            row.NameMatched = nameMatched;
+            if (nameMatched)
+            {
+                _searchMatchCount++;
+            }
+
+            row.Box.Visible = nameMatched;
             ContestState state = StateOf(simulation, handle);
             bool open = contests.IsOpen(handle);
             bool entered = contests.IsEntered(handle);
@@ -213,6 +295,13 @@ public partial class ContestPanel : PanelContainer
         }
 
         ApplySortOrder();
+        bool searchEmpty = _rows.Count > 0 && _search.Length > 0 && _searchMatchCount == 0;
+        _searchEmptyActive = searchEmpty;
+        if (_searchEmpty is not null)
+        {
+            _searchEmpty.Visible = searchEmpty;
+        }
+
         _title.Text = "评鉴 · 开放 " + openCount + " · 已评 " + judgedCount
             + " / 共 " + _rows.Count + " 场";
     }
@@ -256,6 +345,50 @@ public partial class ContestPanel : PanelContainer
             EmitSignal(SignalName.SubmitRequested, contestId);
         }
     }
+
+    /// <summary>按名称搜索：归一后值变化才刷新；只改表现层可见性，不写盘、不发命令。</summary>
+    public void SetSearch(string text)
+    {
+        string raw = text ?? string.Empty;
+        if (_searchEdit is not null)
+        {
+            _searchEdit.Text = raw;
+        }
+
+        SyncSearchFrom(raw);
+    }
+
+    /// <summary>清空搜索词（等同输入空串），走 SetSearch 同一刷新路径。</summary>
+    public void ClearSearch() => SetSearch(string.Empty);
+
+    /// <summary>走搜索清除按钮 Pressed 真实信号链路清空搜索。</summary>
+    public void PressSearchClear() => _searchClear.EmitSignal(Button.SignalName.Pressed);
+
+    private void OnSearchChanged(string newText) => SyncSearchFrom(newText);
+
+    private void OnSearchSubmitted(string newText) => SyncSearchFrom(newText);
+
+    private void SyncSearchFrom(string? text)
+    {
+        string normalized = NormalizeSearch(text);
+        if (normalized == _search)
+        {
+            return;
+        }
+
+        _search = normalized;
+        Refresh();
+    }
+
+    /// <summary>搜索词归一：两侧去空白 + 小写（不区分大小写子串匹配）。</summary>
+    private static string NormalizeSearch(string? text) =>
+        (text ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>赛事名称子串匹配：空查询全通过；内容缺失行按空名不匹配处理。</summary>
+    private static bool MatchesName(string? name, string normalizedSearch) =>
+        normalizedSearch.Length == 0
+        || (name ?? string.Empty).ToLowerInvariant()
+            .Contains(normalizedSearch, StringComparison.Ordinal);
 
     /// <summary>四档循环：默认 → 名称 → 奖励↑ → 奖励↓ → 默认。</summary>
     public void CycleSort()
@@ -516,6 +649,7 @@ public partial class ContestPanel : PanelContainer
         UiStyles.ApplyLabel(_goldLabel, UiStyles.LabelTier.Caption, UiStyles.LabelRole.Ink);
         UiStyles.ApplyCloseButton(_closeButton);
         UiStyles.ApplyDenseButtonStyle(_sortButton);
+        UiStyles.ApplyCompactButtonStyle(_searchClear);
 
         for (int i = 0; i < _rows.Count; i++)
         {

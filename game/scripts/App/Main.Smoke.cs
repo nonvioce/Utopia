@@ -481,6 +481,9 @@ public partial class Main
         // —— 第 118 项：评鉴面板排序切换（默认/名称/奖励↑/奖励↓）（逻辑在 Main.Smoke.ContestSort.cs）——
         bool contestSortAllOk = RunContestSortSmoke(live, out string contestSortReport);
 
+        // —— 第 119 项：评鉴面板名称搜索（逻辑在 Main.Smoke.ContestSearch.cs）——
+        bool contestSearchAllOk = RunContestSearchSmoke(live, out string contestSearchReport);
+
         // —— 评鉴（第 32 批，逻辑在 Main.Smoke.DeliveryContest.cs）——
         bool contestsAllOk = RunContestSmoke(live, out string contestsReport);
 
@@ -629,6 +632,7 @@ public partial class Main
             && tourSortAllOk
             && deliveryAllOk
             && contestSortAllOk
+            && contestSearchAllOk
             && contestsAllOk
             && storiesAllOk
             && audioAllOk
@@ -747,6 +751,7 @@ public partial class Main
             + tourSortReport
             + deliveryReport
             + contestSortReport
+            + contestSearchReport
             + contestsReport
                 .Replace(
                     "@b76_contest_berry_entered@",

@@ -38,6 +38,38 @@ public partial class Hud
 
     public string ContestRowIdAt(int index) => _contestPanel.ContestIdAt(index);
 
+    public string ContestSearch => _contestPanel.Search;
+
+    public string ContestSearchText => _contestPanel.SearchText;
+
+    public int ContestSearchMatchCount => _contestPanel.SearchMatchCount;
+
+    public int ContestVisibleRowCount => _contestPanel.VisibleRowCount;
+
+    public bool ContestRowVisible(string contestId) => _contestPanel.RowVisible(contestId);
+
+    public bool ContestSearchEmpty => _contestPanel.SearchEmpty;
+
+    public bool ContestSearchEmptyVisible => _contestPanel.SearchEmptyVisible;
+
+    public string ContestSearchEmptyText => _contestPanel.SearchEmptyText;
+
+    public string ContestSearchEmptyActionText => _contestPanel.SearchEmptyActionText;
+
+    public Button ContestSearchEmptyActionNode => _contestPanel.SearchEmptyActionNode;
+
+    public LineEdit ContestSearchFieldNode => _contestPanel.SearchFieldNode;
+
+    public Button ContestSearchClearButtonNode => _contestPanel.SearchClearButtonNode;
+
+    public HBoxContainer ContestSearchRowNode => _contestPanel.SearchRowNode;
+
+    public void SetContestSearch(string text) => _contestPanel.SetSearch(text);
+
+    public void ClearContestSearch() => _contestPanel.ClearSearch();
+
+    public void PressContestSearchClear() => _contestPanel.PressSearchClear();
+
     public void SetContestSort(string? sort) => _contestPanel.SetSort(sort);
 
     public void CycleContestSort() => _contestPanel.CycleSort();

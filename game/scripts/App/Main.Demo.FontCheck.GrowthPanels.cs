@@ -1850,6 +1850,7 @@ public partial class Main
 
         // 评鉴面板：3 行赛事、每行 3 个按钮，行/按钮都不出面板；
         // 文案里同时有参赛作物与数量、报名费与头名奖金。
+        bool contestSearchOk = true;
         _hud.OpenContests();
         await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
         Control contestPanel = _hud.GetNode<Control>("SafeMargin/VBox/InfoSlot/ContestPanel");
@@ -1985,7 +1986,7 @@ public partial class Main
             contestSortTotal > 0 ? contestSortIds[order[0]] : string.Empty;
 
         bool contestSortOk = contestPanel.Visible
-            && Mathf.Abs(contestRect.Size.Y - 380f) <= 1f
+            && Mathf.Abs(contestRect.Size.Y - 444f) <= 1f
             && contestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
             && contestRect.Position.X >= -0.5f
             && contestRect.End.X <= viewport.X + 0.5f
@@ -2097,7 +2098,7 @@ public partial class Main
                 && inner.End.X <= tierContestSortHeaderRect.End.X + 0.5f
                 && inner.End.Y <= tierContestSortHeaderRect.End.Y + 0.5f;
             tierContestSortTiersOk &= tierContestSortPanelRect.Size.Y > 0f
-                && Mathf.Abs(tierContestSortPanelRect.Size.Y - 380f) <= 1f
+                && Mathf.Abs(tierContestSortPanelRect.Size.Y - 444f) <= 1f
                 && tierContestSortPanelRect.End.Y <= tierContestSortActionRect.Position.Y + 0.5f
                 && tierContestSortPanelRect.Position.X >= -0.5f
                 && tierContestSortPanelRect.End.X <= tierContestSortViewport.X + 0.5f
@@ -2128,11 +2129,243 @@ public partial class Main
         _hud.RefreshContests();
         contestSortOk &= tierContestSortTiersOk;
 
+        // 评鉴名称搜索行：位于 HeaderRow 与 ContestScroll 之间，面板高 444（380+56+8）；
+        // 默认空搜索全量，命中数按现场 ContestDef.Name 现算，无命中出搜索空态并可一键清除；
+        // 三档分辨率复核搜索行 / 输入框 / 清除按钮几何后再关面板。
+        _hud.SetContestSearch(string.Empty);
+        _hud.SetContestSort(string.Empty);
+        _hud.RefreshContests();
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestRect = contestPanel.GetGlobalRect();
+        Control contestSearchRow = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/ContestSearchRow");
+        Control contestSearchEditNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/ContestSearchRow/ContestSearchEdit");
+        Control contestSearchClearNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/ContestSearchRow/ContestSearchClearButton");
+        Control contestScroll = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/ContestVBox/ContestScroll");
+        Control contestSearchEmptyNode = _hud.GetNode<Control>(
+            "SafeMargin/VBox/InfoSlot/ContestPanel/EmptyStateSearch");
+        Rect2 contestSearchRowRect = contestSearchRow.GetGlobalRect();
+        Rect2 contestSearchEditRect = contestSearchEditNode.GetGlobalRect();
+        Rect2 contestSearchClearRect = contestSearchClearNode.GetGlobalRect();
+        Rect2 contestSearchScrollRect = contestScroll.GetGlobalRect();
+        contestSearchOk &= contestPanel.Visible
+            && contestRect.Size.Y > 0f
+            && Mathf.Abs(contestRect.Size.Y - 444f) <= 1f
+            && contestRect.End.Y <= actionBar.GlobalPosition.Y + 0.5f
+            && contestRect.Position.X >= -0.5f
+            && contestRect.End.X <= viewport.X + 0.5f
+            && contestSearchRow is HBoxContainer
+            && contestSearchRow.Visible
+            && contestSearchRow.IsVisibleInTree()
+            && contestSearchRow.GetParent() == contestSortHeader.GetParent()
+            && contestSortHeader.GetIndex() < contestSearchRow.GetIndex()
+            && contestSearchRow.GetIndex() < contestScroll.GetIndex()
+            && contestSearchEditNode is LineEdit contestSearchEdit
+            && contestSearchClearNode is Button contestSearchClear
+            && contestSearchClear is TouchTarget
+            && contestSearchEdit.Visible
+            && contestSearchEdit.IsVisibleInTree()
+            && contestSearchClear.Visible
+            && contestSearchClear.IsVisibleInTree()
+            && contestSearchEdit.GetParent() == contestSearchRow
+            && contestSearchClear.GetParent() == contestSearchRow
+            && contestSearchEdit.PlaceholderText == "搜索名称"
+            && contestSearchEdit.ClearButtonEnabled
+            && contestSearchEdit.SizeFlagsHorizontal == Control.SizeFlags.ExpandFill
+            && contestSearchClear.Text == "清除"
+            && contestSearchRowRect.Size.X > 0f
+            && contestSearchRowRect.Size.Y > 0f
+            && contestSearchEditRect.Size.X > 0f
+            && contestSearchEditRect.Size.Y >= 56f - 0.5f
+            && contestSearchClearRect.Size.X >= 88f - 0.5f
+            && contestSearchClearRect.Size.Y >= 56f - 0.5f
+            && InsideContestSortPanel(contestSearchRowRect)
+            && InsideContestSortPanel(contestSearchEditRect)
+            && InsideContestSortPanel(contestSearchClearRect)
+            && !OverlapBeyondHalf(contestSearchEditRect, contestSearchClearRect)
+            && !OverlapBeyondHalf(contestSortHeaderRect, contestSearchRowRect)
+            && contestSortHeaderRect.End.Y <= contestSearchRowRect.Position.Y + 0.5f
+            && contestSearchRowRect.End.Y <= contestSearchScrollRect.Position.Y + 0.5f
+            && _hud.ContestSearch == string.Empty
+            && _hud.ContestSearchText == string.Empty
+            && _hud.ContestSearchMatchCount == _hud.ContestRowCount
+            && _hud.ContestVisibleRowCount == _hud.ContestRowCount
+            && !_hud.ContestSearchEmpty
+            && !_hud.ContestSearchEmptyVisible
+            && contestSearchEmptyNode is EmptyState
+            && contestSearchEmptyNode.GetParent() == contestPanel
+            && !contestSearchEmptyNode.Visible
+            && contestList.GetNodeOrNull("EmptyStateSearch") is null
+            && contestScroll.GetNodeOrNull("EmptyStateSearch") is null
+            && _hud.ContestSearchEmptyText == "没有匹配的条目"
+            && _hud.ContestSearchEmptyActionText == "清除搜索"
+            && _hud.ContestSearchEmptyActionNode is not null
+            && _hud.ContestSearchEmptyActionNode.Name == "Action";
+        for (int h = 0; h < contestSortTotal; h++)
+        {
+            contestSearchOk &= _hud.ContestRowVisible(contestSortIds[h]);
+        }
+
+        var contestNormNames = new string[contestSortTotal];
+        var contestRowValid = new bool[contestSortTotal];
+        for (int h = 0; h < contestSortTotal; h++)
+        {
+            contestNormNames[h] = string.Empty;
+            if (sim.Content.Contests.TryGet(contestSortIds[h], out ContestDef? normContestDef, out _)
+                && normContestDef is not null)
+            {
+                contestRowValid[h] = true;
+                contestNormNames[h] = (normContestDef.Name ?? string.Empty).ToLowerInvariant();
+            }
+        }
+
+        int CountContestSearchHits(string normalizedQuery)
+        {
+            int hits = 0;
+            for (int h = 0; h < contestNormNames.Length; h++)
+            {
+                if (contestRowValid[h] && SearchNameMatches(contestNormNames[h], normalizedQuery))
+                {
+                    hits++;
+                }
+            }
+
+            return hits;
+        }
+
+        string contestSearchQuery = string.Empty;
+        int contestSearchQueryHits = 0;
+        for (int h = 0; h < contestNormNames.Length && contestSearchQuery.Length == 0; h++)
+        {
+            if (!contestRowValid[h] || contestNormNames[h].Length == 0)
+            {
+                continue;
+            }
+
+            for (int len = 1; len <= contestNormNames[h].Length && contestSearchQuery.Length == 0; len++)
+            {
+                string candidate = contestNormNames[h].Substring(0, len);
+                int hits = CountContestSearchHits(candidate);
+                if (hits > 0 && hits < contestSortTotal)
+                {
+                    contestSearchQuery = candidate;
+                    contestSearchQueryHits = hits;
+                }
+            }
+        }
+
+        for (int h = 0; h < contestNormNames.Length && contestSearchQuery.Length == 0; h++)
+        {
+            if (!contestRowValid[h] || contestNormNames[h].Length == 0)
+            {
+                continue;
+            }
+
+            int hits = CountContestSearchHits(contestNormNames[h]);
+            if (hits > 0)
+            {
+                contestSearchQuery = contestNormNames[h];
+                contestSearchQueryHits = hits;
+            }
+        }
+
+        if (contestSearchQuery.Length > 0 && contestSearchQueryHits > 0)
+        {
+            _hud.SetContestSearch(contestSearchQuery);
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            bool contestSearchRowsOk = true;
+            for (int h = 0; h < contestSortTotal; h++)
+            {
+                contestSearchRowsOk &= _hud.ContestRowVisible(contestSortIds[h])
+                    == (contestRowValid[h]
+                        && SearchNameMatches(contestNormNames[h], contestSearchQuery));
+            }
+
+            contestSearchOk &= _hud.ContestSearch == contestSearchQuery
+                && _hud.ContestSearchMatchCount == contestSearchQueryHits
+                && _hud.ContestVisibleRowCount == contestSearchQueryHits
+                && _hud.ContestSearchEmptyVisible == (contestSearchQueryHits == 0)
+                && _hud.ContestRowCount == contestSortTotal
+                && contestSearchRowsOk;
+        }
+
+        _hud.SetContestSearch("zzz__no_match__zzz");
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSearchOk &= _hud.ContestSearch == "zzz__no_match__zzz"
+            && _hud.ContestSearchEmpty
+            && _hud.ContestSearchEmptyVisible
+            && _hud.ContestVisibleRowCount == 0
+            && _hud.ContestSearchMatchCount == 0
+            && _hud.ContestSearchEmptyText == "没有匹配的条目"
+            && _hud.ContestSearchEmptyActionText == "清除搜索"
+            && contestSearchEmptyNode is EmptyState
+            && contestSearchEmptyNode.GetParent() == contestPanel
+            && contestSearchEmptyNode.Visible
+            && contestSearchEmptyNode.IsVisibleInTree();
+        Button? contestSearchEmptyAction = _hud.ContestSearchEmptyActionNode;
+        contestSearchEmptyAction?.EmitSignal(Button.SignalName.Pressed);
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        contestSearchOk &= contestSearchEmptyAction is not null
+            && _hud.ContestSearch == string.Empty
+            && _hud.ContestSearchText == string.Empty
+            && _hud.ContestVisibleRowCount == _hud.ContestRowCount
+            && !_hud.ContestSearchEmpty
+            && !_hud.ContestSearchEmptyVisible;
+
+        bool tierContestSearchTiersOk = true;
+        foreach (LayoutTier tier in LayoutTiers)
+        {
+            tierContestSearchTiersOk &= await ApplyLayoutSizeAsync(tier.Width, tier.Height);
+            await TwoLayoutFramesAsync();
+            _hud.SetContestSearch(string.Empty);
+            _hud.RefreshContests();
+            Rect2 tierContestSearchPanelRect = contestPanel.GetGlobalRect();
+            Rect2 tierContestSearchActionRect = actionBar.GetGlobalRect();
+            Vector2 tierContestSearchViewport = GetViewport().GetVisibleRect().Size;
+            Rect2 tierContestSearchRowRect = contestSearchRow.GetGlobalRect();
+            Rect2 tierContestSearchEditRect = contestSearchEditNode.GetGlobalRect();
+            Rect2 tierContestSearchClearRect = contestSearchClearNode.GetGlobalRect();
+            Rect2 tierContestSearchHeaderRect = contestSortHeader.GetGlobalRect();
+            Rect2 tierContestSearchScrollRect = contestScroll.GetGlobalRect();
+            bool TierContestSearchInside(Rect2 inner) =>
+                inner.Position.X >= tierContestSearchPanelRect.Position.X - 0.5f
+                && inner.Position.Y >= tierContestSearchPanelRect.Position.Y - 0.5f
+                && inner.End.X <= tierContestSearchPanelRect.End.X + 0.5f
+                && inner.End.Y <= tierContestSearchPanelRect.End.Y + 0.5f;
+            tierContestSearchTiersOk &= tierContestSearchPanelRect.Size.Y > 0f
+                && Mathf.Abs(tierContestSearchPanelRect.Size.Y - 444f) <= 1f
+                && tierContestSearchPanelRect.End.Y <= tierContestSearchActionRect.Position.Y + 0.5f
+                && tierContestSearchPanelRect.Position.X >= -0.5f
+                && tierContestSearchPanelRect.End.X <= tierContestSearchViewport.X + 0.5f
+                && tierContestSearchRowRect.Size.X > 0f
+                && tierContestSearchRowRect.Size.Y > 0f
+                && tierContestSearchEditRect.Size.X > 0f
+                && tierContestSearchEditRect.Size.Y >= 56f - 0.5f
+                && tierContestSearchClearRect.Size.X >= 88f - 0.5f
+                && tierContestSearchClearRect.Size.Y >= 56f - 0.5f
+                && TierContestSearchInside(tierContestSearchRowRect)
+                && TierContestSearchInside(tierContestSearchEditRect)
+                && TierContestSearchInside(tierContestSearchClearRect)
+                && !OverlapBeyondHalf(tierContestSearchHeaderRect, tierContestSearchRowRect)
+                && tierContestSearchHeaderRect.End.Y <= tierContestSearchRowRect.Position.Y + 0.5f
+                && tierContestSearchRowRect.End.Y <= tierContestSearchScrollRect.Position.Y + 0.5f;
+        }
+
+        tierContestSearchTiersOk &= await ApplyLayoutSizeAsync(1080, 1920);
+        await TwoLayoutFramesAsync();
+        _hud.SetContestSearch(string.Empty);
+        _hud.SetContestSort(string.Empty);
+        _hud.RefreshContests();
+        contestSearchOk &= tierContestSearchTiersOk;
+
         _hud.CloseContests();
         if (!growthPanelOk || !growthFilterOk || !growthSearchOk || !growthSortOk
             || !townPanelOk || !townSearchOk || !townFilterOk || !townSortOk
             || !tourPanelOk || !tourFilterOk || !tourSearchOk || !tourSortOk || !contestPanelOk
-            || !contestSortOk)
+            || !contestSortOk || !contestSearchOk)
         {
             ok = false;
         }
@@ -2180,7 +2413,13 @@ public partial class Main
             + " contest_rows=" + _hud.ContestRowCount
             + " contest_buttons=" + contestButtonsSeen
             + " contest_ok=" + contestPanelOk
-            + " contest_sort=" + contestSortOk);
+            + " contest_sort=" + contestSortOk
+            + " contest_search=" + contestSearchOk
+            + " contest_search_row=" + contestSearchRowRect.Position.X.ToString("0.0") + ","
+            + contestSearchRowRect.Position.Y.ToString("0.0") + " "
+            + contestSearchRowRect.Size.X.ToString("0.0") + "x"
+            + contestSearchRowRect.Size.Y.ToString("0.0")
+            + " contest_search_hits=" + contestSearchQueryHits);
         return ok;
     }
 }

@@ -702,6 +702,7 @@ delivery: customers=2 order=早餐店 crop=鸡蛋 units=2 unitPrice=12 expected=
 deliveryFulfill: events=1 gold=1011690->1011714 stock=82->80 phase=Fulfilled paid=24 fulfillOk=True againOk=True saveOk=True
 deliveryCycle: createOk=True expireOk=True shortOk=True noOrderOk=True allOk=True
 contestSort: field=True label=True cycle=True order=True noCommand=True restore=True ok=True
+contestSearch: field=True narrow=True normalize=True empty=True clear=True compose=True noCommand=True restore=True ok=True
 contests: rows=3/3 panelOk=True initialOk=True failuresOk=True enterOk=True
 contestSubmit: score=106 quality=2 rank=1/3 prize=220 events=1 stock=80->78 submitOk=True
 contestLose: rank=4/4 prize=0 won=False loseOk=True
